@@ -1078,12 +1078,13 @@ button.doc-chip:hover { background: color-mix(in srgb, var(--accent) 10%, var(--
 .tab-tampilan { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; padding: 6px; background: var(--panel); border-radius: 20px; box-shadow: var(--shadow); }
 .tab-tampilan button { display: flex; align-items: center; gap: 12px; min-height: 58px; padding: 10px 16px; border-radius: 15px; text-align: left; color: var(--muted); transition: background 0.15s, color 0.15s; }
 .tab-tampilan button:hover { background: var(--sub); color: var(--ink); }
-.tab-tampilan button.on { background: var(--ink); color: var(--panel); }
+/* tab aktif oranye (warna aksen), badge angka hitam */
+.tab-tampilan button.on { background: var(--accent); color: var(--on-accent); }
+.tab-tampilan button.on .count, .tab-tampilan button.on .count.netral { background: #141416; color: #fff; }
 .tab-tampilan button > svg { width: 21px; height: 21px; flex: none; }
 .tab-tampilan .tab-teks { display: grid; flex: 1; min-width: 0; }
 .tab-tampilan .tab-teks b { font-size: 14.5px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tab-tampilan .tab-teks small { font-size: 12px; opacity: 0.8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.tab-tampilan button.on .count.netral { background: color-mix(in srgb, var(--panel) 24%, transparent); color: var(--panel); }
 .tab-catatan { margin: 8px 6px 14px; }
 @media (max-width: 560px) {
   .tab-tampilan button { gap: 8px; padding: 9px 10px; min-height: 52px; }
