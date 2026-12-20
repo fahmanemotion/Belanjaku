@@ -3,8 +3,9 @@
  * JANGAN diimpor dari komponen browser. Kunci rahasia hanya diisi di Environment Variables Vercel
  * (tanpa awalan NEXT_PUBLIC_) dan di .env.local komputer pengembang.
  */
-import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { createClient, type SupabaseClient, type User } from "@supabase/supabase-js";
 import { PERAN, PERAN_SATU_AKUN } from "./data";
+import { cekSandi, wajibGantiSandi } from "./sandi";
 import type { Peran } from "./types";
 
 export class GalatApi extends Error {
@@ -34,8 +35,8 @@ export interface ProfilAktor {
   peran: Peran;
 }
 
-/** Pastikan permintaan berasal dari Administrator aktif (token Bearer dari sesi login) */
-export async function wajibAdministrator(req: Request): Promise<ProfilAktor> {
+/** Pastikan permintaan berasal dari pengguna aktif (token Bearer dari sesi login). `user` dibaca langsung dari server Auth. */
+export async function wajibPengguna(req: Request): Promise<{ profil: ProfilAktor; user: User }> {
   const token = (req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "").trim();
   if (!token) throw new GalatApi(401, "Sesi tidak ditemukan. Silakan masuk kembali.");
   const sb = supabaseAdmin();
@@ -48,8 +49,23 @@ export async function wajibAdministrator(req: Request): Promise<ProfilAktor> {
     .maybeSingle();
   if (e2) throw new GalatApi(500, "Profil pengguna tidak dapat dibaca");
   if (!profil || !profil.aktif || profil.deleted_at) throw new GalatApi(403, "Akun Anda nonaktif atau belum terdaftar");
+  return { profil: { id: profil.id, nama: profil.nama, peran: profil.peran }, user: data.user };
+}
+
+/** Pastikan permintaan berasal dari Administrator aktif yang tidak sedang wajib mengganti kata sandi */
+export async function wajibAdministrator(req: Request): Promise<ProfilAktor> {
+  const { profil, user } = await wajibPengguna(req);
   if (profil.peran !== "Administrator") throw new GalatApi(403, "Hanya Administrator yang dapat mengelola pengguna");
-  return { id: profil.id, nama: profil.nama, peran: profil.peran };
+  if (wajibGantiSandi(user)) throw new GalatApi(403, "Buat kata sandi baru lebih dulu sebelum mengelola pengguna");
+  return profil;
+}
+
+/** Klien sekali pakai berkunci publik, tanpa sesi tersimpan — untuk memeriksa kata sandi lama */
+export function supabaseVerifikasi(): SupabaseClient {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const kunci = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  if (!url || !kunci) throw new GalatApi(500, "Server belum dikonfigurasi: isi NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY di Environment Variables");
+  return createClient(url, kunci, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } });
 }
 
 /** Bungkus handler agar galat selalu dikembalikan sebagai JSON { pesan } dengan status yang sesuai */
@@ -98,11 +114,11 @@ export function teks(v: unknown, nama: string, min = 1, maks = 200): string {
   return s;
 }
 
-/** Kata sandi minimal 8 karakter, berisi huruf dan angka */
+/** Kata sandi harus memenuhi aturan di lib/sandi.ts */
 export function sandiValid(v: unknown): string {
   const s = typeof v === "string" ? v : "";
-  if (s.length < 8 || s.length > 72 || !/[A-Za-z]/.test(s) || !/[0-9]/.test(s))
-    throw new GalatApi(400, "Kata sandi minimal 8 karakter dan berisi huruf serta angka");
+  const salah = cekSandi(s);
+  if (salah) throw new GalatApi(400, salah);
   return s;
 }
 

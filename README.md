@@ -280,8 +280,23 @@ Font (Bricolage Grotesque, Onest, JetBrains Mono) dimuat dari Google Fonts; tanp
 
 - Aturan tampilan ada di **`lib/akses.ts`** (tabel `AKSES`); aturan yang sama tersimpan di database (tabel **`izin_peran`**)
   dan dipakai RLS serta fungsi RPC. Bila pembagian tugas berubah, ubah **keduanya**.
-- Lupa kata sandi: Administrator mengatur ulang lewat modul **Pengguna**. Pengguna bisa mengganti sandinya sendiri
-  lewat menu akun (kanan atas) → **Ganti kata sandi**. Kata sandi minimal 8 karakter, berisi huruf dan angka.
+- Lupa kata sandi: Administrator menekan ikon gembok pada kartu pengguna di modul **Pengguna** → **Atur Ulang Sekarang**.
+  Server membuat kata sandi sementara acak (mis. `Lq7T-JPkh-B7Ps`) yang hanya tampil sekali; serahkan langsung ke pengguna.
+  Saat masuk dengan kata sandi itu, pengguna **wajib membuat kata sandi baru** sebelum bisa membuka modul apa pun
+  (tanda `wajib_ganti_password` di `app_metadata` Supabase Auth, hanya bisa diubah server).
+  Pengguna bisa mengganti sandinya sendiri kapan saja lewat menu akun (kanan atas) → **Ganti kata sandi**.
+  Aturan kata sandi baru (`lib/sandi.ts`): minimal 10 karakter, ada huruf besar, huruf kecil, dan angka, tanpa spasi.
+- **Administrator sendiri lupa kata sandi** dan tidak ada Administrator lain — pilih salah satu:
+  - Supabase → **SQL Editor**: jalankan `supabase/darurat-reset-password-admin.sql` (ganti email & kata sandi sementaranya),
+    lalu hapus query itu dari riwayat SQL Editor.
+  - Dari komputer (butuh `NEXT_PUBLIC_SUPABASE_URL` dan `SUPABASE_SECRET_KEY` di `.env.local`):
+    `node --env-file=.env.local scripts/reset-password-admin.mjs` (daftar akun), lalu
+    `node --env-file=.env.local scripts/reset-password-admin.mjs <email>` → kata sandi sementara tampil di terminal.
+
+  Tidak bisa masuk sama sekali walau kata sandi benar? Project Supabase gratis dijeda setelah ±7 hari tidak dipakai:
+  Dashboard → project → **Restore project**.
+- Catatan "mengganti kata sandi sendiri" di Riwayat Aktivitas butuh migrasi `20261220120000_catat_ganti_sandi.sql`
+  (jalankan sekali di SQL Editor). Tanpa migrasi itu ganti kata sandi tetap berjalan, hanya tidak tercatat.
 - Pengguna yang **dinonaktifkan** tidak bisa masuk dan langsung keluar bila sedang membuka aplikasi.
   Pengguna yang **dihapus** akun loginnya dihapus, tetapi namanya tetap tampil di riwayat dan dokumen buatannya.
 
@@ -370,11 +385,12 @@ belanjaku-pip/
 │   ├── globals.css         # seluruh styling (token warna terang & gelap)
 │   ├── page.tsx            # redirect ke /dashboard
 │   ├── <modul>/page.tsx    # dashboard, pengadaan, belanja, aktivitas, pencairan, pengesahan, referensi, pengguna
-│   └── api/pengguna/       # API server kelola akun (route.ts, [id]/route.ts, [id]/sandi/route.ts)
+│   ├── api/pengguna/       # API server kelola akun (route.ts, [id]/route.ts, [id]/sandi/route.ts = atur ulang kata sandi)
+│   └── api/akun/sandi/     # API server ganti kata sandi sendiri (menghapus tanda wajib ganti)
 ├── components/
 │   ├── AppShell.tsx        # rail ikon + navigasi + menu akun; Login bila belum masuk
 │   ├── Login.tsx           # halaman masuk (Supabase Auth)
-│   ├── GantiSandi.tsx      # ganti kata sandi sendiri
+│   ├── GantiSandi.tsx      # ganti kata sandi sendiri; mode wajib setelah diatur ulang Administrator
 │   ├── StoreProvider.tsx   # sesi, data dari Supabase, realtime, aksi (RPC), hak akses, toast
 │   ├── RekapBelanja.tsx    # daftar berceklist + riwayat rekap (dipakai Pencairan & Pengesahan)
 │   ├── CetakPengadaan.tsx  # 10 dokumen pengadaan A4 (format berkas Excel NODIN_KWITANSI)
@@ -385,7 +401,8 @@ belanjaku-pip/
 │   └── modules/            # satu file per modul
 ├── lib/
 │   ├── supabase.ts         # klien Supabase di browser (publishable key)
-│   ├── supabaseServer.ts   # klien server (secret key) + pemeriksaan Administrator untuk API
+│   ├── supabaseServer.ts   # klien server (secret key) + pemeriksaan pengguna/Administrator untuk API
+│   ├── sandi.ts            # aturan kata sandi, pembuat kata sandi sementara, tanda wajib ganti
 │   ├── db.ts               # pemuat data & pemetaan baris database → tipe aplikasi
 │   ├── akses.ts            # HAK AKSES per peran (modul & izin)
 │   ├── mak.ts              # tipe & penyusun data MAK / Kertas Kerja POK

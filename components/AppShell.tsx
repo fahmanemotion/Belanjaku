@@ -47,7 +47,7 @@ function useTheme(): [Theme, (t: "light" | "dark") => void] {
 
 export default function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
-  const { siap, terkonfigurasi, sudahMasuk, memuat, bolehBuka, penggunaAktif, keluar, toast } = useStore();
+  const { siap, terkonfigurasi, sudahMasuk, memuat, bolehBuka, penggunaAktif, wajibGantiSandi, keluar, toast } = useStore();
   const [theme, setTheme] = useTheme();
   const [scrolled, setScrolled] = useState(false);
 
@@ -71,16 +71,26 @@ export default function AppShell({ children }: { children: ReactNode }) {
   }
   if (!sudahMasuk) return <Login />;
 
+  const keluarAplikasi = async () => {
+    await keluar();
+    toast("Anda sudah keluar");
+  };
+
+  // Kata sandi baru diatur ulang Administrator → wajib membuat kata sandi baru sebelum membuka modul apa pun
+  if (wajibGantiSandi) {
+    return (
+      <div className="pembuka" aria-label="Buat kata sandi baru">
+        <Logo size={52} />
+        <GantiSandi wajib onClose={keluarAplikasi} />
+      </div>
+    );
+  }
+
   const aktif = (href: string) => pathname === href || pathname.startsWith(href + "/");
   // Menu hanya berisi modul yang boleh dibuka peran ini
   const menu = MODUL.filter((m) => bolehBuka(m.kode));
   const modulHalaman = modulDariPath(pathname);
   const ditolak = modulHalaman !== null && !bolehBuka(modulHalaman);
-
-  const keluarAplikasi = async () => {
-    await keluar();
-    toast("Anda sudah keluar");
-  };
 
   return (
     <div className="shell">

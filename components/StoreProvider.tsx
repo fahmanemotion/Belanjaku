@@ -31,6 +31,7 @@ import {
   rapikanRekap,
 } from "@/lib/db";
 import { susunBarisPok, susunDaftarMak, type BarisPok, type DataPok, type InfoMak } from "@/lib/mak";
+import { wajibGantiSandi as perluGantiSandi } from "@/lib/sandi";
 import { supabase, supabaseTerkonfigurasi } from "@/lib/supabase";
 import type { Aktivitas, AnggaranMak, DataPenyedia, ItemPaket, JenisPencairan, JenisRekap, Kegiatan, Paket, Pengguna, Peran, Referensi, Rekap } from "@/lib/types";
 
@@ -121,8 +122,11 @@ interface StoreValue {
   /** data awal sedang dimuat setelah masuk */
   memuat: boolean;
   penggunaAktif: Pengguna;
+  /** kata sandi baru saja diatur ulang Administrator: pengguna harus membuat kata sandi baru dulu */
+  wajibGantiSandi: boolean;
   masuk: (email: string, sandi: string) => Promise<Hasil>;
   keluar: () => Promise<void>;
+  /** ganti kata sandi sendiri lewat API server (sekaligus menghapus tanda wajib ganti) */
   gantiSandi: (lama: string, baru: string) => Promise<Hasil>;
   boleh: (izin: Izin) => boolean;
   bolehBuka: (modul: Modul) => boolean;
@@ -162,7 +166,8 @@ interface StoreValue {
   ubahPengguna: (id: string, data: Pick<Pengguna, "nama" | "email" | "peran" | "aktif">) => Promise<boolean>;
   toggleAktifPengguna: (id: string) => Promise<boolean>;
   hapusPengguna: (id: string) => Promise<boolean>;
-  aturUlangSandi: (id: string, sandi: string) => Promise<boolean>;
+  /** atur ulang kata sandi pengguna lain; mengembalikan kata sandi sementara (tampil sekali) */
+  aturUlangSandi: (id: string) => Promise<string | null>;
 
   /* Referensi */
   simpanReferensi: (jenis: JenisReferensi, data: Record<string, string | boolean>, kode?: string) => Promise<boolean>;
@@ -222,6 +227,7 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
   const [izinSaya, setIzinSaya] = useState<Set<string>>(new Set());
   const [siap, setSiap] = useState(false);
   const [memuat, setMemuat] = useState(false);
+  const [wajibGanti, setWajibGanti] = useState(false);
   const profilRef = useRef<Pengguna | null>(null);
   profilRef.current = profil;
 
@@ -261,6 +267,7 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
   /* ---------- Muat & segarkan data ---------- */
   const bersihkan = useCallback(() => {
     setProfil(null);
+    setWajibGanti(false);
     setIzinSaya(new Set());
     setKegiatan([]);
     setRekap([]);
@@ -301,12 +308,12 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
 
   /** Periksa profil pengguna Auth lalu muat data. Akun tanpa profil / nonaktif langsung dikeluarkan. */
   const mulaiSesi = useCallback(
-    async (authId: string, catatMasuk: boolean): Promise<Hasil> => {
+    async (user: { id: string; app_metadata?: Record<string, unknown> }, catatMasuk: boolean): Promise<Hasil> => {
       const sb = supabase();
       const { data, error } = await sb
         .from("pengguna")
         .select("id, nama, email, peran, aktif, deleted_at")
-        .eq("auth_id", authId)
+        .eq("auth_id", user.id)
         .maybeSingle();
       if (error) {
         await sb.auth.signOut();
@@ -329,6 +336,7 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
         return { ok: false, pesan: pesanGalat(e as Error) };
       }
       setIzinSaya(new Set(izin));
+      setWajibGanti(perluGantiSandi(user));
       setProfil(p);
       setMemuat(true);
       if (catatMasuk) await sb.rpc("catat_aktivitas", { p_jenis: "Sesi", p_aksi: "masuk ke aplikasi" });
@@ -350,13 +358,17 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
     (async () => {
       const { data } = await sb.auth.getSession();
       if (!batal && data.session) {
-        const h = await mulaiSesi(data.session.user.id, false);
+        // getUser() membaca data terbaru dari server Auth, jadi tanda "wajib ganti kata sandi"
+        // yang dipasang Administrator saat sesi masih terbuka langsung berlaku
+        const { data: segar } = await sb.auth.getUser();
+        const h = await mulaiSesi(segar.user ?? data.session.user, false);
         if (!h.ok) toast(h.pesan);
       }
       if (!batal) setSiap(true);
     })();
-    const { data: langganan } = sb.auth.onAuthStateChange((event) => {
+    const { data: langganan } = sb.auth.onAuthStateChange((event, sesi) => {
       if (event === "SIGNED_OUT") bersihkan();
+      else if ((event === "TOKEN_REFRESHED" || event === "USER_UPDATED") && sesi) setWajibGanti(perluGantiSandi(sesi.user));
     });
     return () => {
       batal = true;
@@ -424,7 +436,7 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
     const sb = supabase();
     const { data, error } = await sb.auth.signInWithPassword({ email: email.trim().toLowerCase(), password: sandi });
     if (error || !data.user) return { ok: false, pesan: pesanLogin(error ?? { message: "Gagal masuk" }) };
-    return mulaiSesi(data.user.id, true);
+    return mulaiSesi(data.user, true);
   };
 
   const keluar: StoreValue["keluar"] = async () => {
@@ -439,15 +451,17 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
   };
 
   const gantiSandi: StoreValue["gantiSandi"] = async (lama, baru) => {
+    const r = await kirimApi("/api/akun/sandi", "POST", { lama, baru });
+    if (!r.ok) return r;
     const sb = supabase();
-    const cek = await sb.auth.signInWithPassword({ email: penggunaAktif.email, password: lama });
-    if (cek.error) return { ok: false, pesan: /Invalid login/i.test(cek.error.message) ? "Kata sandi lama salah" : pesanLogin(cek.error) };
-    const { error } = await sb.auth.updateUser({ password: baru });
-    if (error) {
-      if (/different from the old/i.test(error.message)) return { ok: false, pesan: "Kata sandi baru harus berbeda dari kata sandi lama" };
-      if (/weak|at least|characters/i.test(error.message)) return { ok: false, pesan: "Kata sandi baru terlalu lemah (minimal 8 karakter, huruf dan angka)" };
-      return { ok: false, pesan: pesanGalat(error) };
-    }
+    // token baru membawa app_metadata terbaru (tanda wajib ganti sudah dihapus server)
+    await sb.auth.refreshSession().catch(() => undefined);
+    setWajibGanti(false);
+    // Riwayat Aktivitas — butuh migrasi 20261220120000_catat_ganti_sandi.sql; tanpa itu dilewati
+    await sb.rpc("catat_ganti_sandi").then(
+      (h) => h.data && tambahLog([h.data as Aktivitas]),
+      () => undefined,
+    );
     return { ok: true };
   };
 
@@ -660,13 +674,14 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
   };
 
   /* ---------- Pengguna (API server: butuh kunci rahasia Supabase) ---------- */
-  const api = async <T,>(path: string, method: "POST" | "PATCH" | "DELETE", body?: unknown): Promise<T | null> => {
+  const kirimApi = async <T,>(
+    path: string,
+    method: "POST" | "PATCH" | "DELETE",
+    body?: unknown,
+  ): Promise<{ ok: true; data: T } | { ok: false; pesan: string }> => {
     const { data } = await supabase().auth.getSession();
     const token = data.session?.access_token;
-    if (!token) {
-      toast("Sesi berakhir. Silakan masuk kembali.");
-      return null;
-    }
+    if (!token) return { ok: false, pesan: "Sesi berakhir. Silakan masuk kembali." };
     try {
       const res = await fetch(path, {
         method,
@@ -674,15 +689,19 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
         body: body === undefined ? undefined : JSON.stringify(body),
       });
       const json = (await res.json().catch(() => ({}))) as T & { pesan?: string };
-      if (!res.ok) {
-        toast(json.pesan ?? `Permintaan gagal (${res.status})`);
-        return null;
-      }
-      return json;
+      if (!res.ok) return { ok: false, pesan: json.pesan ?? `Permintaan gagal (${res.status})` };
+      return { ok: true, data: json };
     } catch (e) {
-      toast(pesanGalat(e as Error));
+      return { ok: false, pesan: pesanGalat(e as Error) };
+    }
+  };
+  const api = async <T,>(path: string, method: "POST" | "PATCH" | "DELETE", body?: unknown): Promise<T | null> => {
+    const r = await kirimApi<T>(path, method, body);
+    if (!r.ok) {
+      toast(r.pesan);
       return null;
     }
+    return r.data;
   };
   const pasangPengguna = (u: Pengguna) =>
     setPengguna((prev) => (prev.some((x) => x.id === u.id) ? prev.map((x) => (x.id === u.id ? u : x)) : [...prev, u]));
@@ -720,12 +739,12 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
     return true;
   };
 
-  const aturUlangSandi: StoreValue["aturUlangSandi"] = async (id, sandi) => {
-    if (!wajib("pengguna.kelola", "mengelola pengguna")) return false;
-    const r = await api<{ aktivitas: Aktivitas[] }>(`/api/pengguna/${id}/sandi`, "POST", { sandi });
-    if (!r) return false;
+  const aturUlangSandi: StoreValue["aturUlangSandi"] = async (id) => {
+    if (!wajib("pengguna.kelola", "mengelola pengguna")) return null;
+    const r = await api<{ sandi: string; aktivitas: Aktivitas[] }>(`/api/pengguna/${id}/sandi`, "POST");
+    if (!r) return null;
     tambahLog(r.aktivitas);
-    return true;
+    return r.sandi;
   };
 
   /* ---------- Referensi ---------- */
@@ -791,6 +810,7 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
     sudahMasuk,
     memuat,
     penggunaAktif,
+    wajibGantiSandi: wajibGanti,
     masuk,
     keluar,
     gantiSandi,

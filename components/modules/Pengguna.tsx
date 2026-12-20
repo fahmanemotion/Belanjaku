@@ -7,6 +7,7 @@ import { Badge, Field, Modal, PageHead, SearchBox, Status, type Tone } from "@/c
 import { AKSES } from "@/lib/akses";
 import { PERAN, PERAN_SATU_AKUN } from "@/lib/data";
 import { inisial } from "@/lib/format";
+import { buatSandiSementara, cekSandi } from "@/lib/sandi";
 import type { Peran, Pengguna as TPengguna } from "@/lib/types";
 
 /** Warna badge per peran: admin biru, pengadaan netral, pencairan hijau, pengesahan ungu, pejabat pemantau kuning */
@@ -30,14 +31,6 @@ const penandaTangan = (r: Peran) => r === "PPK" || r === "Pejabat Pengadaan";
 /** Pemegang aktif peran satu-akun selain `kecuali` (untuk menandai pilihan peran yang sudah terisi) */
 const pemegang = (daftar: TPengguna[], r: Peran, kecuali?: string) =>
   satuAkun(r) ? daftar.find((u) => u.peran === r && u.aktif && !u.dihapus && u.id !== kecuali) : undefined;
-
-/** Kata sandi acak yang mudah dibacakan: 3 huruf + 4 angka + 3 huruf, mis. "Kap7314rum" */
-function sandiAcak() {
-  const h = "abcdefghjkmnpqrstuvwxyz";
-  const ambil = (n: number, dari: string) => Array.from(crypto.getRandomValues(new Uint32Array(n)), (x) => dari[x % dari.length]).join("");
-  const awal = ambil(3, h);
-  return awal[0].toUpperCase() + awal.slice(1) + ambil(4, "23456789") + ambil(3, h);
-}
 
 export default function Pengguna() {
   const { pengguna: semua, penggunaAktif, toggleAktifPengguna, hapusPengguna, toast } = useStore();
@@ -203,7 +196,7 @@ function FormPengguna({ onClose, awal }: { onClose: () => void; awal?: TPengguna
   // Peran satu-akun yang sudah dipegang akun aktif lain tidak bisa dipilih untuk akun aktif
   // (akun nonaktif boleh disiapkan lebih dulu sebagai pengganti)
   const terisi = pemegang(pengguna, peran, awal?.id);
-  const [sandi, setSandi] = useState(() => (awal ? "" : sandiAcak()));
+  const [sandi, setSandi] = useState(() => (awal ? "" : buatSandiSementara()));
   // data penanda tangan dokumen pengadaan (PPK & Pejabat Pengadaan)
   const [nip, setNip] = useState(awal?.nip ?? "");
   const [pangkat, setPangkat] = useState(awal?.pangkat ?? "");
@@ -248,8 +241,9 @@ function FormPengguna({ onClose, awal }: { onClose: () => void; awal?: TPengguna
       if (pejabatBerubah && !(await simpanDataPejabat(awal.id, dataPejabat))) return;
       toast(berubah || pejabatBerubah ? `Data ${nama.trim()} diperbarui` : "Belum ada perubahan untuk disimpan");
     } else {
-      if (sandi.length < 8 || !/[A-Za-z]/.test(sandi) || !/[0-9]/.test(sandi)) {
-        toast("Kata sandi awal minimal 8 karakter dan berisi huruf serta angka");
+      const salah = cekSandi(sandi);
+      if (salah) {
+        toast(`Kata sandi awal: ${salah}`);
         return;
       }
       const baru = await tambahPengguna({ nama: nama.trim(), email: em, peran, sandi });
@@ -303,7 +297,7 @@ function FormPengguna({ onClose, awal }: { onClose: () => void; awal?: TPengguna
         <Field label="Kata sandi awal" full>
           <span className="isian-tombol">
             <input value={sandi} onChange={(e) => setSandi(e.target.value)} autoComplete="off" spellCheck={false} className="mono" />
-            <button type="button" className="btn soft sm" onClick={() => setSandi(sandiAcak())}>
+            <button type="button" className="btn soft sm" onClick={() => setSandi(buatSandiSementara())}>
               Acak
             </button>
           </span>
@@ -343,41 +337,69 @@ function FormPengguna({ onClose, awal }: { onClose: () => void; awal?: TPengguna
   );
 }
 
-/** Administrator mengatur ulang kata sandi pengguna lain (mis. pengguna lupa kata sandi) */
+/**
+ * Administrator mengatur ulang kata sandi pengguna lain (mis. pengguna lupa kata sandi).
+ * Server membuat kata sandi sementara acak; pengguna wajib membuat kata sandi baru saat masuk berikutnya.
+ */
 function AturUlangSandi({ u, onClose }: { u: TPengguna; onClose: () => void }) {
-  const { aturUlangSandi, toast } = useStore();
-  const [sandi, setSandi] = useState(sandiAcak);
+  const { aturUlangSandi } = useStore();
+  const [sementara, setSementara] = useState<string | null>(null);
+  const [tersalin, setTersalin] = useState(false);
 
-  const simpan = async () => {
-    if (sandi.length < 8 || !/[A-Za-z]/.test(sandi) || !/[0-9]/.test(sandi)) {
-      toast("Kata sandi minimal 8 karakter dan berisi huruf serta angka");
-      return;
-    }
-    if (!(await aturUlangSandi(u.id, sandi))) return;
-    toast(`Kata sandi ${u.nama} diatur ulang · kata sandi baru: ${sandi}`);
-    onClose();
+  const reset = async () => {
+    const s = await aturUlangSandi(u.id);
+    if (s) setSementara(s);
   };
+
+  const salin = async () => {
+    if (!sementara) return;
+    try {
+      await navigator.clipboard.writeText(sementara);
+      setTersalin(true);
+    } catch {
+      setTersalin(false);
+    }
+  };
+
+  if (sementara) {
+    return (
+      <Modal
+        title="Kata Sandi Sementara"
+        description={`Serahkan kata sandi ini langsung kepada ${u.nama} (jangan lewat grup chat). Kata sandi ini hanya tampil sekali. Saat masuk dengan kata sandi ini, ${u.nama} wajib membuat kata sandi baru.`}
+        submitLabel="Selesai"
+        onSubmit={onClose}
+        onClose={onClose}
+        jaga
+      >
+        <div className="full ringkas">
+          <div><span>Nama</span><b>{u.nama}</b></div>
+          <div><span>Email</span><b>{u.email}</b></div>
+        </div>
+        <Field label="Kata sandi sementara" full>
+          <span className="isian-tombol">
+            <input value={sementara} readOnly autoComplete="off" spellCheck={false} className="mono" onFocus={(e) => e.currentTarget.select()} />
+            <button type="button" className="btn soft sm" onClick={salin}>
+              {tersalin ? "Tersalin" : "Salin"}
+            </button>
+          </span>
+        </Field>
+      </Modal>
+    );
+  }
 
   return (
     <Modal
       title="Atur Ulang Kata Sandi"
-      description={`Kata sandi lama ${u.nama} tidak berlaku lagi. Sampaikan kata sandi baru ini dan minta ia menggantinya lewat menu akun.`}
-      submitLabel="Atur Ulang"
-      onSubmit={simpan}
+      description={`Kata sandi ${u.nama} akan diganti dengan kata sandi sementara acak, dan kata sandi lamanya tidak berlaku lagi. Saat masuk berikutnya ${u.nama} wajib membuat kata sandi baru.`}
+      submitLabel="Atur Ulang Sekarang"
+      onSubmit={reset}
       onClose={onClose}
+      bahaya
     >
       <div className="full ringkas">
         <div><span>Nama</span><b>{u.nama}</b></div>
         <div><span>Email</span><b>{u.email}</b></div>
       </div>
-      <Field label="Kata sandi baru" full>
-        <span className="isian-tombol">
-          <input value={sandi} onChange={(e) => setSandi(e.target.value)} autoComplete="off" spellCheck={false} className="mono" />
-          <button type="button" className="btn soft sm" onClick={() => setSandi(sandiAcak())}>
-            Acak
-          </button>
-        </span>
-      </Field>
     </Modal>
   );
 }
