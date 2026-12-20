@@ -1,10 +1,20 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ChangeEvent, type ReactNode } from "react";
 import Icon from "@/components/Icon";
 import { useStore, type JenisReferensi } from "@/components/StoreProvider";
 import { Badge, EmptyRow, Field, Modal, PageHead, SearchBox, Status, Tabs } from "@/components/ui";
 import { labelJenisAkun } from "@/lib/data";
+import {
+  KOLOM_IMPOR,
+  LABEL_IMPOR,
+  bacaImporReferensi,
+  bisaDiimpor,
+  buatDraftReferensi,
+  namaBerkasDraft,
+  type HasilBacaImpor,
+  type JenisImpor,
+} from "@/lib/imporReferensi";
 import type { RefAkun, RefDana, RefPenyedia, RefUnit } from "@/lib/types";
 
 type Jenis = JenisReferensi;
@@ -25,13 +35,40 @@ const KOLOM: Record<Jenis, string[]> = {
 };
 
 export default function Referensi() {
-  const { referensi, boleh } = useStore();
+  const { referensi, boleh, toast } = useStore();
   // Hanya Administrator yang menambah/mengubah data referensi; peran lain melihat saja
   const bisaKelola = boleh("referensi.kelola");
   const [tab, setTab] = useState<Jenis>("akun");
   const [cari, setCari] = useState("");
   const [form, setForm] = useState<{ jenis: Jenis; awal?: Baris } | null>(null);
   const [akanHapus, setAkanHapus] = useState<{ jenis: Jenis; kode: string; label: string } | null>(null);
+  /** hasil baca berkas Excel yang diunggah, menunggu konfirmasi */
+  const [impor, setImpor] = useState<{ jenis: JenisImpor; nama: string; hasil: HasilBacaImpor } | null>(null);
+  const [membaca, setMembaca] = useState(false);
+  const berkasRef = useRef<HTMLInputElement>(null);
+
+  /** Draft Excel: lembar isian (kolom Jenis Belanja berupa dropdown untuk akun) + petunjuk + data yang sudah ada */
+  const unduhDraft = () => {
+    if (!bisaDiimpor(tab)) return;
+    const url = URL.createObjectURL(buatDraftReferensi(tab, referensi));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = namaBerkasDraft(tab);
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+  };
+  const bacaBerkas = async (e: ChangeEvent<HTMLInputElement>) => {
+    const f = e.target.files?.[0];
+    e.target.value = ""; // berkas yang sama bisa diunggah ulang setelah diperbaiki
+    if (!f || !bisaDiimpor(tab)) return;
+    setMembaca(true);
+    const h = await bacaImporReferensi(tab, f, referensi);
+    setMembaca(false);
+    if ("galat" in h) return toast(h.galat);
+    setImpor({ jenis: tab, nama: f.name, hasil: h });
+  };
 
   const q = cari.toLowerCase();
   const cocok = (vals: (string | boolean)[]) => vals.join(" ").toLowerCase().includes(q);
@@ -125,6 +162,31 @@ export default function Referensi() {
           <Tabs<Jenis> label="Jenis referensi" value={tab} onChange={setTab} items={TAB} />
           <div className="tbar">
             <SearchBox id="ref-cari" value={cari} onChange={setCari} placeholder="Cari referensi" />
+            {bisaKelola && bisaDiimpor(tab) && (
+              <>
+                <button type="button" className="btn soft sm" onClick={unduhDraft} title={`Unduh draft Excel ${LABEL_IMPOR[tab]} untuk diisi`}>
+                  <Icon name="download" />
+                  Draft Excel
+                </button>
+                <button
+                  type="button"
+                  className="btn soft sm"
+                  onClick={() => berkasRef.current?.click()}
+                  disabled={membaca}
+                  title={`Upload draft Excel ${LABEL_IMPOR[tab]} yang sudah diisi`}
+                >
+                  <Icon name="upload" />
+                  {membaca ? "Membaca…" : "Upload Excel"}
+                </button>
+                <input
+                  ref={berkasRef}
+                  type="file"
+                  accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                  hidden
+                  onChange={bacaBerkas}
+                />
+              </>
+            )}
             {bisaKelola && (
               <button type="button" className="btn dark sm" onClick={() => setForm({ jenis: tab })}>
                 <Icon name="plus" />
@@ -150,7 +212,92 @@ export default function Referensi() {
 
       {form && <FormReferensi jenis={form.jenis} awal={form.awal} onClose={() => setForm(null)} />}
       {akanHapus && <HapusReferensi {...akanHapus} onClose={() => setAkanHapus(null)} />}
+      {impor && <PratinjauImpor {...impor} onClose={() => setImpor(null)} />}
     </>
+  );
+}
+
+/** Pratinjau berkas Excel yang diunggah: data baru, yang sudah ada (dilewati), dan baris yang perlu diperbaiki */
+function PratinjauImpor({ jenis, nama, hasil, onClose }: { jenis: JenisImpor; nama: string; hasil: HasilBacaImpor; onClose: () => void }) {
+  const { imporReferensi, toast } = useStore();
+  const label = LABEL_IMPOR[jenis];
+  const kolom = KOLOM_IMPOR[jenis].slice(0, jenis === "penyedia" ? 4 : 3);
+  const { siap, sudahAda, salah } = hasil;
+
+  const simpan = async () => {
+    const r = await imporReferensi(jenis, siap);
+    if (!r) return;
+    const bagian = [`${r.ditambah} data ${label} ditambahkan`];
+    if (r.dilewati.length) bagian.push(`${r.dilewati.length} sudah ada (dilewati)`);
+    if (r.gagal.length) bagian.push(`${r.gagal.length} gagal (${r.gagal.slice(0, 3).map((g) => `baris ${g.baris ?? "?"}`).join(", ")})`);
+    toast(bagian.join(" · "));
+    onClose();
+  };
+
+  return (
+    <Modal
+      lebar
+      title={`Upload ${label}`}
+      description={`Pratinjau berkas ${nama}. Hanya data baru yang ditambahkan; data yang sudah ada tidak diubah.`}
+      submitLabel={siap.length ? `Tambahkan ${siap.length} data` : "Tidak ada data baru"}
+      onSubmit={simpan}
+      onClose={onClose}
+      nonaktif={siap.length === 0}
+    >
+      <div className="full impor-ringkas">
+        <Badge tone="g">{siap.length} siap ditambahkan</Badge>
+        <Badge>{sudahAda.length} sudah ada · dilewati</Badge>
+        <Badge tone={salah.length ? "b" : ""}>{salah.length} perlu diperbaiki</Badge>
+      </div>
+      {salah.length > 0 && (
+        <div className="full">
+          <p className="hint">
+            <b>Baris berikut tidak ikut disimpan.</b> Perbaiki di Excel lalu upload ulang (baris yang sudah masuk akan otomatis dilewati).
+          </p>
+          <ul className="impor-salah">
+            {salah.slice(0, 50).map((x) => (
+              <li key={x.baris}>
+                <b>Baris {x.baris}</b> — {x.pesan}
+              </li>
+            ))}
+          </ul>
+          {salah.length > 50 && <p className="note">… dan {salah.length - 50} baris lainnya</p>}
+        </div>
+      )}
+      {siap.length > 0 && (
+        <div className="full tw impor-tabel">
+          <table className="narrow">
+            <thead>
+              <tr>
+                <th className="r">Baris</th>
+                {kolom.map((k) => (
+                  <th key={k.kunci}>{k.judul}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {siap.slice(0, 100).map((r) => (
+                <tr key={r.baris}>
+                  <td className="r num">{r.baris}</td>
+                  {kolom.map((k) => (
+                    <td key={k.kunci} className={k.teks ? "mono" : undefined}>
+                      {r[k.kunci] || "-"}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {siap.length > 100 && <p className="note">… dan {siap.length - 100} data lainnya</p>}
+        </div>
+      )}
+      {sudahAda.length > 0 && (
+        <p className="hint">
+          Sudah ada (dilewati): {sudahAda.slice(0, 8).map((x) => x.label).join(", ")}
+          {sudahAda.length > 8 ? `, dan ${sudahAda.length - 8} lainnya` : ""}
+        </p>
+      )}
+    </Modal>
   );
 }
 

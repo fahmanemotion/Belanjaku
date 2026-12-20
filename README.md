@@ -324,7 +324,7 @@ Font (Bricolage Grotesque, Onest, JetBrains Mono) dimuat dari Google Fonts; tanp
 | `/aktivitas`  | Riwayat aktivitas (jejak audit): siapa, kapan, dokumen apa, apa yang berubah; lacak paket (PKT-…), dokumen (BLJ-…), atau rekap (CAIR-… / SAH-…); ekspor CSV |
 | `/pencairan`  | Tombol **RM \| BLU**; **Daftar** berceklist per sumber dana → **Cairkan** (satu rekap untuk dana tabel itu); **Riwayat Pencairan** berupa tabel rekapan per dana → *Lihat daftar* kegiatan yang sudah dicairkan (status pengesahan, batal rekap) |
 | `/pengesahan` | Tombol **RM \| BLU**; **Daftar** kegiatan yang sudah dicairkan (berceklist, per dana) → **Sahkan** (cek *Sisa anggaran per MAK*, terkunci bila kurang); **Riwayat Pengesahan** berupa tabel rekapan per dana → *Lihat daftar* kegiatan yang sudah disahkan (batal rekap) |
-| `/referensi`  | Akun belanja, unit kerja, penyedia (termasuk pimpinan, alamat, NPWP, bank, rekening), sumber dana (tambah, ubah & hapus oleh Administrator; data yang sudah dipakai dokumen/POK tidak bisa dihapus, RM & BLU dilindungi) |
+| `/referensi`  | Akun belanja, unit kerja, penyedia (termasuk pimpinan, alamat, NPWP, bank, rekening), sumber dana (tambah, ubah & hapus oleh Administrator; data yang sudah dipakai dokumen/POK tidak bisa dihapus, RM & BLU dilindungi). **Draft Excel / Upload Excel** untuk menambah banyak akun belanja, unit kerja, atau penyedia sekaligus |
 | `/pengguna`   | Kelola pengguna, peran, status, data penanda tangan PPK & Pejabat Pengadaan (NIP, pangkat, SK), atur ulang kata sandi (khusus Administrator) |
 
 Nomor dibuat database: paket pengadaan `PKT-2026-0001` (tahun mengikuti tanggal Nota Dinas), dokumen belanja `BLJ-2026-0001`,
@@ -338,6 +338,11 @@ Di Dashboard, klik judul tabel **Kegiatan Belanja** lalu pilih **Kertas Kerja PO
 - **Sumber dana dari kode akun:** 525xxx (Barang BLU) dan 537xxx (Modal BLU) = **BLU**, akun lainnya = **RM**.
 - **Sisa anggaran** = pagu − blokir − realisasi s.d. periode (sama dengan kolom SISA ANGGARAN di SAKTI).
   **Blokir** diambil dari kolom *Lock Pagu* FA Detail SAKTI; perubahan blokir dilakukan di SAKTI lalu FA Detail diunggah ulang.
+- **Impor referensi dari Excel** (Referensi → tab Akun Belanja / Unit Kerja / Penyedia → **Draft Excel**, isi, lalu **Upload Excel**):
+  draft berisi lembar isian (kolom *Jenis Belanja* akun berupa dropdown: Belanja Pegawai/Barang/Modal (RM), Belanja Barang/Modal (BLU)),
+  petunjuk, dan data yang sudah ada. Sebelum disimpan tampil pratinjau: data baru, yang sudah ada (dilewati, tidak ditimpa), dan baris
+  yang perlu diperbaiki beserta nomor barisnya. Jenis belanja & sumber dana akun tetap ditentukan kode akun (kolom dropdown = cek silang).
+  Maks. 1.000 baris sekali unggah; disimpan lewat RPC `impor_referensi` (satu catatan Riwayat Aktivitas). Baca/tulis .xlsx: `lib/xlsx.ts`.
 - **Periode berjalan** (tahun anggaran & bulan berjalan di Dashboard) otomatis mengikuti tanggal hari ini di perangkat pengguna
   (`tahunBerjalan()`, `bulanBerjalan()` di `lib/data.ts`). Bila FA Detail aktif lebih lama dari bulan berjalan, kartu Pagu Belanja
   menampilkan peringatan agar FA Detail terbaru diunggah.

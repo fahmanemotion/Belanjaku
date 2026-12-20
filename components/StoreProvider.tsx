@@ -182,6 +182,11 @@ interface StoreValue {
   simpanReferensi: (jenis: JenisReferensi, data: Record<string, string | boolean>, kode?: string) => Promise<boolean>;
   /** hapus data referensi; ditolak database bila masih dipakai dokumen (pesan berisi jumlah pemakaiannya) */
   hapusReferensi: (jenis: JenisReferensi, kode: string) => Promise<boolean>;
+  /** impor banyak data referensi dari Excel (baris yang sudah divalidasi); kode/nama yang sudah ada dilewati */
+  imporReferensi: (
+    jenis: JenisReferensi,
+    baris: Record<string, string>[],
+  ) => Promise<{ ditambah: number; dilewati: string[]; gagal: { baris: number | null; pesan: string }[] } | null>;
 
   /* Kertas Kerja POK (FA Detail SAKTI) */
   dataPok: DataPok | null;
@@ -796,6 +801,18 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
     return true;
   };
 
+  const imporReferensi: StoreValue["imporReferensi"] = async (jenis, baris) => {
+    if (!wajib("referensi.kelola", "mengimpor referensi")) return null;
+    const r = await rpc<{ ditambah: number; dilewati: string[]; gagal: { baris: number | null; pesan: string }[]; aktivitas: Aktivitas[] }>(
+      "impor_referensi",
+      { p_jenis: jenis, p_baris: baris },
+    );
+    if (!r) return null;
+    tambahLog(r.aktivitas);
+    await segarkan.referensi().catch((e) => toast(pesanGalat(e)));
+    return { ditambah: r.ditambah, dilewati: r.dilewati, gagal: r.gagal };
+  };
+
   const hapusReferensi: StoreValue["hapusReferensi"] = async (jenis, kode) => {
     if (!wajib("referensi.kelola", "menghapus referensi")) return false;
     const r = await rpc<{ aktivitas: Aktivitas[] }>("hapus_referensi", { p_jenis: jenis, p_kode: kode });
@@ -890,6 +907,7 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
     lihatSandi,
     simpanReferensi,
     hapusReferensi,
+    imporReferensi,
     dataPok,
     daftarMak,
     barisPok,

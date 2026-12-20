@@ -2,7 +2,7 @@
  * PEMBACA "LAPORAN REALISASI — FA DETAIL 16 SEGMEN" (GLP039) DARI SAKTI (.xlsx)
  * -------------------------------------------------------------------------------
  * Berjalan sepenuhnya di browser, tanpa library tambahan:
- *   1. File .xlsx (arsip zip) dibuka dengan DecompressionStream("deflate-raw").
+ *   1. File .xlsx (arsip zip) dibuka dengan DecompressionStream("deflate-raw") — lihat lib/xlsx.ts.
  *   2. Sheet pertama dibaca menjadi baris-baris sel.
  *   3. Tiap baris dikenali dari pola kodenya (bukan dari nomor kolom, karena posisi kolom
  *      bisa bergeser antar-ekspor):
@@ -23,6 +23,7 @@
  *      dan jumlah item dibandingkan dengan nilai akunnya.
  */
 import { danaDariAkun, type DataPok, type ItemMentah, type BarisMakMentah } from "./mak";
+import { bacaXlsx, type Baris, type Sel } from "./xlsx";
 
 export interface RingkasanFa {
   file: string;
@@ -49,120 +50,6 @@ export interface RingkasanFa {
 }
 
 export type HasilFa = { ok: true; data: DataPok; ringkasan: RingkasanFa } | { ok: false; pesan: string };
-
-type Sel = string | number;
-type Baris = (Sel | undefined)[];
-
-/* =========================================================
-   1. Arsip zip (.xlsx)
-   ========================================================= */
-const u16 = (b: Uint8Array, o: number) => b[o] | (b[o + 1] << 8);
-const u32 = (b: Uint8Array, o: number) => (b[o] | (b[o + 1] << 8) | (b[o + 2] << 16) | (b[o + 3] << 24)) >>> 0;
-
-interface EntriZip {
-  metode: number;
-  ukuran: number;
-  offset: number;
-}
-
-function daftarIsiZip(b: Uint8Array): Map<string, EntriZip> {
-  // Cari "end of central directory" dari belakang (komentar zip maks. 65535 byte)
-  let eocd = -1;
-  for (let i = b.length - 22; i >= Math.max(0, b.length - 22 - 65535); i--) {
-    if (u32(b, i) === 0x06054b50) {
-      eocd = i;
-      break;
-    }
-  }
-  if (eocd < 0) throw new Error("File bukan berkas Excel .xlsx");
-  const jumlah = u16(b, eocd + 10);
-  let p = u32(b, eocd + 16);
-  const td = new TextDecoder();
-  const isi = new Map<string, EntriZip>();
-  for (let i = 0; i < jumlah; i++) {
-    if (u32(b, p) !== 0x02014b50) throw new Error("Struktur berkas .xlsx rusak");
-    const n = u16(b, p + 28);
-    const m = u16(b, p + 30);
-    const k = u16(b, p + 32);
-    isi.set(td.decode(b.subarray(p + 46, p + 46 + n)), { metode: u16(b, p + 10), ukuran: u32(b, p + 20), offset: u32(b, p + 42) });
-    p += 46 + n + m + k;
-  }
-  return isi;
-}
-
-async function inflateRaw(data: Uint8Array): Promise<Uint8Array> {
-  if (typeof DecompressionStream === "undefined") throw new Error("Browser ini belum mendukung pembacaan .xlsx. Gunakan Chrome, Edge, Firefox, atau Safari versi terbaru.");
-  const aliran = new Blob([new Uint8Array(data)]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
-  return new Uint8Array(await new Response(aliran).arrayBuffer());
-}
-
-async function bacaTeks(b: Uint8Array, isi: Map<string, EntriZip>, nama: string): Promise<string | null> {
-  const e = isi.get(nama);
-  if (!e) return null;
-  if (u32(b, e.offset) !== 0x04034b50) throw new Error("Struktur berkas .xlsx rusak");
-  const mulai = e.offset + 30 + u16(b, e.offset + 26) + u16(b, e.offset + 28);
-  const mentah = b.subarray(mulai, mulai + e.ukuran);
-  const data = e.metode === 0 ? mentah : e.metode === 8 ? await inflateRaw(mentah) : null;
-  if (!data) throw new Error("Metode kompresi berkas tidak didukung");
-  return new TextDecoder("utf-8").decode(data);
-}
-
-/* =========================================================
-   2. Lembar kerja (XML) → baris sel
-   ========================================================= */
-const ENTITAS: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" };
-const dekode = (s: string) =>
-  s.replace(/&(#x[0-9a-f]+|#\d+|\w+);/gi, (m, e: string) =>
-    e[0] === "#" ? String.fromCodePoint(e[1].toLowerCase() === "x" ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10)) : (ENTITAS[e] ?? m),
-  );
-const gabungTeks = (xml: string) => Array.from(xml.matchAll(/<t\b[^>]*>([\s\S]*?)<\/t>/g), (m) => dekode(m[1])).join("");
-const indeksKolom = (huruf: string) => huruf.split("").reduce((n, c) => n * 26 + c.charCodeAt(0) - 64, 0) - 1;
-
-function bacaLembar(xml: string, teksBersama: string[]): Baris[] {
-  const hasil: Baris[] = [];
-  for (const mBaris of xml.matchAll(/<row\b[^>]*>([\s\S]*?)<\/row>/g)) {
-    const baris: Baris = [];
-    let urut = 0;
-    for (const mSel of mBaris[1].matchAll(/<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)) {
-      const atr = mSel[1];
-      const isi = mSel[2] ?? "";
-      const ref = /\br="([A-Z]+)\d+"/.exec(atr);
-      const kol = ref ? indeksKolom(ref[1]) : urut;
-      urut = kol + 1;
-      const tipe = /\bt="(\w+)"/.exec(atr)?.[1] ?? "n";
-      const v = /<v>([\s\S]*?)<\/v>/.exec(isi)?.[1];
-      let nilai: Sel | undefined;
-      if (tipe === "inlineStr") nilai = gabungTeks(isi);
-      else if (tipe === "s") nilai = v !== undefined ? teksBersama[Number(v)] : undefined;
-      else if (tipe === "str") nilai = v !== undefined ? dekode(v) : undefined;
-      else if (tipe === "n" && v !== undefined && v !== "") nilai = Number(v);
-      if (typeof nilai === "string") nilai = nilai.replace(/\s+/g, " ").trim();
-      if (nilai !== undefined && nilai !== "" && !(typeof nilai === "number" && Number.isNaN(nilai))) baris[kol] = nilai;
-    }
-    hasil.push(baris);
-  }
-  return hasil;
-}
-
-async function bacaXlsx(file: Blob): Promise<Baris[]> {
-  const b = new Uint8Array(await file.arrayBuffer());
-  const isi = daftarIsiZip(b);
-  // Lembar pertama sesuai urutan di workbook.xml (cadangan: sheet1.xml)
-  let lembar = "xl/worksheets/sheet1.xml";
-  const wb = await bacaTeks(b, isi, "xl/workbook.xml");
-  const rels = await bacaTeks(b, isi, "xl/_rels/workbook.xml.rels");
-  const rid = wb && /<sheet\b[^>]*\br:id="([^"]+)"/.exec(wb)?.[1];
-  if (rid && rels) {
-    const target = new RegExp(`<Relationship\\b[^>]*\\bId="${rid}"[^>]*\\bTarget="([^"]+)"`).exec(rels)?.[1]
-      ?? new RegExp(`<Relationship\\b[^>]*\\bTarget="([^"]+)"[^>]*\\bId="${rid}"`).exec(rels)?.[1];
-    if (target) lembar = target.startsWith("/") ? target.slice(1) : `xl/${target.replace(/^\.\//, "")}`;
-  }
-  const xml = await bacaTeks(b, isi, lembar);
-  if (!xml) throw new Error("Lembar kerja tidak ditemukan di dalam berkas");
-  const ss = await bacaTeks(b, isi, "xl/sharedStrings.xml");
-  const teksBersama = ss ? Array.from(ss.matchAll(/<si\b[^>]*>([\s\S]*?)<\/si>/g), (m) => gabungTeks(m[1])) : [];
-  return bacaLembar(xml, teksBersama);
-}
 
 /* =========================================================
    3. Tafsir isi laporan FA Detail
