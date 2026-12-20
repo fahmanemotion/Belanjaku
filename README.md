@@ -280,10 +280,18 @@ Font (Bricolage Grotesque, Onest, JetBrains Mono) dimuat dari Google Fonts; tanp
 
 - Aturan tampilan ada di **`lib/akses.ts`** (tabel `AKSES`); aturan yang sama tersimpan di database (tabel **`izin_peran`**)
   dan dipakai RLS serta fungsi RPC. Bila pembagian tugas berubah, ubah **keduanya**.
-- Lupa kata sandi: Administrator menekan ikon gembok pada kartu pengguna di modul **Pengguna** → **Atur Ulang Sekarang**.
-  Server membuat kata sandi sementara acak (mis. `Lq7T-JPkh-B7Ps`) yang hanya tampil sekali; serahkan langsung ke pengguna.
-  Saat masuk dengan kata sandi itu, pengguna **wajib membuat kata sandi baru** sebelum bisa membuka modul apa pun
-  (tanda `wajib_ganti_password` di `app_metadata` Supabase Auth, hanya bisa diubah server).
+- Kata sandi pengguna dikelola Administrator di modul **Pengguna**:
+  - **Ubah** (ikon gembok): ketik kata sandi baru atau pakai yang acak (mis. `Lq7T-JPkh-B7Ps`). Bila dicentang
+    *Wajib membuat kata sandi baru saat masuk berikutnya*, pengguna harus membuat kata sandi baru sebelum bisa
+    membuka modul apa pun (tanda `wajib_ganti_password` di `app_metadata` Supabase Auth, hanya bisa diubah server).
+  - **Lihat** (ikon mata): menampilkan kata sandi yang terakhir **diatur Administrator** (termasuk kata sandi awal
+    saat menambah pengguna). Setiap kali dilihat tercatat di Riwayat Aktivitas ("melihat kata sandi").
+    Kata sandi yang dibuat pengguna sendiri **tidak disimpan dan tidak bisa dilihat** — kartu menampilkan
+    "diganti sendiri oleh pengguna"; ubah lagi bila perlu.
+  - Penyimpanan: tabel `sandi_pengguna`, terenkripsi AES-256-GCM oleh API server (`lib/sandiRahasia.ts`).
+    Kuncinya **tidak** ada di database: diturunkan dari `SANDI_ENKRIPSI_KEY` (opsional, Environment Variables Vercel)
+    atau dari `SUPABASE_SECRET_KEY`. Browser tidak punya akses ke tabel ini. Bila kunci diganti, kata sandi
+    tersimpan tidak bisa dibuka lagi (kata sandi login tetap berlaku) — cukup ubah lagi kata sandinya.
   Pengguna bisa mengganti sandinya sendiri kapan saja lewat menu akun (kanan atas) → **Ganti kata sandi**.
   Aturan kata sandi baru (`lib/sandi.ts`): minimal 10 karakter, ada huruf besar, huruf kecil, dan angka, tanpa spasi.
 - **Administrator sendiri lupa kata sandi** dan tidak ada Administrator lain — pilih salah satu:

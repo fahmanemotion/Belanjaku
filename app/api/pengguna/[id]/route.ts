@@ -84,6 +84,9 @@ export async function DELETE(req: Request, ctx: Konteks) {
     const sb = supabaseAdmin();
     const { data, error } = await sb.rpc("admin_hapus_pengguna", { p_aktor: aktor.id, p_id: id });
     galatRpc(error);
+    // salinan sandi terenkripsi tidak diperlukan lagi (profil disimpan hanya untuk riwayat)
+    const { error: e3 } = await sb.from("sandi_pengguna").delete().eq("pengguna_id", id);
+    if (e3) console.error("[api/pengguna] gagal menghapus salinan sandi", e3.message);
     if (data.authId) {
       const { error: e2 } = await sb.auth.admin.deleteUser(data.authId);
       if (e2) {

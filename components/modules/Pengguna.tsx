@@ -1,13 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Icon from "@/components/Icon";
 import { useStore } from "@/components/StoreProvider";
 import { Badge, Field, Modal, PageHead, SearchBox, Status, type Tone } from "@/components/ui";
 import { AKSES } from "@/lib/akses";
 import { PERAN, PERAN_SATU_AKUN } from "@/lib/data";
-import { inisial } from "@/lib/format";
-import { buatSandiSementara, cekSandi } from "@/lib/sandi";
+import { inisial, tanggalJam } from "@/lib/format";
+import { ATURAN_SANDI, buatSandiSementara, cekSandi, type StatusSandi } from "@/lib/sandi";
 import type { Peran, Pengguna as TPengguna } from "@/lib/types";
 
 /** Warna badge per peran: admin biru, pengadaan netral, pencairan hijau, pengesahan ungu, pejabat pemantau kuning */
@@ -33,12 +33,24 @@ const pemegang = (daftar: TPengguna[], r: Peran, kecuali?: string) =>
   satuAkun(r) ? daftar.find((u) => u.peran === r && u.aktif && !u.dihapus && u.id !== kecuali) : undefined;
 
 export default function Pengguna() {
-  const { pengguna: semua, penggunaAktif, toggleAktifPengguna, hapusPengguna, toast } = useStore();
+  const { pengguna: semua, penggunaAktif, toggleAktifPengguna, hapusPengguna, muatStatusSandi, toast } = useStore();
   /** Akun yang sedang masuk — tidak boleh menonaktifkan atau menghapus dirinya sendiri */
   const ID_AKUN_SAYA = penggunaAktif.id;
   const [akanDihapus, setAkanDihapus] = useState<TPengguna | null>(null);
   const [akanDiedit, setAkanDiedit] = useState<TPengguna | null>(null);
   const [akanReset, setAkanReset] = useState<TPengguna | null>(null);
+  const [akanLihat, setAkanLihat] = useState<TPengguna | null>(null);
+  /** status kata sandi per pengguna (bisa dilihat / diganti sendiri / menunggu ganti) */
+  const [statusSandi, setStatusSandi] = useState<Record<string, StatusSandi>>({});
+  const segarkanStatusSandi = async () => {
+    const s = await muatStatusSandi();
+    if (s) setStatusSandi(Object.fromEntries(s.map((x) => [x.id, x])));
+  };
+  // dimuat saat modul dibuka dan saat jumlah pengguna berubah (tambah / hapus)
+  useEffect(() => {
+    segarkanStatusSandi();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [semua.length]);
   const [cari, setCari] = useState("");
   const [peran, setPeran] = useState<Peran | null>(null);
   const [tambah, setTambah] = useState(false);
@@ -111,6 +123,7 @@ export default function Pengguna() {
                 {u.peran === "PPK" && !u.skNomor ? " · SK belum diisi" : ""}
               </p>
             )}
+            {u.id !== ID_AKUN_SAYA && <KeteranganSandi s={statusSandi[u.id]} />}
             <div className="uaksi">
               <button type="button" className="btn soft sm" onClick={() => setAkanDiedit(u)} title={`Edit data ${u.nama}`}>
                 <Icon name="edit" />
@@ -132,10 +145,26 @@ export default function Pengguna() {
               <button
                 type="button"
                 className="btn soft sm ikon"
+                onClick={() => setAkanLihat(u)}
+                disabled={u.id === ID_AKUN_SAYA || !statusSandi[u.id]?.bisaDilihat}
+                title={
+                  u.id === ID_AKUN_SAYA
+                    ? "Kata sandi Anda sendiri tidak ditampilkan"
+                    : statusSandi[u.id]?.bisaDilihat
+                      ? `Lihat kata sandi ${u.nama}`
+                      : "Belum ada kata sandi buatan Administrator yang bisa dilihat — ubah kata sandinya lebih dulu"
+                }
+                aria-label={`Lihat kata sandi ${u.nama}`}
+              >
+                <Icon name="eye" />
+              </button>
+              <button
+                type="button"
+                className="btn soft sm ikon"
                 onClick={() => setAkanReset(u)}
                 disabled={u.id === ID_AKUN_SAYA}
-                title={u.id === ID_AKUN_SAYA ? "Ganti kata sandi Anda lewat menu akun" : `Atur ulang kata sandi ${u.nama}`}
-                aria-label={`Atur ulang kata sandi ${u.nama}`}
+                title={u.id === ID_AKUN_SAYA ? "Ganti kata sandi Anda lewat menu akun" : `Ubah kata sandi ${u.nama}`}
+                aria-label={`Ubah kata sandi ${u.nama}`}
               >
                 <Icon name="lock" />
               </button>
@@ -157,7 +186,25 @@ export default function Pengguna() {
 
       {tambah && <FormPengguna onClose={() => setTambah(false)} />}
       {akanDiedit && <FormPengguna awal={akanDiedit} onClose={() => setAkanDiedit(null)} />}
-      {akanReset && <AturUlangSandi u={akanReset} onClose={() => setAkanReset(null)} />}
+      {akanReset && (
+        <AturUlangSandi
+          u={akanReset}
+          onClose={() => {
+            setAkanReset(null);
+            segarkanStatusSandi();
+          }}
+        />
+      )}
+      {akanLihat && (
+        <LihatSandi
+          u={akanLihat}
+          onClose={() => setAkanLihat(null)}
+          onUbah={() => {
+            setAkanReset(akanLihat);
+            setAkanLihat(null);
+          }}
+        />
+      )}
 
       {akanDihapus && (
         <Modal
@@ -337,69 +384,160 @@ function FormPengguna({ onClose, awal }: { onClose: () => void; awal?: TPengguna
   );
 }
 
-/**
- * Administrator mengatur ulang kata sandi pengguna lain (mis. pengguna lupa kata sandi).
- * Server membuat kata sandi sementara acak; pengguna wajib membuat kata sandi baru saat masuk berikutnya.
- */
-function AturUlangSandi({ u, onClose }: { u: TPengguna; onClose: () => void }) {
-  const { aturUlangSandi } = useStore();
-  const [sementara, setSementara] = useState<string | null>(null);
+/** Satu baris keterangan kata sandi di kartu pengguna */
+function KeteranganSandi({ s }: { s?: StatusSandi }) {
+  if (!s) return null;
+  if (s.bisaDilihat) {
+    const oleh = s.diaturOleh ?? "Administrator";
+    return (
+      <p className={`sandi-status ${s.menungguGanti ? "tunggu" : "ada"}`}>
+        Kata sandi diatur {oleh}
+        {s.diaturPada ? ` · ${tanggalJam(s.diaturPada)}` : ""}
+        {s.menungguGanti ? " · menunggu diganti pengguna" : ""}
+      </p>
+    );
+  }
+  if (s.digantiPenggunaPada) {
+    return <p className="sandi-status">Kata sandi diganti sendiri oleh pengguna · {tanggalJam(s.digantiPenggunaPada)}</p>;
+  }
+  return <p className="sandi-status">{s.menungguGanti ? "Menunggu pengguna membuat kata sandi baru" : "Kata sandi belum diatur lewat Belanjaku"}</p>;
+}
+
+/** Kata sandi dalam isian baca-saja + tombol Salin */
+function TampilSandi({ label, sandi }: { label: string; sandi: string }) {
   const [tersalin, setTersalin] = useState(false);
-
-  const reset = async () => {
-    const s = await aturUlangSandi(u.id);
-    if (s) setSementara(s);
-  };
-
   const salin = async () => {
-    if (!sementara) return;
     try {
-      await navigator.clipboard.writeText(sementara);
+      await navigator.clipboard.writeText(sandi);
       setTersalin(true);
     } catch {
       setTersalin(false);
     }
   };
+  return (
+    <Field label={label} full>
+      <span className="isian-tombol">
+        <input value={sandi} readOnly autoComplete="off" spellCheck={false} className="mono" onFocus={(e) => e.currentTarget.select()} />
+        <button type="button" className="btn soft sm" onClick={salin}>
+          {tersalin ? "Tersalin" : "Salin"}
+        </button>
+      </span>
+    </Field>
+  );
+}
 
-  if (sementara) {
+const RingkasAkun = ({ u }: { u: TPengguna }) => (
+  <div className="full ringkas">
+    <div><span>Nama</span><b>{u.nama}</b></div>
+    <div><span>Email</span><b>{u.email}</b></div>
+  </div>
+);
+
+/**
+ * Administrator mengubah kata sandi pengguna lain secara langsung: diketik sendiri atau acak.
+ * Sandi disimpan terenkripsi sehingga bisa dilihat lagi lewat ikon mata. Bila "wajib ganti" dicentang,
+ * pengguna harus membuat kata sandi baru saat masuk — setelah itu sandinya tidak bisa dilihat lagi.
+ */
+function AturUlangSandi({ u, onClose }: { u: TPengguna; onClose: () => void }) {
+  const { aturUlangSandi, toast } = useStore();
+  const [sandi, setSandi] = useState(buatSandiSementara);
+  const [wajibGanti, setWajibGanti] = useState(false);
+  const [hasil, setHasil] = useState<{ sandi: string; tersimpan: boolean } | null>(null);
+
+  const simpan = async () => {
+    const salah = cekSandi(sandi);
+    if (salah) return toast(salah);
+    const h = await aturUlangSandi(u.id, { sandi, wajibGanti });
+    if (h) setHasil(h);
+  };
+
+  if (hasil) {
     return (
       <Modal
-        title="Kata Sandi Sementara"
-        description={`Serahkan kata sandi ini langsung kepada ${u.nama} (jangan lewat grup chat). Kata sandi ini hanya tampil sekali. Saat masuk dengan kata sandi ini, ${u.nama} wajib membuat kata sandi baru.`}
+        title="Kata Sandi Diubah"
+        description={
+          wajibGanti
+            ? `Serahkan kata sandi ini langsung kepada ${u.nama}. Saat masuk, ${u.nama} wajib membuat kata sandi baru; setelah itu sandinya tidak bisa dilihat lagi.`
+            : `${u.nama} sekarang masuk dengan kata sandi ini. Serahkan langsung (jangan lewat grup chat).`
+        }
         submitLabel="Selesai"
         onSubmit={onClose}
         onClose={onClose}
         jaga
       >
-        <div className="full ringkas">
-          <div><span>Nama</span><b>{u.nama}</b></div>
-          <div><span>Email</span><b>{u.email}</b></div>
-        </div>
-        <Field label="Kata sandi sementara" full>
-          <span className="isian-tombol">
-            <input value={sementara} readOnly autoComplete="off" spellCheck={false} className="mono" onFocus={(e) => e.currentTarget.select()} />
-            <button type="button" className="btn soft sm" onClick={salin}>
-              {tersalin ? "Tersalin" : "Salin"}
-            </button>
-          </span>
-        </Field>
+        <RingkasAkun u={u} />
+        <TampilSandi label="Kata sandi baru" sandi={hasil.sandi} />
+        <p className="hint">
+          {hasil.tersimpan
+            ? "Kata sandi ini bisa Anda lihat lagi kapan saja lewat ikon mata di kartu pengguna."
+            : "Catatan: salinan kata sandi gagal disimpan, jadi tidak bisa dilihat lagi nanti. Catat sekarang."}
+        </p>
       </Modal>
     );
   }
 
   return (
     <Modal
-      title="Atur Ulang Kata Sandi"
-      description={`Kata sandi ${u.nama} akan diganti dengan kata sandi sementara acak, dan kata sandi lamanya tidak berlaku lagi. Saat masuk berikutnya ${u.nama} wajib membuat kata sandi baru.`}
-      submitLabel="Atur Ulang Sekarang"
-      onSubmit={reset}
+      title="Ubah Kata Sandi"
+      description={`Kata sandi lama ${u.nama} langsung tidak berlaku. Ketik kata sandi baru atau pakai yang acak. ${ATURAN_SANDI}`}
+      submitLabel="Simpan Kata Sandi"
+      onSubmit={simpan}
       onClose={onClose}
       bahaya
     >
-      <div className="full ringkas">
-        <div><span>Nama</span><b>{u.nama}</b></div>
-        <div><span>Email</span><b>{u.email}</b></div>
-      </div>
+      <RingkasAkun u={u} />
+      <Field label="Kata sandi baru" full>
+        <span className="isian-tombol">
+          <input value={sandi} onChange={(e) => setSandi(e.target.value)} autoComplete="off" spellCheck={false} className="mono" />
+          <button type="button" className="btn soft sm" onClick={() => setSandi(buatSandiSementara())}>
+            Acak
+          </button>
+        </span>
+      </Field>
+      <label className="full cek-baris">
+        <input type="checkbox" checked={wajibGanti} onChange={(e) => setWajibGanti(e.target.checked)} />
+        Wajib membuat kata sandi baru saat masuk berikutnya
+      </label>
+      <p className="hint">
+        {wajibGanti
+          ? "Setelah pengguna membuat kata sandi barunya sendiri, Administrator tidak bisa melihatnya (bisa diubah lagi kapan saja)."
+          : "Pengguna tetap memakai kata sandi ini, dan Administrator bisa melihatnya lagi kapan saja."}
+      </p>
+    </Modal>
+  );
+}
+
+/** Administrator melihat kata sandi yang terakhir ia atur (setiap kali dilihat tercatat di Riwayat Aktivitas) */
+function LihatSandi({ u, onClose, onUbah }: { u: TPengguna; onClose: () => void; onUbah: () => void }) {
+  const { lihatSandi } = useStore();
+  const [hasil, setHasil] = useState<Awaited<ReturnType<typeof lihatSandi>> | null>(null);
+  const diminta = useRef(false);
+
+  useEffect(() => {
+    if (diminta.current) return; // cegah permintaan ganda (React Strict Mode) → riwayat tercatat sekali
+    diminta.current = true;
+    lihatSandi(u.id).then(setHasil);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [u.id]);
+
+  return (
+    <Modal
+      title="Lihat Kata Sandi"
+      description="Kata sandi yang terakhir diatur Administrator. Setiap kali dilihat tercatat di Riwayat Aktivitas."
+      submitLabel="Ubah Kata Sandi"
+      onSubmit={onUbah}
+      onClose={onClose}
+      nonaktif={hasil === null}
+    >
+      <RingkasAkun u={u} />
+      {hasil === null && <p className="hint">Memuat…</p>}
+      {hasil?.ok === false && <p className="hint">{hasil.pesan}</p>}
+      {hasil?.ok && (
+        <>
+          <TampilSandi label="Kata sandi" sandi={hasil.sandi} />
+          {hasil.diaturPada && <p className="hint">Diatur {tanggalJam(hasil.diaturPada)}</p>}
+        </>
+      )}
     </Modal>
   );
 }

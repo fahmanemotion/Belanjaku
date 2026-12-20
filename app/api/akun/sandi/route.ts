@@ -5,6 +5,7 @@
  * Body: { lama, baru }. Header Authorization: Bearer <access token>.
  */
 import { TANDA_WAJIB_GANTI } from "@/lib/sandi";
+import { tandaiDigantiPengguna } from "@/lib/sandiRahasia";
 import { GalatApi, bacaJson, sandiValid, supabaseAdmin, supabaseVerifikasi, tangani, wajibPengguna } from "@/lib/supabaseServer";
 
 export const runtime = "nodejs";
@@ -12,7 +13,7 @@ export const dynamic = "force-dynamic";
 
 export async function POST(req: Request) {
   return tangani(async () => {
-    const { user } = await wajibPengguna(req);
+    const { profil, user } = await wajibPengguna(req);
     if (!user.email) throw new GalatApi(400, "Akun ini tidak memakai email untuk masuk");
     const b = await bacaJson(req);
     const lama = typeof b.lama === "string" ? b.lama : "";
@@ -29,11 +30,14 @@ export async function POST(req: Request) {
     }
     await verif.auth.signOut({ scope: "local" }); // tutup sesi pemeriksaan saja; sesi pengguna tetap
 
-    const { error } = await supabaseAdmin().auth.admin.updateUserById(user.id, {
+    const sb = supabaseAdmin();
+    const { error } = await sb.auth.admin.updateUserById(user.id, {
       password: baru,
       app_metadata: { [TANDA_WAJIB_GANTI]: false, password_diganti_pada: new Date().toISOString() },
     });
     if (error) throw new GalatApi(400, /password/i.test(error.message) ? "Kata sandi ditolak Supabase (terlalu lemah)" : error.message);
+    // sandi pribadi pengguna tidak disimpan: salinan sandi buatan Administrator dihapus
+    await tandaiDigantiPengguna(sb, profil.id);
     return { ok: true };
   });
 }

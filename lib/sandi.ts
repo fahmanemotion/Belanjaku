@@ -12,6 +12,20 @@ export const ATURAN_SANDI = `Minimal ${SANDI_MIN} karakter, berisi huruf besar, 
  */
 export const TANDA_WAJIB_GANTI = "wajib_ganti_password";
 
+/** Status kata sandi satu pengguna untuk kartu di modul Pengguna (tanpa isi sandinya) */
+export interface StatusSandi {
+  id: string;
+  /** ada sandi buatan Administrator yang bisa dilihat */
+  bisaDilihat: boolean;
+  diaturPada: string | null;
+  /** nama Administrator yang terakhir mengatur sandi */
+  diaturOleh: string | null;
+  /** pengguna mengganti sandinya sendiri setelah diatur Administrator */
+  digantiPenggunaPada: string | null;
+  /** masih harus membuat sandi baru saat masuk berikutnya */
+  menungguGanti: boolean;
+}
+
 export function wajibGantiSandi(user: { app_metadata?: Record<string, unknown> } | null | undefined): boolean {
   return user?.app_metadata?.[TANDA_WAJIB_GANTI] === true;
 }

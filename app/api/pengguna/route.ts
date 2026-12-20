@@ -3,6 +3,7 @@
  * Butuh header Authorization: Bearer <access token sesi Administrator>.
  */
 import { kePengguna } from "@/lib/db";
+import { simpanSandiAdmin } from "@/lib/sandiRahasia";
 import {
   EMAIL_VALID,
   GalatApi,
@@ -57,6 +58,9 @@ export async function POST(req: Request) {
       await sb.auth.admin.deleteUser(akun.user.id); // batalkan akun login bila profil gagal dibuat
       galatRpc(e2);
     }
-    return { pengguna: kePengguna(data.pengguna), aktivitas: data.aktivitas };
+    const pengguna = kePengguna(data.pengguna);
+    // sandi awal dibuat Administrator → disimpan terenkripsi agar bisa dilihat lagi
+    await simpanSandiAdmin(sb, pengguna.id, sandi, aktor.id);
+    return { pengguna, aktivitas: data.aktivitas };
   });
 }

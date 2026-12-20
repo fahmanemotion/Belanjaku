@@ -31,7 +31,7 @@ import {
   rapikanRekap,
 } from "@/lib/db";
 import { susunBarisPok, susunDaftarMak, type BarisPok, type DataPok, type InfoMak } from "@/lib/mak";
-import { wajibGantiSandi as perluGantiSandi } from "@/lib/sandi";
+import { wajibGantiSandi as perluGantiSandi, type StatusSandi } from "@/lib/sandi";
 import { supabase, supabaseTerkonfigurasi } from "@/lib/supabase";
 import type { Aktivitas, AnggaranMak, DataPenyedia, ItemPaket, JenisPencairan, JenisRekap, Kegiatan, Paket, Pengguna, Peran, Referensi, Rekap } from "@/lib/types";
 
@@ -166,8 +166,15 @@ interface StoreValue {
   ubahPengguna: (id: string, data: Pick<Pengguna, "nama" | "email" | "peran" | "aktif">) => Promise<boolean>;
   toggleAktifPengguna: (id: string) => Promise<boolean>;
   hapusPengguna: (id: string) => Promise<boolean>;
-  /** atur ulang kata sandi pengguna lain; mengembalikan kata sandi sementara (tampil sekali) */
-  aturUlangSandi: (id: string) => Promise<string | null>;
+  /**
+   * Ubah kata sandi pengguna lain secara langsung (sandi kosong = acak).
+   * Mengembalikan sandi yang dipasang; `tersimpan` false bila salinan terenkripsinya gagal disimpan.
+   */
+  aturUlangSandi: (id: string, opsi: { sandi?: string; wajibGanti: boolean }) => Promise<{ sandi: string; tersimpan: boolean } | null>;
+  /** status kata sandi semua pengguna (tanpa isi sandi) */
+  muatStatusSandi: () => Promise<StatusSandi[] | null>;
+  /** lihat kata sandi yang terakhir diatur Administrator (tercatat di Riwayat Aktivitas) */
+  lihatSandi: (id: string) => Promise<{ ok: true; sandi: string; diaturPada: string | null } | { ok: false; pesan: string }>;
 
   /* Referensi */
   simpanReferensi: (jenis: JenisReferensi, data: Record<string, string | boolean>, kode?: string) => Promise<boolean>;
@@ -676,7 +683,7 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
   /* ---------- Pengguna (API server: butuh kunci rahasia Supabase) ---------- */
   const kirimApi = async <T,>(
     path: string,
-    method: "POST" | "PATCH" | "DELETE",
+    method: "GET" | "POST" | "PATCH" | "DELETE",
     body?: unknown,
   ): Promise<{ ok: true; data: T } | { ok: false; pesan: string }> => {
     const { data } = await supabase().auth.getSession();
@@ -695,7 +702,7 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
       return { ok: false, pesan: pesanGalat(e as Error) };
     }
   };
-  const api = async <T,>(path: string, method: "POST" | "PATCH" | "DELETE", body?: unknown): Promise<T | null> => {
+  const api = async <T,>(path: string, method: "GET" | "POST" | "PATCH" | "DELETE", body?: unknown): Promise<T | null> => {
     const r = await kirimApi<T>(path, method, body);
     if (!r.ok) {
       toast(r.pesan);
@@ -739,12 +746,26 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
     return true;
   };
 
-  const aturUlangSandi: StoreValue["aturUlangSandi"] = async (id) => {
+  const aturUlangSandi: StoreValue["aturUlangSandi"] = async (id, opsi) => {
     if (!wajib("pengguna.kelola", "mengelola pengguna")) return null;
-    const r = await api<{ sandi: string; aktivitas: Aktivitas[] }>(`/api/pengguna/${id}/sandi`, "POST");
+    const r = await api<{ sandi: string; tersimpan: boolean; aktivitas: Aktivitas[] }>(`/api/pengguna/${id}/sandi`, "POST", opsi);
     if (!r) return null;
     tambahLog(r.aktivitas);
-    return r.sandi;
+    return { sandi: r.sandi, tersimpan: r.tersimpan };
+  };
+
+  const muatStatusSandi: StoreValue["muatStatusSandi"] = async () => {
+    if (!boleh("pengguna.kelola")) return null;
+    const r = await kirimApi<{ status: StatusSandi[] }>("/api/pengguna/sandi", "GET");
+    return r.ok ? r.data.status : null;
+  };
+
+  const lihatSandi: StoreValue["lihatSandi"] = async (id) => {
+    if (!boleh("pengguna.kelola")) return { ok: false, pesan: "Hanya Administrator yang dapat melihat kata sandi" };
+    const r = await kirimApi<{ sandi: string; diaturPada: string | null; aktivitas: Aktivitas[] }>(`/api/pengguna/${id}/sandi`, "GET");
+    if (!r.ok) return r;
+    tambahLog(r.data.aktivitas);
+    return { ok: true, sandi: r.data.sandi, diaturPada: r.data.diaturPada };
   };
 
   /* ---------- Referensi ---------- */
@@ -839,6 +860,8 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
     toggleAktifPengguna,
     hapusPengguna,
     aturUlangSandi,
+    muatStatusSandi,
+    lihatSandi,
     simpanReferensi,
     dataPok,
     daftarMak,
