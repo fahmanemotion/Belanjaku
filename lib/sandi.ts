@@ -15,12 +15,12 @@ export const TANDA_WAJIB_GANTI = "wajib_ganti_password";
 /** Status kata sandi satu pengguna untuk kartu di modul Pengguna (tanpa isi sandinya) */
 export interface StatusSandi {
   id: string;
-  /** ada sandi buatan Administrator yang bisa dilihat */
+  /** ada salinan kata sandi terbaru yang bisa dilihat Administrator */
   bisaDilihat: boolean;
   diaturPada: string | null;
-  /** nama Administrator yang terakhir mengatur sandi */
+  /** nama yang terakhir mengatur sandi (Administrator, atau pengguna itu sendiri) */
   diaturOleh: string | null;
-  /** pengguna mengganti sandinya sendiri setelah diatur Administrator */
+  /** terisi bila kata sandi terbaru dibuat pengguna sendiri lewat menu akun */
   digantiPenggunaPada: string | null;
   /** masih harus membuat sandi baru saat masuk berikutnya */
   menungguGanti: boolean;

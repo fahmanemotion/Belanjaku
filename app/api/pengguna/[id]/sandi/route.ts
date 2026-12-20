@@ -8,10 +8,10 @@
  *   Sandi disimpan terenkripsi agar bisa dilihat lagi oleh Administrator (lib/sandiRahasia.ts).
  *   Balasan: { sandi, tersimpan, aktivitas }.
  *
- * GET /api/pengguna/:id/sandi — lihat kata sandi yang terakhir diatur Administrator.
- *   Setiap kali dilihat tercatat di Riwayat Aktivitas. Balasan: { sandi, diaturPada, aktivitas }.
+ * GET /api/pengguna/:id/sandi — lihat kata sandi terbaru pengguna (diatur Administrator atau dibuat pengguna sendiri).
+ *   Setiap kali dilihat tercatat di Riwayat Aktivitas. Balasan: { sandi, diaturPada, olehPengguna, aktivitas }.
  */
-import { dekripsiSandi, simpanSandiAdmin } from "@/lib/sandiRahasia";
+import { dekripsiSandi, simpanSandi } from "@/lib/sandiRahasia";
 import { TANDA_WAJIB_GANTI, buatSandiSementara } from "@/lib/sandi";
 import { GalatApi, galatRpc, sandiValid, supabaseAdmin, tangani, wajibAdministrator } from "@/lib/supabaseServer";
 
@@ -51,7 +51,7 @@ export async function POST(req: Request, ctx: Konteks) {
       },
     });
     if (error) throw new GalatApi(400, /password/i.test(error.message) ? "Kata sandi ditolak Supabase (terlalu lemah)" : error.message);
-    const tersimpan = await simpanSandiAdmin(sb, id, sandi, aktor.id);
+    const tersimpan = await simpanSandi(sb, { penggunaId: id, sandi, olehId: aktor.id, sendiri: false });
     const { data, error: e2 } = await sb.rpc("admin_catat_sandi", { p_aktor: aktor.id, p_id: id });
     galatRpc(e2);
     return { sandi, tersimpan, aktivitas: data.aktivitas };
@@ -72,15 +72,13 @@ export async function GET(req: Request, ctx: Konteks) {
     if (!s?.sandi_terenkripsi) {
       throw new GalatApi(
         404,
-        s?.diganti_pengguna_pada
-          ? "Pengguna sudah mengganti kata sandinya sendiri, jadi tidak bisa dilihat. Ubah kata sandinya bila perlu."
-          : "Belum ada kata sandi yang diatur Administrator untuk pengguna ini. Ubah kata sandinya agar bisa dilihat.",
+        "Belum ada kata sandi tersimpan untuk pengguna ini (kata sandinya dibuat sebelum fitur ini ada). Ubah kata sandinya, atau tunggu ia menggantinya sendiri.",
       );
     }
     const sandi = dekripsiSandi(s.sandi_terenkripsi);
     if (!sandi) throw new GalatApi(409, "Kata sandi tersimpan tidak bisa dibuka (kunci server sudah berganti). Ubah kata sandinya.");
     const { data: log, error: e2 } = await sb.rpc("admin_catat_lihat_sandi", { p_aktor: aktor.id, p_id: id });
     galatRpc(e2);
-    return { sandi, diaturPada: s.diatur_pada, aktivitas: log ? [log] : [] };
+    return { sandi, diaturPada: s.diatur_pada, olehPengguna: Boolean(s.diganti_pengguna_pada), aktivitas: log ? [log] : [] };
   });
 }

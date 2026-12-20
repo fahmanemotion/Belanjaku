@@ -284,10 +284,13 @@ Font (Bricolage Grotesque, Onest, JetBrains Mono) dimuat dari Google Fonts; tanp
   - **Ubah** (ikon gembok): ketik kata sandi baru atau pakai yang acak (mis. `Lq7T-JPkh-B7Ps`). Bila dicentang
     *Wajib membuat kata sandi baru saat masuk berikutnya*, pengguna harus membuat kata sandi baru sebelum bisa
     membuka modul apa pun (tanda `wajib_ganti_password` di `app_metadata` Supabase Auth, hanya bisa diubah server).
-  - **Lihat** (ikon mata): menampilkan kata sandi yang terakhir **diatur Administrator** (termasuk kata sandi awal
-    saat menambah pengguna). Setiap kali dilihat tercatat di Riwayat Aktivitas ("melihat kata sandi").
-    Kata sandi yang dibuat pengguna sendiri **tidak disimpan dan tidak bisa dilihat** — kartu menampilkan
-    "diganti sendiri oleh pengguna"; ubah lagi bila perlu.
+  - **Lihat** (ikon mata): menampilkan kata sandi **terbaru** pengguna — yang diatur Administrator (termasuk kata sandi
+    awal saat menambah pengguna) maupun yang dibuat pengguna sendiri lewat menu akun (keputusan pemilik aplikasi:
+    otoritas penuh di Administrator). Setiap kali dilihat tercatat di Riwayat Aktivitas ("melihat kata sandi").
+    Form ganti kata sandi memberi tahu pengguna bahwa kata sandinya dapat dilihat Administrator.
+  - Kata sandi yang dibuat **sebelum** fitur ini ada (20 Des 2026) belum tersimpan: kartu menampilkan
+    "Kata sandi lama belum tersimpan" sampai Administrator mengubahnya atau pengguna menggantinya sendiri.
+    Kata sandi yang diubah di luar aplikasi (dashboard Supabase, jalur darurat) juga tidak ikut tersimpan.
   - Penyimpanan: tabel `sandi_pengguna`, terenkripsi AES-256-GCM oleh API server (`lib/sandiRahasia.ts`).
     Kuncinya **tidak** ada di database: diturunkan dari `SANDI_ENKRIPSI_KEY` (opsional, Environment Variables Vercel)
     atau dari `SUPABASE_SECRET_KEY`. Browser tidak punya akses ke tabel ini. Bila kunci diganti, kata sandi

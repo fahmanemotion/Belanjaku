@@ -152,7 +152,7 @@ export default function Pengguna() {
                     ? "Kata sandi Anda sendiri tidak ditampilkan"
                     : statusSandi[u.id]?.bisaDilihat
                       ? `Lihat kata sandi ${u.nama}`
-                      : "Belum ada kata sandi buatan Administrator yang bisa dilihat — ubah kata sandinya lebih dulu"
+                      : "Kata sandi lama belum tersimpan — ubah kata sandinya lebih dulu agar bisa dilihat"
                 }
                 aria-label={`Lihat kata sandi ${u.nama}`}
               >
@@ -388,19 +388,20 @@ function FormPengguna({ onClose, awal }: { onClose: () => void; awal?: TPengguna
 function KeteranganSandi({ s }: { s?: StatusSandi }) {
   if (!s) return null;
   if (s.bisaDilihat) {
-    const oleh = s.diaturOleh ?? "Administrator";
+    const oleh = s.digantiPenggunaPada ? "dibuat sendiri oleh pengguna" : `diatur ${s.diaturOleh ?? "Administrator"}`;
     return (
       <p className={`sandi-status ${s.menungguGanti ? "tunggu" : "ada"}`}>
-        Kata sandi diatur {oleh}
+        Kata sandi {oleh}
         {s.diaturPada ? ` · ${tanggalJam(s.diaturPada)}` : ""}
         {s.menungguGanti ? " · menunggu diganti pengguna" : ""}
       </p>
     );
   }
-  if (s.digantiPenggunaPada) {
-    return <p className="sandi-status">Kata sandi diganti sendiri oleh pengguna · {tanggalJam(s.digantiPenggunaPada)}</p>;
-  }
-  return <p className="sandi-status">{s.menungguGanti ? "Menunggu pengguna membuat kata sandi baru" : "Kata sandi belum diatur lewat Belanjaku"}</p>;
+  return (
+    <p className="sandi-status">
+      {s.menungguGanti ? "Menunggu pengguna membuat kata sandi baru" : "Kata sandi lama belum tersimpan — ubah agar bisa dilihat"}
+    </p>
+  );
 }
 
 /** Kata sandi dalam isian baca-saja + tombol Salin */
@@ -436,7 +437,7 @@ const RingkasAkun = ({ u }: { u: TPengguna }) => (
 /**
  * Administrator mengubah kata sandi pengguna lain secara langsung: diketik sendiri atau acak.
  * Sandi disimpan terenkripsi sehingga bisa dilihat lagi lewat ikon mata. Bila "wajib ganti" dicentang,
- * pengguna harus membuat kata sandi baru saat masuk — setelah itu sandinya tidak bisa dilihat lagi.
+ * pengguna harus membuat kata sandi baru saat masuk — kata sandi barunya juga tersimpan dan bisa dilihat.
  */
 function AturUlangSandi({ u, onClose }: { u: TPengguna; onClose: () => void }) {
   const { aturUlangSandi, toast } = useStore();
@@ -457,7 +458,7 @@ function AturUlangSandi({ u, onClose }: { u: TPengguna; onClose: () => void }) {
         title="Kata Sandi Diubah"
         description={
           wajibGanti
-            ? `Serahkan kata sandi ini langsung kepada ${u.nama}. Saat masuk, ${u.nama} wajib membuat kata sandi baru; setelah itu sandinya tidak bisa dilihat lagi.`
+            ? `Serahkan kata sandi ini langsung kepada ${u.nama}. Saat masuk, ${u.nama} wajib membuat kata sandi baru; kata sandi baru itu juga bisa Anda lihat lewat ikon mata.`
             : `${u.nama} sekarang masuk dengan kata sandi ini. Serahkan langsung (jangan lewat grup chat).`
         }
         submitLabel="Selesai"
@@ -500,14 +501,14 @@ function AturUlangSandi({ u, onClose }: { u: TPengguna; onClose: () => void }) {
       </label>
       <p className="hint">
         {wajibGanti
-          ? "Setelah pengguna membuat kata sandi barunya sendiri, Administrator tidak bisa melihatnya (bisa diubah lagi kapan saja)."
-          : "Pengguna tetap memakai kata sandi ini, dan Administrator bisa melihatnya lagi kapan saja."}
+          ? "Pengguna membuat kata sandi barunya sendiri saat masuk; kata sandi baru itu tetap bisa Anda lihat dan ubah."
+          : "Pengguna memakai kata sandi ini sampai ia atau Administrator menggantinya. Anda bisa melihatnya lagi kapan saja."}
       </p>
     </Modal>
   );
 }
 
-/** Administrator melihat kata sandi yang terakhir ia atur (setiap kali dilihat tercatat di Riwayat Aktivitas) */
+/** Administrator melihat kata sandi terbaru pengguna (setiap kali dilihat tercatat di Riwayat Aktivitas) */
 function LihatSandi({ u, onClose, onUbah }: { u: TPengguna; onClose: () => void; onUbah: () => void }) {
   const { lihatSandi } = useStore();
   const [hasil, setHasil] = useState<Awaited<ReturnType<typeof lihatSandi>> | null>(null);
@@ -523,7 +524,7 @@ function LihatSandi({ u, onClose, onUbah }: { u: TPengguna; onClose: () => void;
   return (
     <Modal
       title="Lihat Kata Sandi"
-      description="Kata sandi yang terakhir diatur Administrator. Setiap kali dilihat tercatat di Riwayat Aktivitas."
+      description="Kata sandi terbaru pengguna ini. Setiap kali dilihat tercatat di Riwayat Aktivitas."
       submitLabel="Ubah Kata Sandi"
       onSubmit={onUbah}
       onClose={onClose}
@@ -535,7 +536,11 @@ function LihatSandi({ u, onClose, onUbah }: { u: TPengguna; onClose: () => void;
       {hasil?.ok && (
         <>
           <TampilSandi label="Kata sandi" sandi={hasil.sandi} />
-          {hasil.diaturPada && <p className="hint">Diatur {tanggalJam(hasil.diaturPada)}</p>}
+          {hasil.diaturPada && (
+            <p className="hint">
+              {hasil.olehPengguna ? "Dibuat sendiri oleh pengguna" : "Diatur Administrator"} · {tanggalJam(hasil.diaturPada)}
+            </p>
+          )}
         </>
       )}
     </Modal>

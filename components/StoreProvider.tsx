@@ -173,8 +173,10 @@ interface StoreValue {
   aturUlangSandi: (id: string, opsi: { sandi?: string; wajibGanti: boolean }) => Promise<{ sandi: string; tersimpan: boolean } | null>;
   /** status kata sandi semua pengguna (tanpa isi sandi) */
   muatStatusSandi: () => Promise<StatusSandi[] | null>;
-  /** lihat kata sandi yang terakhir diatur Administrator (tercatat di Riwayat Aktivitas) */
-  lihatSandi: (id: string) => Promise<{ ok: true; sandi: string; diaturPada: string | null } | { ok: false; pesan: string }>;
+  /** lihat kata sandi terbaru pengguna — diatur Administrator atau dibuat sendiri (tercatat di Riwayat Aktivitas) */
+  lihatSandi: (
+    id: string,
+  ) => Promise<{ ok: true; sandi: string; diaturPada: string | null; olehPengguna: boolean } | { ok: false; pesan: string }>;
 
   /* Referensi */
   simpanReferensi: (jenis: JenisReferensi, data: Record<string, string | boolean>, kode?: string) => Promise<boolean>;
@@ -762,10 +764,13 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
 
   const lihatSandi: StoreValue["lihatSandi"] = async (id) => {
     if (!boleh("pengguna.kelola")) return { ok: false, pesan: "Hanya Administrator yang dapat melihat kata sandi" };
-    const r = await kirimApi<{ sandi: string; diaturPada: string | null; aktivitas: Aktivitas[] }>(`/api/pengguna/${id}/sandi`, "GET");
+    const r = await kirimApi<{ sandi: string; diaturPada: string | null; olehPengguna: boolean; aktivitas: Aktivitas[] }>(
+      `/api/pengguna/${id}/sandi`,
+      "GET",
+    );
     if (!r.ok) return r;
     tambahLog(r.data.aktivitas);
-    return { ok: true, sandi: r.data.sandi, diaturPada: r.data.diaturPada };
+    return { ok: true, sandi: r.data.sandi, diaturPada: r.data.diaturPada, olehPengguna: r.data.olehPengguna };
   };
 
   /* ---------- Referensi ---------- */

@@ -3,7 +3,7 @@
  * Butuh header Authorization: Bearer <access token sesi Administrator>.
  */
 import { kePengguna } from "@/lib/db";
-import { simpanSandiAdmin } from "@/lib/sandiRahasia";
+import { simpanSandi } from "@/lib/sandiRahasia";
 import {
   EMAIL_VALID,
   GalatApi,
@@ -60,7 +60,7 @@ export async function POST(req: Request) {
     }
     const pengguna = kePengguna(data.pengguna);
     // sandi awal dibuat Administrator → disimpan terenkripsi agar bisa dilihat lagi
-    await simpanSandiAdmin(sb, pengguna.id, sandi, aktor.id);
+    await simpanSandi(sb, { penggunaId: pengguna.id, sandi, olehId: aktor.id, sendiri: false });
     return { pengguna, aktivitas: data.aktivitas };
   });
 }

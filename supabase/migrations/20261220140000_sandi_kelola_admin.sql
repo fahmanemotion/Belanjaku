@@ -1,12 +1,12 @@
 -- =====================================================================
--- Kata sandi yang diatur Administrator bisa dilihat lagi oleh Administrator.
+-- Kata sandi terbaru setiap pengguna bisa dilihat oleh Administrator (otoritas penuh di Administrator).
 --
 -- - Disimpan TERENKRIPSI (AES-256-GCM) oleh API server; kuncinya tidak ada di database
 --   (diturunkan dari SANDI_ENKRIPSI_KEY / SUPABASE_SECRET_KEY di Environment Variables Vercel).
 -- - Hanya service_role (API server, setelah memeriksa Administrator) yang bisa membaca tabel ini.
 --   Browser (anon / authenticated) tidak punya akses sama sekali.
--- - Kata sandi yang dibuat pengguna sendiri TIDAK disimpan: saat pengguna mengganti sandinya,
---   sandi_terenkripsi dikosongkan dan diganti_pengguna_pada diisi.
+-- - Diisi saat Administrator mengatur sandi (diganti_pengguna_pada = null) dan saat pengguna
+--   mengganti sandinya sendiri lewat menu akun (diganti_pengguna_pada = waktu ganti).
 -- =====================================================================
 
 create table if not exists public.sandi_pengguna (

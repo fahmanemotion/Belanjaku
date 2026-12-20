@@ -32,9 +32,9 @@ export default function GantiSandi({ onClose, wajib = false }: { onClose: () => 
     <Modal
       title={wajib ? "Buat Kata Sandi Baru" : "Ganti Kata Sandi"}
       description={
-        wajib
+        (wajib
           ? `Kata sandi akun ini baru diatur ulang Administrator. Masukkan kata sandi sementara yang Anda terima, lalu buat kata sandi baru sebelum melanjutkan. ${ATURAN_SANDI} Pilih Batal untuk keluar.`
-          : ATURAN_SANDI
+          : ATURAN_SANDI) + " Kata sandi akun Belanjaku dapat dilihat Administrator, jadi jangan pakai kata sandi yang sama dengan email atau akun pribadi Anda."
       }
       submitLabel="Simpan Kata Sandi"
       onSubmit={simpan}

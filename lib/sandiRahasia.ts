@@ -1,5 +1,6 @@
 /**
- * Enkripsi kata sandi yang diatur Administrator agar bisa dilihat lagi oleh Administrator.
+ * Enkripsi kata sandi pengguna agar bisa dilihat lagi oleh Administrator — baik yang diatur Administrator
+ * maupun yang dibuat pengguna sendiri lewat menu akun (keputusan pemilik aplikasi: otoritas penuh di Administrator).
  * HANYA untuk server (app/api/**): memakai node:crypto dan kunci rahasia dari Environment Variables.
  *
  * AES-256-GCM. Kunci diturunkan (HKDF) dari SANDI_ENKRIPSI_KEY bila diisi, atau dari SUPABASE_SECRET_KEY.
@@ -37,15 +38,23 @@ export function dekripsiSandi(teks: string): string | null {
   }
 }
 
-/** Simpan sandi yang diatur Administrator. Mengembalikan false bila gagal (sandi tetap berlaku, hanya tidak bisa dilihat lagi). */
-export async function simpanSandiAdmin(sb: SupabaseClient, penggunaId: string, sandi: string, olehId: string): Promise<boolean> {
+/**
+ * Simpan salinan terenkripsi kata sandi terbaru seorang pengguna.
+ * `olehId` = Administrator yang mengatur, atau pengguna itu sendiri bila `sendiri` (ganti lewat menu akun).
+ * Mengembalikan false bila gagal (kata sandi login tetap berlaku, hanya tidak bisa dilihat).
+ */
+export async function simpanSandi(
+  sb: SupabaseClient,
+  p: { penggunaId: string; sandi: string; olehId: string; sendiri: boolean },
+): Promise<boolean> {
   try {
+    const sekarang = new Date().toISOString();
     const { error } = await sb.from("sandi_pengguna").upsert({
-      pengguna_id: penggunaId,
-      sandi_terenkripsi: enkripsiSandi(sandi),
-      diatur_oleh: olehId,
-      diatur_pada: new Date().toISOString(),
-      diganti_pengguna_pada: null,
+      pengguna_id: p.penggunaId,
+      sandi_terenkripsi: enkripsiSandi(p.sandi),
+      diatur_oleh: p.olehId,
+      diatur_pada: sekarang,
+      diganti_pengguna_pada: p.sendiri ? sekarang : null,
     });
     if (error) throw error;
     return true;
@@ -53,14 +62,4 @@ export async function simpanSandiAdmin(sb: SupabaseClient, penggunaId: string, s
     console.error("[sandi] gagal menyimpan sandi terenkripsi", (e as Error).message);
     return false;
   }
-}
-
-/** Pengguna mengganti sandinya sendiri: salinan sandi buatan Administrator dihapus (sandi pribadi tidak disimpan) */
-export async function tandaiDigantiPengguna(sb: SupabaseClient, penggunaId: string): Promise<void> {
-  const { error } = await sb.from("sandi_pengguna").upsert({
-    pengguna_id: penggunaId,
-    sandi_terenkripsi: null,
-    diganti_pengguna_pada: new Date().toISOString(),
-  });
-  if (error) console.error("[sandi] gagal menandai sandi diganti pengguna", error.message);
 }

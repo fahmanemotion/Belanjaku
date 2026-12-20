@@ -5,7 +5,7 @@
  * Body: { lama, baru }. Header Authorization: Bearer <access token>.
  */
 import { TANDA_WAJIB_GANTI } from "@/lib/sandi";
-import { tandaiDigantiPengguna } from "@/lib/sandiRahasia";
+import { simpanSandi } from "@/lib/sandiRahasia";
 import { GalatApi, bacaJson, sandiValid, supabaseAdmin, supabaseVerifikasi, tangani, wajibPengguna } from "@/lib/supabaseServer";
 
 export const runtime = "nodejs";
@@ -36,8 +36,8 @@ export async function POST(req: Request) {
       app_metadata: { [TANDA_WAJIB_GANTI]: false, password_diganti_pada: new Date().toISOString() },
     });
     if (error) throw new GalatApi(400, /password/i.test(error.message) ? "Kata sandi ditolak Supabase (terlalu lemah)" : error.message);
-    // sandi pribadi pengguna tidak disimpan: salinan sandi buatan Administrator dihapus
-    await tandaiDigantiPengguna(sb, profil.id);
+    // salinan terenkripsi agar Administrator bisa melihatnya (otoritas penuh di Administrator)
+    await simpanSandi(sb, { penggunaId: profil.id, sandi: baru, olehId: profil.id, sendiri: true });
     return { ok: true };
   });
 }
