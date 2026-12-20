@@ -338,6 +338,9 @@ Di Dashboard, klik judul tabel **Kegiatan Belanja** lalu pilih **Kertas Kerja PO
 - **Sumber dana dari kode akun:** 525xxx (Barang BLU) dan 537xxx (Modal BLU) = **BLU**, akun lainnya = **RM**.
 - **Sisa anggaran** = pagu − blokir − realisasi s.d. periode (sama dengan kolom SISA ANGGARAN di SAKTI).
   **Blokir** diambil dari kolom *Lock Pagu* FA Detail SAKTI; perubahan blokir dilakukan di SAKTI lalu FA Detail diunggah ulang.
+- **Pengesahan — sisa anggaran per MAK**: di form Sahkan → *Intip rincian*, kegiatan yang MAK-nya tidak cukup ditandai merah
+  (sisa · diusulkan · kurang). Operator Pengesahan/Administrator bisa langsung **Ganti MAK** (MAK sumber dana sama yang ada di Kertas Kerja POK
+  aktif); sisa anggaran diperiksa ulang otomatis. RPC `ganti_mak_pengajuan`, tercatat di Riwayat Aktivitas ("mengganti MAK").
 - **Impor referensi dari Excel** (Referensi → tab Akun Belanja / Unit Kerja / Penyedia → **Draft Excel**, isi, lalu **Upload Excel**):
   draft berisi lembar isian (kolom *Jenis Belanja* akun berupa dropdown: Belanja Pegawai/Barang/Modal (RM), Belanja Barang/Modal (BLU)),
   petunjuk, dan data yang sudah ada. Sebelum disimpan tampil pratinjau: data baru, yang sudah ada (dilewati, tidak ditimpa), dan baris

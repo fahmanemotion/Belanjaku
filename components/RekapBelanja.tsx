@@ -29,6 +29,7 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import Icon, { type IconName } from "@/components/Icon";
 import { KepalaKegiatan, SelKegiatan, kolomKegiatan } from "@/components/KolomKegiatan";
+import Combobox, { type OpsiCombo } from "@/components/Combobox";
 import { useStore } from "@/components/StoreProvider";
 import { Badge, BadgeDana, DiTabelLain, EmptyRow, Field, Modal, PageHead, Paginasi, PilihDana, Saring, SearchBox, Status, useHalaman, type Tone } from "@/components/ui";
 import type { Izin } from "@/lib/akses";
@@ -559,8 +560,12 @@ function FormRekap({
 }) {
   const K = KONFIG[jenis];
   const cair = jenis === "pencairan";
-  const { buatRekap, cekAnggaran, dataPok, toast } = useStore();
-  const grup = DAFTAR_DANA.map((d) => ({ dana: d, isi: isi.filter((k) => k.dana === d) })).filter((g) => g.isi.length > 0);
+  const { buatRekap, cekAnggaran, gantiMak, dataPok, toast, kegiatan, boleh } = useStore();
+  // Data terbaru kegiatan terpilih (MAK bisa diganti dari modal rincian saat pengesahan)
+  const isiKini = useMemo(() => isi.map((k) => kegiatan.find((x) => x.id === k.id) ?? k), [isi, kegiatan]);
+  const grup = DAFTAR_DANA.map((d) => ({ dana: d, isi: isiKini.filter((k) => k.dana === d) })).filter((g) => g.isi.length > 0);
+  /** bertambah setiap kali MAK diganti → sisa anggaran diperiksa ulang */
+  const [versi, setVersi] = useState(0);
 
   // Sahkan: sisa anggaran MAK (FA Detail aktif) diperiksa dulu; tombol terkunci bila ada MAK yang kurang
   const [anggaran, setAnggaran] = useState<StatusAnggaran>(cair ? { status: "-" } : { status: "memuat" });
@@ -573,12 +578,21 @@ function FormRekap({
     return () => {
       batal = true;
     };
-  }, [cair, isi, cekAnggaran]);
+  }, [cair, isi, cekAnggaran, versi]);
+  /** Ganti MAK satu kegiatan dari modal rincian, lalu periksa ulang sisa anggaran */
+  const gantiMakKegiatan = async (id: string, mak: string, kurangLama: boolean) => {
+    const k = await gantiMak(id, mak, kurangLama ? "Sisa anggaran MAK lama tidak mencukupi saat pengesahan" : undefined);
+    if (!k) return false;
+    setAnggaran({ status: "memuat" });
+    setVersi((v) => v + 1);
+    toast(`MAK ${k.id} diganti ke ${k.mak}`);
+    return true;
+  };
   const kurang = anggaran.status === "siap" ? anggaran.data.filter((a) => !cukup(a)) : [];
   const terkunci = !cair && (anggaran.status === "memuat" || kurang.length > 0);
   const banyak = grup.length > 1;
   // Pengesahan tidak boleh bertanggal sebelum tanggal pencairan terakhir kegiatan terpilih
-  const minTanggal = cair ? "" : isi.reduce((m, k) => (k.pencairan && k.pencairan.tanggal > m ? k.pencairan.tanggal : m), "");
+  const minTanggal = cair ? "" : isiKini.reduce((m, k) => (k.pencairan && k.pencairan.tanggal > m ? k.pencairan.tanggal : m), "");
   const [tgl, setTgl] = useState(() => {
     const h = hariIni();
     return minTanggal && h < minTanggal ? minTanggal : h;
@@ -696,6 +710,8 @@ function FormRekap({
         tanggalRekap={tgl}
         grup={grup}
         banyak={banyak}
+        anggaran={cair ? undefined : anggaran}
+        onGantiMak={!cair && boleh("pengesahan.sahkan") ? gantiMakKegiatan : undefined}
         onClose={() => setIntip(false)}
       />
     )}
@@ -781,7 +797,8 @@ function RingkasanJenis({
 /**
  * Tabel lengkap kegiatan yang akan dicairkan/disahkan — modal besar di atas form.
  * Dikelompokkan per jenis belanja (subtotal), bisa dicari, dan diunduh ke Excel.
- * Esc hanya menutup modal ini (bukan form di belakangnya).
+ * Pengesahan: kegiatan yang MAK-nya kekurangan sisa anggaran ditandai merah dan MAK-nya bisa langsung diganti.
+ * Esc: tutup daftar pilihan MAK → batalkan ganti MAK → tutup modal ini (form di belakangnya tetap terbuka).
  */
 function RincianKegiatan({
   judul,
@@ -789,6 +806,8 @@ function RincianKegiatan({
   tanggalRekap,
   grup,
   banyak,
+  anggaran,
+  onGantiMak,
   onClose,
 }: {
   judul: string;
@@ -796,12 +815,21 @@ function RincianKegiatan({
   tanggalRekap: string;
   grup: { dana: Dana; isi: Kegiatan[] }[];
   banyak: boolean;
+  /** hasil cek sisa anggaran per MAK (hanya pengesahan) */
+  anggaran?: StatusAnggaran;
+  /** ganti MAK satu kegiatan; true bila berhasil (hanya pemegang izin pengesahan.sahkan) */
+  onGantiMak?: (id: string, mak: string, kurangLama: boolean) => Promise<boolean>;
   onClose: () => void;
 }) {
-  const { namaUnit, namaAkun } = useStore();
+  const { namaUnit, namaAkun, daftarMak } = useStore();
   const [cari, setCari] = useState("");
+  const [ubahId, setUbahId] = useState<string | null>(null);
+  const [makBaru, setMakBaru] = useState("");
+  const [menyimpan, setMenyimpan] = useState(false);
   const tutupRef = useRef(onClose);
   tutupRef.current = onClose;
+  const ubahRef = useRef(ubahId);
+  ubahRef.current = ubahId;
   const tombolTutup = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
@@ -809,12 +837,35 @@ function RincianKegiatan({
     // fase capture + stopPropagation: Esc tidak sampai ke form Cairkan/Sahkan di belakang
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
+      // daftar pilihan MAK sedang terbuka: biar Combobox yang menutupnya (ia menghentikan Esc sendiri)
+      if (e.target instanceof Element && e.target.closest(".combo.buka")) return;
       e.stopPropagation();
-      tutupRef.current();
+      if (ubahRef.current) setUbahId(null);
+      else tutupRef.current();
     };
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
   }, []);
+
+  // Sisa anggaran per MAK (pengesahan): kegiatan yang MAK-nya tidak cukup ditandai merah
+  const petaAnggaran = anggaran?.status === "siap" ? new Map(anggaran.data.map((a) => [a.mak, a])) : null;
+  const statusMak = (k: Kegiatan) => petaAnggaran?.get(k.mak);
+  const kurangKegiatan = (k: Kegiatan) => {
+    const a = statusMak(k);
+    return a ? !cukup(a) : false;
+  };
+  const makKurang = anggaran?.status === "siap" ? anggaran.data.filter((a) => !cukup(a)) : [];
+  const opsiMak = (k: Kegiatan): OpsiCombo[] =>
+    daftarMak
+      .filter((m) => m.dana === k.dana && m.kode !== k.mak)
+      .map((m) => ({ value: m.kode, label: m.kode, mono: true, keterangan: `${m.akunUraian} · ${m.subKomponen.uraian}`, info: `sisa ${rupiahSingkat(m.sisa)}` }));
+  const simpanMak = async (k: Kegiatan) => {
+    if (!onGantiMak || !makBaru) return;
+    setMenyimpan(true);
+    const ok = await onGantiMak(k.id, makBaru, kurangKegiatan(k));
+    setMenyimpan(false);
+    if (ok) setUbahId(null);
+  };
 
   const semua = grup.flatMap((g) => g.isi);
   const total = totalNilai(semua);
@@ -873,6 +924,29 @@ function RincianKegiatan({
         <p>
           Tanggal {proses} {tanggal(tanggalRekap)} · total <b className="num">{rupiah(total)}</b>. Dikelompokkan per jenis belanja.
         </p>
+        {anggaran?.status === "memuat" && <div className="rincian-info">Memeriksa sisa anggaran per MAK…</div>}
+        {anggaran?.status === "gagal" && (
+          <div className="rincian-peringatan" role="alert">
+            <Icon name="info" />
+            <span>Sisa anggaran tidak dapat diperiksa: {anggaran.pesan}</span>
+          </div>
+        )}
+        {anggaran?.status === "siap" &&
+          (makKurang.length > 0 ? (
+            <div className="rincian-peringatan" role="alert">
+              <Icon name="info" />
+              <span>
+                <b>{jml(semua.filter(kurangKegiatan).length)} kegiatan</b> memakai {jml(makKurang.length)} MAK yang sisa anggarannya tidak mencukupi
+                (ditandai merah), sehingga belum bisa disahkan.{" "}
+                {onGantiMak ? "Ganti MAK-nya lewat tombol Ganti MAK, atau lepas centangnya dari Daftar Pengesahan." : "Lepas centangnya dari Daftar Pengesahan."}
+              </span>
+            </div>
+          ) : (
+            <div className="rincian-aman">
+              <Icon name="check" />
+              <span>Sisa anggaran semua MAK mencukupi.</span>
+            </div>
+          ))}
         <div className="rincian-atas">
           <div className="rincian-chip">
             {grup.flatMap((g) =>
@@ -913,28 +987,81 @@ function RincianKegiatan({
                         {x.label} · {jml(x.jumlahSemua)} kegiatan
                       </td>
                     </tr>
-                    {x.isi.map((k, i) => (
-                      <tr key={k.id}>
-                        <td className="r num">{i + 1}</td>
-                        <td className="rincian-uraian">{k.uraian}</td>
-                        <td>
-                          <span className="mono">{k.noDokumen || "-"}</span>
-                          <small className="sub-ref">{tanggal(k.tanggal)}</small>
-                        </td>
-                        <td>
-                          <Badge tone={infoJenisDokumen(k.jenisDokumen).tone}>{k.jenisDokumen}</Badge>
-                        </td>
-                        <td>{namaUnit(k.unit)}</td>
-                        <td>
-                          <span className="mono">{k.mak || k.akun}</span>
-                          <small className="sub-ref">{namaAkun(k.akun)}</small>
-                        </td>
-                        <td>{k.penyedia || "-"}</td>
-                        <td className="r num">
-                          <b>{rupiah(k.nilai)}</b>
-                        </td>
-                      </tr>
-                    ))}
+                    {x.isi.map((k, i) => {
+                      const a = statusMak(k);
+                      const kurang = a ? !cukup(a) : false;
+                      return (
+                        <Fragment key={k.id}>
+                          <tr className={kurang ? "kurang" : undefined}>
+                            <td className="r num">{i + 1}</td>
+                            <td className="rincian-uraian">{k.uraian}</td>
+                            <td>
+                              <span className="mono">{k.noDokumen || "-"}</span>
+                              <small className="sub-ref">{tanggal(k.tanggal)}</small>
+                            </td>
+                            <td>
+                              <Badge tone={infoJenisDokumen(k.jenisDokumen).tone}>{k.jenisDokumen}</Badge>
+                            </td>
+                            <td>{namaUnit(k.unit)}</td>
+                            <td>
+                              <span className="mono">{k.mak || k.akun}</span>
+                              <small className="sub-ref">{namaAkun(k.akun)}</small>
+                              {kurang && a && (
+                                <small className="mak-kurang">
+                                  {a.ada
+                                    ? `Sisa ${rupiah(Math.max(0, sisaMak(a)))} · diusulkan ${rupiah(a.usul)} · kurang ${rupiah(a.usul - sisaMak(a))}`
+                                    : "MAK tidak ada di FA Detail aktif"}
+                                </small>
+                              )}
+                              {onGantiMak && ubahId !== k.id && (
+                                <button
+                                  type="button"
+                                  className={`ganti-mak ${kurang ? "darurat" : ""}`}
+                                  onClick={() => {
+                                    setUbahId(k.id);
+                                    setMakBaru("");
+                                  }}
+                                >
+                                  <Icon name="edit" />
+                                  Ganti MAK
+                                </button>
+                              )}
+                            </td>
+                            <td>{k.penyedia || "-"}</td>
+                            <td className={`r num ${kurang ? "nilai-kurang" : ""}`}>
+                              <b>{rupiah(k.nilai)}</b>
+                              {kurang && <small className="sub-ref">pagu kurang</small>}
+                            </td>
+                          </tr>
+                          {onGantiMak && ubahId === k.id && (
+                            <tr className="rincian-ganti">
+                              <td colSpan={KOLOM}>
+                                <div className="ganti-mak-isi">
+                                  <span className="ganti-mak-judul">
+                                    MAK baru untuk <b>{k.uraian}</b> · sumber dana {k.dana}
+                                  </span>
+                                  <div className="ganti-mak-combo">
+                                    <Combobox
+                                      value={makBaru}
+                                      onChange={setMakBaru}
+                                      opsi={opsiMak(k)}
+                                      placeholder="Ketik kode MAK atau uraian akun"
+                                      kosong={`Tidak ada MAK ${k.dana} lain di Kertas Kerja POK`}
+                                    />
+                                  </div>
+                                  <button type="button" className="btn soft sm" onClick={() => setUbahId(null)} disabled={menyimpan}>
+                                    Batal
+                                  </button>
+                                  <button type="button" className="btn dark sm" onClick={() => simpanMak(k)} disabled={!makBaru || menyimpan}>
+                                    {menyimpan ? "Menyimpan…" : "Simpan MAK"}
+                                  </button>
+                                </div>
+                              </td>
+                            </tr>
+                          )}
+                        </Fragment>
+                      );
+                    })}
                     <tr className="rincian-sub">
                       <td colSpan={KOLOM - 1}>Subtotal {x.label}</td>
                       <td className="r num">{rupiah(totalNilai(x.isi))}</td>
@@ -1024,8 +1151,8 @@ function CekAnggaran({ anggaran, periode }: { anggaran: StatusAnggaran; periode?
         <p className="cek-anggaran-galat">
           <Icon name="lock" />
           <span>
-            Sisa anggaran tidak mencukupi untuk {jml(kurang.length)} MAK, sehingga belum bisa disahkan. Hapus centang kegiatan pada MAK tersebut atau unggah
-            FA Detail terbaru.
+            Sisa anggaran tidak mencukupi untuk {jml(kurang.length)} MAK, sehingga belum bisa disahkan. Buka <b>Intip rincian</b> untuk melihat kegiatannya
+            dan mengganti MAK, hapus centang kegiatan pada MAK tersebut, atau unggah FA Detail terbaru.
           </span>
         </p>
       )}

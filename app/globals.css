@@ -1162,6 +1162,28 @@ button.doc-chip:hover { background: color-mix(in srgb, var(--accent) 10%, var(--
 .rincian-tabel tfoot td { position: sticky; bottom: 0; background: var(--panel); border-top: 2px solid var(--line); font-weight: 700; }
 .rincian-tabel tfoot td.num { color: var(--accent); font-size: 15px; }
 .rincian-modal .mfoot .btn svg { width: 16px; height: 16px; }
+/* Pengesahan: kegiatan yang MAK-nya kekurangan sisa anggaran + ganti MAK langsung */
+.rincian-peringatan { display: flex; align-items: flex-start; gap: 10px; margin: 0 0 12px; padding: 11px 14px; border-radius: 14px; background: var(--bad-bg); color: var(--bad); font-size: 13px; line-height: 1.45; }
+.rincian-peringatan svg { width: 17px; height: 17px; flex: none; margin-top: 1px; }
+.rincian-aman { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; padding: 9px 14px; border-radius: 14px; background: var(--good-bg); color: var(--good); font-size: 13px; font-weight: 600; }
+.rincian-aman svg { width: 16px; height: 16px; flex: none; }
+.rincian-info { margin: 0 0 12px; font-size: 13px; color: var(--muted); }
+.rincian-tabel tr.kurang td, .rincian-tabel tr.kurang td:last-child { background: color-mix(in srgb, var(--bad-bg) 75%, var(--panel)); }
+.rincian-tabel td.nilai-kurang b, .rincian-tabel td.nilai-kurang .sub-ref { color: var(--bad); }
+.rincian-tabel td.nilai-kurang .sub-ref { font-weight: 700; white-space: nowrap; }
+.rincian-ganti .btn.soft { background: var(--panel); }
+.mak-kurang { display: block; margin-top: 4px; font-size: 11.5px; font-weight: 600; color: var(--bad); }
+.ganti-mak { display: inline-flex; align-items: center; gap: 5px; margin-top: 7px; padding: 5px 11px; border-radius: 999px; font-size: 12px; font-weight: 600; color: var(--ink); background: var(--sub); }
+.ganti-mak:hover { background: var(--line); }
+.ganti-mak svg { width: 13px; height: 13px; }
+.ganti-mak.darurat { background: var(--bad); color: #fff; }
+.ganti-mak.darurat:hover { background: color-mix(in srgb, var(--bad) 85%, #000); }
+.rincian-tabel tr.rincian-ganti td, .rincian-tabel tr.rincian-ganti td:last-child { position: static; box-shadow: none; background: var(--sub); }
+.ganti-mak-isi { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.ganti-mak-judul { flex: 1 1 100%; font-size: 12.5px; color: var(--muted); }
+.ganti-mak-judul b { color: var(--ink); }
+.ganti-mak-combo { flex: 1 1 360px; min-width: 0; max-width: 620px; }
+.ganti-mak-combo .combo-input input { width: 100%; padding: 9px 38px 9px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); font-size: 14px; font-weight: 500; color: var(--ink); }
 /* Isian nilai rupiah (5.000.000) + terbilang */
 .form .isian-rupiah { font-variant-numeric: tabular-nums; letter-spacing: 0.01em; }
 .form .isian-catatan { font-size: 11.5px; font-weight: 500; color: var(--muted); line-height: 1.35; overflow-wrap: anywhere; }

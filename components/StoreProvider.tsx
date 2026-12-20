@@ -148,6 +148,8 @@ interface StoreValue {
   batalRekap: (jenis: JenisRekap, nomor: string, alasan: string) => Promise<boolean>;
   /** sisa anggaran per MAK untuk kegiatan yang akan disahkan (pemeriksaan yang sama dengan saat Sahkan) */
   cekAnggaran: (ids: string[]) => Promise<{ ok: true; data: AnggaranMak[] } | { ok: false; pesan: string }>;
+  /** ganti MAK kegiatan yang belum disahkan (izin pengesahan.sahkan), mis. karena sisa anggaran MAK lama kurang */
+  gantiMak: (id: string, mak: string, alasan?: string) => Promise<Kegiatan | null>;
 
   /* Pengadaan (alur dokumen Kwitansi) */
   simpanNotaDinas: (id: string | null, data: IsianNotaDinas) => Promise<HasilPaket>;
@@ -613,6 +615,16 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
     return { ok: true, data: (data ?? []) as AnggaranMak[] };
   }, []);
 
+  const gantiMak: StoreValue["gantiMak"] = async (id, mak, alasan) => {
+    if (!wajib("pengesahan.sahkan", "mengganti MAK kegiatan")) return null;
+    const r = await rpc<{ pengajuan: Kegiatan; aktivitas: Aktivitas[] }>("ganti_mak_pengajuan", { p_id: id, p_mak: mak, p_alasan: alasan ?? null });
+    if (!r) return null;
+    const k = rapikanKegiatan(r.pengajuan);
+    pasangKegiatan(k);
+    tambahLog(r.aktivitas);
+    return k;
+  };
+
   const batalRekap: StoreValue["batalRekap"] = async (jenis, nomor, alasan) => {
     const cair = jenis === "pencairan";
     if (!wajib(cair ? "pencairan.rekap" : "pengesahan.sahkan", "membatalkan rekap")) return false;
@@ -890,6 +902,7 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
     buatRekap,
     batalRekap,
     cekAnggaran,
+    gantiMak,
     simpanNotaDinas,
     simpanPesanan,
     simpanPembelian,
