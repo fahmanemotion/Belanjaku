@@ -26,15 +26,27 @@
  * Rekap yang keliru dapat dibatalkan (wajib alasan) sehingga kegiatannya kembali ke daftar.
  * Database (RPC buat_rekap_* / batal_rekap_*) memeriksa ulang semua aturan ini.
  */
-import { useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import Icon, { type IconName } from "@/components/Icon";
 import { KepalaKegiatan, SelKegiatan, kolomKegiatan } from "@/components/KolomKegiatan";
 import { useStore } from "@/components/StoreProvider";
 import { Badge, BadgeDana, DiTabelLain, EmptyRow, Field, Modal, PageHead, Paginasi, PilihDana, Saring, SearchBox, Status, useHalaman, type Tone } from "@/components/ui";
 import type { Izin } from "@/lib/akses";
-import { DAFTAR_DANA, JENIS_BELANJA, JENIS_DOKUMEN, JENIS_PENCAIRAN, NAMA_DANA, jenisBelanjaDariAkun, jumlah, type Dana } from "@/lib/data";
+import {
+  BULAN_12,
+  DAFTAR_DANA,
+  JENIS_BELANJA,
+  JENIS_DOKUMEN,
+  JENIS_PENCAIRAN,
+  NAMA_DANA,
+  infoJenisDokumen,
+  jenisBelanjaDariAkun,
+  jumlah,
+  type Dana,
+} from "@/lib/data";
 import { desimal, hariIni, rupiah, rupiahSingkat, tanggal, tanggalJam } from "@/lib/format";
 import type { AnggaranMak, JenisDokumen, JenisPencairan, JenisRekap, Kegiatan, Rekap } from "@/lib/types";
+import { buatXlsx } from "@/lib/xlsx";
 
 type Tampilan = "daftar" | "riwayat";
 type FilterDok = "Semua" | JenisDokumen;
@@ -81,8 +93,8 @@ const KONFIG: Record<JenisRekap, Konfig> = {
     labelTanggal: "Tanggal pencairan",
     labelRef: "No. Dokumen (opsional)",
     refSingkat: "No. Dokumen",
-    contohRef: "mis. nomor SP2D / SPM / dokumen pembayaran",
-    contohCatatan: "mis. Pembayaran termin I kontrak pemeliharaan",
+    contohRef: "mis. Pencairan.BLU 01/DES/PIP.MKS-2026",
+    contohCatatan: "mis. Pencairan Honor BLU Des / Pencairan BLU Barang Des",
     kosong: "Belum ada kegiatan {dana} yang menunggu dicairkan. Kegiatan dicatat bagian pengadaan di modul Belanja.",
   },
   pengesahan: {
@@ -555,15 +567,19 @@ function FormRekap({
     const h = hariIni();
     return minTanggal && h < minTanggal ? minTanggal : h;
   });
-  // Kwitansi umumnya dibayar lewat GU; kontrak/honor/gaji/perjadin lewat LS
+  // Jenis pembayaran pencairan selalu LS (langsung ke penyedia) — tampil sebagai keterangan saja
   const [isian, setIsian] = useState<Record<Dana, IsianDana>>(() => {
     const awal = {} as Record<Dana, IsianDana>;
-    for (const d of DAFTAR_DANA) {
-      const xs = isi.filter((k) => k.dana === d);
-      awal[d] = { jenisBayar: xs.length > 0 && xs.every((k) => k.jenisDokumen === "Kwitansi") ? "GU" : "LS", referensi: "" };
-    }
+    for (const d of DAFTAR_DANA) awal[d] = { jenisBayar: "LS", referensi: "" };
     return awal;
   });
+  const [intip, setIntip] = useState(false);
+  // Contoh isian mengikuti sumber dana & bulan dari tanggal pencairan, mis. "Pencairan.BLU 01/DES/PIP.MKS-2026"
+  const [thnTgl, blnTgl] = (tgl || hariIni()).split("-").map(Number);
+  const blnSingkat = BULAN_12[(blnTgl || 1) - 1];
+  const contohRef = (d: Dana) => (cair ? `mis. Pencairan.${d} 01/${blnSingkat.toUpperCase()}/PIP.MKS-${thnTgl}` : K.contohRef);
+  const danaContoh = banyak ? "RM/BLU" : grup[0].dana;
+  const contohCatatan = cair ? `mis. Pencairan Honor ${danaContoh} ${blnSingkat} / Pencairan ${danaContoh} Barang ${blnSingkat}` : K.contohCatatan;
   const [catatan, setCatatan] = useState("");
   const atur = (d: Dana, ubah: Partial<IsianDana>) => setIsian((prev) => ({ ...prev, [d]: { ...prev[d], ...ubah } }));
 
@@ -585,7 +601,7 @@ function FormRekap({
       const r = await buatRekap(
         jenis,
         g.isi.map((k) => k.id),
-        { tanggal: tgl, jenisBayar: cair ? isian[g.dana].jenisBayar : undefined, referensi: isian[g.dana].referensi, catatan },
+        { tanggal: tgl, jenisBayar: cair ? "LS" : undefined, referensi: isian[g.dana].referensi, catatan },
       );
       if (!r) break; // pesan galat sudah ditampilkan; rekap yang sudah terbentuk tetap tersimpan
       hasil.push(r);
@@ -598,22 +614,19 @@ function FormRekap({
     onSelesai(hasil);
   };
 
-  const isianJenis = (d: Dana) => (
-    <select value={isian[d].jenisBayar} onChange={(e) => atur(d, { jenisBayar: e.target.value as JenisPencairan })}>
-      {JENIS_PENCAIRAN.map((j) => (
-        <option key={j.value} value={j.value}>
-          {j.label}
-        </option>
-      ))}
-    </select>
+  /** Keterangan saja: semua pencairan dibayar LS */
+  const isianJenis = () => (
+    <input className="isian-tetap" value="LS — Langsung ke penyedia" readOnly tabIndex={-1} aria-readonly="true" title="Pencairan selalu LS (langsung ke penyedia)" />
   );
   const isianRef = (d: Dana) => (
-    <input value={isian[d].referensi} maxLength={100} onChange={(e) => atur(d, { referensi: e.target.value })} placeholder={K.contohRef} />
+    <input value={isian[d].referensi} maxLength={100} onChange={(e) => atur(d, { referensi: e.target.value })} placeholder={contohRef(d)} />
   );
 
+  const judulForm = `${K.tombol} ${jml(isi.length)} kegiatan${banyak ? "" : ` ${grup[0].dana}`}`;
   return (
+    <>
     <Modal
-      title={`${K.tombol} ${jml(isi.length)} kegiatan${banyak ? "" : ` ${grup[0].dana}`}`}
+      title={judulForm}
       description={
         banyak
           ? `Kegiatan terpilih dibagi menjadi ${grup.length} rekap ${K.proses}, satu untuk setiap sumber dana. Setelah ${K.kata}, kegiatan pindah ke Riwayat${cair ? " dan masuk Daftar Pengesahan" : ""}.`
@@ -630,7 +643,7 @@ function FormRekap({
       {!banyak &&
         (cair ? (
           <>
-            <Field label="Jenis pembayaran">{isianJenis(grup[0].dana)}</Field>
+            <Field label="Jenis pembayaran">{isianJenis()}</Field>
             <Field label={K.labelRef} full>
               {isianRef(grup[0].dana)}
             </Field>
@@ -647,18 +660,30 @@ function FormRekap({
                 {jml(g.isi.length)} kegiatan · <b className="num">{rupiah(totalNilai(g.isi))}</b>
               </span>
             </h4>
-            {cair && <Field label="Jenis pembayaran">{isianJenis(g.dana)}</Field>}
+            {cair && <Field label="Jenis pembayaran">{isianJenis()}</Field>}
             <Field label={K.labelRef} full={!cair}>
               {isianRef(g.dana)}
             </Field>
           </div>
         ))}
       <Field label="Catatan (opsional)" full>
-        <textarea rows={2} maxLength={500} value={catatan} onChange={(e) => setCatatan(e.target.value)} placeholder={K.contohCatatan} />
+        <textarea rows={2} maxLength={500} value={catatan} onChange={(e) => setCatatan(e.target.value)} placeholder={contohCatatan} />
       </Field>
-      <RingkasanJenis grup={grup} banyak={banyak} proses={K.proses} />
+      <RingkasanJenis grup={grup} banyak={banyak} proses={K.proses} onIntip={() => setIntip(true)} />
       <CekAnggaran anggaran={anggaran} periode={dataPok?.sumber.periode} />
     </Modal>
+    {/* di luar form Cairkan/Sahkan: lapisan modal tersendiri (tidak boleh ada form bersarang) */}
+    {intip && (
+      <RincianKegiatan
+        judul={`Rincian ${K.proses} · ${jml(isi.length)} kegiatan${banyak ? "" : ` ${grup[0].dana}`}`}
+        proses={K.proses}
+        tanggalRekap={tgl}
+        grup={grup}
+        banyak={banyak}
+        onClose={() => setIntip(false)}
+      />
+    )}
+    </>
   );
 }
 
@@ -680,9 +705,17 @@ function perJenis(xs: Kegiatan[]) {
  * Ringkas untuk pengguna & manajemen: total per jenis belanja (jumlah kegiatan, nilai, porsi dari total),
  * daftar kegiatan baru tampil lewat tombol "Intip rincian" dalam area bergulir agar modal tidak memanjang.
  */
-function RingkasanJenis({ grup, banyak, proses }: { grup: { dana: Dana; isi: Kegiatan[] }[]; banyak: boolean; proses: string }) {
-  const { namaUnit } = useStore();
-  const [rinci, setRinci] = useState(false);
+function RingkasanJenis({
+  grup,
+  banyak,
+  proses,
+  onIntip,
+}: {
+  grup: { dana: Dana; isi: Kegiatan[] }[];
+  banyak: boolean;
+  proses: string;
+  onIntip: () => void;
+}) {
   const semua = grup.flatMap((g) => g.isi);
   const total = totalNilai(semua);
 
@@ -721,33 +754,199 @@ function RingkasanJenis({ grup, banyak, proses }: { grup: { dana: Dana; isi: Keg
         </span>
         <b className="num">{rupiah(total)}</b>
       </div>
-      <button type="button" className="intip-rinci" aria-expanded={rinci} onClick={() => setRinci((v) => !v)}>
-        <Icon name={rinci ? "eyeOff" : "eye"} />
-        {rinci ? "Sembunyikan rincian" : `Intip rincian ${jml(semua.length)} kegiatan`}
+      <button type="button" className="intip-rinci" onClick={onIntip}>
+        <Icon name="eye" />
+        Intip rincian {jml(semua.length)} kegiatan
       </button>
-      {rinci && (
-        <div className="rinci-kegiatan" role="region" aria-label="Rincian kegiatan">
-          {grup.flatMap((g) =>
-            perJenis(g.isi).map((j) => (
-              <div key={`${g.dana}-${j.jenis}`} className="rinci-kelompok">
-                <p className="rinci-judul">
-                  {banyak ? `${g.dana} · ` : ""}
-                  {infoJenis(j.jenis).nama}
-                </p>
-                {j.isi.map((k) => (
-                  <div key={k.id} className="rinci-baris">
-                    <span>
-                      <b title={k.uraian}>{k.uraian}</b>
-                      <small>{[k.noDokumen, namaUnit(k.unit)].filter(Boolean).join(" · ")}</small>
-                    </span>
-                    <b className="num">{rupiah(k.nilai)}</b>
-                  </div>
-                ))}
-              </div>
-            )),
-          )}
+    </div>
+  );
+}
+
+/**
+ * Tabel lengkap kegiatan yang akan dicairkan/disahkan — modal besar di atas form.
+ * Dikelompokkan per jenis belanja (subtotal), bisa dicari, dan diunduh ke Excel.
+ * Esc hanya menutup modal ini (bukan form di belakangnya).
+ */
+function RincianKegiatan({
+  judul,
+  proses,
+  tanggalRekap,
+  grup,
+  banyak,
+  onClose,
+}: {
+  judul: string;
+  proses: string;
+  tanggalRekap: string;
+  grup: { dana: Dana; isi: Kegiatan[] }[];
+  banyak: boolean;
+  onClose: () => void;
+}) {
+  const { namaUnit, namaAkun } = useStore();
+  const [cari, setCari] = useState("");
+  const tutupRef = useRef(onClose);
+  tutupRef.current = onClose;
+  const tombolTutup = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    tombolTutup.current?.focus();
+    // fase capture + stopPropagation: Esc tidak sampai ke form Cairkan/Sahkan di belakang
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      e.stopPropagation();
+      tutupRef.current();
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, []);
+
+  const semua = grup.flatMap((g) => g.isi);
+  const total = totalNilai(semua);
+  const q = cari.trim().toLowerCase();
+  const cocok = (k: Kegiatan) =>
+    !q || [k.uraian, k.noDokumen, k.jenisDokumen, namaUnit(k.unit), k.mak, k.penyedia, namaAkun(k.akun)].join(" ").toLowerCase().includes(q);
+  const kelompok = grup.flatMap((g) =>
+    perJenis(g.isi).map((j) => ({
+      kunci: `${g.dana}-${j.jenis}`,
+      label: `${banyak ? `${g.dana} · ` : ""}${infoJenis(j.jenis).nama}`,
+      warna: infoJenis(j.jenis).warna,
+      isi: j.isi.filter(cocok),
+      jumlahSemua: j.isi.length,
+    })),
+  );
+  const tampil = kelompok.reduce((n, x) => n + x.isi.length, 0);
+  const KOLOM = 8;
+
+  const unduh = () => {
+    const kepala = ["No", "Tanggal", "Uraian Kegiatan", "No. Dokumen", "Jenis Dokumen", "Unit Kerja", "MAK", "Uraian Akun", "Penyedia", "Jenis Belanja", "Sumber Dana", "Nilai"];
+    let no = 0;
+    const baris = grup.flatMap((g) =>
+      perJenis(g.isi).flatMap((j) =>
+        j.isi.map((k) => [++no, tanggal(k.tanggal), k.uraian, k.noDokumen, k.jenisDokumen, namaUnit(k.unit), k.mak, namaAkun(k.akun), k.penyedia, infoJenis(j.jenis).nama, k.dana, k.nilai]),
+      ),
+    );
+    const blob = buatXlsx([
+      {
+        nama: "Rincian",
+        lebar: [6, 14, 44, 28, 14, 28, 30, 30, 28, 18, 12, 16],
+        baris: [kepala, ...baris, [null, null, `Total ${proses} · ${semua.length} kegiatan`, null, null, null, null, null, null, null, null, total]],
+        judul: true,
+        teks: [3, 6],
+        tebal: [baris.length + 1],
+      },
+    ]);
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `rincian-${proses}-${banyak ? "RM-BLU" : grup[0].dana}-${tanggalRekap}.xlsx`;
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+  };
+
+  return (
+    <div className="scrim" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="modal rincian-modal" role="dialog" aria-modal="true" aria-label={judul}>
+        <div className="mhead">
+          <h3>{judul}</h3>
+          <button ref={tombolTutup} type="button" className="more" onClick={onClose} aria-label="Tutup">
+            <Icon name="close" size={16} />
+          </button>
         </div>
-      )}
+        <p>
+          Tanggal {proses} {tanggal(tanggalRekap)} · total <b className="num">{rupiah(total)}</b>. Dikelompokkan per jenis belanja.
+        </p>
+        <div className="rincian-atas">
+          <div className="rincian-chip">
+            {grup.flatMap((g) =>
+              perJenis(g.isi).map((j) => (
+                <span key={`${g.dana}-${j.jenis}`} className="chip-jenis">
+                  <i style={{ background: infoJenis(j.jenis).warna }} aria-hidden="true" />
+                  {banyak ? `${g.dana} · ` : ""}
+                  {infoJenis(j.jenis).nama} <b className="num">{rupiah(j.total)}</b>
+                </span>
+              )),
+            )}
+          </div>
+          <SearchBox id="rincian-cari" value={cari} onChange={setCari} placeholder="Cari uraian, no. dokumen, unit, penyedia" />
+        </div>
+        <div className="tw rincian-tw">
+          <table className="rincian-tabel">
+            <thead>
+              <tr>
+                <th className="r">No</th>
+                <th>Uraian Kegiatan</th>
+                <th>No. Dokumen · Tanggal</th>
+                <th>Jenis Dokumen</th>
+                <th>Unit Kerja</th>
+                <th>MAK / Akun</th>
+                <th>Penyedia</th>
+                <th className="r">Nilai</th>
+              </tr>
+            </thead>
+            <tbody>
+              {tampil === 0 && <EmptyRow cols={KOLOM}>Tidak ada kegiatan yang cocok dengan pencarian.</EmptyRow>}
+              {kelompok
+                .filter((x) => x.isi.length > 0)
+                .map((x) => (
+                  <Fragment key={x.kunci}>
+                    <tr className="rincian-grup">
+                      <td colSpan={KOLOM}>
+                        <i style={{ background: x.warna }} aria-hidden="true" />
+                        {x.label} · {jml(x.jumlahSemua)} kegiatan
+                      </td>
+                    </tr>
+                    {x.isi.map((k, i) => (
+                      <tr key={k.id}>
+                        <td className="r num">{i + 1}</td>
+                        <td className="rincian-uraian">{k.uraian}</td>
+                        <td>
+                          <span className="mono">{k.noDokumen || "-"}</span>
+                          <small className="sub-ref">{tanggal(k.tanggal)}</small>
+                        </td>
+                        <td>
+                          <Badge tone={infoJenisDokumen(k.jenisDokumen).tone}>{k.jenisDokumen}</Badge>
+                        </td>
+                        <td>{namaUnit(k.unit)}</td>
+                        <td>
+                          <span className="mono">{k.mak || k.akun}</span>
+                          <small className="sub-ref">{namaAkun(k.akun)}</small>
+                        </td>
+                        <td>{k.penyedia || "-"}</td>
+                        <td className="r num">
+                          <b>{rupiah(k.nilai)}</b>
+                        </td>
+                      </tr>
+                    ))}
+                    <tr className="rincian-sub">
+                      <td colSpan={KOLOM - 1}>Subtotal {x.label}</td>
+                      <td className="r num">{rupiah(totalNilai(x.isi))}</td>
+                    </tr>
+                  </Fragment>
+                ))}
+            </tbody>
+            <tfoot>
+              <tr>
+                <td colSpan={KOLOM - 1}>
+                  Total {proses} · {jml(semua.length)} kegiatan
+                  {q && ` (menampilkan ${jml(tampil)} hasil pencarian)`}
+                </td>
+                <td className="r num">{rupiah(total)}</td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+        <div className="mfoot">
+          <button type="button" className="btn soft" onClick={unduh}>
+            <Icon name="download" />
+            Unduh Excel
+          </button>
+          <button type="button" className="btn dark" onClick={onClose}>
+            Tutup
+          </button>
+        </div>
+      </div>
     </div>
   );
 }
