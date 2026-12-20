@@ -1052,7 +1052,9 @@ button.doc-chip:hover { background: color-mix(in srgb, var(--accent) 10%, var(--
 .isian-tombol .btn { flex: none; }
 .chip-ex.kecil { display: inline-block; padding: 2px 8px; font-size: 9.5px; letter-spacing: 0.04em; vertical-align: 2px; margin-left: 4px; font-family: var(--f-sans); }
 .kepala-kanan { display: inline-flex; align-items: center; gap: 6px; flex: none; }
-.sel-aksi-ref { width: 56px; text-align: right; }
+.sel-aksi-ref { width: 96px; text-align: right; white-space: nowrap; }
+.sel-aksi-ref .ib-aksi { display: inline-grid; vertical-align: middle; }
+.sel-aksi-ref .ib-aksi + .ib-aksi { margin-left: 4px; }
 .pok-kosong { display: grid; justify-items: center; gap: 8px; padding: 40px 16px; text-align: center; border: 1px dashed var(--line); border-radius: 16px; }
 .pok-kosong > svg { width: 30px; height: 30px; color: var(--accent); }
 .pok-kosong b { font-size: 15px; }

@@ -31,17 +31,34 @@ export default function Referensi() {
   const [tab, setTab] = useState<Jenis>("akun");
   const [cari, setCari] = useState("");
   const [form, setForm] = useState<{ jenis: Jenis; awal?: Baris } | null>(null);
+  const [akanHapus, setAkanHapus] = useState<{ jenis: Jenis; kode: string; label: string } | null>(null);
 
   const q = cari.toLowerCase();
   const cocok = (vals: (string | boolean)[]) => vals.join(" ").toLowerCase().includes(q);
-  const ubah = (awal: Baris, label: string) =>
-    bisaKelola ? (
+  /** Tombol Ubah & Hapus per baris (khusus pemegang izin referensi.kelola) */
+  const ubah = (awal: Baris, label: string) => {
+    if (!bisaKelola) return null;
+    const kode = tab === "penyedia" ? (awal as RefPenyedia).id : (awal as RefAkun | RefUnit | RefDana).kode;
+    // RM & BLU dipakai sistem (tabel RM/BLU di seluruh modul); database juga menolak
+    const terkunci = tab === "dana" && (kode === "RM" || kode === "BLU");
+    return (
       <td className="sel-aksi-ref">
         <button type="button" className="ib-aksi" aria-label={`Ubah ${label}`} title={`Ubah ${label}`} onClick={() => setForm({ jenis: tab, awal })}>
           <Icon name="edit" />
         </button>
+        <button
+          type="button"
+          className={`ib-aksi bahaya ${terkunci ? "terkunci" : ""}`}
+          aria-label={`Hapus ${label}`}
+          title={terkunci ? `${label} dipakai sistem dan tidak bisa dihapus` : `Hapus ${label}`}
+          disabled={terkunci}
+          onClick={() => setAkanHapus({ jenis: tab, kode, label })}
+        >
+          <Icon name="trash" />
+        </button>
       </td>
-    ) : null;
+    );
+  };
 
   let rows: ReactNode[] = [];
   if (tab === "akun")
@@ -50,7 +67,7 @@ export default function Referensi() {
         <td className="mono" data-label="Kode Akun">{r.kode}</td>
         <td className="main"><b>{r.uraian}</b></td>
         <td data-label="Jenis Belanja"><Badge tone={r.jenis.startsWith("Modal") ? "i" : r.jenis.startsWith("Pegawai") ? "w" : ""}>{r.jenis}</Badge></td>
-        {ubah(r, r.kode)}
+        {ubah(r, r.uraian)}
       </tr>
     ));
   if (tab === "unit")
@@ -132,7 +149,44 @@ export default function Referensi() {
       </section>
 
       {form && <FormReferensi jenis={form.jenis} awal={form.awal} onClose={() => setForm(null)} />}
+      {akanHapus && <HapusReferensi {...akanHapus} onClose={() => setAkanHapus(null)} />}
     </>
+  );
+}
+
+/** Konfirmasi hapus satu data referensi. Database menolak bila data masih dipakai dokumen, dengan pesan jumlah pemakaiannya. */
+function HapusReferensi({ jenis, kode, label, onClose }: { jenis: Jenis; kode: string; label: string; onClose: () => void }) {
+  const { hapusReferensi, toast } = useStore();
+  const judul = TAB.find((t) => t.value === jenis)?.label ?? "Referensi";
+
+  const hapus = async () => {
+    if (!(await hapusReferensi(jenis, kode))) return; // alasan penolakan tampil sebagai notifikasi
+    toast(`${judul} "${label}" dihapus`);
+    onClose();
+  };
+
+  return (
+    <Modal
+      title={`Hapus ${judul}`}
+      description={`"${label}" akan dihapus permanen dari Referensi dan tercatat di Riwayat Aktivitas. Data yang sudah dipakai dokumen belanja, paket pengadaan, atau Kertas Kerja POK tidak bisa dihapus agar riwayat tetap utuh.`}
+      submitLabel="Hapus"
+      onSubmit={hapus}
+      onClose={onClose}
+      bahaya
+    >
+      <div className="full ringkas">
+        <div>
+          <span>{jenis === "penyedia" ? "Penyedia" : "Kode"}</span>
+          <b className={jenis === "penyedia" ? undefined : "mono"}>{jenis === "penyedia" ? label : kode}</b>
+        </div>
+        {jenis !== "penyedia" && (
+          <div>
+            <span>Nama</span>
+            <b>{label}</b>
+          </div>
+        )}
+      </div>
+    </Modal>
   );
 }
 

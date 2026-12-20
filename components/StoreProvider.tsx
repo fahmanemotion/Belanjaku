@@ -180,6 +180,8 @@ interface StoreValue {
 
   /* Referensi */
   simpanReferensi: (jenis: JenisReferensi, data: Record<string, string | boolean>, kode?: string) => Promise<boolean>;
+  /** hapus data referensi; ditolak database bila masih dipakai dokumen (pesan berisi jumlah pemakaiannya) */
+  hapusReferensi: (jenis: JenisReferensi, kode: string) => Promise<boolean>;
 
   /* Kertas Kerja POK (FA Detail SAKTI) */
   dataPok: DataPok | null;
@@ -784,6 +786,15 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
     return true;
   };
 
+  const hapusReferensi: StoreValue["hapusReferensi"] = async (jenis, kode) => {
+    if (!wajib("referensi.kelola", "menghapus referensi")) return false;
+    const r = await rpc<{ aktivitas: Aktivitas[] }>("hapus_referensi", { p_jenis: jenis, p_kode: kode });
+    if (!r) return false;
+    tambahLog(r.aktivitas);
+    await segarkan.referensi().catch((e) => toast(pesanGalat(e)));
+    return true;
+  };
+
   /* ---------- Kertas Kerja POK ---------- */
   const daftarMak = useMemo(() => (dataPok ? susunDaftarMak(dataPok) : []), [dataPok]);
   const petaMak = useMemo(() => new Map(daftarMak.map((m) => [m.kode, m])), [daftarMak]);
@@ -868,6 +879,7 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
     muatStatusSandi,
     lihatSandi,
     simpanReferensi,
+    hapusReferensi,
     dataPok,
     daftarMak,
     barisPok,
