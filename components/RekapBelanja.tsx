@@ -32,7 +32,7 @@ import { KepalaKegiatan, SelKegiatan, kolomKegiatan } from "@/components/KolomKe
 import { useStore } from "@/components/StoreProvider";
 import { Badge, BadgeDana, DiTabelLain, EmptyRow, Field, Modal, PageHead, Paginasi, PilihDana, Saring, SearchBox, Status, useHalaman, type Tone } from "@/components/ui";
 import type { Izin } from "@/lib/akses";
-import { DAFTAR_DANA, JENIS_DOKUMEN, JENIS_PENCAIRAN, NAMA_DANA, jumlah, type Dana } from "@/lib/data";
+import { DAFTAR_DANA, JENIS_BELANJA, JENIS_DOKUMEN, JENIS_PENCAIRAN, NAMA_DANA, jenisBelanjaDariAkun, jumlah, type Dana } from "@/lib/data";
 import { desimal, hariIni, rupiah, rupiahSingkat, tanggal, tanggalJam } from "@/lib/format";
 import type { AnggaranMak, JenisDokumen, JenisPencairan, JenisRekap, Kegiatan, Rekap } from "@/lib/types";
 
@@ -79,9 +79,9 @@ const KONFIG: Record<JenisRekap, Konfig> = {
     riwayat: "Riwayat Pencairan",
     pelaku: "Pencairan dilakukan oleh Operator Pencairan atau Administrator.",
     labelTanggal: "Tanggal pencairan",
-    labelRef: "No. SP2D / SPM (opsional)",
-    refSingkat: "No. SP2D / SPM",
-    contohRef: "mis. nomor SP2D dari SAKTI",
+    labelRef: "No. Dokumen (opsional)",
+    refSingkat: "No. Dokumen",
+    contohRef: "mis. nomor SP2D / SPM / dokumen pembayaran",
     contohCatatan: "mis. Pembayaran termin I kontrak pemeliharaan",
     kosong: "Belum ada kegiatan {dana} yang menunggu dicairkan. Kegiatan dicatat bagian pengadaan di modul Belanja.",
   },
@@ -656,30 +656,99 @@ function FormRekap({
       <Field label="Catatan (opsional)" full>
         <textarea rows={2} maxLength={500} value={catatan} onChange={(e) => setCatatan(e.target.value)} placeholder={K.contohCatatan} />
       </Field>
-      <div className="full ringkas">
-        {grup.map((g) => (
-          <div key={g.dana} className="ringkas-grup">
-            {banyak && (
-              <div className="ringkas-kepala">
-                <span>{NAMA_DANA[g.dana]}</span>
-                <b className="num">{rupiah(totalNilai(g.isi))}</b>
-              </div>
-            )}
-            {g.isi.map((k) => (
-              <div key={k.id}>
-                <span>{k.uraian}</span>
-                <b className="num">{rupiah(k.nilai)}</b>
-              </div>
-            ))}
-          </div>
-        ))}
-        <div className="total">
-          <span>Total {K.proses}</span>
-          <b className="num">{rupiah(totalNilai(isi))}</b>
-        </div>
-      </div>
+      <RingkasanJenis grup={grup} banyak={banyak} proses={K.proses} />
       <CekAnggaran anggaran={anggaran} periode={dataPok?.sumber.periode} />
     </Modal>
+  );
+}
+
+/* ---------- Ringkasan per jenis belanja (form Cairkan / Sahkan) ---------- */
+const URUT_JENIS = ["Pegawai", "Barang", "Modal", "Lainnya"] as const;
+const infoJenis = (j: string) =>
+  JENIS_BELANJA.find((x) => x.kode === j) ?? { kode: j, nama: "Belanja Lainnya", akun: "", warna: "var(--muted)" };
+/** Kelompokkan kegiatan per jenis belanja (dari kode akun) dengan urutan tetap Pegawai, Barang, Modal */
+function perJenis(xs: Kegiatan[]) {
+  const peta = new Map<string, Kegiatan[]>();
+  for (const k of xs) {
+    const j = jenisBelanjaDariAkun(k.akun) ?? "Lainnya";
+    peta.set(j, [...(peta.get(j) ?? []), k]);
+  }
+  return URUT_JENIS.filter((j) => peta.has(j)).map((j) => ({ jenis: j, isi: peta.get(j)!, total: totalNilai(peta.get(j)!) }));
+}
+
+/**
+ * Ringkas untuk pengguna & manajemen: total per jenis belanja (jumlah kegiatan, nilai, porsi dari total),
+ * daftar kegiatan baru tampil lewat tombol "Intip rincian" dalam area bergulir agar modal tidak memanjang.
+ */
+function RingkasanJenis({ grup, banyak, proses }: { grup: { dana: Dana; isi: Kegiatan[] }[]; banyak: boolean; proses: string }) {
+  const { namaUnit } = useStore();
+  const [rinci, setRinci] = useState(false);
+  const semua = grup.flatMap((g) => g.isi);
+  const total = totalNilai(semua);
+
+  return (
+    <div className="full ringkas ringkas-jenis">
+      {grup.map((g) => (
+        <div key={g.dana} className="ringkas-grup">
+          {banyak && (
+            <div className="ringkas-kepala">
+              <span>{NAMA_DANA[g.dana]}</span>
+              <b className="num">{rupiah(totalNilai(g.isi))}</b>
+            </div>
+          )}
+          {perJenis(g.isi).map((j) => {
+            const info = infoJenis(j.jenis);
+            const porsi = total ? (j.total / total) * 100 : 0;
+            return (
+              <div key={j.jenis} className="jenis-baris">
+                <span className="jenis-nama">
+                  <i style={{ background: info.warna }} aria-hidden="true" />
+                  {info.nama}
+                  <small>{jml(j.isi.length)} kegiatan</small>
+                </span>
+                <b className="num">{rupiah(j.total)}</b>
+                <span className="jenis-bar" title={`${desimal(porsi)}% dari total ${proses}`}>
+                  <i style={{ width: `${porsi}%`, background: info.warna }} />
+                </span>
+              </div>
+            );
+          })}
+        </div>
+      ))}
+      <div className="total">
+        <span>
+          Total {proses} · {jml(semua.length)} kegiatan
+        </span>
+        <b className="num">{rupiah(total)}</b>
+      </div>
+      <button type="button" className="intip-rinci" aria-expanded={rinci} onClick={() => setRinci((v) => !v)}>
+        <Icon name={rinci ? "eyeOff" : "eye"} />
+        {rinci ? "Sembunyikan rincian" : `Intip rincian ${jml(semua.length)} kegiatan`}
+      </button>
+      {rinci && (
+        <div className="rinci-kegiatan" role="region" aria-label="Rincian kegiatan">
+          {grup.flatMap((g) =>
+            perJenis(g.isi).map((j) => (
+              <div key={`${g.dana}-${j.jenis}`} className="rinci-kelompok">
+                <p className="rinci-judul">
+                  {banyak ? `${g.dana} · ` : ""}
+                  {infoJenis(j.jenis).nama}
+                </p>
+                {j.isi.map((k) => (
+                  <div key={k.id} className="rinci-baris">
+                    <span>
+                      <b title={k.uraian}>{k.uraian}</b>
+                      <small>{[k.noDokumen, namaUnit(k.unit)].filter(Boolean).join(" · ")}</small>
+                    </span>
+                    <b className="num">{rupiah(k.nilai)}</b>
+                  </div>
+                ))}
+              </div>
+            )),
+          )}
+        </div>
+      )}
+    </div>
   );
 }
 
