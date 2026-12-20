@@ -125,59 +125,64 @@ export default function Pengguna() {
             )}
             {u.id !== ID_AKUN_SAYA && <KeteranganSandi s={statusSandi[u.id]} />}
             <div className="uaksi">
-              <button type="button" className="btn soft sm" onClick={() => setAkanDiedit(u)} title={`Edit data ${u.nama}`}>
-                <Icon name="edit" />
-                Edit
-              </button>
-              <button
-                type="button"
-                className="btn soft sm"
-                disabled={u.id === ID_AKUN_SAYA || proses === u.id}
-                title={u.id === ID_AKUN_SAYA ? "Akun Anda sendiri tidak bisa dinonaktifkan" : undefined}
-                onClick={async () => {
-                  setProses(u.id);
-                  if (await toggleAktifPengguna(u.id)) toast(`${u.nama} ${u.aktif ? "dinonaktifkan" : "diaktifkan"}`);
-                  setProses(null);
-                }}
-              >
-                {proses === u.id ? "Memproses…" : u.aktif ? "Nonaktifkan" : "Aktifkan"}
-              </button>
-              <button
-                type="button"
-                className="btn soft sm ikon"
-                onClick={() => setAkanLihat(u)}
-                disabled={u.id === ID_AKUN_SAYA || !statusSandi[u.id]?.bisaDilihat}
-                title={
-                  u.id === ID_AKUN_SAYA
-                    ? "Kata sandi Anda sendiri tidak ditampilkan"
-                    : statusSandi[u.id]?.bisaDilihat
-                      ? `Lihat kata sandi ${u.nama}`
-                      : "Kata sandi lama belum tersimpan — ubah kata sandinya lebih dulu agar bisa dilihat"
-                }
-                aria-label={`Lihat kata sandi ${u.nama}`}
-              >
-                <Icon name="eye" />
-              </button>
-              <button
-                type="button"
-                className="btn soft sm ikon"
-                onClick={() => setAkanReset(u)}
-                disabled={u.id === ID_AKUN_SAYA}
-                title={u.id === ID_AKUN_SAYA ? "Ganti kata sandi Anda lewat menu akun" : `Ubah kata sandi ${u.nama}`}
-                aria-label={`Ubah kata sandi ${u.nama}`}
-              >
-                <Icon name="lock" />
-              </button>
-              <button
-                type="button"
-                className="btn danger sm ikon"
-                onClick={() => setAkanDihapus(u)}
-                disabled={u.id === ID_AKUN_SAYA}
-                title={u.id === ID_AKUN_SAYA ? "Akun Anda sendiri tidak bisa dihapus" : `Hapus ${u.nama}`}
-                aria-label={`Hapus ${u.nama}`}
-              >
-                <Icon name="trash" />
-              </button>
+              <div className="uaksi-baris">
+                <button type="button" className="btn soft sm" onClick={() => setAkanDiedit(u)} title={`Edit data ${u.nama}`}>
+                  <Icon name="edit" />
+                  Edit
+                </button>
+                <button
+                  type="button"
+                  className="btn soft sm"
+                  disabled={u.id === ID_AKUN_SAYA || proses === u.id}
+                  title={u.id === ID_AKUN_SAYA ? "Akun Anda sendiri tidak bisa dinonaktifkan" : undefined}
+                  onClick={async () => {
+                    setProses(u.id);
+                    if (await toggleAktifPengguna(u.id)) toast(`${u.nama} ${u.aktif ? "dinonaktifkan" : "diaktifkan"}`);
+                    setProses(null);
+                  }}
+                >
+                  {proses === u.id ? "Memproses…" : u.aktif ? "Nonaktifkan" : "Aktifkan"}
+                </button>
+              </div>
+              <div className="uaksi-baris">
+                <span className="uaksi-label">Kata sandi</span>
+                <button
+                  type="button"
+                  className="btn soft sm ikon"
+                  onClick={() => setAkanLihat(u)}
+                  disabled={u.id === ID_AKUN_SAYA || !statusSandi[u.id]?.bisaDilihat}
+                  title={
+                    u.id === ID_AKUN_SAYA
+                      ? "Kata sandi Anda sendiri tidak ditampilkan"
+                      : statusSandi[u.id]?.bisaDilihat
+                        ? `Lihat kata sandi ${u.nama}`
+                        : "Kata sandi lama belum tersimpan — ubah kata sandinya lebih dulu agar bisa dilihat"
+                  }
+                  aria-label={`Lihat kata sandi ${u.nama}`}
+                >
+                  <Icon name="eye" />
+                </button>
+                <button
+                  type="button"
+                  className="btn soft sm ikon"
+                  onClick={() => setAkanReset(u)}
+                  disabled={u.id === ID_AKUN_SAYA}
+                  title={u.id === ID_AKUN_SAYA ? "Ganti kata sandi Anda lewat menu akun" : `Ubah kata sandi ${u.nama}`}
+                  aria-label={`Ubah kata sandi ${u.nama}`}
+                >
+                  <Icon name="lock" />
+                </button>
+                <button
+                  type="button"
+                  className="btn danger sm ikon hapus"
+                  onClick={() => setAkanDihapus(u)}
+                  disabled={u.id === ID_AKUN_SAYA}
+                  title={u.id === ID_AKUN_SAYA ? "Akun Anda sendiri tidak bisa dihapus" : `Hapus ${u.nama}`}
+                  aria-label={`Hapus ${u.nama}`}
+                >
+                  <Icon name="trash" />
+                </button>
+              </div>
             </div>
           </article>
         ))}

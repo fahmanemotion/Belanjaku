@@ -301,9 +301,12 @@ tr.baru td { animation: sorot-baru 2.6s ease-out; background: color-mix(in srgb,
 .ringkas > div span { color: var(--muted); }
 .ringkas .total { border-top: 1px dashed var(--line); padding-top: 9px; margin-top: 2px; }
 .ringkas .total b { color: var(--accent); font-size: 15px; }
-.uaksi { display: flex; gap: 8px; }
-.uaksi .btn { flex: 1; }
+.uaksi { display: flex; flex-direction: column; gap: 8px; }
+.uaksi-baris { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.uaksi .btn { flex: 1; min-width: 0; }
 .uaksi .btn.ikon { flex: 0 0 38px; padding: 8px 0; }
+.uaksi .btn.hapus { margin-left: auto; }
+.uaksi-label { font-size: 12px; font-weight: 600; color: var(--muted); white-space: nowrap; }
 .form select:disabled { opacity: 0.6; cursor: not-allowed; }
 
 /* Tabel kegiatan bersama (Dashboard, Belanja, Pencairan, Pengesahan) */
