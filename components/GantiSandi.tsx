@@ -4,11 +4,46 @@
  * Ganti kata sandi akun sendiri (kata sandi lama diperiksa ulang di server).
  * `wajib`: kata sandi baru saja diatur ulang Administrator — form tidak bisa ditutup kecuali keluar,
  * dan isian "kata sandi lama" diisi kata sandi sementara yang diterima dari Administrator.
+ * Setiap isian punya tombol intip (ikon mata) untuk menampilkan/menyembunyikan ketikan.
  */
 import { useState } from "react";
 import { ATURAN_SANDI, cekSandi } from "@/lib/sandi";
+import Icon from "./Icon";
 import { useStore } from "./StoreProvider";
 import { Field, Modal } from "./ui";
+
+/** Isian kata sandi dengan tombol intip */
+function IsianSandi({
+  value,
+  onChange,
+  autoComplete,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  autoComplete: "current-password" | "new-password";
+}) {
+  const [lihat, setLihat] = useState(false);
+  return (
+    <span className="isian-sandi">
+      <input
+        type={lihat ? "text" : "password"}
+        autoComplete={autoComplete}
+        spellCheck={false}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+      />
+      <button
+        type="button"
+        onClick={() => setLihat((v) => !v)}
+        aria-label={lihat ? "Sembunyikan kata sandi" : "Tampilkan kata sandi"}
+        aria-pressed={lihat}
+        title={lihat ? "Sembunyikan" : "Tampilkan"}
+      >
+        <Icon name={lihat ? "eyeOff" : "eye"} />
+      </button>
+    </span>
+  );
+}
 
 export default function GantiSandi({ onClose, wajib = false }: { onClose: () => void; wajib?: boolean }) {
   const { gantiSandi, toast } = useStore();
@@ -42,13 +77,13 @@ export default function GantiSandi({ onClose, wajib = false }: { onClose: () => 
       jaga={wajib}
     >
       <Field label={wajib ? "Kata sandi sementara dari Administrator" : "Kata sandi lama"} full>
-        <input type="password" autoComplete="current-password" value={lama} onChange={(e) => setLama(e.target.value)} />
+        <IsianSandi value={lama} onChange={setLama} autoComplete="current-password" />
       </Field>
       <Field label="Kata sandi baru">
-        <input type="password" autoComplete="new-password" value={baru} onChange={(e) => setBaru(e.target.value)} />
+        <IsianSandi value={baru} onChange={setBaru} autoComplete="new-password" />
       </Field>
       <Field label="Ulangi kata sandi baru">
-        <input type="password" autoComplete="new-password" value={ulang} onChange={(e) => setUlang(e.target.value)} />
+        <IsianSandi value={ulang} onChange={setUlang} autoComplete="new-password" />
       </Field>
     </Modal>
   );

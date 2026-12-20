@@ -501,11 +501,13 @@ button.me:hover, button.me.buka { box-shadow: 0 0 0 2px color-mix(in srgb, var(-
 .login-field { display: grid; gap: 6px; font-size: 12.5px; font-weight: 600; color: var(--muted); }
 .login-field input { border: 1px solid var(--line); background: var(--sub); border-radius: 12px; padding: 12px 14px; font-size: 14.5px; font-weight: 500; color: var(--ink); width: 100%; }
 .login-field input:focus { outline: none; border-color: var(--accent); background: var(--panel); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 16%, transparent); }
-.login-sandi { position: relative; display: block; }
-.login-sandi input { padding-right: 48px; }
-.login-sandi button { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; color: var(--muted); }
-.login-sandi button:hover { background: var(--line); color: var(--ink); }
-.login-sandi svg { width: 18px; height: 18px; }
+.login-sandi, .isian-sandi { position: relative; display: block; }
+.login-sandi input, .form .isian-sandi input { padding-right: 48px; }
+.login-sandi button, .isian-sandi button { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; color: var(--muted); }
+.login-sandi button:hover, .isian-sandi button:hover { background: var(--line); color: var(--ink); }
+.login-sandi svg, .isian-sandi svg { width: 18px; height: 18px; }
+.isian-sandi button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.isian-sandi button[aria-pressed="true"] { color: var(--accent); }
 .login-galat { display: flex; align-items: center; gap: 8px; margin: 0; padding: 10px 12px; border-radius: 12px; background: var(--bad-bg); color: var(--bad); font-size: 13px; font-weight: 600; }
 .login-galat svg { width: 16px; height: 16px; flex: none; }
 .login-btn { width: 100%; padding: 13px 18px; font-size: 15px; margin-top: 4px; }
