@@ -371,7 +371,17 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
       if (!batal && data.session) {
         // getUser() membaca data terbaru dari server Auth, jadi tanda "wajib ganti kata sandi"
         // yang dipasang Administrator saat sesi masih terbuka langsung berlaku
-        const { data: segar } = await sb.auth.getUser();
+        const { data: segar, error: eSegar } = await sb.auth.getUser();
+        if (eSegar && (eSegar.status === 401 || eSegar.status === 403)) {
+          // sesi sudah dicabut server (akun dihapus/diblokir atau sesi kedaluwarsa) → masuk ulang
+          await sb.auth.signOut({ scope: "local" });
+          if (!batal) {
+            toast("Sesi berakhir. Silakan masuk kembali.");
+            setSiap(true);
+          }
+          return;
+        }
+        // gangguan jaringan sesaat: lanjut dengan data sesi tersimpan
         const h = await mulaiSesi(segar.user ?? data.session.user, false);
         if (!h.ok) toast(h.pesan);
       }

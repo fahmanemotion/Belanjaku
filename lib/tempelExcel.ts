@@ -321,7 +321,7 @@ function tebakDariIsi(rows: string[][], stat: Statistik[], peran: Peran[], bebas
   if (!ada("no")) {
     const k0 = bebas.find((k) => stat[k].isi > 0);
     if (k0 !== undefined && lepas(k0) && rasio(k0, stat[k0].nomor) >= 0.7 && median(stat[k0].nilai) <= 500) {
-      if (stat.some((s, k) => k > k0 && kolomTeks(k))) peran[k0] = "no";
+      if (stat.some((_, k) => k > k0 && kolomTeks(k))) peran[k0] = "no";
     }
   }
   // Jumlah × harga = total
