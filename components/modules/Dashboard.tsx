@@ -8,13 +8,14 @@ import UnggahFaDetail from "@/components/UnggahFaDetail";
 import { BadgeDana, EmptyRow, PageHead, Paginasi, Saring, SearchBox, useHalaman } from "@/components/ui";
 import {
   BULAN_12,
-  BULAN_BERJALAN,
   FILTER_DANA,
   JENIS_BELANJA,
   KARTU_TARGET,
   KODE_DIPA,
+  bacaPeriode,
+  bulanBerjalan,
+  tahunBerjalan,
   NAMA_BULAN,
-  TAHUN_BERJALAN,
   TAHUN_BULANAN,
   jumlah,
   seriBulananTahun,
@@ -29,7 +30,7 @@ import {
 } from "@/lib/data";
 import type { JenisDokumen, StatusBelanja } from "@/lib/types";
 import { JUMLAH_KOLOM_KEGIATAN, KepalaKegiatan, SelKegiatan } from "@/components/KolomKegiatan";
-import { desimal, rupiah, rupiahSingkat, tanggalJam } from "@/lib/format";
+import { desimal, hariIni, rupiah, rupiahSingkat, tanggalJam, tanggalPanjang } from "@/lib/format";
 import type { BarisPok, DataPok, InfoMak } from "@/lib/mak";
 
 const LABEL_FILTER: Record<FilterDana, string> = { Gabung: "RM + BLU", RM: "Rupiah Murni", BLU: "PNBP BLU" };
@@ -155,7 +156,10 @@ type Nada = "good" | "warn" | "bad";
 
 function PanelGrafik({ filter }: { filter: FilterDana }) {
   const [periode, setPeriode] = useState<Periode>("bulanan");
-  const [tahun, setTahun] = useState(TAHUN_BERJALAN);
+  const tahunIni = tahunBerjalan();
+  const bulanIni = bulanBerjalan();
+  // default tahun berjalan; bila belum ada datanya (awal tahun anggaran baru) pakai tahun terbaru yang ada
+  const [tahun, setTahun] = useState(() => (TAHUN_BULANAN.includes(tahunBerjalan()) ? tahunBerjalan() : TAHUN_BULANAN[0]));
   const [jenis, setJenis] = useState<JenisGrafik>("batang");
 
   const data = useMemo(() => {
@@ -167,12 +171,12 @@ function PanelGrafik({ filter }: { filter: FilterDana }) {
         target: s.target,
         realisasi: s.realisasi,
         pagu: s.pagu,
-        sorot: tahun === TAHUN_BERJALAN ? BULAN_BERJALAN - 1 : undefined,
+        sorot: tahun === tahunIni ? bulanIni - 1 : undefined,
         bulanTutup: s.bulanTutup,
       };
     }
     const rows = seriTahunan(filter);
-    const iJalan = rows.findIndex((r) => r.tahun === TAHUN_BERJALAN);
+    const iJalan = rows.findIndex((r) => r.tahun === tahunIni);
     return {
       labels: rows.map((r) => String(r.tahun)),
       labelPanjang: rows.map((r) => `TA ${r.tahun}`),
@@ -182,7 +186,7 @@ function PanelGrafik({ filter }: { filter: FilterDana }) {
       sorot: iJalan >= 0 ? iJalan : undefined,
       bulanTutup: 0,
     };
-  }, [periode, tahun, filter]);
+  }, [periode, tahun, filter, tahunIni, bulanIni]);
 
   // ---------- ringkasan di atas grafik ----------
   let ringkasan: { label: string; nilai: string; sub: string; nada?: Nada }[];
@@ -219,9 +223,9 @@ function PanelGrafik({ filter }: { filter: FilterDana }) {
       { label: `Rata-rata serapan ${tutup[0].tahun}–${tutup[tutup.length - 1].tahun}`, nilai: `${desimal(rata)}%`, sub: `${tutup.length} tahun anggaran · target 95%`, nada: nada(rata) },
       { label: "Serapan tertinggi", nilai: `${desimal(serapan[iMax])}%`, sub: `TA ${tutup[iMax].tahun} · ${rupiah(tutup[iMax].r)}`, nada: nada(serapan[iMax]) },
       {
-        label: `Serapan TA ${TAHUN_BERJALAN} (berjalan)`,
+        label: `Serapan TA ${tahunIni} (berjalan)`,
         nilai: jalan ? `${desimal((jalan.r / jalan.t) * 100)}%` : "—",
-        sub: `s.d. ${NAMA_BULAN[BULAN_BERJALAN - 1]} · ${rupiah(jalan?.r ?? 0)}`,
+        sub: `s.d. ${NAMA_BULAN[bulanIni - 1]} · ${rupiah(jalan?.r ?? 0)}`,
       },
     ];
   }
@@ -524,7 +528,7 @@ function BarisTabelPok({ b }: { b: BarisPok }) {
       </td>
       <td className={`r num sisa-pok ${b.sisa < 0 ? "minus" : b.sisa === 0 ? "nol" : ""}`} data-label="Sisa Anggaran">
         <b>{rupiah(b.sisa)}</b>
-        {b.lock > 0 && <small>lock {rupiah(b.lock)}</small>}
+        {b.lock > 0 && <small>blokir {rupiah(b.lock)}</small>}
       </td>
     </tr>
   );
@@ -684,7 +688,7 @@ function TabelPokIsi({ judul, barisPok, dataPok, bisaUnggah }: { judul: ReactNod
         <div>
           <span>Pagu</span>
           <b className="num">{rupiah(total.pagu)}</b>
-          <small>{total.lock > 0 ? `lock pagu ${rupiah(total.lock)}` : "tanpa lock pagu"}</small>
+          <small>{total.lock > 0 ? `blokir ${rupiah(total.lock)}` : "tanpa blokir"}</small>
         </div>
         <div>
           <span>Realisasi</span>
@@ -694,7 +698,7 @@ function TabelPokIsi({ judul, barisPok, dataPok, bisaUnggah }: { judul: ReactNod
         <div>
           <span>Sisa anggaran</span>
           <b className="num good">{rupiah(total.sisa)}</b>
-          <small>pagu − lock − realisasi</small>
+          <small>pagu − blokir − realisasi</small>
         </div>
       </div>
 
@@ -835,8 +839,10 @@ export default function Dashboard() {
   const { penggunaAktif, daftarMak, dataPok } = useStore();
   const [salam, setSalam] = useState("Selamat datang");
   const [filter, setFilter] = useState<FilterDana>("Gabung");
-  /** Filter bulan untuk kartu target — default bulan berjalan */
-  const [bulan, setBulan] = useState(BULAN_BERJALAN);
+  const tahunIni = tahunBerjalan();
+  const bulanIni = bulanBerjalan();
+  /** Filter bulan untuk kartu target — default bulan berjalan (hari ini) */
+  const [bulan, setBulan] = useState(bulanBerjalan);
 
   useEffect(() => setSalam(sapaan(new Date().getHours())), []);
 
@@ -846,12 +852,15 @@ export default function Dashboard() {
   const realisasi = jumlah(jenis.map((j) => j.realisasi));
   const persen = pagu ? (realisasi / pagu) * 100 : 0;
   const periodeFa = dataPok?.sumber.periode;
+  // FA Detail lebih lama dari bulan berjalan → angka pagu/blokir/realisasi belum per hari ini
+  const pFa = bacaPeriode(periodeFa);
+  const faUsang = pFa !== null && (pFa.tahun < tahunIni || (pFa.tahun === tahunIni && pFa.bulan < bulanIni));
 
   return (
     <>
       <PageHead
         title={`${salam}, ${penggunaAktif.nama}`}
-        subtitle="Pantau pagu, realisasi, pencairan, dan pengesahan belanja tahun anggaran 2026."
+        subtitle={`Pantau pagu, realisasi, pencairan, dan pengesahan belanja tahun anggaran ${tahunIni} · data per ${tanggalPanjang(hariIni())}.`}
         actions={
           <label className="sel sel-bulan">
             <Icon name="calendar" />
@@ -859,8 +868,8 @@ export default function Dashboard() {
             <select value={bulan} onChange={(e) => setBulan(Number(e.target.value))}>
               {NAMA_BULAN.map((b, i) => (
                 <option key={b} value={i + 1}>
-                  {b} {TAHUN_BERJALAN}
-                  {i + 1 === BULAN_BERJALAN ? " (berjalan)" : ""}
+                  {b} {tahunIni}
+                  {i + 1 === bulanIni ? " (berjalan)" : ""}
                 </option>
               ))}
             </select>
@@ -880,6 +889,11 @@ export default function Dashboard() {
           <span className="note">
             {dataPok ? `terealisasi s.d. ${periodeFa || "periode FA Detail"} · FA Detail SAKTI` : "belum ada FA Detail — unggah lewat tabel Kertas Kerja POK"}
           </span>
+          {faUsang && (
+            <span className="note fa-usang" role="status">
+              FA Detail masih periode {periodeFa}. Upload FA Detail terbaru agar pagu, blokir, dan realisasi sesuai hari ini.
+            </span>
+          )}
 
           <div className="seg" role="group" aria-label="Filter sumber dana">
             {FILTER_DANA.map((f) => (
@@ -910,12 +924,12 @@ export default function Dashboard() {
                       <div><dt>Pagu</dt><dd>{rupiah(j.pagu)}</dd></div>
                       <div><dt>Realisasi</dt><dd>{rupiah(j.realisasi)}</dd></div>
                       {j.lock > 0 && (
-                        <div title="Lock pagu (blokir) pada FA Detail">
-                          <dt>Lock</dt>
+                        <div title="Blokir anggaran (kolom Lock Pagu pada FA Detail SAKTI)">
+                          <dt>Blokir</dt>
                           <dd>{rupiah(j.lock)}</dd>
                         </div>
                       )}
-                      <div title="Pagu − lock − realisasi (sama dengan SISA ANGGARAN SAKTI)"><dt>Sisa</dt><dd className="sisa">{rupiah(j.sisa)}</dd></div>
+                      <div title="Pagu − blokir − realisasi (sama dengan SISA ANGGARAN SAKTI)"><dt>Sisa</dt><dd className="sisa">{rupiah(j.sisa)}</dd></div>
                     </dl>
                   </div>
                 );
@@ -939,8 +953,8 @@ export default function Dashboard() {
                 Target per Jenis Belanja <span className="chip-ex kecil">Data contoh</span>
               </h3>
               <p className="sub">
-                {NAMA_BULAN[bulan - 1]} {TAHUN_BERJALAN}
-                {bulan === BULAN_BERJALAN ? " (berjalan)" : ""} · realisasi / target
+                {NAMA_BULAN[bulan - 1]} {tahunIni}
+                {bulan === bulanIni ? " (berjalan)" : ""} · realisasi / target
               </p>
             </div>
           </div>

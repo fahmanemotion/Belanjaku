@@ -1236,6 +1236,7 @@ button.doc-chip:hover { background: color-mix(in srgb, var(--accent) 10%, var(--
 /* Pengguna & Referensi: data penanda tangan / pembayaran */
 .data-pejabat { margin: -4px 0 0; font-size: 12px; font-family: var(--f-mono); color: var(--ink); }
 .data-pejabat.kurang { font-family: var(--f-sans); color: var(--warn); font-weight: 600; }
+.note.fa-usang { display: block; margin-top: 6px; color: var(--warn); font-weight: 600; }
 .sandi-status { margin: -4px 0 0; font-size: 12px; color: var(--muted); }
 .sandi-status.ada { color: var(--good); font-weight: 600; }
 .sandi-status.tunggu { color: var(--warn); font-weight: 600; }

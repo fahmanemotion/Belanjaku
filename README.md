@@ -154,7 +154,7 @@ Mengikuti berkas `NODIN_KWITANSI.xlsx` (sheet pertama s.d. terakhir). Satu **pak
 
 ### Sisa anggaran saat pengesahan
 
-- **Sisa anggaran MAK** = pagu − lock − realisasi pada FA Detail aktif **dikurangi** kegiatan MAK itu yang sudah disahkan
+- **Sisa anggaran MAK** = pagu − blokir − realisasi pada FA Detail aktif **dikurangi** kegiatan MAK itu yang sudah disahkan
   sejak FA Detail tersebut diunggah (pengesahan sesudah unggahan belum tercatat sebagai realisasi di file itu).
   Setelah FA Detail baru diunggah, perhitungan mulai lagi dari realisasi file baru — pengesahan lama tidak dihitung dua kali.
 - Saat **Sahkan**, total kegiatan terpilih per MAK tidak boleh melebihi sisa tersebut; MAK yang tidak ada di FA Detail aktif
@@ -333,7 +333,11 @@ Di Dashboard, klik judul tabel **Kegiatan Belanja** lalu pilih **Kertas Kerja PO
 
 - **Kolom:** Uraian Kegiatan (uraian item + sub komponen), Kode MAK, Akun, Sumber Dana, Pagu, Realisasi (+ % serapan), Sisa Anggaran.
 - **Sumber dana dari kode akun:** 525xxx (Barang BLU) dan 537xxx (Modal BLU) = **BLU**, akun lainnya = **RM**.
-- **Sisa anggaran** = pagu − lock pagu − realisasi s.d. periode (sama dengan kolom SISA ANGGARAN di SAKTI).
+- **Sisa anggaran** = pagu − blokir − realisasi s.d. periode (sama dengan kolom SISA ANGGARAN di SAKTI).
+  **Blokir** diambil dari kolom *Lock Pagu* FA Detail SAKTI; perubahan blokir dilakukan di SAKTI lalu FA Detail diunggah ulang.
+- **Periode berjalan** (tahun anggaran & bulan berjalan di Dashboard) otomatis mengikuti tanggal hari ini di perangkat pengguna
+  (`tahunBerjalan()`, `bulanBerjalan()` di `lib/data.ts`). Bila FA Detail aktif lebih lama dari bulan berjalan, kartu Pagu Belanja
+  menampilkan peringatan agar FA Detail terbaru diunggah.
 - Tabel dibagi per halaman, **30 baris per halaman**. Warna sumber dana: **RM gelap**, **BLU oranye**.
 
 **Upload FA Detail** (Administrator & Operator Pengadaan): unduh dari SAKTI *Laporan Realisasi SP2D — FA Detail 16 Segmen*
@@ -348,7 +352,7 @@ kode satker 287494). Setelah **Terapkan data**:
 
 ### Cara angka di kartu dihitung
 
-- **Pagu Belanja (RM + BLU)** = jumlah pagu, lock, dan realisasi per jenis belanja (51 Pegawai, 52 Barang, 53 Modal) dari FA Detail aktif.
+- **Pagu Belanja (RM + BLU)** = jumlah pagu, blokir, dan realisasi per jenis belanja (51 Pegawai, 52 Barang, 53 Modal) dari FA Detail aktif.
 - **Kartu BLU & RM**: pagu dari FA Detail aktif; **Nilai Pencairan** = belanja yang sudah dicairkan tetapi belum disahkan;
   **Nilai Pengesahan** = belanja yang sudah disahkan; **Total Belanja** = Nilai Pencairan + Nilai Pengesahan (persen dari pagu);
   **Total Kegiatan** = jumlah dokumen belanja dana tersebut.

@@ -8,6 +8,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import Icon from "./Icon";
 import Logo, { Wordmark } from "./Logo";
+import { tahunBerjalan } from "@/lib/data";
 import { useStore } from "./StoreProvider";
 
 /** Alur dokumen per peran, ditampilkan di panel kiri */
@@ -77,7 +78,7 @@ export default function Login() {
           ))}
         </ol>
 
-        <p className="login-kaki">Politeknik Ilmu Pelayaran Makassar · Tahun Anggaran 2026</p>
+        <p className="login-kaki">Politeknik Ilmu Pelayaran Makassar · Tahun Anggaran {tahunBerjalan()}</p>
       </aside>
 
       <main className="login-isi">

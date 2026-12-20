@@ -95,7 +95,7 @@ export default function UnggahFaDetail({ onClose }: { onClose: () => void }) {
             <div><span>Rincian</span><b>{r.tingkat === "item" ? `${desimal(r.jumlahMak, 0)} MAK · ${desimal(r.jumlahItem, 0)} item` : `${desimal(r.jumlahMak, 0)} MAK (tanpa item)`}</b></div>
             <div><span>Pagu</span><b className="num">{rupiah(r.total.pagu)}</b></div>
             <div><span>Realisasi</span><b className="num">{rupiah(r.total.realisasi)}</b></div>
-            {r.total.lock > 0 && <div><span>Lock pagu</span><b className="num">{rupiah(r.total.lock)}</b></div>}
+            {r.total.lock > 0 && <div><span>Blokir</span><b className="num">{rupiah(r.total.lock)}</b></div>}
             <div className="total"><span>Sisa anggaran</span><b className="num">{rupiah(r.total.sisa)}</b></div>
           </div>
 
@@ -104,7 +104,7 @@ export default function UnggahFaDetail({ onClose }: { onClose: () => void }) {
               <li className={r.totalCocok ? "ok" : "warn"}>
                 <Icon name={r.totalCocok ? "check" : "info"} />
                 {r.totalCocok
-                  ? "Pagu, lock pagu, dan realisasi cocok dengan baris JUMLAH SELURUHNYA"
+                  ? "Pagu, blokir, dan realisasi cocok dengan baris JUMLAH SELURUHNYA"
                   : `Total belum cocok dengan baris JUMLAH SELURUHNYA (laporan: pagu ${rupiah(r.totalLaporan.pagu)}, realisasi ${rupiah(r.totalLaporan.realisasi)}) — periksa kembali berkasnya`}
               </li>
             )}

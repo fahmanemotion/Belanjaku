@@ -110,9 +110,22 @@ export const PAGU_JENIS: Record<Dana, Record<JenisBelanja, { pagu: number; reali
 
 export const BULAN_12 = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
 export const NAMA_BULAN = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
-export const TAHUN_BERJALAN = 2026;
-/** Bulan berjalan (1–12). Bulan ini belum tutup buku, jadi tidak dihitung dalam deviasi. */
-export const BULAN_BERJALAN = 10;
+/** Tahun anggaran berjalan = tahun kalender hari ini (jam perangkat pengguna) */
+export function tahunBerjalan(): number {
+  return new Date().getFullYear();
+}
+/** Bulan berjalan (1–12) = bulan hari ini. Bulan ini belum tutup buku, jadi tidak dihitung dalam deviasi. */
+export function bulanBerjalan(): number {
+  return new Date().getMonth() + 1;
+}
+
+/** "Oktober 2026" (periode FA Detail) → { tahun, bulan }; null bila formatnya lain */
+export function bacaPeriode(teks: string | undefined | null): { tahun: number; bulan: number } | null {
+  const m = /^\s*([A-Za-z]+)\s+(\d{4})\s*$/.exec(teks ?? "");
+  if (!m) return null;
+  const bulan = NAMA_BULAN.findIndex((b) => b.toLowerCase() === m[1].toLowerCase()) + 1;
+  return bulan ? { tahun: Number(m[2]), bulan } : null;
+}
 
 /** Pola penarikan dana tahunan (bobot per bulan) — khas satker: menumpuk di akhir tahun */
 const BOBOT_PENARIKAN = [5, 6.5, 8, 8, 7.5, 8.5, 9, 8.5, 8.5, 8.5, 9, 13];
@@ -259,14 +272,15 @@ const danaFilter = (f: FilterDana): Dana[] => (f === "Gabung" ? ["RM", "BLU"] : 
 
 /** Seri bulanan untuk satu tahun & filter dana */
 export function seriBulananTahun(tahun: number, f: FilterDana) {
-  const d = danaFilter(f).map((x) => SERI_BULANAN[tahun][x]);
-  const nReal = Math.max(...d.map((s) => s.realisasi.length));
+  // tahun tanpa data (mis. awal tahun anggaran baru) → seri kosong, bukan error
+  const d = danaFilter(f).flatMap((x) => (SERI_BULANAN[tahun]?.[x] ? [SERI_BULANAN[tahun][x]] : []));
+  const nReal = d.length ? Math.max(...d.map((s) => s.realisasi.length)) : 0;
   return {
     pagu: jumlah(d.map((s) => s.pagu)),
     target: BULAN_12.map((_, i) => jumlah(d.map((s) => s.rencana[i]))),
     realisasi: BULAN_12.map((_, i) => (i < nReal ? jumlah(d.map((s) => s.realisasi[i] ?? 0)) : null)),
     /** jumlah bulan yang sudah tutup buku */
-    bulanTutup: tahun === TAHUN_BERJALAN ? BULAN_BERJALAN - 1 : 12,
+    bulanTutup: tahun === tahunBerjalan() ? bulanBerjalan() - 1 : 12,
   };
 }
 
