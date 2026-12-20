@@ -30,7 +30,7 @@ import {
   type BarisBarang,
 } from "@/components/TabelBarang";
 import { BadgeDana, Dialog, DiTabelLain, EmptyRow, Field, Modal, PageHead, PilihDana, Saring, SearchBox, Status, Tabs, type Tone } from "@/components/ui";
-import { akunSesuaiDana, type Dana } from "@/lib/data";
+import { PERAN_PPK, adalahPpk, akunSesuaiDana, danaPpk, type Dana } from "@/lib/data";
 import { hariIni, rupiah, rupiahSingkat, tanggal } from "@/lib/format";
 import { akunDariMak } from "@/lib/mak";
 import {
@@ -159,13 +159,13 @@ export default function Pengadaan() {
 
   // Data penanda tangan akun sendiri (PPK / Pejabat Pengadaan) yang belum diisi
   const profil = pengguna.find((u) => u.id === penggunaAktif.id) ?? penggunaAktif;
-  const pejabatSaya = penggunaAktif.peran === "PPK" || penggunaAktif.peran === "Pejabat Pengadaan";
-  const kurangSaya = pejabatSaya ? kurangPejabat(dataPejabat(profil), penggunaAktif.peran === "PPK") : [];
+  const pejabatSaya = adalahPpk(penggunaAktif.peran) || penggunaAktif.peran === "Pejabat Pengadaan";
+  const kurangSaya = pejabatSaya ? kurangPejabat(dataPejabat(profil), adalahPpk(penggunaAktif.peran)) : [];
 
   const keterangan = hak.bisaPpk && hak.bisaPp
     ? "Anda dapat menjalankan semua tahap pengadaan."
     : hak.bisaPpk
-      ? "Sebagai PPK Anda menerbitkan Nota Dinas & HPS, lalu Kwitansi, BAP & BAST untuk paket Anda."
+      ? `Sebagai ${penggunaAktif.peran} Anda menerbitkan Nota Dinas & HPS, lalu Kwitansi, BAP & BAST untuk paket sumber dana ${danaPpk(penggunaAktif.peran) ?? "Anda"}.`
       : hak.bisaPp
         ? "Sebagai Pejabat Pengadaan Anda menerbitkan Surat Pesanan dan mencatat Nota Pembelian."
         : "Anda dapat memantau dan mencetak dokumen pengadaan.";
@@ -693,12 +693,18 @@ function FormNotaDinas({
   const admin = penggunaAktif.peran === "Administrator";
   const [pekerjaan, setPekerjaan] = useState(awal?.pekerjaan ?? "");
   const [unit, setUnit] = useState(awal?.unit ?? "");
-  const [dana, setDana] = useState<string>(awal?.dana ?? danaAwal ?? "");
+  /** PPK RM / PPK BLU hanya menangani paket sumber dananya sendiri */
+  const danaSaya = danaPpk(penggunaAktif.peran);
+  const [dana, setDana] = useState<string>(awal?.dana ?? danaSaya ?? danaAwal ?? "");
   const [mak, setMak] = useState(awal?.mak ?? "");
   const [tgl, setTgl] = useState(awal?.nd.tanggal ?? hariIni());
   const [nomor, setNomor] = useState<NilaiNomor>(() => nomorAwal("nd", awal?.nd.nomor));
   const [ppn, setPpn] = useState(awal?.ppn ?? true);
-  const daftarPpk = pengguna.filter((u) => u.peran === "PPK" && u.aktif && !u.dihapus);
+  /** PPK penanda tangan = PPK sumber dana paket (PPK RM untuk RM, PPK BLU untuk BLU) */
+  const ppkUntuk = (d: string) =>
+    d === "RM" || d === "BLU" ? pengguna.filter((u) => u.peran === PERAN_PPK[d] && u.aktif && !u.dihapus) : [];
+  const daftarPpk = ppkUntuk(dana);
+  const peranPpkDana = dana === "RM" || dana === "BLU" ? PERAN_PPK[dana] : "PPK";
   const [ppkId, setPpkId] = useState(awal?.ppkId ?? (daftarPpk.length === 1 ? daftarPpk[0].id : ""));
   // Tabel HPS bergaya Excel: paket baru dimulai dengan 3 baris kosong, ubah paket = barang yang ada + 1 baris kosong
   // (spesifikasi paket lama menjadi baris uraian tersendiri di bawah barangnya)
@@ -711,7 +717,9 @@ function FormNotaDinas({
   const [diubah, setDiubah] = useState(false);
 
   const opsiUnit: OpsiCombo[] = referensi.unit.map((u) => ({ value: u.kode, label: u.nama }));
-  const opsiDana: OpsiCombo[] = referensi.dana.filter((d) => d.kode === "RM" || d.kode === "BLU").map((d) => ({ value: d.kode, label: d.kode }));
+  const opsiDana: OpsiCombo[] = referensi.dana
+    .filter((d) => (d.kode === "RM" || d.kode === "BLU") && (!danaSaya || d.kode === danaSaya))
+    .map((d) => ({ value: d.kode, label: d.kode }));
   const opsiMak: OpsiCombo[] = useMemo(
     () => (dana ? daftarMak.filter((m) => akunSesuaiDana(m.akun, dana)).map((m) => ({ value: m.kode, label: m.kode, mono: true })) : []),
     [dana, daftarMak],
@@ -719,6 +727,9 @@ function FormNotaDinas({
   const gantiDana = (d: string) => {
     setDana(d);
     if (mak && !akunSesuaiDana(akunDariMak(mak), d)) setMak("");
+    // PPK terpilih harus PPK sumber dana yang baru
+    const calon = ppkUntuk(d);
+    if (!calon.some((u) => u.id === ppkId)) setPpkId(calon.length === 1 ? calon[0].id : "");
   };
   const gantiBarang = (xs: BarisBarang[]) => {
     setBarang(xs);
@@ -737,7 +748,7 @@ function FormNotaDinas({
       !mak && "MAK",
       !nomorLengkap(nomor, polaNomor("nd", dana, tgl)) && "nomor nota dinas",
       !tgl && "tanggal",
-      admin && !ppkId && "PPK penanda tangan",
+      admin && !ppkId && `${peranPpkDana} penanda tangan`,
     ].filter(Boolean);
     if (kurang.length) return toast(`Lengkapi ${kurang.join(", ")}`);
     const isi = barang.filter(barisTerisi);
@@ -797,16 +808,18 @@ function FormNotaDinas({
         />
       </Field>
       {admin && (
-        <Field label="PPK penanda tangan" full>
-          <select value={ppkId} onChange={(e) => setPpkId(e.target.value)}>
-            <option value="">Pilih PPK</option>
+        <Field label={`${peranPpkDana} penanda tangan`} full>
+          <select value={ppkId} onChange={(e) => setPpkId(e.target.value)} disabled={!dana}>
+            <option value="">{dana ? `Pilih ${peranPpkDana}` : "Pilih sumber dana terlebih dahulu"}</option>
             {daftarPpk.map((u) => (
               <option key={u.id} value={u.id}>
                 {u.nama}
               </option>
             ))}
           </select>
-          {daftarPpk.length === 0 && <small className="isian-catatan">Belum ada akun PPK aktif. Tambahkan di modul Pengguna.</small>}
+          {dana && daftarPpk.length === 0 && (
+            <small className="isian-catatan">Belum ada akun {peranPpkDana} aktif. Tambahkan di modul Pengguna.</small>
+          )}
         </Field>
       )}
       <InputNomor label="Nomor Nota Dinas" jenis="nd" dana={dana} tanggal={tgl} nilai={nomor} onChange={setNomor} />
@@ -1196,7 +1209,7 @@ export function FormDataPejabat({ id, onClose }: { id: string; onClose: () => vo
   const [pangkat, setPangkat] = useState(u?.pangkat ?? "");
   const [sk, setSk] = useState(u?.skNomor ?? "");
   const [skTgl, setSkTgl] = useState(u?.skTanggal ?? "");
-  const ppk = u?.peran === "PPK";
+  const ppk = adalahPpk(u?.peran);
   if (!u) return null;
   return (
     <Modal

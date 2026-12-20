@@ -136,7 +136,9 @@ export type Peran =
   | "Operator Pencairan"
   | "Operator Pengesahan"
   | "Pejabat Pengadaan"
-  | "PPK"
+  /** PPK dibatasi per sumber dana: paket RM → PPK RM, paket BLU → PPK BLU */
+  | "PPK RM"
+  | "PPK BLU"
   | "Manajemen";
 
 export interface Pengguna {

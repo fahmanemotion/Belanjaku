@@ -10,7 +10,7 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import Icon from "./Icon";
 import { useStore } from "./StoreProvider";
-import { JENIS_BELANJA, jenisBelanjaDariAkun } from "@/lib/data";
+import { JENIS_BELANJA, PERAN_PPK, adalahPpk, jenisBelanjaDariAkun } from "@/lib/data";
 import { hariIni, rupiah, sekarang, tanggal, tanggalJam, tanggalPanjang, terbilang } from "@/lib/format";
 import type { Aktivitas, Kegiatan } from "@/lib/types";
 
@@ -20,7 +20,11 @@ export default function CetakKegiatan({ k, onClose }: { k: Kegiatan; onClose: ()
   const [waktuCetak] = useState(sekarang);
   /** riwayat lengkap dokumen dari database (null = sedang dimuat) */
   const [riwayat, setRiwayat] = useState<Aktivitas[] | null>(null);
-  const daftarPpk = pengguna.filter((u) => u.peran === "PPK" && u.aktif && !u.dihapus).sort((a, b) => a.nama.localeCompare(b.nama, "id"));
+  // PPK penanda tangan sesuai sumber dana dokumen (PPK RM / PPK BLU); sumber dana lain → semua PPK
+  const peranPpk = k.dana === "RM" || k.dana === "BLU" ? PERAN_PPK[k.dana] : null;
+  const daftarPpk = pengguna
+    .filter((u) => (peranPpk ? u.peran === peranPpk : adalahPpk(u.peran)) && u.aktif && !u.dihapus)
+    .sort((a, b) => a.nama.localeCompare(b.nama, "id"));
   /** id PPK penanda tangan; "" = tanpa nama (titik-titik) */
   const [idPpk, setIdPpk] = useState(() => daftarPpk[0]?.id ?? "");
 

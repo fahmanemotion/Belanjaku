@@ -321,7 +321,14 @@ export const JENIS_DOKUMEN: {
 
 export const infoJenisDokumen = (j: JenisDokumen) => JENIS_DOKUMEN.find((x) => x.value === j) ?? JENIS_DOKUMEN[0];
 
-export const PERAN: Peran[] = ["Administrator", "Operator Pengadaan", "Operator Pencairan", "Operator Pengesahan", "Pejabat Pengadaan", "PPK", "Manajemen"];
+export const PERAN: Peran[] = ["Administrator", "Operator Pengadaan", "Operator Pencairan", "Operator Pengesahan", "Pejabat Pengadaan", "PPK RM", "PPK BLU", "Manajemen"];
+
+/** Peran PPK untuk tiap sumber dana: paket RM ditangani PPK RM, paket BLU ditangani PPK BLU (database memeriksa ulang) */
+export const PERAN_PPK: Record<Dana, Peran> = { RM: "PPK RM", BLU: "PPK BLU" };
+/** true untuk PPK RM maupun PPK BLU */
+export const adalahPpk = (p: string | null | undefined): boolean => p === "PPK RM" || p === "PPK BLU";
+/** Sumber dana yang ditangani seorang PPK; null bila bukan PPK */
+export const danaPpk = (p: string | null | undefined): Dana | null => (p === "PPK RM" ? "RM" : p === "PPK BLU" ? "BLU" : null);
 
 /** Peran yang hanya boleh dipegang SATU akun aktif (database juga menolak akun aktif kedua) */
 export const PERAN_SATU_AKUN: Peran[] = ["Operator Pencairan", "Operator Pengesahan"];

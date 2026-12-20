@@ -145,6 +145,9 @@ Mengikuti berkas `NODIN_KWITANSI.xlsx` (sheet pertama s.d. terakhir). Satu **pak
   selama masih di tahap Nota Dinas.
 - Dokumen belanja hasil paket hanya diubah lewat modul Pengadaan (di modul Belanja tombol ubah/hapusnya terkunci dan diberi label *dari paket PKT-…*).
 - Administrator boleh menjalankan semua tahap (memilih PPK / Pejabat Pengadaan penanda tangan). Peran lain hanya melihat dan mencetak.
+- **PPK per sumber dana**: paket RM ditangani **PPK RM**, paket BLU ditangani **PPK BLU**. Pilihan PPK di Nota Dinas mengikuti sumber dana,
+  PPK hanya bisa membuat Nota Dinas untuk sumber dananya, dan cetak dokumen belanja menawarkan PPK sesuai sumber dana dokumen.
+  (Sejak 20 Des 2026 menggantikan peran tunggal "PPK"; akun PPK lama dipindah ke PPK BLU — migrasi `20261220180000_ppk_rm_blu.sql`.)
 - **Cetak**: tombol cetak pada tiap tahap atau *Cetak semua* di rincian paket; pilih dokumen di bar atas pratinjau. Kertas A4, satu dokumen per
   halaman. Di jendela cetak browser pilih ukuran **A4**, skala **100% / Default**, dan margin **Default**. Di Chrome & Edge
   tanggal, judul, dan alamat web dari browser otomatis tidak ikut tercetak (halaman pertama dicetak tanpa margin atas/bawah
@@ -206,7 +209,7 @@ barunya di-push:
   **Manajemen**, membatasi Operator Pencairan & Operator Pengesahan **satu akun aktif**, dan mengosongkan unit kerja pengguna.
   File ini berhenti sendiri (tanpa mengubah apa pun) bila sudah ada dua akun aktif untuk salah satu peran tersebut.
 - `20261020090000_pengadaan_kwitansi.sql` menambah modul **Pengadaan**: tabel `paket_pengadaan` + view `v_paket`, izin
-  `pengadaan.ppk` (PPK, Administrator) & `pengadaan.pp` (Pejabat Pengadaan, Administrator), kolom data penanda tangan di `pengguna`
+  `pengadaan.ppk` (PPK RM, PPK BLU, Administrator) & `pengadaan.pp` (Pejabat Pengadaan, Administrator), kolom data penanda tangan di `pengguna`
   (NIP, pangkat, SK) dan data pembayaran di `penyedia` (alamat, pimpinan, jabatan, NPWP, bank, rekening), RPC tiap tahap, serta
   memperbaiki pencatatan aktivitas *cetak lembar belanja*. Aman dijalankan ulang.
 
@@ -266,7 +269,7 @@ Font (Bricolage Grotesque, Onest, JetBrains Mono) dimuat dari Google Fonts; tanp
 
 | Peran | Jumlah akun | Modul yang terbuka | Yang bisa dilakukan |
 |---|---|---|---|
-| PPK | boleh banyak | Semua kecuali Pengguna | **Pengadaan**: terbitkan Nota Dinas & HPS, lalu Kwitansi, BAP & BAST untuk paketnya (ubah, batalkan, hapus sesuai tahap); selebihnya memantau |
+| PPK RM / PPK BLU | boleh banyak | Semua kecuali Pengguna | **Pengadaan**: terbitkan Nota Dinas & HPS, lalu Kwitansi, BAP & BAST untuk paketnya (ubah, batalkan, hapus sesuai tahap); selebihnya memantau. **Dibatasi per sumber dana**: PPK RM hanya paket RM, PPK BLU hanya paket BLU (database juga menolak) |
 | Pejabat Pengadaan | boleh banyak | Semua kecuali Pengguna | **Pengadaan**: terbitkan Surat Pesanan (memilih / menambah penyedia) dan catat Nota Pembelian; selebihnya memantau |
 | Operator Pengadaan | boleh banyak | Dashboard, Pengadaan, Belanja, Aktivitas, Referensi | Catat dokumen belanja untuk **unit kerja mana pun**; ubah & hapus dokumen catatannya sendiri selama belum dicairkan; **upload FA Detail**; melihat aktivitas semua dokumen belanja & pengadaan |
 | Operator Pencairan | **1 akun aktif** | Semua kecuali Pengguna | **Pencairan**: centang kegiatan → Cairkan; batalkan rekap pencairan |

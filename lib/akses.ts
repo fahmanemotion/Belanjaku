@@ -5,7 +5,8 @@
  * Ubah tabel AKSES di bawah bila pembagian tugas di PIP Makassar berbeda.
  *
  * Alur dokumen & pelakunya (pengguna hanya dibedakan menurut peran, tidak terikat unit kerja):
- *   PPK                 : Pengadaan — Nota Dinas & HPS, lalu Kwitansi, BAP & BAST     (→ Belum dicairkan) — boleh banyak akun
+ *   PPK RM / PPK BLU    : Pengadaan — Nota Dinas & HPS, lalu Kwitansi, BAP & BAST     (→ Belum dicairkan) — boleh banyak akun;
+ *                         dibatasi per sumber dana (PPK RM hanya paket RM, PPK BLU hanya paket BLU)
  *   Pejabat Pengadaan   : Pengadaan — Surat Pesanan ke penyedia & Nota Pembelian                          — boleh banyak akun
  *   Operator Pengadaan  : mencatat dokumen belanja untuk unit kerja mana pun   (→ Belum dicairkan) — boleh banyak akun
  *   Operator Pencairan  : mencentang belanja di Daftar Pencairan → Cairkan    (→ Dicairkan)       — satu akun aktif
@@ -87,10 +88,15 @@ export const AKSES: Record<Peran, AturanPeran> = {
     izin: ["belanja.lihatSemua", "aktivitas.semua", "pengadaan.pp"],
     tugas: "Terbitkan Surat Pesanan ke penyedia dan catat Nota Pembelian",
   },
-  PPK: {
+  "PPK RM": {
     modul: ["dashboard", "pengadaan", "belanja", "aktivitas", "pencairan", "pengesahan", "referensi"],
     izin: ["belanja.lihatSemua", "aktivitas.semua", "pengadaan.ppk"],
-    tugas: "Terbitkan Nota Dinas & HPS, lalu Kwitansi, BAP & BAST untuk pencairan",
+    tugas: "Terbitkan Nota Dinas & HPS, lalu Kwitansi, BAP & BAST untuk paket sumber dana RM",
+  },
+  "PPK BLU": {
+    modul: ["dashboard", "pengadaan", "belanja", "aktivitas", "pencairan", "pengesahan", "referensi"],
+    izin: ["belanja.lihatSemua", "aktivitas.semua", "pengadaan.ppk"],
+    tugas: "Terbitkan Nota Dinas & HPS, lalu Kwitansi, BAP & BAST untuk paket sumber dana BLU",
   },
   Manajemen: {
     modul: ["dashboard", "pengadaan", "belanja", "aktivitas", "pencairan", "pengesahan", "referensi"],
