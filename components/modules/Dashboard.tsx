@@ -68,6 +68,7 @@ function Tile({
   value,
   delta,
   deltaTone = "up",
+  delta2,
   note,
   variant,
 }: {
@@ -76,7 +77,9 @@ function Tile({
   value: ReactNode;
   delta?: string;
   deltaTone?: "up" | "down" | "plain";
-  note: string;
+  /** chip kedua (mis. jumlah disahkan di kartu Total Kegiatan) */
+  delta2?: { teks: string; tone: "up" | "down" | "plain"; title?: string };
+  note?: string;
   variant?: "hot" | "ink";
 }) {
   return (
@@ -87,7 +90,15 @@ function Tile({
       </div>
       <div>
         <div className="v num">{value}</div>
-        {delta && <span className={`delta ${deltaTone}`}>{delta}</span>} <span className="note">{note}</span>
+        <div className="tile-bawah">
+          {delta && <span className={`delta ${deltaTone}`}>{delta}</span>}
+          {delta2 && (
+            <span className={`delta ${delta2.tone}`} title={delta2.title}>
+              {delta2.teks}
+            </span>
+          )}
+          {note && <span className="note">{note}</span>}
+        </div>
       </div>
     </div>
   );
@@ -140,8 +151,9 @@ function KartuDana({ dana }: { dana: Dana }) {
               {jml(dok.length)} <small>kegiatan</small>
             </>
           }
-          delta={`${jml(hitung("Disahkan"))} disahkan`}
-          note={`${jml(hitung("Belum dicairkan"))} belum dicairkan`}
+          delta={`${jml(dok.filter((k) => k.pencairan).length)} dicairkan`}
+          deltaTone="plain"
+          delta2={{ teks: `${jml(hitung("Disahkan"))} disahkan`, tone: "up", title: "Kegiatan yang sudah disahkan (bagian dari yang dicairkan)" }}
         />
       </div>
     </section>

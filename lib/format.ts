@@ -23,12 +23,12 @@ export function rupiah(n: number): string {
   return (n < 0 ? "−" : "") + "Rp" + ribuan(n);
 }
 
-/** Rp1,23 M / Rp24,8 jt — untuk kartu ringkas */
+/** Rupiah ringkas agar kartu tidak melebar: Rp3.400 · Rp1,35 Jt · Rp100,35 M · Rp1,25 T */
 export function rupiahSingkat(n: number): string {
   const a = Math.abs(n);
   if (a >= 1e12) return "Rp" + desimal(n / 1e12, 2) + " T";
   if (a >= 1e9) return "Rp" + desimal(n / 1e9, 2) + " M";
-  if (a >= 1e6) return "Rp" + desimal(n / 1e6, 1) + " jt";
+  if (a >= 1e6) return "Rp" + desimal(n / 1e6, 2) + " Jt";
   return rupiah(n);
 }
 

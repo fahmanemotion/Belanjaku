@@ -334,6 +334,7 @@ tfoot td { background: var(--sub); font-weight: 700; border-top: 1px solid var(-
 .tile .ic svg { width: 15px; height: 15px; }
 .tile .v { font-size: clamp(20px, 1.7vw, 30px); font-weight: 700; letter-spacing: -0.03em; white-space: nowrap; }
 .tile .v small { font-size: 15px; font-weight: 600; color: var(--muted); }
+.tile-bawah { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-top: 2px; }
 .tile.hot { background: linear-gradient(160deg, var(--accent-2), var(--accent)); color: var(--on-accent); }
 .tile.hot .ic { border-color: rgba(255, 255, 255, 0.4); }
 .tile.hot .note { color: rgba(255, 255, 255, 0.85); }
