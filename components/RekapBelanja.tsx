@@ -196,24 +196,7 @@ export default function RekapBelanja({ jenis }: { jenis: JenisRekap }) {
 
   return (
     <>
-      <PageHead
-        title={K.judul}
-        subtitle={K.subjudul}
-        actions={
-          <div className="seg seg-sm seg-ic" role="group" aria-label="Tampilan">
-            <button type="button" className={tampilan === "daftar" ? "on" : ""} aria-pressed={tampilan === "daftar"} onClick={() => setTampilan("daftar")}>
-              <Icon name="cart" />
-              Daftar
-              {menunggu.length > 0 && <span className="count">{jml(menunggu.length)}</span>}
-            </button>
-            <button type="button" className={tampilan === "riwayat" ? "on" : ""} aria-pressed={tampilan === "riwayat"} onClick={() => setTampilan("riwayat")}>
-              <Icon name="history" />
-              Riwayat
-              {daftarRekap.length > 0 && <span className="count netral">{jml(daftarRekap.length)}</span>}
-            </button>
-          </div>
-        }
-      />
+      <PageHead title={K.judul} subtitle={K.subjudul} />
 
       <PilihDana value={dana} onChange={pilihDana} info={{ RM: infoDana("RM"), BLU: infoDana("BLU") }} />
 
@@ -226,6 +209,39 @@ export default function RekapBelanja({ jenis }: { jenis: JenisRekap }) {
           </div>
         ))}
       </div>
+
+      {/* Pindah tabel: Daftar (belum diproses) ⇄ Riwayat (sudah diproses) */}
+      <div className="tab-tampilan" role="group" aria-label={`Tabel ${K.judul.toLowerCase()}`}>
+        <button type="button" className={tampilan === "daftar" ? "on" : ""} aria-pressed={tampilan === "daftar"} onClick={() => setTampilan("daftar")}>
+          <Icon name={K.ikon} />
+          <span className="tab-teks">
+            <b>
+              {K.daftar} {dana}
+            </b>
+            <small>
+              {jml(menunggu.length)} menunggu {K.proses} · {rupiahSingkat(totalNilai(menunggu))}
+            </small>
+          </span>
+          {menunggu.length > 0 && <span className="count">{jml(menunggu.length)}</span>}
+        </button>
+        <button type="button" className={tampilan === "riwayat" ? "on" : ""} aria-pressed={tampilan === "riwayat"} onClick={() => setTampilan("riwayat")}>
+          <Icon name="history" />
+          <span className="tab-teks">
+            <b>
+              {K.riwayat} {dana}
+            </b>
+            <small>
+              {jml(daftarRekap.length)} rekap · {rupiahSingkat(jumlah(daftarRekap.map((r) => r.total)))}
+            </small>
+          </span>
+          {daftarRekap.length > 0 && <span className="count netral">{jml(daftarRekap.length)}</span>}
+        </button>
+      </div>
+      <p className="note tab-catatan">
+        {cair
+          ? "Kegiatan yang sudah dicairkan pindah ke Riwayat Pencairan dan masuk Daftar Pengesahan — tidak muncul lagi di Daftar Pencairan."
+          : "Kegiatan yang sudah disahkan pindah ke Riwayat Pengesahan — tidak muncul lagi di Daftar Pengesahan."}
+      </p>
 
       {tampilan === "daftar" ? (
         <DaftarRekap
