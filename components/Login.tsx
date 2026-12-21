@@ -19,6 +19,7 @@ const ALUR = [
   { peran: "Operator Pencairan", aksi: "Centang & cairkan" },
   { peran: "Operator Pengesahan", aksi: "Centang & sahkan" },
   { peran: "Manajemen", aksi: "Pantau seluruh modul" },
+  { peran: "Perencanaan", aksi: "Target Hal. III DIPA & FA Detail" },
   { peran: "Administrator", aksi: "Kelola pengguna & referensi" },
 ];
 

@@ -271,11 +271,12 @@ Font (Bricolage Grotesque, Onest, JetBrains Mono) dimuat dari Google Fonts; tanp
 |---|---|---|---|
 | PPK RM / PPK BLU | boleh banyak | Semua kecuali Pengguna | **Pengadaan**: terbitkan Nota Dinas & HPS, lalu Kwitansi, BAP & BAST untuk paketnya (ubah, batalkan, hapus sesuai tahap); selebihnya memantau. **Dibatasi per sumber dana**: PPK RM hanya paket RM, PPK BLU hanya paket BLU (database juga menolak) |
 | Pejabat Pengadaan | boleh banyak | Semua kecuali Pengguna | **Pengadaan**: terbitkan Surat Pesanan (memilih / menambah penyedia) dan catat Nota Pembelian; selebihnya memantau |
-| Operator Pengadaan | boleh banyak | Dashboard, Pengadaan, Belanja, Aktivitas, Referensi | Catat dokumen belanja untuk **unit kerja mana pun**; ubah & hapus dokumen catatannya sendiri selama belum dicairkan; **upload FA Detail**; melihat aktivitas semua dokumen belanja & pengadaan |
+| Perencanaan | boleh banyak | Dashboard, Perencanaan, Belanja, Aktivitas, Pencairan, Pengesahan, Referensi | **Isi target penarikan dana** per jenis belanja per bulan (Halaman III DIPA) di menu Perencanaan; **upload FA Detail**; selebihnya memantau |
+| Operator Pengadaan | boleh banyak | Dashboard, Perencanaan (lihat target), Pengadaan, Belanja, Aktivitas, Referensi | Catat dokumen belanja untuk **unit kerja mana pun**; ubah & hapus dokumen catatannya sendiri selama belum dicairkan; **upload FA Detail**; melihat aktivitas semua dokumen belanja & pengadaan |
 | Operator Pencairan | **1 akun aktif** | Semua kecuali Pengguna | **Pencairan**: centang kegiatan → Cairkan; batalkan rekap pencairan |
 | Operator Pengesahan | **1 akun aktif** | Semua kecuali Pengguna | **Pengesahan**: centang kegiatan yang sudah dicairkan → Sahkan; batalkan rekap pengesahan |
 | Manajemen | boleh banyak | Semua kecuali Pengguna | Memantau & mencetak (hanya melihat) |
-| Administrator | boleh banyak (minimal 1) | Semua modul | Kelola pengguna & referensi, semua tahap pengadaan, catat dokumen belanja, pencairan **dan** pengesahan, **upload FA Detail** |
+| Administrator | boleh banyak (minimal 1) | Semua modul | Kelola pengguna & referensi, semua tahap pengadaan, catat dokumen belanja, pencairan **dan** pengesahan, **upload FA Detail**, **isi target penarikan dana** |
 
 - Pengguna hanya dibedakan menurut **peran**; akun pengguna **tidak terikat unit kerja** (unit kerja tetap diisi pada dokumen belanja).
 - Akun aktif kedua untuk Operator Pencairan / Operator Pengesahan ditolak (form Pengguna menandai peran yang sudah dipakai;
@@ -338,6 +339,12 @@ Di Dashboard, klik judul tabel **Kegiatan Belanja** lalu pilih **Kertas Kerja PO
 - **Sumber dana dari kode akun:** 525xxx (Barang BLU) dan 537xxx (Modal BLU) = **BLU**, akun lainnya = **RM**.
 - **Sisa anggaran** = pagu − blokir − realisasi s.d. periode (sama dengan kolom SISA ANGGARAN di SAKTI).
   **Blokir** diambil dari kolom *Lock Pagu* FA Detail SAKTI; perubahan blokir dilakukan di SAKTI lalu FA Detail diunggah ulang.
+- **Perencanaan — target penarikan dana (Halaman III DIPA)**: menu **Perencanaan** (Perencanaan & Administrator) berisi tabel
+  12 bulan × Belanja Pegawai/Barang/Modal (RM) dan Barang/Modal (BLU) per tahun anggaran, dengan Total, Pagu POK, dan Selisih
+  (✓ bila total target = pagu FA Detail). Bisa diisi langsung atau lewat **Draft Excel / Upload Excel**; disimpan lewat RPC
+  `simpan_target_penarikan` (tabel `target_penarikan`, tercatat di Riwayat Aktivitas). Halaman yang sama menampilkan FA Detail aktif
+  dan tombol Upload FA Detail. Dashboard: grafik **Target vs Realisasi** & **Target per Jenis Belanja** memakai target ini;
+  realisasi dihitung dari kegiatan Belanjaku per bulan menurut **tanggal pencairan** (bawaan) atau **tanggal pengesahan** (pilihan di grafik).
 - **Pengesahan — sisa anggaran per MAK**: di form Sahkan → *Intip rincian*, kegiatan yang MAK-nya tidak cukup ditandai merah
   (sisa · diusulkan · kurang). Operator Pengesahan/Administrator bisa langsung **Ganti MAK** (MAK sumber dana sama yang ada di Kertas Kerja POK
   aktif); sisa anggaran diperiksa ulang otomatis. RPC `ganti_mak_pengajuan`, tercatat di Riwayat Aktivitas ("mengganti MAK").

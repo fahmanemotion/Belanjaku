@@ -132,6 +132,8 @@ export interface Aktivitas {
 
 export type Peran =
   | "Administrator"
+  /** mengisi target penarikan dana (Hal. III DIPA) & mengunggah FA Detail SAKTI */
+  | "Perencanaan"
   | "Operator Pengadaan"
   | "Operator Pencairan"
   | "Operator Pengesahan"
@@ -274,4 +276,16 @@ export interface Paket {
   dibuatOleh: string;
   dibuatPada: string;
   diubahPada: string;
+}
+
+/* ---------- Target penarikan dana (Halaman III DIPA) ---------- */
+
+/** Satu sel target: tahun anggaran × sumber dana × jenis belanja × bulan */
+export interface TargetPenarikan {
+  tahun: number;
+  dana: "RM" | "BLU";
+  jenis: "Pegawai" | "Barang" | "Modal";
+  /** 1–12 */
+  bulan: number;
+  nilai: number;
 }

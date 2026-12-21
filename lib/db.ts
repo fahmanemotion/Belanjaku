@@ -6,7 +6,7 @@
 import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
 import { labelJenisAkun } from "./data";
 import type { DataPok } from "./mak";
-import type { Aktivitas, ItemPaket, JenisPencairan, Kegiatan, Paket, Pengguna, Peran, Referensi, Rekap, StatusBelanja, SumberDana } from "./types";
+import type { Aktivitas, ItemPaket, JenisPencairan, Kegiatan, Paket, Pengguna, Peran, Referensi, Rekap, StatusBelanja, SumberDana, TargetPenarikan } from "./types";
 
 /* ---------- Galat ---------- */
 type Galat = Pick<PostgrestError, "message"> & { code?: string };
@@ -228,6 +228,13 @@ export async function muatReferensi(sb: SupabaseClient): Promise<Referensi> {
     })),
     dana: (dana.data ?? []).map((d) => ({ kode: d.kode, nama: d.nama, warna: d.warna })),
   };
+}
+
+/** Target penarikan dana (Halaman III DIPA) semua tahun */
+export async function muatTarget(sb: SupabaseClient): Promise<TargetPenarikan[]> {
+  const { data, error } = await sb.from("target_penarikan").select("tahun, dana, jenis, bulan, nilai").order("tahun").order("bulan");
+  if (error) throw error;
+  return (data ?? []).map((t) => ({ tahun: t.tahun, dana: t.dana, jenis: t.jenis, bulan: t.bulan, nilai: Number(t.nilai) }));
 }
 
 /** 1.000 aktivitas terbaru; riwayat lengkap satu dokumen lewat jejakDokumen() */

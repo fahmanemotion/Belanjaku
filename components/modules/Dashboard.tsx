@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
 import GrafikTargetRealisasi, { type JenisGrafik } from "@/components/charts/GrafikTargetRealisasi";
 import Icon, { type IconName } from "@/components/Icon";
@@ -10,24 +11,29 @@ import {
   BULAN_12,
   FILTER_DANA,
   JENIS_BELANJA,
-  KARTU_TARGET,
   KODE_DIPA,
   bacaPeriode,
   bulanBerjalan,
   tahunBerjalan,
   NAMA_BULAN,
-  TAHUN_BULANAN,
   jumlah,
-  seriBulananTahun,
-  seriTahunan,
   jenisBelanjaDariAkun,
-  hitungKartuTarget,
   type Dana,
   type FilterDana,
   type JenisBelanja,
   JENIS_DOKUMEN,
-  type KartuTarget,
 } from "@/lib/data";
+import {
+  BARIS_TARGET,
+  cocokBaris,
+  cocokDana,
+  realisasiBulanan,
+  tahunTersedia,
+  targetBaris,
+  targetBulanan,
+  type BarisTarget as TBarisTarget,
+  type DasarRealisasi,
+} from "@/lib/target";
 import type { JenisDokumen, StatusBelanja } from "@/lib/types";
 import { JUMLAH_KOLOM_KEGIATAN, KepalaKegiatan, SelKegiatan } from "@/components/KolomKegiatan";
 import { desimal, hariIni, rupiah, rupiahSingkat, tanggalJam, tanggalPanjang } from "@/lib/format";
@@ -162,32 +168,45 @@ function KartuDana({ dana }: { dana: Dana }) {
 
 /* =========================================================
    Panel grafik Target vs Realisasi
+   Target  : Halaman III DIPA yang diisi di menu Perencanaan (tabel target_penarikan)
+   Realisasi: kegiatan Belanjaku per bulan menurut tanggal pencairan atau tanggal pengesahan
    ========================================================= */
 type Periode = "bulanan" | "tahunan";
 type Nada = "good" | "warn" | "bad";
+const LABEL_DASAR: Record<DasarRealisasi, string> = { pencairan: "tanggal pencairan", pengesahan: "tanggal pengesahan" };
 
-function PanelGrafik({ filter }: { filter: FilterDana }) {
+function PanelGrafik({ filter, dasar, onDasar }: { filter: FilterDana; dasar: DasarRealisasi; onDasar: (d: DasarRealisasi) => void }) {
+  const { target, kegiatan, daftarMak, boleh } = useStore();
   const [periode, setPeriode] = useState<Periode>("bulanan");
   const tahunIni = tahunBerjalan();
   const bulanIni = bulanBerjalan();
-  // default tahun berjalan; bila belum ada datanya (awal tahun anggaran baru) pakai tahun terbaru yang ada
-  const [tahun, setTahun] = useState(() => (TAHUN_BULANAN.includes(tahunBerjalan()) ? tahunBerjalan() : TAHUN_BULANAN[0]));
+  const daftarTahun = useMemo(() => tahunTersedia(target, kegiatan, tahunIni), [target, kegiatan, tahunIni]);
+  const [tahun, setTahun] = useState(tahunIni);
   const [jenis, setJenis] = useState<JenisGrafik>("batang");
+  const paguPok = jumlah(daftarMak.filter((m) => danaDari(filter).includes(m.dana)).map((m) => m.pagu));
 
   const data = useMemo(() => {
+    const cocok = cocokDana(filter);
     if (periode === "bulanan") {
-      const s = seriBulananTahun(tahun, filter);
+      const tgt = targetBulanan(target, tahun, filter);
+      const real = realisasiBulanan(kegiatan, tahun, dasar, cocok);
+      // bulan yang belum dijalani tidak punya realisasi
+      const batas = tahun < tahunIni ? 12 : tahun > tahunIni ? 0 : bulanIni;
       return {
         labels: BULAN_12,
         labelPanjang: NAMA_BULAN.map((b) => `${b} ${tahun}`),
-        target: s.target,
-        realisasi: s.realisasi,
-        pagu: s.pagu,
+        target: tgt,
+        realisasi: real.map((r, i) => (i < batas ? r : null)),
+        pagu: jumlah(tgt) || (tahun === tahunIni ? paguPok : 0),
         sorot: tahun === tahunIni ? bulanIni - 1 : undefined,
-        bulanTutup: s.bulanTutup,
+        bulanTutup: tahun < tahunIni ? 12 : tahun === tahunIni ? bulanIni - 1 : 0,
       };
     }
-    const rows = seriTahunan(filter);
+    const rows = daftarTahun.map((t) => ({
+      tahun: t,
+      target: jumlah(targetBulanan(target, t, filter)),
+      realisasi: jumlah(realisasiBulanan(kegiatan, t, dasar, cocok)),
+    }));
     const iJalan = rows.findIndex((r) => r.tahun === tahunIni);
     return {
       labels: rows.map((r) => String(r.tahun)),
@@ -198,7 +217,9 @@ function PanelGrafik({ filter }: { filter: FilterDana }) {
       sorot: iJalan >= 0 ? iJalan : undefined,
       bulanTutup: 0,
     };
-  }, [periode, tahun, filter, tahunIni, bulanIni]);
+  }, [periode, tahun, filter, dasar, target, kegiatan, daftarTahun, tahunIni, bulanIni, paguPok]);
+
+  const adaTarget = data.target.some((v) => v > 0);
 
   // ---------- ringkasan di atas grafik ----------
   let ringkasan: { label: string; nilai: string; sub: string; nada?: Nada }[];
@@ -207,47 +228,69 @@ function PanelGrafik({ filter }: { filter: FilterDana }) {
     const tgt = jumlah(data.target.slice(0, nR));
     const real = jumlah(data.realisasi.slice(0, nR).map((r) => r ?? 0));
     const tutup = Math.min(nR, data.bulanTutup);
-    const dev = tutup
-      ? (jumlah(data.realisasi.slice(0, tutup).map((r, i) => Math.abs((r ?? 0) - data.target[i]) / data.target[i])) / tutup) * 100
+    const bulanDev = Array.from({ length: tutup }, (_, i) => i).filter((i) => data.target[i] > 0);
+    const dev = bulanDev.length
+      ? (jumlah(bulanDev.map((i) => Math.abs((data.realisasi[i] ?? 0) - data.target[i]) / data.target[i])) / bulanDev.length) * 100
       : null;
     const sd = nR ? `${BULAN_12[nR - 1]} ${tahun}` : String(tahun);
-    const capaian = tgt ? (real / tgt) * 100 : 0;
+    const capaian = tgt ? (real / tgt) * 100 : null;
     const selisih = real - tgt;
     ringkasan = [
-      { label: `Target s.d. ${sd}`, nilai: rupiah(tgt), sub: `pagu TA ${tahun} ${rupiah(data.pagu)}` },
-      { label: `Realisasi s.d. ${sd}`, nilai: rupiah(real), sub: `capaian ${desimal(capaian)}% dari target`, nada: capaian >= 95 ? "good" : capaian >= 85 ? "warn" : "bad" },
+      { label: `Target s.d. ${sd}`, nilai: rupiahSingkat(tgt), sub: adaTarget ? `target TA ${tahun} ${rupiahSingkat(jumlah(data.target))}` : "target belum diisi" },
       {
-        label: tutup ? `Deviasi Hal. III DIPA · rata-rata ${tutup} bln` : "Deviasi Hal. III DIPA",
+        label: `Realisasi s.d. ${sd}`,
+        nilai: rupiahSingkat(real),
+        sub: capaian === null ? `menurut ${LABEL_DASAR[dasar]}` : `capaian ${desimal(capaian)}% dari target`,
+        nada: capaian === null ? undefined : capaian >= 95 ? "good" : capaian >= 85 ? "warn" : "bad",
+      },
+      {
+        label: bulanDev.length ? `Deviasi Hal. III DIPA · rata-rata ${bulanDev.length} bln` : "Deviasi Hal. III DIPA",
         nilai: dev === null ? "—" : `${desimal(dev, 2)}%`,
-        sub: tutup ? `batas 5% · selisih ${selisih < 0 ? "−" : "+"}${rupiah(Math.abs(selisih))}` : "belum ada bulan tutup buku",
+        sub:
+          dev === null
+            ? adaTarget
+              ? "belum ada bulan tutup buku"
+              : "isi target untuk menghitung deviasi"
+            : `batas 5% · selisih ${selisih < 0 ? "−" : "+"}${rupiahSingkat(Math.abs(selisih))}`,
         nada: dev === null ? undefined : dev <= 5 ? "good" : dev <= 10 ? "warn" : "bad",
       },
     ];
   } else {
     const rows = data.labels.map((l, i) => ({ tahun: l, t: data.target[i], r: data.realisasi[i] ?? 0 }));
-    const tutup = rows.filter((_, i) => i !== data.sorot);
+    const tutup = rows.filter((x, i) => i !== data.sorot && x.t > 0);
     const serapan = tutup.map((x) => (x.r / x.t) * 100);
-    const rata = jumlah(serapan) / serapan.length;
-    const iMax = serapan.indexOf(Math.max(...serapan));
-    const jalan = data.sorot !== undefined ? rows[data.sorot] : undefined;
     const nada = (v: number): Nada => (v >= 95 ? "good" : v >= 90 ? "warn" : "bad");
+    const jalan = data.sorot !== undefined ? rows[data.sorot] : undefined;
+    const iMax = serapan.length ? serapan.indexOf(Math.max(...serapan)) : -1;
+    const rata = serapan.length ? jumlah(serapan) / serapan.length : null;
     ringkasan = [
-      { label: `Rata-rata serapan ${tutup[0].tahun}–${tutup[tutup.length - 1].tahun}`, nilai: `${desimal(rata)}%`, sub: `${tutup.length} tahun anggaran · target 95%`, nada: nada(rata) },
-      { label: "Serapan tertinggi", nilai: `${desimal(serapan[iMax])}%`, sub: `TA ${tutup[iMax].tahun} · ${rupiah(tutup[iMax].r)}`, nada: nada(serapan[iMax]) },
+      {
+        label: tutup.length ? `Rata-rata serapan ${tutup[0].tahun}–${tutup[tutup.length - 1].tahun}` : "Rata-rata serapan",
+        nilai: rata === null ? "—" : `${desimal(rata)}%`,
+        sub: tutup.length ? `${tutup.length} tahun anggaran · target 95%` : "belum ada tahun anggaran lalu dengan target",
+        nada: rata === null ? undefined : nada(rata),
+      },
+      {
+        label: "Serapan tertinggi",
+        nilai: iMax >= 0 ? `${desimal(serapan[iMax])}%` : "—",
+        sub: iMax >= 0 ? `TA ${tutup[iMax].tahun} · ${rupiahSingkat(tutup[iMax].r)}` : "—",
+        nada: iMax >= 0 ? nada(serapan[iMax]) : undefined,
+      },
       {
         label: `Serapan TA ${tahunIni} (berjalan)`,
-        nilai: jalan ? `${desimal((jalan.r / jalan.t) * 100)}%` : "—",
-        sub: `s.d. ${NAMA_BULAN[bulanIni - 1]} · ${rupiah(jalan?.r ?? 0)}`,
+        nilai: jalan && jalan.t ? `${desimal((jalan.r / jalan.t) * 100)}%` : "—",
+        sub: `s.d. ${NAMA_BULAN[bulanIni - 1]} · ${rupiahSingkat(jalan?.r ?? 0)}`,
       },
     ];
   }
 
-  const kurvaS = periode === "bulanan" && jenis === "garis";
+  const bisaKurvaS = periode === "bulanan" && data.pagu > 0;
+  const kurvaS = bisaKurvaS && jenis === "garis";
   const rentang = `${data.labels[0]}–${data.labels[data.labels.length - 1]}`;
   const sub =
     periode === "bulanan"
       ? kurvaS
-        ? `Kurva S · progres kumulatif terhadap pagu · TA ${tahun} · ${LABEL_FILTER[filter]}`
+        ? `Kurva S · progres kumulatif terhadap target · TA ${tahun} · ${LABEL_FILTER[filter]}`
         : `Per bulan · TA ${tahun} · ${LABEL_FILTER[filter]}`
       : jenis === "batang"
         ? `Per tahun anggaran ${rentang} · ${LABEL_FILTER[filter]}`
@@ -257,10 +300,10 @@ function PanelGrafik({ filter }: { filter: FilterDana }) {
     <section className="panel c-chart span2">
       <div className="ph chart-head">
         <div>
-          <h3>
-            Target vs Realisasi <span className="chip-ex kecil">Data contoh</span>
-          </h3>
-          <p className="sub">{sub}</p>
+          <h3>Target vs Realisasi</h3>
+          <p className="sub">
+            {sub} · realisasi menurut {LABEL_DASAR[dasar]}
+          </p>
         </div>
         <div className="chart-ctrl">
           <div className="seg seg-sm" role="group" aria-label="Periode">
@@ -275,25 +318,50 @@ function PanelGrafik({ filter }: { filter: FilterDana }) {
             <label className="sel">
               <span className="sr">Tahun anggaran</span>
               <select value={tahun} onChange={(e) => setTahun(Number(e.target.value))}>
-                {TAHUN_BULANAN.map((t) => (
+                {[...daftarTahun].reverse().map((t) => (
                   <option key={t} value={t}>TA {t}</option>
                 ))}
               </select>
             </label>
           )}
 
+          <label className="sel">
+            <span className="sr">Dasar realisasi</span>
+            <select value={dasar} onChange={(e) => onDasar(e.target.value as DasarRealisasi)}>
+              <option value="pencairan">Realisasi: pencairan</option>
+              <option value="pengesahan">Realisasi: pengesahan</option>
+            </select>
+          </label>
+
           <div className="seg seg-sm seg-ic" role="group" aria-label="Jenis grafik">
             <button type="button" className={jenis === "batang" ? "on" : ""} aria-pressed={jenis === "batang"} onClick={() => setJenis("batang")}>
               <Icon name="bars" />
               Batang
             </button>
-            <button type="button" className={jenis === "garis" ? "on" : ""} aria-pressed={jenis === "garis"} onClick={() => setJenis("garis")}>
+            <button
+              type="button"
+              className={jenis === "garis" ? "on" : ""}
+              aria-pressed={jenis === "garis"}
+              onClick={() => setJenis("garis")}
+              disabled={periode === "bulanan" && !bisaKurvaS}
+              title={periode === "bulanan" && !bisaKurvaS ? "Kurva S butuh target atau pagu" : undefined}
+            >
               <Icon name="curve" />
               {periode === "bulanan" ? "Kurva S" : "Garis"}
             </button>
           </div>
         </div>
       </div>
+
+      {!adaTarget && (
+        <p className="grafik-kosong">
+          <Icon name="info" />
+          <span>
+            Target penarikan {periode === "bulanan" ? `TA ${tahun}` : ""} belum diisi, grafik baru menampilkan realisasi.{" "}
+            {boleh("target.kelola") ? <Link href="/perencanaan">Isi target di menu Perencanaan</Link> : "Target diisi bagian Perencanaan."}
+          </span>
+        </p>
+      )}
 
       <div className="chart-stats">
         {ringkasan.map((r) => (
@@ -307,14 +375,14 @@ function PanelGrafik({ filter }: { filter: FilterDana }) {
 
       <div className="chart-box">
         <GrafikTargetRealisasi
-          key={`${periode}-${jenis}`}
+          key={`${periode}-${jenis}-${kurvaS}`}
           labels={data.labels}
           labelPanjang={data.labelPanjang}
           target={data.target}
           realisasi={data.realisasi}
-          jenis={jenis}
+          jenis={kurvaS || periode === "tahunan" ? jenis : "batang"}
           kumulatif={kurvaS}
-          pagu={data.pagu}
+          pagu={data.pagu || 1}
           sorot={data.sorot}
           ariaLabel={`Grafik target dan realisasi belanja, ${sub}`}
         />
@@ -573,7 +641,7 @@ function PokKosong({ judul, bisaUnggah }: { judul: ReactNode; bisaUnggah: boolea
             Upload FA Detail
           </button>
         ) : (
-          <span className="note">Upload dilakukan oleh Administrator atau Operator Pengadaan.</span>
+          <span className="note">Upload dilakukan oleh Perencanaan, Operator Pengadaan, atau Administrator.</span>
         )}
       </div>
       {unggah && <UnggahFaDetail onClose={() => setUnggah(false)} />}
@@ -805,38 +873,51 @@ function PanelTabel() {
    ========================================================= */
 const nadaCapaian = (v: number): Nada => (v >= 95 ? "good" : v >= 75 ? "warn" : "bad");
 
-function BarisTarget({ k, bulan }: { k: KartuTarget; bulan: number }) {
-  const x = hitungKartuTarget(k, bulan);
-  const capaian = x.realisasiBulan === null ? null : (x.realisasiBulan / x.targetBulan) * 100;
-  const capaianSd = x.targetSd ? (x.realisasiSd / x.targetSd) * 100 : 0;
-  const bln = BULAN_12[bulan - 1];
+/** Satu baris target per jenis belanja × sumber dana (tahun berjalan), realisasi dari kegiatan Belanjaku */
+function BarisTarget({ b, bulan, dasar }: { b: TBarisTarget; bulan: number; dasar: DasarRealisasi }) {
+  const { target, kegiatan } = useStore();
+  const tahunIni = tahunBerjalan();
+  const bulanIni = bulanBerjalan();
+  const tgt = targetBaris(target, tahunIni, b.dana, b.jenis);
+  const real = realisasiBulanan(kegiatan, tahunIni, dasar, cocokBaris(b));
+  const i = bulan - 1;
+  const targetBulan = tgt[i];
+  const realisasiBulan = bulan <= bulanIni ? real[i] : null;
+  const targetSd = jumlah(tgt.slice(0, bulan));
+  const realisasiSd = jumlah(real.slice(0, Math.min(bulan, bulanIni)));
+  const capaian = realisasiBulan === null || !targetBulan ? null : (realisasiBulan / targetBulan) * 100;
+  const capaianSd = targetSd ? (realisasiSd / targetSd) * 100 : null;
+  const bln = BULAN_12[i];
 
   return (
-    <div className="trow" role="group" aria-label={`${k.nama} ${k.dana.join(" dan ")}`}>
+    <div className="trow" role="group" aria-label={`${b.nama} ${b.dana}`}>
       <div className="trow-head">
-        <b>{k.nama}</b>
-        <span className={`badge ${k.dana.length > 1 ? "" : k.dana[0] === "BLU" ? "w" : "i"}`}>{k.dana.join(" + ")}</span>
+        <b>{b.nama}</b>
+        <span className={`badge ${b.dana === "BLU" ? "w" : "i"}`}>{b.dana}</span>
         <span className={`chip ${capaian === null ? "netral" : nadaCapaian(capaian)}`}>{capaian === null ? "—" : `${desimal(capaian)}%`}</span>
       </div>
-      <div className="bar-track" title={capaian === null ? "Belum ada realisasi" : `${desimal(capaian)}% dari target ${NAMA_BULAN[bulan - 1]}`}>
+      <div
+        className="bar-track"
+        title={capaian === null ? (targetBulan ? "Belum ada realisasi" : "Target bulan ini belum diisi") : `${desimal(capaian)}% dari target ${NAMA_BULAN[i]}`}
+      >
         <div className="bar-fill" style={{ width: `${Math.min(100, capaian ?? 0)}%` }} />
       </div>
       <dl className="trow-nilai">
         <div>
           <dt>{bln}</dt>
           <dd>
-            {x.realisasiBulan === null ? <span>belum ada</span> : <b className="num">{rupiah(x.realisasiBulan)}</b>}
+            {realisasiBulan === null ? <span>belum ada</span> : <b className="num">{rupiahSingkat(realisasiBulan)}</b>}
             <span>/</span>
-            <span className="num">{rupiah(x.targetBulan)}</span>
+            <span className="num">{targetBulan ? rupiahSingkat(targetBulan) : "—"}</span>
           </dd>
         </div>
         <div>
           <dt>s.d. {bln}</dt>
           <dd>
-            <span className="num">{rupiah(x.realisasiSd)}</span>
+            <span className="num">{rupiahSingkat(realisasiSd)}</span>
             <span>/</span>
-            <span className="num">{rupiah(x.targetSd)}</span>
-            <em className={nadaCapaian(capaianSd)}>{desimal(capaianSd)}%</em>
+            <span className="num">{targetSd ? rupiahSingkat(targetSd) : "—"}</span>
+            {capaianSd !== null && <em className={nadaCapaian(capaianSd)}>{desimal(capaianSd)}%</em>}
           </dd>
         </div>
       </dl>
@@ -855,6 +936,8 @@ export default function Dashboard() {
   const bulanIni = bulanBerjalan();
   /** Filter bulan untuk kartu target — default bulan berjalan (hari ini) */
   const [bulan, setBulan] = useState(bulanBerjalan);
+  /** realisasi di grafik & kartu target dihitung dari tanggal pencairan atau pengesahan */
+  const [dasar, setDasar] = useState<DasarRealisasi>("pencairan");
 
   useEffect(() => setSalam(sapaan(new Date().getHours())), []);
 
@@ -955,24 +1038,22 @@ export default function Dashboard() {
         <KartuDana dana="RM" />
 
         {/* ---------- Grafik target vs realisasi ---------- */}
-        <PanelGrafik filter={filter} />
+        <PanelGrafik filter={filter} dasar={dasar} onDasar={setDasar} />
 
         {/* ---------- Target per jenis belanja (ikut filter bulan di atas) ---------- */}
         <section className="panel c-side" aria-label="Target per jenis belanja">
           <div className="ph target-head">
             <div>
-              <h3>
-                Target per Jenis Belanja <span className="chip-ex kecil">Data contoh</span>
-              </h3>
+              <h3>Target per Jenis Belanja</h3>
               <p className="sub">
                 {NAMA_BULAN[bulan - 1]} {tahunIni}
-                {bulan === bulanIni ? " (berjalan)" : ""} · realisasi / target
+                {bulan === bulanIni ? " (berjalan)" : ""} · realisasi ({LABEL_DASAR[dasar]}) / target Hal. III DIPA
               </p>
             </div>
           </div>
           <div className="target-list">
-            {KARTU_TARGET.map((k) => (
-              <BarisTarget key={k.kode} k={k} bulan={bulan} />
+            {BARIS_TARGET.map((b) => (
+              <BarisTarget key={b.kode} b={b} bulan={bulan} dasar={dasar} />
             ))}
           </div>
         </section>

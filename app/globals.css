@@ -334,6 +334,32 @@ tfoot td { background: var(--sub); font-weight: 700; border-top: 1px solid var(-
 .tile .ic svg { width: 15px; height: 15px; }
 .tile .v { font-size: clamp(20px, 1.7vw, 30px); font-weight: 700; letter-spacing: -0.03em; white-space: nowrap; }
 .tile .v small { font-size: 15px; font-weight: 600; color: var(--muted); }
+/* Perencanaan: tabel target penarikan (Hal. III DIPA) */
+.target-panel { margin-bottom: 18px; }
+.target-tw { overflow: auto; }
+.target-tabel { min-width: 1760px; }
+.target-tabel th, .target-tabel td { padding: 8px 8px; font-size: 13px; white-space: nowrap; }
+.target-tabel thead th:first-child, .target-tabel tbody th, .target-tabel tfoot th { position: sticky; left: 0; z-index: 1; background: var(--panel); text-align: left; }
+.target-tabel thead th:first-child { background: var(--sub); z-index: 2; }
+.target-tabel .target-jenis { display: table-cell; min-width: 190px; }
+.target-tabel .target-jenis b { margin-right: 6px; }
+.target-tabel tbody th, .target-tabel tfoot th { color: var(--ink); font-weight: 600; }
+.target-tabel td.target-sel { padding: 5px 4px; }
+.target-tabel td.target-sel input { width: 132px; padding: 7px 8px; border: 1px solid var(--line); border-radius: 9px; background: var(--sub); color: var(--ink); font-size: 13px; text-align: right; font-variant-numeric: tabular-nums; }
+.target-tabel td.target-sel input:focus { outline: 2px solid var(--accent); outline-offset: 0; background: var(--panel); }
+.target-tabel .target-total { font-weight: 700; }
+.target-tabel tr.target-sub th, .target-tabel tr.target-sub td { background: var(--sub); font-weight: 700; }
+.target-tabel tfoot th, .target-tabel tfoot td { font-weight: 700; border-top: 2px solid var(--line); }
+.target-tabel tr.target-kum th, .target-tabel tr.target-kum td { font-weight: 500; color: var(--muted); border-top: 0; }
+.target-tabel td.cocok { color: var(--good); font-weight: 700; }
+.target-tabel td.selisih { color: var(--warn); font-weight: 700; }
+.target-aksi { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px; margin-top: 14px; }
+.target-aksi .note { margin-right: auto; }
+.fa-ringkas { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 720px) { .fa-ringkas { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.grafik-kosong { display: flex; align-items: flex-start; gap: 8px; margin: 0 0 12px; padding: 10px 12px; border-radius: 12px; background: var(--warn-bg); color: var(--warn); font-size: 13px; font-weight: 600; }
+.grafik-kosong svg { width: 16px; height: 16px; flex: none; margin-top: 1px; }
+.grafik-kosong a { color: inherit; text-decoration: underline; }
 .tile-bawah { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-top: 2px; }
 .tile.hot { background: linear-gradient(160deg, var(--accent-2), var(--accent)); color: var(--on-accent); }
 .tile.hot .ic { border-color: rgba(255, 255, 255, 0.4); }

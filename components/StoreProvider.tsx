@@ -25,6 +25,7 @@ import {
   muatPok,
   muatReferensi,
   muatRekap,
+  muatTarget,
   pesanGalat,
   rapikanKegiatan,
   rapikanPaket,
@@ -33,7 +34,21 @@ import {
 import { susunBarisPok, susunDaftarMak, type BarisPok, type DataPok, type InfoMak } from "@/lib/mak";
 import { wajibGantiSandi as perluGantiSandi, type StatusSandi } from "@/lib/sandi";
 import { supabase, supabaseTerkonfigurasi } from "@/lib/supabase";
-import type { Aktivitas, AnggaranMak, DataPenyedia, ItemPaket, JenisPencairan, JenisRekap, Kegiatan, Paket, Pengguna, Peran, Referensi, Rekap } from "@/lib/types";
+import type {
+  Aktivitas,
+  AnggaranMak,
+  DataPenyedia,
+  ItemPaket,
+  JenisPencairan,
+  JenisRekap,
+  Kegiatan,
+  Paket,
+  Pengguna,
+  Peran,
+  Referensi,
+  Rekap,
+  TargetPenarikan,
+} from "@/lib/types";
 
 export type KegiatanBaru = Omit<Kegiatan, "id" | "status" | "pencairan" | "pengesahan" | "dibuatOleh">;
 export type JenisReferensi = keyof Referensi;
@@ -112,6 +127,10 @@ interface StoreValue {
   aktivitas: Aktivitas[];
   /** paket pengadaan (alur Kwitansi), terbaru di atas */
   paket: Paket[];
+  /** target penarikan dana (Halaman III DIPA) semua tahun */
+  target: TargetPenarikan[];
+  /** simpan target satu tahun anggaran (izin target.kelola); hanya sel yang berubah yang ditulis */
+  simpanTarget: (tahun: number, baris: TargetPenarikan[]) => Promise<{ berubah: number } | null>;
 
   /* Sesi & hak akses */
   /** pemeriksaan sesi awal selesai (mencegah halaman login berkedip) */
@@ -240,6 +259,7 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
   const [referensi, setReferensi] = useState<Referensi>(REFERENSI_KOSONG);
   const [aktivitas, setAktivitas] = useState<Aktivitas[]>([]);
   const [paket, setPaket] = useState<Paket[]>([]);
+  const [target, setTarget] = useState<TargetPenarikan[]>([]);
   const [dataPok, setDataPok] = useState<DataPok | null>(null);
   const [profil, setProfil] = useState<Pengguna | null>(null);
   const [izinSaya, setIzinSaya] = useState<Set<string>>(new Set());
@@ -293,6 +313,7 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
     setReferensi(REFERENSI_KOSONG);
     setAktivitas([]);
     setPaket([]);
+    setTarget([]);
     setDataPok(null);
   }, []);
 
@@ -315,6 +336,7 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
       aktivitas: async () => setAktivitas(await muatAktivitas(sb())),
       paket: async () => setPaket(await muatPaket(sb())),
       pok: async () => setDataPok(await muatPok(sb())),
+      target: async () => setTarget(await muatTarget(sb())),
     };
   }, [toast]);
 
@@ -433,6 +455,7 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
       .on("postgres_changes", { event: "*", schema: "public", table: "sumber_dana" }, () => jadwal("referensi"))
       .on("postgres_changes", { event: "*", schema: "public", table: "pok_unggahan" }, () => jadwal("pok"))
       .on("postgres_changes", { event: "*", schema: "public", table: "paket_pengadaan" }, () => jadwal("paket"))
+      .on("postgres_changes", { event: "*", schema: "public", table: "target_penarikan" }, () => jadwal("target"))
       .subscribe();
     let terakhir = Date.now();
     const kembali = () => {
@@ -614,6 +637,18 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
     if (error) return { ok: false, pesan: pesanGalat(error) };
     return { ok: true, data: (data ?? []) as AnggaranMak[] };
   }, []);
+
+  const simpanTarget: StoreValue["simpanTarget"] = async (tahun, baris) => {
+    if (!wajib("target.kelola", "mengisi target penarikan dana")) return null;
+    const r = await rpc<{ berubah: number; aktivitas: Aktivitas[] }>("simpan_target_penarikan", {
+      p_tahun: tahun,
+      p_baris: baris.map((t) => ({ dana: t.dana, jenis: t.jenis, bulan: String(t.bulan), nilai: String(Math.max(0, Math.round(t.nilai))) })),
+    });
+    if (!r) return null;
+    tambahLog(r.aktivitas);
+    await segarkan.target().catch((e) => toast(pesanGalat(e)));
+    return { berubah: r.berubah };
+  };
 
   const gantiMak: StoreValue["gantiMak"] = async (id, mak, alasan) => {
     if (!wajib("pengesahan.sahkan", "mengganti MAK kegiatan")) return null;
@@ -881,6 +916,8 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
     referensi,
     aktivitas,
     paket,
+    target,
+    simpanTarget,
     siap,
     terkonfigurasi: supabaseTerkonfigurasi,
     sudahMasuk,

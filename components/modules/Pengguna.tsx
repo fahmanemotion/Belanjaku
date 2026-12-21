@@ -13,6 +13,7 @@ import type { Peran, Pengguna as TPengguna } from "@/lib/types";
 /** Warna badge per peran: admin biru, pengadaan netral, pencairan hijau, pengesahan ungu, pejabat pemantau kuning */
 const TONE_PERAN: Record<Peran, Tone> = {
   Administrator: "i",
+  Perencanaan: "g",
   "Operator Pengadaan": "",
   "Operator Pencairan": "g",
   "Operator Pengesahan": "p",

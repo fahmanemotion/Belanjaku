@@ -12,6 +12,7 @@
  *   Operator Pencairan  : mencentang belanja di Daftar Pencairan → Cairkan    (→ Dicairkan)       — satu akun aktif
  *   Operator Pengesahan : mencentang belanja yang sudah dicairkan → Sahkan    (→ Disahkan)        — satu akun aktif
  *   Manajemen           : memantau seluruh modul
+ *   Perencanaan         : target penarikan dana per jenis belanja per bulan (Hal. III DIPA) & unggah FA Detail SAKTI
  *   Administrator       : kelola pengguna & referensi; boleh menjalankan semua tahap
  *
  * Login memakai Supabase Auth. Izin aksi yang SAMA juga tersimpan di database (tabel izin_peran)
@@ -20,7 +21,7 @@
  */
 import type { Peran } from "./types";
 
-export type Modul = "dashboard" | "pengadaan" | "belanja" | "aktivitas" | "pencairan" | "pengesahan" | "referensi" | "pengguna";
+export type Modul = "dashboard" | "perencanaan" | "pengadaan" | "belanja" | "aktivitas" | "pencairan" | "pengesahan" | "referensi" | "pengguna";
 
 export type Izin =
   /** mencatat dokumen belanja baru; ubah & hapus dokumen catatan sendiri selama belum dicairkan */
@@ -39,6 +40,8 @@ export type Izin =
   | "aktivitas.semua"
   /** mengunggah FA Detail SAKTI untuk memperbarui Kertas Kerja POK */
   | "pok.unggah"
+  /** mengisi target penarikan dana per jenis belanja per bulan (Halaman III DIPA) */
+  | "target.kelola"
   /** Pengadaan sebagai PPK: Nota Dinas & HPS, lalu Kwitansi, BAP & BAST (masuk Daftar Pencairan) */
   | "pengadaan.ppk"
   /** Pengadaan sebagai Pejabat Pengadaan: Surat Pesanan ke penyedia & Nota Pembelian */
@@ -53,7 +56,7 @@ interface AturanPeran {
 
 export const AKSES: Record<Peran, AturanPeran> = {
   Administrator: {
-    modul: ["dashboard", "pengadaan", "belanja", "aktivitas", "pencairan", "pengesahan", "referensi", "pengguna"],
+    modul: ["dashboard", "perencanaan", "pengadaan", "belanja", "aktivitas", "pencairan", "pengesahan", "referensi", "pengguna"],
     izin: [
       "belanja.buat",
       "belanja.lihatSemua",
@@ -63,13 +66,19 @@ export const AKSES: Record<Peran, AturanPeran> = {
       "referensi.kelola",
       "pengguna.kelola",
       "pok.unggah",
+      "target.kelola",
       "pengadaan.ppk",
       "pengadaan.pp",
     ],
     tugas: "Kelola pengguna & referensi; boleh menjalankan pengadaan, mencatat, mencairkan, dan mengesahkan",
   },
+  Perencanaan: {
+    modul: ["dashboard", "perencanaan", "belanja", "aktivitas", "pencairan", "pengesahan", "referensi"],
+    izin: ["belanja.lihatSemua", "aktivitas.semua", "pok.unggah", "target.kelola"],
+    tugas: "Isi target penarikan dana per jenis belanja per bulan (Hal. III DIPA) dan unggah FA Detail SAKTI",
+  },
   "Operator Pengadaan": {
-    modul: ["dashboard", "pengadaan", "belanja", "aktivitas", "referensi"],
+    modul: ["dashboard", "perencanaan", "pengadaan", "belanja", "aktivitas", "referensi"],
     izin: ["belanja.buat", "belanja.lihatSemua", "pok.unggah"],
     tugas: "Catat dokumen belanja kebutuhan unit kerja; unggah FA Detail",
   },
@@ -111,6 +120,6 @@ export const bolehIzin = (peran: Peran, izin: Izin) => AKSES[peran]?.izin.includ
 /** Modul dari alamat halaman, mis. "/belanja" → "belanja" */
 export function modulDariPath(path: string): Modul | null {
   const seg = path.split("/")[1] ?? "";
-  const semua: Modul[] = ["dashboard", "pengadaan", "belanja", "aktivitas", "pencairan", "pengesahan", "referensi", "pengguna"];
+  const semua: Modul[] = ["dashboard", "perencanaan", "pengadaan", "belanja", "aktivitas", "pencairan", "pengesahan", "referensi", "pengguna"];
   return (semua as string[]).includes(seg) ? (seg as Modul) : null;
 }
