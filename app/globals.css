@@ -472,6 +472,10 @@ tfoot td { background: var(--sub); font-weight: 700; border-top: 1px solid var(-
 .sel-bulan { align-items: center; }
 .sel-bulan svg { position: absolute; left: 13px; width: 16px; height: 16px; color: var(--accent); pointer-events: none; }
 .sel-bulan select { padding: 10px 36px 10px 38px; font-size: 13.5px; box-shadow: var(--shadow); }
+.sel-bulan.sel-bulan-saja select { padding-left: 16px; }
+.sel-tahun select { font-weight: 700; }
+/* tahun selain tahun berjalan: disorot agar pengguna sadar sedang melihat data tahun lain */
+.sel-tahun.lain select { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 9%, var(--panel)); color: var(--accent); }
 
 /* ---------- Tabel & kontrol ---------- */
 .tbar { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }

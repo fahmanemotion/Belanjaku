@@ -338,6 +338,11 @@ rekap pencairan `CAIR-2026-0001`, rekap pengesahan `SAH-2026-0001` (tahun rekap 
 
 Di Dashboard, klik judul tabel **Kegiatan Belanja** lalu pilih **Kertas Kerja POK**.
 
+**Filter tahun Dashboard** (di sebelah pilihan bulan): TA tahun lalu · TA berjalan (bawaan) · TA tahun depan. Tahun terpilih berlaku
+untuk kartu Pagu Belanja & jenis belanja, kartu BLU/RM, grafik Target vs Realisasi (bulanan), Target per Jenis Belanja, tabel Kegiatan
+Belanja (menurut tanggal dokumen), dan Kertas Kerja POK. Pagu diambil dari FA Detail aktif tahun itu (`pok_aktif(p_tahun)`); bila FA Detail
+tahun itu belum diunggah, kartu menampilkan "FA Detail TA … belum diunggah". Pilihan tahun selain tahun berjalan disorot oranye.
+
 - **Kolom:** Uraian Kegiatan (uraian item + sub komponen), Kode MAK, Akun, Sumber Dana, Pagu, Realisasi (+ % serapan), Sisa Anggaran.
 - **Sumber dana dari kode akun:** 525xxx (Barang BLU) dan 537xxx (Modal BLU) = **BLU**, akun lainnya = **RM**.
 - **Sisa anggaran** = pagu − blokir − realisasi s.d. periode (sama dengan kolom SISA ANGGARAN di SAKTI).

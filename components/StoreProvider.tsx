@@ -226,6 +226,8 @@ interface StoreValue {
   dataPok: DataPok | null;
   /** FA Detail aktif apa adanya (Lock Pagu SAKTI, tanpa blokir manual) */
   dataPokFa: DataPok | null;
+  /** FA Detail aktif satu tahun anggaran (apa adanya); null bila belum diunggah atau gagal dimuat */
+  muatPokTahun: (tahun: number) => Promise<DataPok | null>;
   daftarMak: InfoMak[];
   barisPok: BarisPok[];
   cariMak: (kode: string) => InfoMak | undefined;
@@ -669,6 +671,18 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
     return { berubah: r.berubah };
   };
 
+  const muatPokTahun = useCallback<StoreValue["muatPokTahun"]>(
+    async (tahun) => {
+      try {
+        return await muatPok(supabase(), tahun);
+      } catch (e) {
+        toast(`FA Detail TA ${tahun} gagal dimuat: ${pesanGalat(e as Error)}`);
+        return null;
+      }
+    },
+    [toast],
+  );
+
   const muatPaguTarget = useCallback<StoreValue["muatPaguTarget"]>(async (tahun) => {
     const { data, error } = await supabase().rpc("pagu_per_jenis", { p_tahun: tahun });
     if (error) throw new Error(pesanGalat(error));
@@ -1012,6 +1026,7 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
     imporReferensi,
     dataPok,
     dataPokFa,
+    muatPokTahun,
     blokir,
     simpanBlokir,
     hapusBlokir,

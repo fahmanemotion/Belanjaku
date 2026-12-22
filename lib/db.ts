@@ -270,8 +270,9 @@ export async function muatAktivitas(sb: SupabaseClient): Promise<Aktivitas[]> {
   return (data as BarisAktivitas[]).map(keAktivitas);
 }
 
-export async function muatPok(sb: SupabaseClient): Promise<DataPok | null> {
-  const { data, error } = await sb.rpc("pok_aktif");
+/** FA Detail aktif: tahun terbaru, atau tahun anggaran tertentu (null bila belum diunggah) */
+export async function muatPok(sb: SupabaseClient, tahun?: number): Promise<DataPok | null> {
+  const { data, error } = await sb.rpc("pok_aktif", tahun ? { p_tahun: tahun } : {});
   if (error) throw error;
   if (!data) return null;
   const d = data as DataPok;
