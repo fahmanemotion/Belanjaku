@@ -7,12 +7,13 @@
  * sehingga sisa anggaran (Dashboard, Kertas Kerja POK, pengesahan) ikut berkurang. Diisi Perencanaan / Administrator.
  */
 import { useMemo, useRef, useState } from "react";
+import Combobox, { type OpsiCombo } from "@/components/Combobox";
 import Icon from "@/components/Icon";
 import { useStore } from "@/components/StoreProvider";
 import { EmptyRow, InputRupiah, Modal } from "@/components/ui";
 import { TINGKAT, detailFa, opsiDetail, opsiTingkat, type Opsi } from "@/lib/blokir";
 import { jumlah } from "@/lib/data";
-import { rupiah, tanggalJam } from "@/lib/format";
+import { rupiah, rupiahSingkat, tanggalJam } from "@/lib/format";
 import type { DataPok } from "@/lib/mak";
 import type { BlokirManual } from "@/lib/types";
 
@@ -44,6 +45,13 @@ function susunPilihan(d: DataPok | null, pilih: Pilihan) {
 }
 
 const labelDetail = (b: Pick<BlokirManual, "kodeMak" | "noItem">) => `${b.kodeMak}${b.noItem ? ` #${b.noItem}` : ""}`;
+
+/** Pilihan tingkat → isi Combobox: label berkode, pagu di kanan, KRO dikelompokkan per kegiatan */
+const keCombo = (o: Opsi): OpsiCombo => ({ value: o.kode, label: o.label, info: rupiahSingkat(o.pagu), grup: o.grup });
+
+/** Teks kotak pilihan: jumlah pilihan, atau tingkat di atasnya yang perlu dipilih dulu */
+const tempatTeks = (nama: string, n: number, induk?: string) =>
+  n ? `Ketik / pilih ${nama} (${n} pilihan)` : induk ? `Pilih ${induk} dulu` : "Tidak ada pilihan";
 
 export default function BlokirAnggaran() {
   const { dataPok, dataPokFa, blokir, boleh, simpanBlokir, infoPengguna, toast } = useStore();
@@ -147,40 +155,45 @@ export default function BlokirAnggaran() {
 
       {bisaIsi && (
         <div className="blokir-form" ref={formRef}>
+          <div className="blokir-kepala">
+            <b>Pilih detail anggaran yang diblokir</b>
+            {sel.kro && (
+              <button
+                type="button"
+                className="btn soft sm"
+                onClick={() => {
+                  setPilih(KOSONG);
+                  setKetikan(null);
+                }}
+              >
+                Ulangi pilihan
+              </button>
+            )}
+          </div>
           <div className="form blokir-pilih">
-            {TINGKAT.map((t) => (
+            {TINGKAT.map((t, i) => (
               <label key={t.kunci}>
                 {t.nama}
-                <select
+                <Combobox
                   value={sel[t.kunci]}
-                  onChange={(e) => pilihTingkat(t.kunci, e.target.value)}
+                  onChange={(v) => pilihTingkat(t.kunci, v)}
+                  opsi={opsi[t.kunci].map(keCombo)}
+                  placeholder={tempatTeks(t.nama, opsi[t.kunci].length, TINGKAT[i - 1]?.nama)}
                   disabled={!opsi[t.kunci].length}
-                  title={opsi[t.kunci].find((o) => o.kode === sel[t.kunci])?.label}
-                >
-                  <option value="">{opsi[t.kunci].length ? `— Pilih ${t.nama} (${opsi[t.kunci].length}) —` : "—"}</option>
-                  {opsi[t.kunci].map((o) => (
-                    <option key={o.kode} value={o.kode}>
-                      {o.label}
-                    </option>
-                  ))}
-                </select>
+                  kosong={`${t.nama} tidak ditemukan`}
+                />
               </label>
             ))}
             <label>
               Detail
-              <select
+              <Combobox
                 value={sel.item}
-                onChange={(e) => pilihTingkat("item", e.target.value)}
+                onChange={(v) => pilihTingkat("item", v)}
+                opsi={opsi.item.map(keCombo)}
+                placeholder={tempatTeks("detail", opsi.item.length, "Akun")}
                 disabled={!opsi.item.length}
-                title={opsi.item.find((o) => o.kode === sel.item)?.label}
-              >
-                <option value="">{opsi.item.length ? `— Pilih detail (${opsi.item.length}) —` : "—"}</option>
-                {opsi.item.map((o) => (
-                  <option key={o.kode} value={o.kode}>
-                    {o.label}
-                  </option>
-                ))}
-              </select>
+                kosong="Detail tidak ditemukan"
+              />
             </label>
           </div>
 
@@ -252,7 +265,10 @@ export default function BlokirAnggaran() {
               )}
             </div>
           ) : (
-            <p className="note blokir-petunjuk">Pilih KRO, lalu RO, Komponen, Sub Komponen, Akun, sampai Detail — tingkat yang pilihannya hanya satu terisi otomatis.</p>
+            <p className="note blokir-petunjuk">
+              Ketik kode atau nama untuk mencari. Pilih KRO, lalu RO, Komponen, Sub Komponen, Akun, sampai Detail — tingkat yang pilihannya hanya satu terisi
+              otomatis.
+            </p>
           )}
         </div>
       )}

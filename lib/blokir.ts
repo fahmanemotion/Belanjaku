@@ -74,6 +74,10 @@ export function detailFa(d: DataPok | null, kodeMak: string, noItem: string): De
 export interface Opsi {
   kode: string;
   label: string;
+  /** total pagu FA Detail di bawah pilihan ini */
+  pagu: number;
+  /** judul kelompok (KRO dikelompokkan per kegiatan) */
+  grup?: string;
 }
 
 /** Jumlah segmen kode per tingkat pilihan */
@@ -85,33 +89,37 @@ export const TINGKAT = [
   { kunci: "mak", nama: "Akun", segmen: 6 },
 ] as const;
 
-/** Pilihan satu tingkat di bawah `induk` (induk "" = semua), urut sesuai FA Detail */
+/** Pilihan satu tingkat di bawah `induk` (induk "" = semua) beserta total pagunya, urut sesuai FA Detail */
 export function opsiTingkat(d: DataPok, induk: string, segmen: number): Opsi[] {
   const hasil = new Map<string, Opsi>();
-  for (const [kode] of d.mak) {
+  for (const [kode, pagu] of d.mak) {
     if (induk && !kode.startsWith(`${induk}.`)) continue;
     const s = kode.split(".");
     const k = s.slice(0, segmen).join(".");
-    if (hasil.has(k)) continue;
+    const ada = hasil.get(k);
+    if (ada) {
+      ada.pagu += pagu;
+      continue;
+    }
     const akhir = s[segmen - 1];
     const label =
       segmen === 6
         ? `${akhir} · ${d.akun[akhir] ?? "-"}`
         : `${segmen === 2 ? k : akhir} · ${d.uraian[k] ?? "-"}`;
-    hasil.set(k, { kode: k, label });
+    hasil.set(k, { kode: k, label, pagu, grup: segmen === 2 ? `Kegiatan ${s[0]} · ${d.uraian[s[0]] ?? "-"}` : undefined });
   }
   return [...hasil.values()];
 }
 
 /** Pilihan detail item satu MAK; MAK tanpa rincian item → satu pilihan "seluruh MAK" (kode "") */
-export function opsiDetail(d: DataPok, kodeMak: string): (Opsi & { pagu: number })[] {
+export function opsiDetail(d: DataPok, kodeMak: string): Opsi[] {
   const items: ItemMentah[] = d.item[kodeMak] ?? [];
   if (!items.length) {
     const m = d.mak.find(([k]) => k === kodeMak);
     return m ? [{ kode: "", label: "Seluruh MAK (FA Detail tanpa rincian item)", pagu: m[1] }] : [];
   }
   // nomor item ganda (jarang) cukup tampil sekali; blokir berlaku pada item pertama, sama dengan server
-  const hasil = new Map<string, Opsi & { pagu: number }>();
+  const hasil = new Map<string, Opsi>();
   for (const [no, uraian, pagu] of items) if (!hasil.has(no)) hasil.set(no, { kode: no, label: `${no} · ${uraian}`, pagu });
   return [...hasil.values()];
 }
