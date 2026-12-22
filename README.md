@@ -55,6 +55,9 @@ status: Belum dicairkan         status: Dicairkan (CAIR-2026-…)      status: D
   tidak dipakai lagi. Rekap pencairan tidak bisa dibatalkan bila sebagian kegiatannya sudah disahkan — batalkan rekap
   pengesahannya dulu.
 - Semua langkah (catat, ubah, hapus, rekap, batal) tercatat di **Riwayat Aktivitas**; nomor dokumen dan nomor rekap bisa dilacak.
+  Riwayat tampil sebagai **tabel per tanggal** (Jam · Operator · Aktivitas · Dokumen · Modul · Rincian); kolom Rincian meringkas
+  perubahan (Sebelum → Sesudah) dan catatan, tombol panah membuka tabel perubahan lengkap ("Buka semua rincian" untuk semua baris).
+  Di HP tiap aktivitas tampil sebagai kartu.
 
 ### Pengadaan: alur dokumen Kwitansi
 

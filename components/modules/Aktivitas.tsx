@@ -1,11 +1,12 @@
 "use client";
 
 /**
- * Riwayat Aktivitas — jejak audit seluruh tindakan operator.
+ * Riwayat Aktivitas — jejak audit seluruh tindakan operator, dalam bentuk tabel per tanggal.
  * Menjawab: siapa melakukan apa, kapan, pada dokumen mana, dan apa yang berubah.
+ * Rincian perubahan (Sebelum → Sesudah) ringkas di kolom Rincian; tombol panah membuka tabel perubahan lengkap.
  * Klik nomor paket (PKT-…), nomor dokumen (BLJ-…), atau nomor rekap (CAIR-… / SAH-…) untuk "melacak" seluruh perjalanannya dari awal.
  */
-import { useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import Icon from "@/components/Icon";
 import { useStore } from "@/components/StoreProvider";
 import { TONE_BELANJA } from "@/components/modules/Belanja";
@@ -19,7 +20,9 @@ type FilterJenis = "Semua" | JenisAktivitas;
 type FilterModul = "Semua" | ModulAktivitas;
 type FilterPeriode = "Semua" | "hari" | "7hari" | "bulan";
 
-const PER_HALAMAN = 40;
+const PER_HALAMAN = 50;
+/** jumlah kolom tabel aktivitas (untuk baris tanggal & baris rincian) */
+const KOLOM = 7;
 const infoJenis = (j: JenisAktivitas) => JENIS_AKTIVITAS.find((x) => x.value === j)!;
 
 export default function Aktivitas() {
@@ -39,6 +42,16 @@ export default function Aktivitas() {
   /** riwayat lengkap dokumen yang dilacak, langsung dari database (tidak terbatas 1.000 aktivitas terbaru) */
   const [jejak, setJejak] = useState<TAktivitas[] | null>(null);
   const [batas, setBatas] = useState(PER_HALAMAN);
+  /** baris yang rinciannya dibuka; semuaRinci = buka semua */
+  const [terbuka, setTerbuka] = useState<Set<string>>(new Set());
+  const [semuaRinci, setSemuaRinci] = useState(false);
+  const bukaTutup = (id: string) =>
+    setTerbuka((prev) => {
+      const s = new Set(prev);
+      if (s.has(id)) s.delete(id);
+      else s.add(id);
+      return s;
+    });
 
   useEffect(() => {
     if (!lacak) return;
@@ -259,7 +272,7 @@ export default function Aktivitas() {
         ) : (
           <div className="ph">
             <div>
-              <h3>Linimasa</h3>
+              <h3>Daftar aktivitas</h3>
               <p className="sub">
                 {hasil.length} aktivitas{adaFilter ? " sesuai saringan" : ""}
                 {lihatSemua ? "" : " · aktivitas Anda & aktivitas dokumen belanja"} · klik nomor dokumen atau rekap untuk melacak perjalanannya
@@ -302,6 +315,18 @@ export default function Aktivitas() {
                   Reset
                 </button>
               )}
+              <button
+                type="button"
+                className="btn soft sm"
+                onClick={() => {
+                  setSemuaRinci((v) => !v);
+                  setTerbuka(new Set());
+                }}
+                aria-pressed={semuaRinci}
+              >
+                <Icon name="eye" />
+                {semuaRinci ? "Ringkas rincian" : "Buka semua rincian"}
+              </button>
             </div>
           </div>
         )}
@@ -309,16 +334,44 @@ export default function Aktivitas() {
         {kelompok.length === 0 ? (
           <p className="kosong-log">Tidak ada aktivitas yang cocok dengan saringan.</p>
         ) : (
-          kelompok.map((g) => (
-            <section key={g.tgl} className="log-hari" aria-label={tanggalPanjang(g.tgl)}>
-              <h4>{judulTanggal(g.tgl)}</h4>
-              <ol className="log-daftar">
-                {g.isi.map((a) => (
-                  <BarisLog key={a.id} a={a} onLacak={lacak ? undefined : mulaiLacak} />
+          <div className="tw stack log-tw">
+            <table className="log-tabel">
+              <thead>
+                <tr>
+                  <th>Jam</th>
+                  <th>Operator</th>
+                  <th>Aktivitas</th>
+                  <th>Dokumen</th>
+                  <th>Modul</th>
+                  <th>Rincian</th>
+                  <th>
+                    <span className="sr">Buka rincian</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {kelompok.map((g) => (
+                  <Fragment key={g.tgl}>
+                    <tr className="log-tgl">
+                      <th colSpan={KOLOM} scope="colgroup">
+                        {judulTanggal(g.tgl)}
+                        <span>{g.isi.length} aktivitas</span>
+                      </th>
+                    </tr>
+                    {g.isi.map((a) => (
+                      <BarisLog
+                        key={a.id}
+                        a={a}
+                        onLacak={lacak ? undefined : mulaiLacak}
+                        buka={Boolean(lacak) || semuaRinci || terbuka.has(a.id)}
+                        onBuka={lacak || semuaRinci ? undefined : () => bukaTutup(a.id)}
+                      />
+                    ))}
+                  </Fragment>
                 ))}
-              </ol>
-            </section>
-          ))
+              </tbody>
+            </table>
+          </div>
         )}
 
         {!lacak && hasil.length > batas && (
@@ -333,74 +386,130 @@ export default function Aktivitas() {
   );
 }
 
-function BarisLog({ a, onLacak }: { a: TAktivitas; onLacak?: (id: string) => void }) {
+/** Satu aktivitas = satu baris tabel (+ baris rincian bila dibuka) */
+function BarisLog({ a, onLacak, buka, onBuka }: { a: TAktivitas; onLacak?: (id: string) => void; buka: boolean; onBuka?: () => void }) {
   const { infoPengguna, penggunaAktif } = useStore();
   const u = infoPengguna(a.oleh);
   const j = infoJenis(a.jenis);
   // nomor paket pengadaan (PKT-…), dokumen belanja (BLJ-…), atau rekap pencairan / pengesahan (CAIR-… / SAH-…)
   const dokumen = /^(PKT|BLJ|CAIR|SAH)-/.test(a.objekId ?? "");
+  const ubah = a.perubahan ?? [];
+  const hapus = a.jenis === "Hapus";
+  const catatan = a.catatan ?? "";
+  /** ada isi yang tidak muat di kolom Rincian → tampilkan tombol buka */
+  const adaRinci = ubah.length > 0 || catatan.length > 110;
+  const terbuka = buka && adaRinci;
 
   return (
-    <li className={`log t-${j.tone || "n"}`}>
-      <time className="log-jam" dateTime={a.waktu}>{jam(a.waktu)}</time>
-      <div className="log-isi">
-        <div className="log-kepala">
-          <span className="av log-av" aria-hidden="true">{inisial(u.nama)}</span>
-          <p>
-            <b>{a.oleh === penggunaAktif.id ? `${u.nama} (Anda)` : u.nama}</b>
-            <span className="log-peran">{u.peran}</span>
-            <span className="log-aksi">
-              {a.aksi}
-              {dokumen &&
-                (onLacak ? (
-                  <button type="button" className="doc-chip" onClick={() => onLacak(a.objekId!)} title={`Lacak semua aktivitas ${a.objekId}`}>
-                    {a.objekId}
-                  </button>
-                ) : (
-                  <span className="doc-chip statis">{a.objekId}</span>
-                ))}
-              {!dokumen && a.objekLabel && <b className="log-objek-inline">{a.objekLabel}</b>}
+    <>
+      <tr className={`log-baris t-${j.tone || "n"} ${terbuka ? "dibuka" : ""}`}>
+        <td className="log-jam" data-label="Jam">
+          <time dateTime={a.waktu}>{jam(a.waktu)}</time>
+        </td>
+        <td data-label="Operator">
+          <div className="log-op">
+            <span className="av log-av" aria-hidden="true">
+              {inisial(u.nama)}
             </span>
-          </p>
+            <div>
+              <b>{a.oleh === penggunaAktif.id ? `${u.nama} (Anda)` : u.nama}</b>
+              <small>{u.peran}</small>
+            </div>
+          </div>
+        </td>
+        <td className="main log-akt" data-label="Aktivitas">
           <Badge tone={j.tone}>{j.label}</Badge>
-        </div>
+          <span>{a.aksi}</span>
+        </td>
+        <td className="log-dok" data-label="Dokumen">
+          {dokumen &&
+            (onLacak ? (
+              <button type="button" className="doc-chip" onClick={() => onLacak(a.objekId!)} title={`Lacak semua aktivitas ${a.objekId}`}>
+                {a.objekId}
+              </button>
+            ) : (
+              <span className="doc-chip statis">{a.objekId}</span>
+            ))}
+          {a.objekLabel ? <span className="log-objek">{a.objekLabel}</span> : !dokumen && <span className="log-strip">-</span>}
+        </td>
+        <td data-label="Modul">{a.modul}</td>
+        <td className="full log-rinci-sel" data-label="Rincian">
+          {hapus && ubah.length > 0 && <span className="log-lagi">Isi dokumen saat dihapus · {ubah.length} kolom</span>}
+          {!hapus &&
+            ubah.slice(0, 2).map((p) => (
+              <span key={p.kolom} className="log-ubah-1" title={`${p.kolom}: ${p.dari || "—"} → ${p.ke || "—"}`}>
+                <b>{p.kolom}</b> <del>{p.dari || "—"}</del> → <ins>{p.ke || "—"}</ins>
+              </span>
+            ))}
+          {!hapus && ubah.length > 2 && <span className="log-lagi">+{ubah.length - 2} perubahan lain</span>}
+          {catatan && <span className="log-cat">{catatan}</span>}
+          {!ubah.length && !catatan && <span className="log-strip">-</span>}
+        </td>
+        <td className="pick log-buka">
+          {adaRinci && onBuka && (
+            <button
+              type="button"
+              className="ib-aksi"
+              aria-expanded={terbuka}
+              aria-label={terbuka ? "Tutup rincian" : "Buka rincian"}
+              title={terbuka ? "Tutup rincian" : "Buka rincian perubahan"}
+              onClick={onBuka}
+            >
+              <Icon name="chevron" />
+            </button>
+          )}
+        </td>
+      </tr>
 
-        {dokumen && a.objekLabel && <p className="log-objek">{a.objekLabel}</p>}
-
-        {a.perubahan && a.perubahan.length > 0 &&
-          (a.jenis === "Hapus" ? (
-            <div className="ringkas log-ringkas">
-              <p className="lbl">Isi dokumen saat dihapus</p>
-              {a.perubahan.map((p) => (
-                <div key={p.kolom}><span>{p.kolom}</span><b>{p.dari}</b></div>
-              ))}
-            </div>
-          ) : (
-            <div className="log-ubah-wrap">
-              <table className="log-ubah">
-                <thead>
-                  <tr><th>Kolom</th><th>Sebelum</th><th>Sesudah</th></tr>
-                </thead>
-                <tbody>
-                  {a.perubahan.map((p) => (
-                    <tr key={p.kolom}>
-                      <td>{p.kolom}</td>
-                      <td><del>{p.dari}</del></td>
-                      <td><ins>{p.ke}</ins></td>
-                    </tr>
+      {terbuka && (
+        <tr className="log-rinci">
+          <td colSpan={KOLOM}>
+            {ubah.length > 0 &&
+              (hapus ? (
+                <div className="ringkas log-ringkas">
+                  <p className="lbl">Isi dokumen saat dihapus</p>
+                  {ubah.map((p) => (
+                    <div key={p.kolom}>
+                      <span>{p.kolom}</span>
+                      <b>{p.dari}</b>
+                    </div>
                   ))}
-                </tbody>
-              </table>
-            </div>
-          ))}
-
-        {a.catatan && (
-          <p className="log-catatan">
-            <Icon name="info" />
-            <span>{a.catatan}</span>
-          </p>
-        )}
-      </div>
-    </li>
+                </div>
+              ) : (
+                <div className="log-ubah-wrap">
+                  <table className="log-ubah">
+                    <thead>
+                      <tr>
+                        <th>Kolom</th>
+                        <th>Sebelum</th>
+                        <th>Sesudah</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {ubah.map((p) => (
+                        <tr key={p.kolom}>
+                          <td>{p.kolom}</td>
+                          <td>
+                            <del>{p.dari}</del>
+                          </td>
+                          <td>
+                            <ins>{p.ke}</ins>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ))}
+            {catatan && (
+              <p className="log-catatan">
+                <Icon name="info" />
+                <span>{catatan}</span>
+              </p>
+            )}
+          </td>
+        </tr>
+      )}
+    </>
   );
 }
