@@ -347,9 +347,9 @@ Di Dashboard, klik judul tabel **Kegiatan Belanja** lalu pilih **Kertas Kerja PO
   realisasi dihitung dari kegiatan Belanjaku per bulan menurut **tanggal pencairan** (bawaan) atau **tanggal pengesahan** (pilihan di grafik).
 - **Aturan RPD (rencana penarikan dana)**: target TA *n* baru bisa diisi (sel tabel, Draft/Upload Excel, Simpan) setelah **FA Detail TA *n*
   diunggah** — sebelum itu tabel terkunci dengan pesan "Upload FA Detail TA *n* terlebih dahulu" dan tombol Upload FA Detail.
-  Total target tiap jenis belanja **tidak boleh melebihi pagu FA Detail**: baris yang melebihi ditandai kuning ("Melebihi pagu",
-  Selisih +Rp… kuning), muncul notifikasi di atas tabel, dan Simpan Target dinonaktifkan. Target yang **kurang dari pagu** juga
-  ditandai kuning ("Kurang dari pagu", Selisih −Rp…) dengan notifikasi terpisah, tetapi tetap boleh disimpan.
+  Total target tiap jenis belanja **tidak boleh melebihi pagu FA Detail**: baris yang melebihi ditandai **merah** ("Melebihi pagu",
+  Selisih +Rp… merah), muncul notifikasi merah di atas tabel, dan Simpan Target dinonaktifkan. Target yang **kurang dari pagu**
+  ditandai **kuning** ("Kurang dari pagu", Selisih −Rp…) dengan notifikasi terpisah, tetapi tetap boleh disimpan.
   Pagu per jenis dari RPC `pagu_per_jenis(tahun)`; server memeriksa aturan yang sama di `simpan_target_penarikan` (seluruh penyimpanan
   dibatalkan bila dilanggar). Draft Excel menyertakan kolom *Pagu FA Detail* sebagai acuan (tidak dibaca saat upload).
 - **Blokir anggaran manual** (Perencanaan → *Blokir Anggaran*, Perencanaan & Administrator): pilih **KRO → RO → Komponen →

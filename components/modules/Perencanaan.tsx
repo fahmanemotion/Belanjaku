@@ -5,7 +5,7 @@
  * - Target per jenis belanja per bulan: diisi Perencanaan / Administrator (izin target.kelola),
  *   langsung di sel tabel atau lewat Draft Excel → Upload Excel.
  * - Aturan RPD: target baru bisa diisi setelah FA Detail tahun anggaran yang sama diunggah, dan total target
- *   per jenis belanja tidak boleh melebihi pagu FA Detail (baris kuning + notifikasi; diperiksa juga di server).
+ *   per jenis belanja tidak boleh melebihi pagu FA Detail (baris merah + notifikasi; diperiksa juga di server); kurang dari pagu ditandai kuning.
  * - FA Detail: diunggah Perencanaan, Operator Pengadaan, atau Administrator (izin pok.unggah).
  * - Blokir anggaran manual per detail (KRO → … → Detail): components/BlokirAnggaran.tsx (izin target.kelola).
  * Target dipakai Dashboard (grafik Target vs Realisasi & Target per Jenis Belanja).
@@ -91,7 +91,7 @@ export default function Perencanaan() {
 
   const simpan = async () => {
     if (!adaFa) return toast(`Upload FA Detail TA ${tahun} terlebih dahulu`);
-    if (lebih.length) return toast("Target melebihi pagu FA Detail — kurangi baris yang ditandai kuning lebih dulu");
+    if (lebih.length) return toast("Target melebihi pagu FA Detail — kurangi baris yang ditandai merah lebih dulu");
     const baris: TargetPenarikan[] = BARIS_TARGET.flatMap((b) =>
       (isian[b.kode] ?? Array(12).fill(0)).map((nilai, i) => ({ tahun, dana: b.dana, jenis: b.jenis, bulan: i + 1, nilai })),
     );
@@ -124,7 +124,7 @@ export default function Perencanaan() {
     setDiubah(true);
     toast(
       n
-        ? `${h.terisi} baris dibaca dari Excel — ${n} jenis belanja melebihi pagu FA Detail, perbaiki baris kuning sebelum menyimpan`
+        ? `${h.terisi} baris dibaca dari Excel — ${n} jenis belanja melebihi pagu FA Detail, perbaiki baris merah sebelum menyimpan`
         : `${h.terisi} baris jenis belanja dibaca dari Excel — periksa lalu klik Simpan Target`,
     );
   };
@@ -183,7 +183,7 @@ export default function Perencanaan() {
           const over = adaFa && tot > p;
           const under = adaFa && tot < p;
           return (
-            <tr key={b.kode} className={over || under ? "target-lebih" : undefined}>
+            <tr key={b.kode} className={over ? "target-lebih" : under ? "target-kurang" : undefined}>
               <th scope="row" className="target-jenis">
                 <b>{b.nama}</b>
                 <span className={`badge ${b.dana === "BLU" ? "w" : "i"}`}>{b.dana}</span>
@@ -193,7 +193,7 @@ export default function Perencanaan() {
                   </span>
                 )}
                 {under && (
-                  <span className="badge target-lebih-badge" title={`Total target masih kurang dari pagu FA Detail sebesar ${rupiah(p - tot)}`}>
+                  <span className="badge target-kurang-badge" title={`Total target masih kurang dari pagu FA Detail sebesar ${rupiah(p - tot)}`}>
                     Kurang dari pagu
                   </span>
                 )}
@@ -240,7 +240,7 @@ export default function Perencanaan() {
       ? "Memeriksa FA Detail…"
       : `Target bisa diisi setelah FA Detail TA ${tahun} diunggah.`
     : lebih.length
-      ? "Kurangi target yang melebihi pagu (baris kuning) sebelum menyimpan."
+      ? "Kurangi target yang melebihi pagu (baris merah) sebelum menyimpan."
       : diubah
         ? "Ada perubahan yang belum disimpan."
         : "Ketik nilai rupiah langsung di sel tabel, atau isi lewat Draft Excel lalu Upload Excel.";
@@ -336,7 +336,7 @@ export default function Perencanaan() {
         )}
 
         {lebih.length > 0 && (
-          <div className="rpd-info" role="alert">
+          <div className="rpd-info bahaya" role="alert">
             <Icon name="info" />
             <span>
               <b>Target melebihi pagu FA Detail TA {tahun}:</b>{" "}
@@ -346,7 +346,7 @@ export default function Perencanaan() {
                   {x.baris.label} lebih <b className="num">{rupiah(x.lebih)}</b>
                 </span>
               ))}
-              . {bisaUbah ? "Kurangi target pada baris kuning sampai kolom Selisih tidak plus — target belum bisa disimpan selama masih melebihi pagu." : "Perencanaan perlu menyesuaikan target ini."}
+              . {bisaUbah ? "Kurangi target pada baris merah sampai kolom Selisih tidak plus — target belum bisa disimpan selama masih melebihi pagu." : "Perencanaan perlu menyesuaikan target ini."}
             </span>
           </div>
         )}
@@ -415,7 +415,7 @@ export default function Perencanaan() {
           <div className="target-aksi">
             <span className="note">
               {catatan}
-              {adaFa && " Selisih: ✓ sama dengan pagu FA Detail · plus melebihi pagu (tidak bisa disimpan) · minus kurang dari pagu; keduanya ditandai kuning."}
+              {adaFa && " Selisih: ✓ sama dengan pagu FA Detail · plus (merah) melebihi pagu, tidak bisa disimpan · minus (kuning) kurang dari pagu."}
             </span>
             {diubah && (
               <button type="button" className="btn soft" onClick={batal}>
