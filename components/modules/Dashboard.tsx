@@ -1026,7 +1026,7 @@ export default function Dashboard() {
                 {pilihanTahun.map((t) => (
                   <option key={t} value={t}>
                     TA {t}
-                    {t === tahunIni ? " (berjalan)" : t < tahunIni ? " (lalu)" : " (depan)"}
+                    {t === tahunIni ? " (berjalan)" : ""}
                   </option>
                 ))}
               </select>
