@@ -26,6 +26,7 @@ import {
   muatReferensi,
   muatRekap,
   muatTarget,
+  muatBlokir,
   pesanGalat,
   rapikanKegiatan,
   rapikanPaket,
@@ -33,6 +34,7 @@ import {
 } from "@/lib/db";
 import { susunBarisPok, susunDaftarMak, type BarisPok, type DataPok, type InfoMak } from "@/lib/mak";
 import { paguDariRpc, type PaguTarget } from "@/lib/target";
+import { terapkanBlokir } from "@/lib/blokir";
 import { wajibGantiSandi as perluGantiSandi, type StatusSandi } from "@/lib/sandi";
 import { supabase, supabaseTerkonfigurasi } from "@/lib/supabase";
 import type {
@@ -49,6 +51,7 @@ import type {
   Referensi,
   Rekap,
   TargetPenarikan,
+  BlokirManual,
 } from "@/lib/types";
 
 export type KegiatanBaru = Omit<Kegiatan, "id" | "status" | "pencairan" | "pengesahan" | "dibuatOleh">;
@@ -134,6 +137,12 @@ interface StoreValue {
   simpanTarget: (tahun: number, baris: TargetPenarikan[]) => Promise<{ berubah: number } | null>;
   /** pagu FA Detail aktif per baris target untuk satu tahun; null bila FA Detail tahun itu belum diunggah (galat dilempar) */
   muatPaguTarget: (tahun: number) => Promise<PaguTarget | null>;
+  /** blokir anggaran manual per detail POK, semua tahun */
+  blokir: BlokirManual[];
+  /** tambah / ubah blokir manual satu detail (izin target.kelola); null bila gagal */
+  simpanBlokir: (b: { tahun: number; kodeMak: string; noItem: string; nilai: number; keterangan: string }) => Promise<{ berubah: boolean } | null>;
+  /** lepas blokir manual satu detail (kembali mengikuti Lock Pagu FA Detail) */
+  hapusBlokir: (tahun: number, kodeMak: string, noItem: string) => Promise<boolean>;
 
   /* Sesi & hak akses */
   /** pemeriksaan sesi awal selesai (mencegah halaman login berkedip) */
@@ -213,7 +222,10 @@ interface StoreValue {
   ) => Promise<{ ditambah: number; dilewati: string[]; gagal: { baris: number | null; pesan: string }[] } | null>;
 
   /* Kertas Kerja POK (FA Detail SAKTI) */
+  /** FA Detail aktif dengan blokir manual sudah diterapkan (Lock Pagu detail diganti blokir manual) */
   dataPok: DataPok | null;
+  /** FA Detail aktif apa adanya (Lock Pagu SAKTI, tanpa blokir manual) */
+  dataPokFa: DataPok | null;
   daftarMak: InfoMak[];
   barisPok: BarisPok[];
   cariMak: (kode: string) => InfoMak | undefined;
@@ -263,7 +275,8 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
   const [aktivitas, setAktivitas] = useState<Aktivitas[]>([]);
   const [paket, setPaket] = useState<Paket[]>([]);
   const [target, setTarget] = useState<TargetPenarikan[]>([]);
-  const [dataPok, setDataPok] = useState<DataPok | null>(null);
+  const [dataPokFa, setDataPokFa] = useState<DataPok | null>(null);
+  const [blokir, setBlokir] = useState<BlokirManual[]>([]);
   const [profil, setProfil] = useState<Pengguna | null>(null);
   const [izinSaya, setIzinSaya] = useState<Set<string>>(new Set());
   const [siap, setSiap] = useState(false);
@@ -317,7 +330,8 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
     setAktivitas([]);
     setPaket([]);
     setTarget([]);
-    setDataPok(null);
+    setDataPokFa(null);
+    setBlokir([]);
   }, []);
 
   const segarkan = useMemo(() => {
@@ -338,8 +352,9 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
       referensi: async () => setReferensi(await muatReferensi(sb())),
       aktivitas: async () => setAktivitas(await muatAktivitas(sb())),
       paket: async () => setPaket(await muatPaket(sb())),
-      pok: async () => setDataPok(await muatPok(sb())),
+      pok: async () => setDataPokFa(await muatPok(sb())),
       target: async () => setTarget(await muatTarget(sb())),
+      blokir: async () => setBlokir(await muatBlokir(sb())),
     };
   }, [toast]);
 
@@ -459,6 +474,7 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
       .on("postgres_changes", { event: "*", schema: "public", table: "pok_unggahan" }, () => jadwal("pok"))
       .on("postgres_changes", { event: "*", schema: "public", table: "paket_pengadaan" }, () => jadwal("paket"))
       .on("postgres_changes", { event: "*", schema: "public", table: "target_penarikan" }, () => jadwal("target"))
+      .on("postgres_changes", { event: "*", schema: "public", table: "blokir_manual" }, () => jadwal("blokir"))
       .subscribe();
     let terakhir = Date.now();
     const kembali = () => {
@@ -658,6 +674,30 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
     if (error) throw new Error(pesanGalat(error));
     return data ? paguDariRpc(data as Parameters<typeof paguDariRpc>[0]) : null;
   }, []);
+
+  const simpanBlokir: StoreValue["simpanBlokir"] = async (b) => {
+    if (!wajib("target.kelola", "mengisi blokir anggaran")) return null;
+    const r = await rpc<{ berubah: boolean; aktivitas: Aktivitas[] }>("simpan_blokir_manual", {
+      p_tahun: b.tahun,
+      p_kode_mak: b.kodeMak,
+      p_no_item: b.noItem,
+      p_nilai: Math.max(0, Math.round(b.nilai)),
+      p_keterangan: b.keterangan.trim(),
+    });
+    if (!r) return null;
+    tambahLog(r.aktivitas);
+    await segarkan.blokir().catch((e) => toast(pesanGalat(e)));
+    return { berubah: r.berubah };
+  };
+
+  const hapusBlokir: StoreValue["hapusBlokir"] = async (tahun, kodeMak, noItem) => {
+    if (!wajib("target.kelola", "menghapus blokir anggaran")) return false;
+    const r = await rpc<{ aktivitas: Aktivitas[] }>("hapus_blokir_manual", { p_tahun: tahun, p_kode_mak: kodeMak, p_no_item: noItem });
+    if (!r) return false;
+    tambahLog(r.aktivitas);
+    await segarkan.blokir().catch((e) => toast(pesanGalat(e)));
+    return true;
+  };
 
   const gantiMak: StoreValue["gantiMak"] = async (id, mak, alasan) => {
     if (!wajib("pengesahan.sahkan", "mengganti MAK kegiatan")) return null;
@@ -879,6 +919,8 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
   };
 
   /* ---------- Kertas Kerja POK ---------- */
+  // Blokir manual menggantikan Lock Pagu detailnya → pagu/blokir/sisa di seluruh aplikasi memakai blokir efektif
+  const dataPok = useMemo(() => (dataPokFa ? terapkanBlokir(dataPokFa, blokir) : null), [dataPokFa, blokir]);
   const daftarMak = useMemo(() => (dataPok ? susunDaftarMak(dataPok) : []), [dataPok]);
   const petaMak = useMemo(() => new Map(daftarMak.map((m) => [m.kode, m])), [daftarMak]);
   const barisPok = useMemo(() => (dataPok ? susunBarisPok(dataPok, daftarMak) : []), [dataPok, daftarMak]);
@@ -969,6 +1011,10 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
     hapusReferensi,
     imporReferensi,
     dataPok,
+    dataPokFa,
+    blokir,
+    simpanBlokir,
+    hapusBlokir,
     daftarMak,
     barisPok,
     cariMak,

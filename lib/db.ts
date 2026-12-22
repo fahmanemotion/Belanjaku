@@ -6,7 +6,7 @@
 import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
 import { labelJenisAkun } from "./data";
 import type { DataPok } from "./mak";
-import type { Aktivitas, ItemPaket, JenisPencairan, Kegiatan, Paket, Pengguna, Peran, Referensi, Rekap, StatusBelanja, SumberDana, TargetPenarikan } from "./types";
+import type { Aktivitas, BlokirManual, ItemPaket, JenisPencairan, Kegiatan, Paket, Pengguna, Peran, Referensi, Rekap, StatusBelanja, SumberDana, TargetPenarikan } from "./types";
 
 /* ---------- Galat ---------- */
 type Galat = Pick<PostgrestError, "message"> & { code?: string };
@@ -235,6 +235,27 @@ export async function muatTarget(sb: SupabaseClient): Promise<TargetPenarikan[]>
   const { data, error } = await sb.from("target_penarikan").select("tahun, dana, jenis, bulan, nilai").order("tahun").order("bulan");
   if (error) throw error;
   return (data ?? []).map((t) => ({ tahun: t.tahun, dana: t.dana, jenis: t.jenis, bulan: t.bulan, nilai: Number(t.nilai) }));
+}
+
+/** Blokir anggaran manual semua tahun */
+export async function muatBlokir(sb: SupabaseClient): Promise<BlokirManual[]> {
+  const { data, error } = await sb
+    .from("blokir_manual")
+    .select("tahun, kode_mak, no_item, uraian, nilai, keterangan, diubah_oleh, updated_at")
+    .order("tahun")
+    .order("kode_mak")
+    .order("no_item");
+  if (error) throw error;
+  return (data ?? []).map((b) => ({
+    tahun: b.tahun,
+    kodeMak: b.kode_mak,
+    noItem: b.no_item ?? "",
+    uraian: b.uraian ?? "",
+    nilai: Number(b.nilai),
+    keterangan: b.keterangan ?? "",
+    diubahOleh: b.diubah_oleh,
+    diubah: waktuLokal(b.updated_at),
+  }));
 }
 
 /** 1.000 aktivitas terbaru; riwayat lengkap satu dokumen lewat jejakDokumen() */

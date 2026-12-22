@@ -7,11 +7,13 @@
  * - Aturan RPD: target baru bisa diisi setelah FA Detail tahun anggaran yang sama diunggah, dan total target
  *   per jenis belanja tidak boleh melebihi pagu FA Detail (baris kuning + notifikasi; diperiksa juga di server).
  * - FA Detail: diunggah Perencanaan, Operator Pengadaan, atau Administrator (izin pok.unggah).
+ * - Blokir anggaran manual per detail (KRO → … → Detail): components/BlokirAnggaran.tsx (izin target.kelola).
  * Target dipakai Dashboard (grafik Target vs Realisasi & Target per Jenis Belanja).
  */
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 import Icon from "@/components/Icon";
+import BlokirAnggaran from "@/components/BlokirAnggaran";
 import { useStore } from "@/components/StoreProvider";
 import UnggahFaDetail from "@/components/UnggahFaDetail";
 import { InputRupiah, PageHead } from "@/components/ui";
@@ -20,6 +22,7 @@ import { desimal, rupiah, rupiahSingkat, tanggalJam } from "@/lib/format";
 import {
   BARIS_TARGET,
   bacaExcelTarget,
+  barisKurangPagu,
   barisMelebihiPagu,
   buatDraftTarget,
   isianDariTarget,
@@ -31,7 +34,7 @@ import {
 import type { TargetPenarikan } from "@/lib/types";
 
 export default function Perencanaan() {
-  const { target, kegiatan, daftarMak, dataPok, boleh, simpanTarget, muatPaguTarget, toast } = useStore();
+  const { target, kegiatan, daftarMak, dataPok, blokir, boleh, simpanTarget, muatPaguTarget, toast } = useStore();
   const bisaIsi = boleh("target.kelola");
   const bisaUnggah = boleh("pok.unggah");
   const tahunIni = tahunBerjalan();
@@ -75,6 +78,7 @@ export default function Perencanaan() {
   const bisaUbah = bisaIsi && adaFa;
   const paguBaris = (kode: string) => pagu?.pagu[kode] ?? 0;
   const lebih = pagu ? barisMelebihiPagu(isian, pagu) : [];
+  const kurang = pagu ? barisKurangPagu(isian, pagu) : [];
 
   const atur = (kode: string, i: number, digit: string) => {
     setIsian((prev) => ({ ...prev, [kode]: (prev[kode] ?? Array(12).fill(0)).map((v, j) => (j === i ? Number(digit || 0) : v)) }));
@@ -138,6 +142,7 @@ export default function Perencanaan() {
     realisasi: jumlah(daftarMak.map((m) => m.realisasi)),
     sisa: jumlah(daftarMak.map((m) => m.sisa)),
   };
+  const blokirManual = blokir.filter((b) => b.tahun === dataPok?.sumber.tahun).length;
   const pFa = bacaPeriode(dataPok?.sumber.periode);
   const faUsang = pFa !== null && (pFa.tahun < tahunIni || (pFa.tahun === tahunIni && pFa.bulan < bulanBerjalan()));
 
@@ -176,14 +181,20 @@ export default function Perencanaan() {
           const tot = jumlah(v);
           const p = paguBaris(b.kode);
           const over = adaFa && tot > p;
+          const under = adaFa && tot < p;
           return (
-            <tr key={b.kode} className={over ? "target-lebih" : undefined}>
+            <tr key={b.kode} className={over || under ? "target-lebih" : undefined}>
               <th scope="row" className="target-jenis">
                 <b>{b.nama}</b>
                 <span className={`badge ${b.dana === "BLU" ? "w" : "i"}`}>{b.dana}</span>
                 {over && (
                   <span className="badge target-lebih-badge" title={`Total target melebihi pagu FA Detail sebesar ${rupiah(tot - p)}`}>
                     Melebihi pagu
+                  </span>
+                )}
+                {under && (
+                  <span className="badge target-lebih-badge" title={`Total target masih kurang dari pagu FA Detail sebesar ${rupiah(p - tot)}`}>
+                    Kurang dari pagu
                   </span>
                 )}
               </th>
@@ -340,6 +351,22 @@ export default function Perencanaan() {
           </div>
         )}
 
+        {kurang.length > 0 && (
+          <div className="rpd-info" role="status">
+            <Icon name="info" />
+            <span>
+              <b>Target kurang dari pagu FA Detail TA {tahun}:</b>{" "}
+              {kurang.map((x, i) => (
+                <span key={x.baris.kode}>
+                  {i > 0 && " · "}
+                  {x.baris.label} kurang <b className="num">{rupiah(x.kurang)}</b>
+                </span>
+              ))}
+              . {bisaUbah ? "Lengkapi target pada baris kuning sampai kolom Selisih ✓ agar seluruh pagu terencana penarikannya." : "Perencanaan perlu melengkapi target ini."}
+            </span>
+          </div>
+        )}
+
         <div className="tw target-tw">
           <table className="target-tabel">
             <thead>
@@ -388,7 +415,7 @@ export default function Perencanaan() {
           <div className="target-aksi">
             <span className="note">
               {catatan}
-              {adaFa && " Selisih: ✓ sama dengan pagu FA Detail · plus (kuning) melebihi pagu · minus (merah) kurang dari pagu."}
+              {adaFa && " Selisih: ✓ sama dengan pagu FA Detail · plus melebihi pagu (tidak bisa disimpan) · minus kurang dari pagu; keduanya ditandai kuning."}
             </span>
             {diubah && (
               <button type="button" className="btn soft" onClick={batal}>
@@ -442,7 +469,9 @@ export default function Perencanaan() {
             <div>
               <span>Blokir</span>
               <b className="num">{rupiahSingkat(fa.blokir)}</b>
-              <small>{fa.blokir ? "kolom Lock Pagu SAKTI" : "tanpa blokir"}</small>
+              <small>
+                {blokirManual ? `${blokirManual} detail diblokir manual` : fa.blokir ? "kolom Lock Pagu SAKTI" : "tanpa blokir"}
+              </small>
             </div>
             <div>
               <span>Realisasi</span>
@@ -461,6 +490,8 @@ export default function Perencanaan() {
           {!bisaUnggah && " Upload dilakukan Perencanaan, Operator Pengadaan, atau Administrator."}
         </p>
       </section>
+
+      <BlokirAnggaran />
 
       {unggah && <UnggahFaDetail onClose={() => setUnggah(false)} />}
     </>

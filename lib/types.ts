@@ -289,3 +289,18 @@ export interface TargetPenarikan {
   bulan: number;
   nilai: number;
 }
+
+/** Blokir anggaran manual satu detail (item) Kertas Kerja POK — diisi di menu Perencanaan */
+export interface BlokirManual {
+  tahun: number;
+  kodeMak: string;
+  /** nomor item FA Detail; "" = seluruh MAK (MAK tanpa rincian item) */
+  noItem: string;
+  /** uraian detail saat blokir diisi */
+  uraian: string;
+  nilai: number;
+  keterangan: string;
+  diubahOleh: string | null;
+  /** waktu lokal Makassar */
+  diubah: string;
+}

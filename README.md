@@ -348,9 +348,17 @@ Di Dashboard, klik judul tabel **Kegiatan Belanja** lalu pilih **Kertas Kerja PO
 - **Aturan RPD (rencana penarikan dana)**: target TA *n* baru bisa diisi (sel tabel, Draft/Upload Excel, Simpan) setelah **FA Detail TA *n*
   diunggah** — sebelum itu tabel terkunci dengan pesan "Upload FA Detail TA *n* terlebih dahulu" dan tombol Upload FA Detail.
   Total target tiap jenis belanja **tidak boleh melebihi pagu FA Detail**: baris yang melebihi ditandai kuning ("Melebihi pagu",
-  Selisih +Rp… kuning), muncul notifikasi di atas tabel, dan Simpan Target dinonaktifkan; Selisih kurang dari pagu (−Rp…) berwarna merah.
+  Selisih +Rp… kuning), muncul notifikasi di atas tabel, dan Simpan Target dinonaktifkan. Target yang **kurang dari pagu** juga
+  ditandai kuning ("Kurang dari pagu", Selisih −Rp…) dengan notifikasi terpisah, tetapi tetap boleh disimpan.
   Pagu per jenis dari RPC `pagu_per_jenis(tahun)`; server memeriksa aturan yang sama di `simpan_target_penarikan` (seluruh penyimpanan
   dibatalkan bila dilanggar). Draft Excel menyertakan kolom *Pagu FA Detail* sebagai acuan (tidak dibaca saat upload).
+- **Blokir anggaran manual** (Perencanaan → *Blokir Anggaran*, Perencanaan & Administrator): pilih **KRO → RO → Komponen →
+  Sub Komponen → Akun → Detail** dari FA Detail aktif (tingkat yang pilihannya hanya satu terisi otomatis), isi nilai blokir
+  (≤ pagu detail) dan keterangan. Disimpan per tahun × kode MAK × nomor item (tabel `blokir_manual`, RPC `simpan_blokir_manual` /
+  `hapus_blokir_manual`, tercatat di Riwayat Aktivitas) sehingga tetap berlaku setelah FA Detail diunggah ulang. Blokir manual
+  **menggantikan** Lock Pagu SAKTI untuk detail itu; sisa anggaran = pagu − blokir efektif − realisasi dipakai di Dashboard,
+  Kertas Kerja POK, dan pemeriksaan pengesahan/dokumen belanja (`app.lock_efektif`, `app.sisa_mak`, `app.anggaran_pengesahan`).
+  Blokir untuk detail yang tidak ada lagi di FA Detail aktif ditandai "tidak berlaku".
 - **Pengesahan — sisa anggaran per MAK**: di form Sahkan → *Intip rincian*, kegiatan yang MAK-nya tidak cukup ditandai merah
   (sisa · diusulkan · kurang). Operator Pengesahan/Administrator bisa langsung **Ganti MAK** (MAK sumber dana sama yang ada di Kertas Kerja POK
   aktif); sisa anggaran diperiksa ulang otomatis. RPC `ganti_mak_pengajuan`, tercatat di Riwayat Aktivitas ("mengganti MAK").

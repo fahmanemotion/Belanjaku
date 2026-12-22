@@ -99,6 +99,11 @@ export function barisMelebihiPagu(isian: IsianTarget, pagu: PaguTarget): { baris
   return BARIS_TARGET.map((b) => ({ baris: b, lebih: jumlah(isian[b.kode] ?? []) - (pagu.pagu[b.kode] ?? 0) })).filter((x) => x.lebih > 0);
 }
 
+/** Baris yang total targetnya masih kurang dari pagu, dengan kekurangannya (boleh disimpan, hanya diberi notifikasi) */
+export function barisKurangPagu(isian: IsianTarget, pagu: PaguTarget): { baris: BarisTarget; kurang: number }[] {
+  return BARIS_TARGET.map((b) => ({ baris: b, kurang: (pagu.pagu[b.kode] ?? 0) - jumlah(isian[b.kode] ?? []) })).filter((x) => x.kurang > 0);
+}
+
 /* =========================================================
    Draft & Upload Excel Halaman III DIPA
    ========================================================= */
@@ -124,7 +129,7 @@ export function buatDraftTarget(tahun: number, isian: IsianTarget, pagu?: PaguTa
         ["1.", "Isi nilai rupiah target penarikan per bulan pada lembar pertama (tanpa titik/koma desimal; boleh dikosongkan = 0)."],
         ["2.", "Jangan mengubah kolom Jenis Belanja dan judul bulan. Kolom Total dan Pagu FA Detail tidak dibaca (hanya acuan)."],
         ["3.", "Baris: Belanja Pegawai (RM), Belanja Barang (RM), Belanja Modal (RM), Belanja Barang (BLU), Belanja Modal (BLU)."],
-        ["4.", "Total target tiap jenis belanja tidak boleh melebihi pagu FA Detail; baris yang melebihi pagu ditandai kuning dan tidak bisa disimpan; kurang dari pagu ditandai merah."],
+        ["4.", "Total target tiap jenis belanja tidak boleh melebihi pagu FA Detail; baris yang melebihi pagu ditandai kuning dan tidak bisa disimpan; kurang dari pagu juga ditandai kuning (boleh disimpan)."],
         ["5.", `Upload di Belanjaku: menu Perencanaan → TA ${tahun} → Upload Excel, periksa, lalu klik Simpan Target.`],
       ],
       tebal: [0],

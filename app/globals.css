@@ -352,9 +352,8 @@ tfoot td { background: var(--sub); font-weight: 700; border-top: 1px solid var(-
 .target-tabel tfoot th, .target-tabel tfoot td { font-weight: 700; border-top: 2px solid var(--line); }
 .target-tabel tr.target-kum th, .target-tabel tr.target-kum td { font-weight: 500; color: var(--muted); border-top: 0; }
 .target-tabel td.cocok { color: var(--good); font-weight: 700; }
-/* Selisih target vs pagu FA Detail: lebih pagu → kuning (baris kuning), kurang dari pagu → merah */
-.target-tabel td.lebih { color: var(--warn); font-weight: 700; }
-.target-tabel td.kurang { color: var(--bad); font-weight: 700; }
+/* Selisih target vs pagu FA Detail: lebih maupun kurang dari pagu → kuning (baris kuning + label + notifikasi) */
+.target-tabel td.lebih, .target-tabel td.kurang { color: var(--warn); font-weight: 700; }
 .target-tabel td.lebih small, .target-tabel td.kurang small { display: block; font-size: 11px; font-weight: 600; }
 .target-tabel tr.target-lebih th, .target-tabel tr.target-lebih td { background: var(--warn-bg); }
 .target-tabel tr.target-lebih .target-total { color: var(--warn); }
@@ -365,6 +364,38 @@ tfoot td { background: var(--sub); font-weight: 700; border-top: 1px solid var(-
 .rpd-info > svg { width: 16px; height: 16px; flex: none; align-self: flex-start; margin-top: 2px; }
 .rpd-info > span { flex: 1 1 320px; }
 .rpd-info b { color: inherit; }
+/* Blokir anggaran manual (menu Perencanaan): pilihan KRO → Detail */
+.blokir-form { margin-bottom: 14px; padding: 14px; border: 1px solid var(--line); border-radius: 16px; background: var(--panel); }
+.form.blokir-pilih { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.form.blokir-pilih select { text-overflow: ellipsis; }
+.blokir-petunjuk { margin: 12px 0 0; }
+.blokir-detail { margin-top: 14px; padding-top: 14px; border-top: 1px dashed var(--line); }
+.blokir-angka { display: grid; grid-template-columns: minmax(0, 2fr) repeat(4, minmax(0, 1fr)); gap: 10px; margin-bottom: 12px; }
+.blokir-angka > div { display: flex; flex-direction: column; gap: 3px; min-width: 0; padding: 10px 12px; border-radius: 12px; background: var(--sub); }
+.blokir-angka span { font-size: 12px; font-weight: 600; color: var(--muted); }
+.blokir-angka b { font-size: 14px; color: var(--ink); overflow-wrap: anywhere; }
+.blokir-angka b.good { color: var(--good); }
+.blokir-angka b.bad { color: var(--bad); }
+.blokir-angka small { font-size: 11.5px; color: var(--muted); }
+.form.blokir-isi { grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr) auto; align-items: end; }
+.blokir-tombol { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+.blokir-pesan { margin: 10px 0 0; padding: 8px 12px; border-radius: 10px; background: var(--warn-bg); color: var(--warn); font-size: 13px; font-weight: 600; }
+.blokir-pesan.bad { background: var(--bad-bg); color: var(--bad); }
+.blokir-detail > .note { margin: 10px 0 0; }
+.blokir-tabel td b, .blokir-tabel td small { display: block; }
+.blokir-tabel td small { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+.blokir-tabel td .badge { margin-top: 4px; }
+.blokir-tabel td.blokir-ket { max-width: 280px; white-space: normal; }
+@media (max-width: 1024px) {
+  .form.blokir-pilih { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .blokir-angka { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .blokir-angka > div:first-child { grid-column: 1 / -1; }
+  .form.blokir-isi { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .blokir-tombol { grid-column: 1 / -1; }
+}
+@media (max-width: 767px) {
+  .form.blokir-pilih, .form.blokir-isi { grid-template-columns: minmax(0, 1fr); }
+}
 .target-aksi { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px; margin-top: 14px; }
 .target-aksi .note { margin-right: auto; }
 .fa-ringkas { grid-template-columns: repeat(4, minmax(0, 1fr)); }
