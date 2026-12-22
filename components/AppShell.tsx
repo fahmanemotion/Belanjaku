@@ -16,10 +16,10 @@ export const MODUL: { kode: Modul; href: string; label: string; icon: IconName }
   { kode: "perencanaan", href: "/perencanaan", label: "Perencanaan", icon: "calendar" },
   { kode: "pengadaan", href: "/pengadaan", label: "Pengadaan", icon: "box" },
   { kode: "belanja", href: "/belanja", label: "Belanja", icon: "cart" },
-  { kode: "aktivitas", href: "/aktivitas", label: "Aktivitas", icon: "history" },
   { kode: "pencairan", href: "/pencairan", label: "Pencairan", icon: "wallet" },
   { kode: "pengesahan", href: "/pengesahan", label: "Pengesahan", icon: "stamp" },
   { kode: "referensi", href: "/referensi", label: "Referensi", icon: "book" },
+  { kode: "aktivitas", href: "/aktivitas", label: "Aktivitas", icon: "history" },
   { kode: "pengguna", href: "/pengguna", label: "Pengguna", icon: "users" },
 ];
 
@@ -101,7 +101,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
             type="button"
             className={`ibtn ${theme === "light" ? "on" : ""}`}
             onClick={() => setTheme("light")}
-            title="Tema terang"
+            data-tip="Tema terang"
             aria-label="Tema terang"
           >
             <Icon name="sun" />
@@ -110,7 +110,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
             type="button"
             className={`ibtn ${theme === "dark" ? "on" : ""}`}
             onClick={() => setTheme("dark")}
-            title="Tema gelap"
+            data-tip="Tema gelap"
             aria-label="Tema gelap"
           >
             <Icon name="moon" />
@@ -119,17 +119,17 @@ export default function AppShell({ children }: { children: ReactNode }) {
 
         <nav className="rail-group grow" aria-label="Modul (ikon)">
           {menu.map((m) => (
-            <Link key={m.href} href={m.href} className={`ibtn ${aktif(m.href) ? "on" : ""}`} title={m.label} aria-label={m.label}>
+            <Link key={m.href} href={m.href} className={`ibtn ${aktif(m.href) ? "on" : ""}`} data-tip={m.label} aria-label={m.label}>
               <Icon name={m.icon} />
             </Link>
           ))}
         </nav>
 
         <div className="rail-group">
-          <button type="button" className="ibtn" title="Bantuan" aria-label="Bantuan">
+          <button type="button" className="ibtn" data-tip="Bantuan" aria-label="Bantuan">
             <Icon name="help" />
           </button>
-          <button type="button" className="ibtn" title="Keluar" aria-label="Keluar" onClick={keluarAplikasi}>
+          <button type="button" className="ibtn" data-tip="Keluar" aria-label="Keluar" onClick={keluarAplikasi}>
             <Icon name="logout" />
           </button>
         </div>

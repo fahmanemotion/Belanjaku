@@ -104,6 +104,28 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
 .ibtn:hover { background: var(--sub); color: var(--ink); }
 .ibtn.on { background: var(--ink); color: var(--panel); }
 .ibtn svg { width: 19px; height: 19px; }
+/* Keterangan menu rail saat kursor di atas ikon (atau fokus keyboard): huruf besar, tebal, warna cerah */
+.rail { z-index: 35; }
+.rail .ibtn[data-tip]::after,
+.rail .ibtn[data-tip]::before {
+  position: absolute; top: 50%; opacity: 0; pointer-events: none;
+  transform: translate(-6px, -50%); transition: opacity 0.12s ease, transform 0.12s ease;
+}
+.rail .ibtn[data-tip]::after {
+  content: attr(data-tip); left: calc(100% + 14px); z-index: 2;
+  padding: 9px 15px; border-radius: 12px; white-space: nowrap;
+  background: var(--accent); color: var(--on-accent);
+  font-size: 15px; font-weight: 800; letter-spacing: 0.01em; line-height: 1.2;
+  box-shadow: 0 10px 24px color-mix(in srgb, var(--accent) 38%, transparent);
+}
+.rail .ibtn[data-tip]::before {
+  content: ""; left: calc(100% + 3px); z-index: 2;
+  border: 6px solid transparent; border-right-color: var(--accent);
+}
+.rail .ibtn[data-tip]:hover::after, .rail .ibtn[data-tip]:hover::before,
+.rail .ibtn[data-tip]:focus-visible::after, .rail .ibtn[data-tip]:focus-visible::before {
+  opacity: 1; transform: translate(0, -50%);
+}
 .theme-mobile { display: none; }
 
 /* Navbar tetap di atas saat halaman di-scroll */
