@@ -73,18 +73,45 @@ export function isianDariTarget(target: TargetPenarikan[], tahun: number): Isian
 export const totalIsian = (isian: IsianTarget) => jumlah(BARIS_TARGET.map((b) => jumlah(isian[b.kode] ?? [])));
 
 /* =========================================================
+   Pagu FA Detail per baris target (aturan RPD)
+   RPD baru bisa diisi bila FA Detail tahun yang sama sudah diunggah;
+   total target per jenis belanja tidak boleh melebihi pagunya (diperiksa juga di server).
+   ========================================================= */
+export interface PaguTarget {
+  tahun: number;
+  periode: string;
+  /** kode baris target → pagu FA Detail */
+  pagu: Record<string, number>;
+}
+
+/** Hasil RPC pagu_per_jenis → pagu per kode baris (jenis tanpa pagu = 0) */
+export function paguDariRpc(d: { tahun: number; periode?: string; pagu: { dana: string; jenis: string; pagu: number | string }[] }): PaguTarget {
+  const pagu = Object.fromEntries(BARIS_TARGET.map((b) => [b.kode, 0]));
+  for (const p of d.pagu) {
+    const b = BARIS_TARGET.find((x) => x.dana === p.dana && x.jenis === p.jenis);
+    if (b) pagu[b.kode] += Number(p.pagu) || 0;
+  }
+  return { tahun: Number(d.tahun), periode: d.periode ?? "", pagu };
+}
+
+/** Baris yang total targetnya melebihi pagu, dengan kelebihannya */
+export function barisMelebihiPagu(isian: IsianTarget, pagu: PaguTarget): { baris: BarisTarget; lebih: number }[] {
+  return BARIS_TARGET.map((b) => ({ baris: b, lebih: jumlah(isian[b.kode] ?? []) - (pagu.pagu[b.kode] ?? 0) })).filter((x) => x.lebih > 0);
+}
+
+/* =========================================================
    Draft & Upload Excel Halaman III DIPA
    ========================================================= */
-export function buatDraftTarget(tahun: number, isian: IsianTarget): Blob {
-  const kepala = ["Jenis Belanja", ...NAMA_BULAN, "Total"];
+export function buatDraftTarget(tahun: number, isian: IsianTarget, pagu?: PaguTarget | null): Blob {
+  const kepala = ["Jenis Belanja", ...NAMA_BULAN, "Total", ...(pagu ? ["Pagu FA Detail"] : [])];
   const baris = BARIS_TARGET.map((b) => {
     const v = isian[b.kode] ?? Array(12).fill(0);
-    return [b.label, ...v, jumlah(v)];
+    return [b.label, ...v, jumlah(v), ...(pagu ? [pagu.pagu[b.kode] ?? 0] : [])];
   });
   return buatXlsx([
     {
       nama: `Hal III DIPA ${tahun}`,
-      lebar: [24, ...Array(12).fill(15), 17],
+      lebar: [24, ...Array(12).fill(15), 17, ...(pagu ? [17] : [])],
       baris: [kepala, ...baris],
       judul: true,
     },
@@ -95,9 +122,10 @@ export function buatDraftTarget(tahun: number, isian: IsianTarget): Blob {
         [`Draft Rencana Penarikan Dana (Halaman III DIPA) TA ${tahun} — Belanjaku PIP Makassar`],
         [],
         ["1.", "Isi nilai rupiah target penarikan per bulan pada lembar pertama (tanpa titik/koma desimal; boleh dikosongkan = 0)."],
-        ["2.", "Jangan mengubah kolom Jenis Belanja dan judul bulan. Kolom Total tidak dibaca (dihitung otomatis)."],
+        ["2.", "Jangan mengubah kolom Jenis Belanja dan judul bulan. Kolom Total dan Pagu FA Detail tidak dibaca (hanya acuan)."],
         ["3.", "Baris: Belanja Pegawai (RM), Belanja Barang (RM), Belanja Modal (RM), Belanja Barang (BLU), Belanja Modal (BLU)."],
-        ["4.", `Upload di Belanjaku: menu Perencanaan → TA ${tahun} → Upload Excel, periksa, lalu klik Simpan Target.`],
+        ["4.", "Total target tiap jenis belanja tidak boleh melebihi pagu FA Detail; baris yang melebihi pagu ditandai merah dan tidak bisa disimpan."],
+        ["5.", `Upload di Belanjaku: menu Perencanaan → TA ${tahun} → Upload Excel, periksa, lalu klik Simpan Target.`],
       ],
       tebal: [0],
     },

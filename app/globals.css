@@ -353,6 +353,18 @@ tfoot td { background: var(--sub); font-weight: 700; border-top: 1px solid var(-
 .target-tabel tr.target-kum th, .target-tabel tr.target-kum td { font-weight: 500; color: var(--muted); border-top: 0; }
 .target-tabel td.cocok { color: var(--good); font-weight: 700; }
 .target-tabel td.selisih { color: var(--warn); font-weight: 700; }
+/* Aturan RPD: target melebihi pagu FA Detail → baris merah */
+.target-tabel td.lebih { color: var(--bad); font-weight: 700; }
+.target-tabel td.lebih small { display: block; font-size: 11px; font-weight: 600; }
+.target-tabel tr.target-lebih th, .target-tabel tr.target-lebih td { background: var(--bad-bg); }
+.target-tabel tr.target-lebih .target-total { color: var(--bad); }
+.target-tabel tr.target-lebih td.target-sel input { border-color: color-mix(in srgb, var(--bad) 55%, var(--line)); background: var(--panel); }
+.target-tabel .badge.target-lebih-badge { margin-left: 6px; background: var(--bad); color: #fff; }
+.rpd-info { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 0 0 12px; padding: 10px 12px; border-radius: 12px; background: var(--warn-bg); color: var(--warn); font-size: 13px; font-weight: 600; line-height: 1.5; }
+.rpd-info > svg { width: 16px; height: 16px; flex: none; align-self: flex-start; margin-top: 2px; }
+.rpd-info > span { flex: 1 1 320px; }
+.rpd-info b { color: inherit; }
+.rpd-info.bahaya { background: var(--bad-bg); color: var(--bad); }
 .target-aksi { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px; margin-top: 14px; }
 .target-aksi .note { margin-right: auto; }
 .fa-ringkas { grid-template-columns: repeat(4, minmax(0, 1fr)); }

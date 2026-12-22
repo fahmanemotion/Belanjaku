@@ -32,6 +32,7 @@ import {
   rapikanRekap,
 } from "@/lib/db";
 import { susunBarisPok, susunDaftarMak, type BarisPok, type DataPok, type InfoMak } from "@/lib/mak";
+import { paguDariRpc, type PaguTarget } from "@/lib/target";
 import { wajibGantiSandi as perluGantiSandi, type StatusSandi } from "@/lib/sandi";
 import { supabase, supabaseTerkonfigurasi } from "@/lib/supabase";
 import type {
@@ -131,6 +132,8 @@ interface StoreValue {
   target: TargetPenarikan[];
   /** simpan target satu tahun anggaran (izin target.kelola); hanya sel yang berubah yang ditulis */
   simpanTarget: (tahun: number, baris: TargetPenarikan[]) => Promise<{ berubah: number } | null>;
+  /** pagu FA Detail aktif per baris target untuk satu tahun; null bila FA Detail tahun itu belum diunggah (galat dilempar) */
+  muatPaguTarget: (tahun: number) => Promise<PaguTarget | null>;
 
   /* Sesi & hak akses */
   /** pemeriksaan sesi awal selesai (mencegah halaman login berkedip) */
@@ -650,6 +653,12 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
     return { berubah: r.berubah };
   };
 
+  const muatPaguTarget = useCallback<StoreValue["muatPaguTarget"]>(async (tahun) => {
+    const { data, error } = await supabase().rpc("pagu_per_jenis", { p_tahun: tahun });
+    if (error) throw new Error(pesanGalat(error));
+    return data ? paguDariRpc(data as Parameters<typeof paguDariRpc>[0]) : null;
+  }, []);
+
   const gantiMak: StoreValue["gantiMak"] = async (id, mak, alasan) => {
     if (!wajib("pengesahan.sahkan", "mengganti MAK kegiatan")) return null;
     const r = await rpc<{ pengajuan: Kegiatan; aktivitas: Aktivitas[] }>("ganti_mak_pengajuan", { p_id: id, p_mak: mak, p_alasan: alasan ?? null });
@@ -918,6 +927,7 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
     paket,
     target,
     simpanTarget,
+    muatPaguTarget,
     siap,
     terkonfigurasi: supabaseTerkonfigurasi,
     sudahMasuk,
