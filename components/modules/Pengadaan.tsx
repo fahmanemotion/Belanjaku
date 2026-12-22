@@ -931,11 +931,11 @@ function FormPesanan({ p, onClose }: { p: Paket; onClose: () => void }) {
         <>
           {pilih === PENYEDIA_BARU && (
             <Field label="Nama penyedia" full>
-              <input value={d.nama} onChange={isi("nama")} placeholder="mis. CV. SETARA AURORA" />
+              <input value={d.nama} onChange={isi("nama")} placeholder="mis. CV. NAMA PENYEDIA" />
             </Field>
           )}
           <Field label="Nama pimpinan">
-            <input value={d.pimpinan} onChange={isi("pimpinan")} placeholder="mis. A. NAJAMUDDIN BASO M." />
+            <input value={d.pimpinan} onChange={isi("pimpinan")} placeholder="Nama direktur/pimpinan" />
           </Field>
           <Field label="Jabatan pimpinan">
             <input value={d.jabatan} onChange={isi("jabatan")} placeholder="Direktur" />
@@ -947,7 +947,7 @@ function FormPesanan({ p, onClose }: { p: Paket; onClose: () => void }) {
             <input value={d.kota} onChange={isi("kota")} />
           </Field>
           <Field label="NPWP">
-            <input value={d.npwp} onChange={isi("npwp")} className="mono" placeholder="96.257.9074-801.000" />
+            <input value={d.npwp} onChange={isi("npwp")} className="mono" placeholder="15–16 digit" />
           </Field>
           <Field label="Bank">
             <input value={d.bank} onChange={isi("bank")} placeholder="BANK BNI" />
@@ -1235,7 +1235,7 @@ export function FormDataPejabat({ id, onClose }: { id: string; onClose: () => vo
       onClose={onClose}
     >
       <Field label="NIP">
-        <input value={nip} onChange={(e) => setNip(e.target.value)} className="mono" inputMode="numeric" placeholder="198810262015032003" />
+        <input value={nip} onChange={(e) => setNip(e.target.value)} className="mono" inputMode="numeric" placeholder="18 digit, boleh berspasi" />
       </Field>
       <Field label="Pangkat/golongan">
         <input value={pangkat} onChange={(e) => setPangkat(e.target.value)} placeholder="mis. Penata (III/c)" />

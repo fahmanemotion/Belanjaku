@@ -4,8 +4,8 @@
  * Pratinjau & cetak dokumen alur Kontrak (SPK), kertas A4 — format mengikuti berkas contoh
  * pengadaan langsung dengan SPK yang dipakai PPK: Nota Dinas HPS s.d. Kwitansi, BA Pembayaran, dan Daftar Kelengkapan SPK.
  * Dokumen yang tersedia mengikuti tahap paket (tahap 1 → Nota Dinas & HPS, …, tahap 7 → dokumen pembayaran).
- * Setelah dokumen pembayaran terbit, data penyedia & pejabat diambil dari arsip paket. Data KPA & nomor DIPA
- * diambil dari Referensi → KPA & DIPA (tabel pengaturan_dokumen) tahun anggaran paket.
+ * Setelah dokumen pembayaran terbit, data penyedia, pejabat, serta KPA & DIPA diambil dari arsip paket (salinan saat
+ * terbit); sebelumnya KPA & DIPA diambil dari Referensi → KPA & DIPA (tabel pengaturan_dokumen) tahun anggaran paket.
  * Kop, kaki, tanda tangan, dan tabel memakai komponen bersama dari CetakPengadaan.
  */
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
@@ -141,7 +141,8 @@ export default function CetakKontrak({ p, tahap, onClose }: { p: Paket; tahap?: 
 
   if (!siap) return null;
 
-  const atur = pengaturanDokumen.find((x) => x.tahun === p.tahun);
+  // setelah dokumen pembayaran terbit: salinan KPA & DIPA di arsip paket (cetak ulang tidak berubah bila Referensi diganti)
+  const atur = p.arsip?.pengaturan ?? pengaturanDokumen.find((x) => x.tahun === p.tahun);
   const d = susunData(p, pengguna, referensi.penyedia, atur);
   const dicetak = DOKUMEN.filter((x) => pilih.includes(x.kode));
   const pakaiPp = dicetak.some((x) => x.tahap >= 2 && x.tahap <= 4);
@@ -237,7 +238,8 @@ export default function CetakKontrak({ p, tahap, onClose }: { p: Paket; tahap?: 
 }
 
 /** Data cetak: arsip paket (setelah dokumen pembayaran terbit) atau data terkini; KPA & DIPA dari pengaturan tahun paket */
-export function susunData(p: Paket, pengguna: Pengguna[], penyedia: RefPenyedia[], atur?: PengaturanDokumen): D {
+export function susunData(p: Paket, pengguna: Pengguna[], penyedia: RefPenyedia[], aturTerkini?: PengaturanDokumen): D {
+  const atur = p.arsip?.pengaturan ?? aturTerkini;
   return {
     p,
     k: p.kontrak ?? {},

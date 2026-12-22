@@ -2003,3 +2003,10 @@ button.doc-chip:hover { background: color-mix(in srgb, var(--accent) 10%, var(--
 .dok-kv.kt-resume td:nth-child(2) { text-align: left; }
 .dok-kv.kt-resume td:nth-child(3) { width: 4mm; text-align: center; }
 .dok-kv.kt-resume td[colspan] { text-align: justify; }
+/* Tabel Kontrak: status tahap & nama pejabat boleh turun baris agar kolom Aksi tetap terlihat di laptop 1280–1366 px */
+.tabel-paket.tabel-kontrak { min-width: 980px; }
+.tabel-kontrak .status-rekap { white-space: normal; max-width: 190px; line-height: 1.35; }
+.tabel-kontrak .sel-pejabat span { white-space: normal; }
+.tabel-kontrak td.sel-pejabat { min-width: 150px; max-width: 190px; }
+.tabel-kontrak td.main { min-width: 240px; }
+.tabel-kontrak .sel-pejabat span { display: grid; grid-template-columns: 30px minmax(0, 1fr); align-items: baseline; }

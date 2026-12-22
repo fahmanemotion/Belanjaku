@@ -323,7 +323,7 @@ export default function Kontrak() {
         </p>
         <DiTabelLain jumlah={cocokLain} dana={lain} satuan="kontrak" onBuka={() => pilihDana(lain)} />
         <div className="tw stack">
-          <table className="tabel-paket">
+          <table className="tabel-paket tabel-kontrak">
             <thead>
               <tr>
                 <th>Paket Pekerjaan</th>

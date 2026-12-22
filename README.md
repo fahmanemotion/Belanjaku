@@ -181,10 +181,13 @@ tahap di kolom `kontrak`), tetapi tidak tampil di menu Pengadaan.
 
 - **KPA & DIPA**: nomor & tanggal DIPA, nama/pangkat/NIP KPA, dan pembuat dokumen per tahun anggaran diisi Administrator di
   **Referensi → KPA & DIPA** (atau tombol *KPA & DIPA* di menu Kontrak). Dicetak di SPK, Lembar Data Pengadaan, BA Serah Terima, Kwitansi;
-  dokumen pembayaran baru bisa diterbitkan setelah data tahun anggarannya diisi.
-- **SK Pejabat Pengadaan** (dicetak di BAHPL dan berita acara) diisi lewat *Data penanda tangan*, sama seperti SK PPK.
+  dokumen pembayaran baru bisa diterbitkan setelah data tahun anggarannya diisi. Saat dokumen pembayaran terbit, data KPA & DIPA ikut
+  disalin ke arsip paket sehingga cetak ulang tetap sama walau Referensi diganti kemudian.
+- **SK Pejabat Pengadaan** (dicetak di BAHPL dan berita acara) diisi sendiri lewat *Data penanda tangan* di menu Pengadaan/Kontrak,
+  atau oleh Administrator di menu **Pengguna** (ubah akun), sama seperti SK PPK.
 - Ubah, batalkan, dan hapus mengikuti aturan alur Kwitansi: tahap terakhir bisa diubah/dibatalkan pelakunya; tahap 7 tidak bisa diubah
-  setelah dicairkan. Database: `supabase/migrations/20261222150000_alur_kontrak_spk.sql`.
+  setelah dicairkan. Database: `supabase/migrations/20261222150000_alur_kontrak_spk.sql` dan
+  `20261222170000_kontrak_sinkron_lanjutan.sql` (keduanya salinan skema yang sudah ada di database, diverifikasi md5).
 
 ### Sisa anggaran saat pengesahan
 

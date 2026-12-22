@@ -26,7 +26,7 @@ const TONE_PERAN: Record<Peran, Tone> = {
 /**
  * Pengguna hanya dibedakan menurut peran (tidak terikat unit kerja).
  * Operator Pencairan & Operator Pengesahan hanya boleh satu akun aktif; peran lain boleh banyak akun.
- * PPK & Pejabat Pengadaan menyimpan data penanda tangan (NIP, pangkat; SK untuk PPK) untuk dokumen pengadaan.
+ * PPK & Pejabat Pengadaan menyimpan data penanda tangan (NIP, pangkat, SK penunjukan) untuk dokumen pengadaan.
  */
 const satuAkun = (r: Peran) => PERAN_SATU_AKUN.includes(r);
 const penandaTangan = (r: Peran) => adalahPpk(r) || r === "Pejabat Pengadaan";
@@ -122,7 +122,7 @@ export default function Pengguna() {
               <p className={`data-pejabat ${u.nip ? "" : "kurang"}`}>
                 {u.nip ? `NIP ${u.nip}` : "NIP belum diisi"}
                 {u.pangkat ? ` · ${u.pangkat}` : ""}
-                {adalahPpk(u.peran) && !u.skNomor ? " · SK belum diisi" : ""}
+                {!u.skNomor ? " · SK belum diisi" : ""}
               </p>
             )}
             {u.id !== ID_AKUN_SAYA && <KeteranganSandi s={statusSandi[u.id]} />}
@@ -260,8 +260,8 @@ function FormPengguna({ onClose, awal }: { onClose: () => void; awal?: TPengguna
   const dataPejabat = {
     nip: nip.trim(),
     pangkat: pangkat.trim(),
-    skNomor: adalahPpk(peran) ? skNomor.trim() : awal?.skNomor ?? "",
-    skTanggal: adalahPpk(peran) ? skTanggal : awal?.skTanggal ?? "",
+    skNomor: pejabat ? skNomor.trim() : awal?.skNomor ?? "",
+    skTanggal: pejabat ? skTanggal : awal?.skTanggal ?? "",
   };
   const pejabatBerubah =
     pejabat &&
@@ -361,21 +361,17 @@ function FormPengguna({ onClose, awal }: { onClose: () => void; awal?: TPengguna
         <>
           <p className="hint">Data penanda tangan — dicetak di bawah nama pada dokumen pengadaan.</p>
           <Field label="NIP">
-            <input value={nip} onChange={(e) => setNip(e.target.value)} className="mono" inputMode="numeric" placeholder="198810262015032003" />
+            <input value={nip} onChange={(e) => setNip(e.target.value)} className="mono" inputMode="numeric" placeholder="18 digit, boleh berspasi" />
           </Field>
           <Field label="Pangkat/golongan">
             <input value={pangkat} onChange={(e) => setPangkat(e.target.value)} placeholder="mis. Penata (III/c)" />
           </Field>
-          {adalahPpk(peran) && (
-            <>
-              <Field label="No. SK penunjukan PPK">
-                <input value={skNomor} onChange={(e) => setSkNomor(e.target.value)} placeholder="SK-PIP.Mks 258 Tahun 2025" />
-              </Field>
-              <Field label="Tanggal SK">
-                <input type="date" value={skTanggal} onChange={(e) => setSkTanggal(e.target.value)} />
-              </Field>
-            </>
-          )}
+          <Field label={`No. SK penunjukan ${adalahPpk(peran) ? "PPK" : "Pejabat Pengadaan"}`}>
+            <input value={skNomor} onChange={(e) => setSkNomor(e.target.value)} placeholder="mis. SK-PIP.Mks 258 Tahun 2025" />
+          </Field>
+          <Field label="Tanggal SK">
+            <input type="date" value={skTanggal} onChange={(e) => setSkTanggal(e.target.value)} />
+          </Field>
         </>
       )}
       {modeEdit && (

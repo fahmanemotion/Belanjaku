@@ -325,7 +325,8 @@ export interface Paket {
   /** dokumen belanja (BLJ-…) hasil kwitansi */
   pengajuanId?: string;
   /** salinan data penyedia & pejabat saat kwitansi terbit */
-  arsip?: { penyedia?: DataPenyedia; ppk?: DataPejabat; pp?: DataPejabat };
+  /** alur Kontrak: juga salinan data KPA & DIPA tahun anggaran paket (pengaturan) saat dokumen pembayaran terbit */
+  arsip?: { penyedia?: DataPenyedia; ppk?: DataPejabat; pp?: DataPejabat; pengaturan?: PengaturanDokumen };
   dibuatOleh: string;
   dibuatPada: string;
   diubahPada: string;
