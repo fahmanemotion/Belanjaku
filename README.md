@@ -73,7 +73,7 @@ Mengikuti berkas `NODIN_KWITANSI.xlsx` (sheet pertama s.d. terakhir). Satu **pak
 | 1. Nota Dinas & HPS | **PPK** | Pekerjaan, unit kerja, sumber dana, MAK, nomor & tanggal Nota Dinas, **tabel HPS bergaya Excel** (uraian, jumlah, satuan, harga satuan, keterangan — satu baris satu barang/jasa), PPN 11% | Nota Dinas *Perintah Pengadaan Barang/Jasa*, HPS (*Daftar Paket Pekerjaan*) |
 | 2. Surat Pesanan | **Pejabat Pengadaan** | Penyedia (pilih dari Referensi atau tambah baru) + data pembayarannya, nomor & tanggal SP, batas waktu (hari); tabel barang yang dipesan tampil di bawahnya | Surat Pesanan |
 | 3. Nota Pembelian | **Pejabat Pengadaan** | Tanggal nota, **tabel harga** satuan pembelian per barang (bawaan = HPS; total tidak boleh melebihi HPS), PPN 11% | Nota / Bukti Pembelian |
-| 4. Kwitansi, BAP & BAST | **PPK** | Nomor & tanggal Kwitansi, BAP, BAST; tanda √ kolom *MEMENUHI* di Lampiran BAP; tabel lampiran tampil di bawahnya | Kwitansi + Lampiran, BAP + Lampiran, BAST + Lampiran |
+| 4. Kwitansi, BAP & BAST | **PPK** | Nomor & tanggal Kwitansi, BAP, BAST; tanda √ kolom *MEMENUHI* di Lampiran BAP; tabel lampiran tampil di bawahnya | Kwitansi + Lampiran, BAP + Lampiran, BAST + Lampiran, Tanda Terima (unit pengguna), Daftar Kelengkapan *DOKUMEN KW* |
 
 - **Isian barang/jasa bergaya Excel** (form Nota Dinas & HPS dan Nota Pembelian). Kolomnya sama dengan sheet HPS
   (No · Uraian · Jumlah · Satuan · Harga Satuan · Total Jumlah · Ket), lalu baris JUMLAH, PPN 11% (kotak centang), TOTAL JUMLAH,
@@ -179,6 +179,8 @@ tahap di kolom `kontrak`), tetapi tidak tampil di menu Pengadaan.
 | 6. Pemeriksaan & Serah Terima | **PPK** | BA Pemeriksaan, BAST, BA Serah Terima Hasil Pekerjaan ke KPA. Keterlambatan & denda 1‰/hari (nilai SPK tanpa PPN) ditampilkan | BA Pemeriksaan + lampiran, BAST + lampiran, BA Serah Terima ke KPA, Tanda Terima Barang |
 | 7. Dokumen Pembayaran | **PPK** | Permohonan pembayaran, nomor SPTJB/kuitansi (opsional), BA Pembayaran → **dokumen belanja jenis Kontrak** | Permintaan Pembayaran, Resume Kontrak, BA Pembayaran, Kwitansi (KPA & penyedia), Daftar Kelengkapan SPK |
 
+- **Halaman melintang**: Jadwal Pengadaan dan Lampiran BA Klarifikasi & Negosiasi dicetak A4 *landscape* (seperti berkas contoh);
+  dokumen lain tegak.
 - **KPA & DIPA**: nomor & tanggal DIPA, nama/pangkat/NIP KPA, dan pembuat dokumen per tahun anggaran diisi Administrator di
   **Referensi → KPA & DIPA** (atau tombol *KPA & DIPA* di menu Kontrak). Dicetak di SPK, Lembar Data Pengadaan, BA Serah Terima, Kwitansi;
   dokumen pembayaran baru bisa diterbitkan setelah data tahun anggarannya diisi. Saat dokumen pembayaran terbit, data KPA & DIPA ikut
@@ -188,6 +190,13 @@ tahap di kolom `kontrak`), tetapi tidak tampil di menu Pengadaan.
 - Ubah, batalkan, dan hapus mengikuti aturan alur Kwitansi: tahap terakhir bisa diubah/dibatalkan pelakunya; tahap 7 tidak bisa diubah
   setelah dicairkan. Database: `supabase/migrations/20261222150000_alur_kontrak_spk.sql` dan
   `20261222170000_kontrak_sinkron_lanjutan.sql` (keduanya salinan skema yang sudah ada di database, diverifikasi md5).
+
+### Peringatan isian (tidak memblokir)
+
+- **Pengadaan (Kwitansi)**: total HPS / nilai kwitansi di atas **Rp50 juta** (bentuk kuitansi paling banyak Rp50 juta — gunakan menu Kontrak);
+  HPS melebihi sisa anggaran MAK; nota pembelian melewati batas Surat Pesanan; kwitansi bertanggal sebelum BAP/BAST.
+- **Kontrak**: HPS di bawah Rp50 juta (cukup alur Kwitansi) atau di atas Rp200 juta (surat perjanjian); keterlambatan serah terima & dendanya.
+- **Belanja**: nomor dokumen yang sudah dipakai dokumen lain, Kwitansi di atas Rp50 juta, tanggal di luar tahun FA Detail aktif.
 
 ### Sisa anggaran saat pengesahan
 

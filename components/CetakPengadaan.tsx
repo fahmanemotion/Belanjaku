@@ -58,10 +58,12 @@ interface Data {
   ppk: DataPejabat;
   pp: DataPejabat;
   penyedia: DataPenyedia;
+  /** nama pembuat dokumen (Referensi → KPA & DIPA), dicetak di Daftar Kelengkapan */
+  pembuat: string;
 }
 
 export default function CetakPengadaan({ p, awal, onClose }: { p: Paket; awal: KodeDokumen[]; onClose: () => void }) {
-  const { pengguna, referensi, catatCetakPaket } = useStore();
+  const { pengguna, referensi, pengaturanDokumen, catatCetakPaket } = useStore();
   const tersedia = DOKUMEN.filter((d) => d.tahap <= p.tahap);
   const [pilih, setPilih] = useState<KodeDokumen[]>(() => {
     const ok = awal.filter((k) => tersedia.some((d) => d.kode === k));
@@ -103,6 +105,7 @@ export default function CetakPengadaan({ p, awal, onClose }: { p: Paket; awal: K
     pp: p.arsip?.pp ?? (p.tahap >= 2 ? dataPejabat(pengguna.find((u) => u.id === p.ppId)) : undefined) ?? { nama: KOSONG },
     penyedia: p.arsip?.penyedia ??
       dataPenyedia(referensi.penyedia.find((x) => x.id === p.penyediaId)) ?? { nama: KOSONG, pimpinan: "", jabatan: "", alamat: "", kota: "", npwp: "", bank: "", rekening: "" },
+    pembuat: (p.arsip?.pengaturan ?? pengaturanDokumen.find((x) => x.tahun === p.tahun))?.pembuatNama ?? "",
   };
   const dicetak = DOKUMEN.filter((x) => pilih.includes(x.kode));
   const pakaiPp = pilih.some((k) => k === "sp" || k === "nota");
@@ -577,7 +580,7 @@ function Kwitansi({ p, ppk, penyedia }: Data) {
               </span>,
             ],
             ["Terbilang", terbilangRupiah(t.total)],
-            ["Untuk Pembayaran", `${p.pekerjaan} pada Politeknik Ilmu pelayaran Makassar Tahun Anggaran ${p.tahun} dengan rincian terlampir.`],
+            ["Untuk Pembayaran", `${p.pekerjaan} pada ${INSTANSI} Tahun Anggaran ${p.tahun} dengan rincian terlampir.`],
           ]}
         />
         <TtdDua
@@ -585,7 +588,7 @@ function Kwitansi({ p, ppk, penyedia }: Data) {
           kanan={{ atas: [`Makassar, ${tanggalSurat(p.kwitansi?.tanggal)}`, "", "Yang Menerima", penyedia.nama], nama: penyedia.pimpinan, bawah: bawahPenyedia(penyedia) }}
         />
         <div className="kw-bayar">
-          <p>Pembayaran dibayarkan melalui Kantor Pelayanan Perbendaharan Negara (KPPN) Makassar I Kepada</p>
+          <p>Pembayaran dibayarkan melalui Kantor Pelayanan Perbendaharaan Negara (KPPN) Makassar I</p>
           <div className="kw-bank">
             <span>Kepada</span>
             <span>{penyedia.bank || KOSONG}</span>
@@ -901,6 +904,99 @@ function LampiranBast({ p, ppk, penyedia }: Data) {
   );
 }
 
+/* =====================================================================
+   11. Tanda Terima (unit pengguna menerima barang dari penyedia, diketahui PPK)
+   ===================================================================== */
+function TandaTerima({ p, ppk, penyedia }: Data) {
+  return (
+    <section className="dok-hal dok-arial">
+      <p className="tengah">Tanda Terima</p>
+      <p className="tengah">{p.pekerjaan}</p>
+      <table className="dok-tabel tabel-blok tabel-lamp-bast">
+        <colgroup>
+          <col style={{ width: "6%" }} />
+          <col />
+          <col style={{ width: "11%" }} />
+          <col style={{ width: "12%" }} />
+          <col style={{ width: "15%" }} />
+        </colgroup>
+        <thead>
+          <tr>
+            <th>No.</th>
+            <th>Nama Barang</th>
+            <th>Volume</th>
+            <th>Satuan</th>
+            <th>Keterangan</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr className="blok-jarak">{Array.from({ length: 5 }, (_, i) => <td key={i} />)}</tr>
+          {barisItem(p.item, (x, i) => [i + 1, x.uraian, angka(x.jumlah), x.satuan, x.ket], 3)}
+          <tr className="blok-jarak blok-akhir">{Array.from({ length: 5 }, (_, i) => <td key={i} />)}</tr>
+        </tbody>
+      </table>
+      <TtdDua
+        kiri={{ atas: ["", "MENERIMA UNIT PENGGUNA", ""], nama: "", bawah: [] }}
+        kanan={{ atas: [`Makassar, ${tanggalSurat(p.kwitansi?.tanggal)}`, "MENYERAHKAN", penyedia.nama], nama: penyedia.pimpinan, bawah: bawahPenyedia(penyedia) }}
+      />
+      <div className="ttd-tengah">
+        <Ttd atas={["Mengetahui,", INSTANSI]} nama={ppk.nama} bawah={bawahPejabat(ppk)} />
+      </div>
+    </section>
+  );
+}
+
+/* =====================================================================
+   12. Daftar Kelengkapan dokumen kwitansi (DOKUMEN KW)
+   ===================================================================== */
+function DaftarKelengkapanKw({ p, pembuat }: Data) {
+  const daftar = [
+    "KWITANSI DIREKTUR",
+    "LAMPIRAN KWITANSI",
+    "BERITA ACARA PEMERIKSAAN BARANG",
+    "LAMPIRAN BERITA ACARA PEMERIKSAAN BARANG",
+    "BERITA ACARA SERAH TERIMA BARANG",
+    "LAMPIRAN BERITA ACARA SERAH TERIMA BARANG",
+  ];
+  return (
+    <section className="dok-hal dok-arial">
+      <p>DOKUMEN KW : {p.pekerjaan}</p>
+      <table className="dok-tabel kt-tabel-cek kt-kelengkapan jarak">
+        <colgroup>
+          <col style={{ width: "7%" }} />
+          <col />
+          <col style={{ width: "11%" }} />
+          <col style={{ width: "12%" }} />
+          <col style={{ width: "11%" }} />
+        </colgroup>
+        <thead>
+          <tr>
+            <th>NO</th>
+            <th>URAIAN</th>
+            <th>ADA</th>
+            <th>TIDAK ADA</th>
+            <th>KET</th>
+          </tr>
+        </thead>
+        <tbody>
+          {daftar.map((x, i) => (
+            <tr key={x}>
+              <td className="tengah">{i + 1}</td>
+              <td>{x}</td>
+              <td />
+              <td />
+              <td />
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <div className="ttd-kanan">
+        <Ttd atas={["PEMBUAT DOKUMEN"]} nama={pembuat} bawah={[]} />
+      </div>
+    </section>
+  );
+}
+
 const HALAMAN: Record<KodeDokumen, (d: Data) => ReactNode> = {
   nd: (d) => <NotaDinas {...d} />,
   hps: (d) => <Hps {...d} />,
@@ -912,4 +1008,6 @@ const HALAMAN: Record<KodeDokumen, (d: Data) => ReactNode> = {
   lampBap: (d) => <LampiranBap {...d} />,
   bast: (d) => <Bast {...d} />,
   lampBast: (d) => <LampiranBast {...d} />,
+  tt: (d) => <TandaTerima {...d} />,
+  cekKw: (d) => <DaftarKelengkapanKw {...d} />,
 };

@@ -35,6 +35,7 @@ import { PERAN_PPK, adalahPpk, akunSesuaiDana, danaPpk, type Dana } from "@/lib/
 import { hariIni, rupiah, rupiahSingkat, tanggal } from "@/lib/format";
 import { akunDariMak } from "@/lib/mak";
 import {
+  BATAS_KWITANSI,
   TAHAP,
   dataPejabat,
   dataPenyedia,
@@ -44,6 +45,8 @@ import {
   kurangPenyedia,
   nilaiPaket,
   polaNomor,
+  selisihHari,
+  tambahHari,
   terbilangRupiah,
   totalBeli,
   totalHps,
@@ -745,6 +748,10 @@ function FormNotaDinas({
     setPpn(v);
     setDiubah(true);
   };
+  // total HPS dari baris yang sudah lengkap — untuk peringatan batas kuitansi & sisa anggaran
+  const terisi = barang.filter(barisTerisi);
+  const hpsIsian = terisi.length && terisi.every((b) => salahBarang(b).length === 0) ? hitungTotal(itemDariBaris(barang), "hargaHps", ppn).total : 0;
+  const infoMak = daftarMak.find((m) => m.kode === mak);
 
   const simpan = async () => {
     const kurang = [
@@ -833,6 +840,13 @@ function FormNotaDinas({
         <input type="date" value={tgl} onChange={(e) => setTgl(e.target.value)} />
       </Field>
       <TabelHps nilai={barang} onChange={gantiBarang} ppn={ppn} onPpn={gantiPpn} coba={coba} onInfo={toast} />
+      {hpsIsian > BATAS_KWITANSI && (
+        <p className="full peringatan-isian">
+          Total HPS {rupiah(hpsIsian)} di atas Rp50 juta. Bentuk kontrak kuitansi paling banyak Rp50 juta (Perpres 16/2018 jo. 12/2021 Pasal 28); paket ini
+          sebaiknya dibuat lewat menu <b>Kontrak (SPK)</b>.
+        </p>
+      )}
+      {infoMak && hpsIsian > infoMak.sisa && <p className="full peringatan-isian">Total HPS melebihi sisa anggaran MAK di FA Detail ({rupiah(infoMak.sisa)}).</p>}
     </Modal>
   );
 }
@@ -989,6 +1003,9 @@ function FormPembelian({ p, onClose }: { p: Paket; onClose: () => void }) {
   );
   const hps = totalHps(p);
   const lebih = beli.total > hps.total;
+  // batas pengiriman: "paling lambat N hari setelah menerima Surat Pesanan"
+  const batasSp = p.sp ? tambahHari(p.sp.tanggal, p.sp.batasHari) : "";
+  const telat = batasSp && tgl > batasSp ? selisihHari(batasSp, tgl) : 0;
 
   const simpan = async () => {
     if (!tgl) return toast("Isi tanggal nota pembelian");
@@ -1033,6 +1050,12 @@ function FormPembelian({ p, onClose }: { p: Paket; onClose: () => void }) {
         onInfo={toast}
       />
       {lebih && <p className="full unggah-galat">Total pembelian {rupiah(beli.total)} melebihi HPS {rupiah(hps.total)}.</p>}
+      {telat > 0 && (
+        <p className="full peringatan-isian">
+          Tanggal nota {telat} hari melewati batas Surat Pesanan ({tanggal(batasSp)}, paling lambat {p.sp?.batasHari} hari). Pastikan keterlambatan penyedia sudah
+          ditindaklanjuti.
+        </p>
+      )}
     </Modal>
   );
 }
@@ -1117,6 +1140,16 @@ function FormKwitansi({ p, onClose }: { p: Paket; onClose: () => void }) {
         <p className="full peringatan-isian">
           Data penanda tangan PPK belum lengkap ({kurangPpk.join(", ")}); bagian itu tercetak titik-titik. Lengkapi lewat tombol Data penanda tangan.
         </p>
+      )}
+      {kwTgl && (kwTgl < bapTgl || kwTgl < bastTgl) && (
+        <p className="full peringatan-isian">
+          Tanggal kwitansi lebih awal dari BAP/BAST: pembayaran tercatat sebelum barang diperiksa dan diserahterimakan. Biasanya kwitansi bertanggal sama atau
+          setelah BAST.
+        </p>
+      )}
+      {bastTgl && bapTgl && bastTgl < bapTgl && <p className="full peringatan-isian">Tanggal BAST lebih awal dari BAP (pemeriksaan barang).</p>}
+      {beli.total > BATAS_KWITANSI && (
+        <p className="full peringatan-isian">Nilai kwitansi {rupiah(beli.total)} di atas Rp50 juta — bentuk kuitansi paling banyak Rp50 juta; di atasnya memakai SPK.</p>
       )}
       <InputNomor label="Nomor Kwitansi" jenis="kw" dana={p.dana} tanggal={kwTgl} nilai={kw} onChange={setKw} />
       <Field label="Tanggal Kwitansi">

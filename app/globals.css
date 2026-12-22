@@ -2010,3 +2010,9 @@ button.doc-chip:hover { background: color-mix(in srgb, var(--accent) 10%, var(--
 .tabel-kontrak td.sel-pejabat { min-width: 150px; max-width: 190px; }
 .tabel-kontrak td.main { min-width: 240px; }
 .tabel-kontrak .sel-pejabat span { display: grid; grid-template-columns: 30px minmax(0, 1fr); align-items: baseline; }
+/* Halaman melintang (Jadwal Pengadaan & Lampiran BA Negosiasi): A4 landscape lewat halaman bernama "lanskap" */
+.dok-hal.lanskap { width: 297mm; min-height: 210mm; padding: 12mm 15mm; }
+@media print {
+  .pratinjau-dok .dok-hal.lanskap { page: lanskap; width: auto; min-height: 0; padding: 0; }
+  .pratinjau-dok.tanpa-header-browser .dok-hal.lanskap:first-child { padding-top: 12mm; padding-bottom: 12mm; }
+}

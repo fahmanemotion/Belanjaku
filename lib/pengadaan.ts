@@ -15,7 +15,7 @@ export const TAHAP: { tahap: TahapPaket; nama: string; singkat: string; pelaku: 
 ];
 
 /* ---------- Dokumen cetak (urutan sesuai sheet Excel) ---------- */
-export type KodeDokumen = "nd" | "hps" | "sp" | "nota" | "kw" | "lampKw" | "bap" | "lampBap" | "bast" | "lampBast";
+export type KodeDokumen = "nd" | "hps" | "sp" | "nota" | "kw" | "lampKw" | "bap" | "lampBap" | "bast" | "lampBast" | "tt" | "cekKw";
 
 export const DOKUMEN: { kode: KodeDokumen; nama: string; tahap: TahapPaket }[] = [
   { kode: "nd", nama: "Nota Dinas", tahap: 1 },
@@ -28,6 +28,8 @@ export const DOKUMEN: { kode: KodeDokumen; nama: string; tahap: TahapPaket }[] =
   { kode: "lampBap", nama: "Lampiran BAP", tahap: 4 },
   { kode: "bast", nama: "BAST", tahap: 4 },
   { kode: "lampBast", nama: "Lampiran BAST", tahap: 4 },
+  { kode: "tt", nama: "Tanda Terima", tahap: 4 },
+  { kode: "cekKw", nama: "Daftar Kelengkapan", tahap: 4 },
 ];
 
 /** Dokumen yang terbit pada satu tahap */

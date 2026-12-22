@@ -9,6 +9,7 @@ import { useStore } from "@/components/StoreProvider";
 import { DiTabelLain, EmptyRow, Field, InputRupiah, Modal, PageHead, Paginasi, PilihDana, Saring, SearchBox, Status, Tabs, useHalaman, type Tone } from "@/components/ui";
 import { JENIS_DOKUMEN, STATUS_BELANJA, akunSesuaiDana, infoJenisDokumen, type Dana } from "@/lib/data";
 import { hariIni, rupiah, rupiahSingkat, tanggal, terbilang } from "@/lib/format";
+import { BATAS_KWITANSI } from "@/lib/pengadaan";
 import { akunDariMak } from "@/lib/mak";
 import type { JenisDokumen, Kegiatan, StatusBelanja, SumberDana } from "@/lib/types";
 
@@ -349,7 +350,7 @@ function FormBelanja({
   /** dipanggil dengan sumber dana dokumen yang tersimpan */
   onSaved: (dana: SumberDana) => void;
 }) {
-  const { referensi, tambahKegiatan, editKegiatan, daftarMak, toast } = useStore();
+  const { referensi, kegiatan, tambahKegiatan, editKegiatan, daftarMak, dataPok, toast } = useStore();
   const [uraian, setUraian] = useState(awal?.uraian ?? "");
   const [jenisDokumen, setJenisDokumen] = useState<JenisDokumen | "">(awal?.jenisDokumen ?? "Kwitansi");
   const [noDokumen, setNoDokumen] = useState(awal?.noDokumen ?? "");
@@ -380,6 +381,12 @@ function FormBelanja({
   // Nilai tidak dibatasi sisa anggaran MAK (sisa anggaran baru berlaku saat pengesahan)
   const n = Number(nilai);
   const kalimatNilai = n > 0 ? terbilang(n) : "";
+  // Peringatan (tidak memblokir): nomor dokumen sudah dipakai, kuitansi di atas Rp50 juta, tanggal di luar tahun FA Detail aktif
+  const noKembar = noDokumen.trim()
+    ? kegiatan.find((k) => k.id !== awal?.id && k.noDokumen.trim().toLowerCase() === noDokumen.trim().toLowerCase())
+    : undefined;
+  const tahunFa = dataPok?.sumber.tahun;
+  const bedaTahun = tahunFa && tgl && Number(tgl.slice(0, 4)) !== tahunFa;
 
   const gantiDana = (d: string) => {
     setDana(d as SumberDana);
@@ -455,6 +462,11 @@ function FormBelanja({
       </Field>
       <Field label="No. dokumen">
         <input value={noDokumen} onChange={(e) => setNoDokumen(e.target.value)} placeholder={infoJenisDokumen(jenisDokumen || "Kwitansi").contohNo} />
+        {noKembar && (
+          <small className="isian-catatan teks-peringatan">
+            Nomor ini sudah dipakai {noKembar.id} ({noKembar.status.toLowerCase()}) — periksa agar tidak tercatat dua kali.
+          </small>
+        )}
       </Field>
       <Field label="Penyedia" full>
         <Combobox value={penyedia} onChange={setPenyedia} opsi={opsiPenyedia} placeholder="Ketik untuk mencari penyedia" />
@@ -478,9 +490,17 @@ function FormBelanja({
       <Field label="Nilai (Rp)">
         <InputRupiah value={nilai} onChange={setNilai} />
         {kalimatNilai && <small className="isian-catatan">{kalimatNilai.charAt(0).toUpperCase() + kalimatNilai.slice(1)}</small>}
+        {jenisDokumen === "Kwitansi" && n > BATAS_KWITANSI && (
+          <small className="isian-catatan teks-peringatan">Kuitansi paling banyak Rp50 juta; di atasnya memakai Kontrak (SPK) lewat menu Kontrak.</small>
+        )}
       </Field>
       <Field label="Tanggal dokumen">
         <input type="date" value={tgl} onChange={(e) => setTgl(e.target.value)} />
+        {bedaTahun && (
+          <small className="isian-catatan teks-peringatan">
+            Tanggal di luar TA {tahunFa} (FA Detail aktif); dokumen akan tampil di Dashboard tahun {tgl.slice(0, 4)}.
+          </small>
+        )}
       </Field>
       {awal && (
         <Field label="Catatan perubahan (opsional)" full>

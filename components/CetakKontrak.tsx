@@ -88,6 +88,9 @@ export const DOKUMEN: { kode: KodeKontrak; nama: string; tahap: TahapKontrak }[]
   { kode: "kwPeny", nama: "Kwitansi Penyedia", tahap: 7 },
   { kode: "cek", nama: "Daftar Kelengkapan SPK", tahap: 7 },
 ];
+/** Dokumen yang dicetak melintang (A4 landscape, lebar 297 mm ≈ 1123 px) */
+const LANSKAP: KodeKontrak[] = ["jadwal", "lampBaktn"];
+const LEBAR_A4_LANSKAP = 1123;
 /** Dokumen yang mencetak data KPA / nomor DIPA */
 const PAKAI_DIPA: KodeKontrak[] = ["ldp", "spk", "bsthp", "resume", "kw"];
 
@@ -117,6 +120,8 @@ export default function CetakKontrak({ p, tahap, onClose }: { p: Paket; tahap?: 
   const [skala, setSkala] = useState(1);
   const [chromium] = useState(browserChromium);
   const isiRef = useRef<HTMLDivElement>(null);
+  // pratinjau diperkecil mengikuti halaman terlebar yang dipilih (melintang lebih lebar dari tegak)
+  const lebarHal = pilih.some((x) => LANSKAP.includes(x)) ? LEBAR_A4_LANSKAP : LEBAR_A4;
 
   useEffect(() => {
     setSiap(true);
@@ -132,12 +137,12 @@ export default function CetakKontrak({ p, tahap, onClose }: { p: Paket; tahap?: 
   useLayoutEffect(() => {
     const el = isiRef.current;
     if (!el) return;
-    const ukur = () => setSkala(Math.min(1, (el.clientWidth - 24) / LEBAR_A4));
+    const ukur = () => setSkala(Math.min(1, (el.clientWidth - 24) / lebarHal));
     ukur();
     const ro = new ResizeObserver(ukur);
     ro.observe(el);
     return () => ro.disconnect();
-  }, [siap]);
+  }, [siap, lebarHal]);
 
   if (!siap) return null;
 
@@ -167,7 +172,8 @@ export default function CetakKontrak({ p, tahap, onClose }: { p: Paket; tahap?: 
 
   return createPortal(
     <div className={`pratinjau pratinjau-dok${chromium ? " tanpa-header-browser" : ""}`} role="dialog" aria-modal="true" aria-label={`Pratinjau dokumen ${p.id}`}>
-      <style>{`@page { size: A4; margin: 12mm 15mm 12mm 18mm; }${chromium ? " @page :first { margin-top: 0; margin-bottom: 0; }" : ""}`}</style>
+      {/* Jadwal & Lampiran BA Negosiasi dicetak melintang (halaman bernama "lanskap"), seperti berkas contoh */}
+      <style>{`@page { size: A4; margin: 12mm 15mm 12mm 18mm; } @page lanskap { size: A4 landscape; margin: 12mm 15mm; }${chromium ? " @page :first { margin-top: 0; margin-bottom: 0; } @page lanskap:first { margin-top: 0; margin-bottom: 0; }" : ""}`}</style>
       <div className="pratinjau-bar">
         <div>
           <b>Dokumen kontrak</b>
@@ -508,7 +514,7 @@ function Jadwal(d: D) {
   ];
   const kolom = [...new Set(baris.map((b) => b[1]).filter(Boolean))].sort();
   return (
-    <section className="dok-hal dok-arial">
+    <section className="dok-hal dok-arial lanskap">
       <div className="tengah tebal">
         <p>Jadwal Pengadaan Langsung</p>
         <p>{p.pekerjaan}</p>
@@ -1259,7 +1265,7 @@ function LampiranNegosiasi(d: D) {
     </tr>
   );
   return (
-    <section className="dok-hal">
+    <section className="dok-hal lanskap">
       <p>Lampiran B.A. Klarifikasi Teknis dan Negosiasi</p>
       <Kv
         className="lamp-kv"
