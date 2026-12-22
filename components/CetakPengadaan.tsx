@@ -38,15 +38,15 @@ import type { DataPejabat, DataPenyedia, ItemPaket, Paket } from "@/lib/types";
 import { KOP_PIP, LOGO_KAN, LOGO_SGS_21001, LOGO_SGS_9001 } from "@/lib/gambarDokumen";
 
 /** Lebar kertas A4 dalam piksel CSS (210 mm) — untuk mengecilkan pratinjau di layar sempit */
-const LEBAR_A4 = 794;
-const INSTANSI = "Politeknik Ilmu Pelayaran Makassar";
-const KOSONG = "…………………………";
+export const LEBAR_A4 = 794;
+export const INSTANSI = "Politeknik Ilmu Pelayaran Makassar";
+export const KOSONG = "…………………………";
 
 /**
  * Chrome, Edge, dan browser Chromium lain hanya menambahkan header & footer browser (tanggal, judul, URL) bila halaman
  * pertama punya margin atas/bawah — pengaturan itu dipakai untuk semua halaman. Browser lain tetap memakai margin biasa.
  */
-function browserChromium(): boolean {
+export function browserChromium(): boolean {
   if (typeof navigator === "undefined") return false;
   const nav = navigator as Navigator & { userAgentData?: { brands?: { brand: string }[] } };
   if (nav.userAgentData?.brands?.length) return nav.userAgentData.brands.some((b) => b.brand === "Chromium");
@@ -189,12 +189,12 @@ export default function CetakPengadaan({ p, awal, onClose }: { p: Paket; awal: K
 /* =====================================================================
    Bagian bersama
    ===================================================================== */
-function Kop() {
+export function Kop() {
   // eslint-disable-next-line @next/next/no-img-element
   return <img className="dok-kop" src={KOP_PIP} alt="Kop surat Politeknik Ilmu Pelayaran Makassar" />;
 }
 
-function Kaki() {
+export function Kaki() {
   return (
     <div className="dok-kaki">
       {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -216,7 +216,7 @@ function Kaki() {
 }
 
 /** Blok tanda tangan: baris jabatan, ruang tanda tangan, nama bergaris bawah, baris keterangan */
-function Ttd({ atas, nama, bawah = [] }: { atas: ReactNode[]; nama: string; bawah?: (string | undefined)[] }) {
+export function Ttd({ atas, nama, bawah = [] }: { atas: ReactNode[]; nama: string; bawah?: (string | undefined)[] }) {
   return (
     <div className="ttd-blok">
       {atas.map((t, i) => (
@@ -231,11 +231,11 @@ function Ttd({ atas, nama, bawah = [] }: { atas: ReactNode[]; nama: string; bawa
   );
 }
 
-const bawahPejabat = (x: DataPejabat) => [x.pangkat, `NIP. ${nipCetak(x.nip)}`];
-const bawahPenyedia = (x: DataPenyedia) => [x.jabatan || "Direktur"];
+export const bawahPejabat = (x: DataPejabat) => [x.pangkat, `NIP. ${nipCetak(x.nip)}`];
+export const bawahPenyedia = (x: DataPenyedia) => [x.jabatan || "Direktur"];
 
 /** Dua blok tanda tangan berdampingan; baris jabatan kiri & kanan disamakan jumlahnya agar nama sejajar */
-function TtdDua({ kiri, kanan }: { kiri: Parameters<typeof Ttd>[0]; kanan: Parameters<typeof Ttd>[0] }) {
+export function TtdDua({ kiri, kanan }: { kiri: Parameters<typeof Ttd>[0]; kanan: Parameters<typeof Ttd>[0] }) {
   const n = Math.max(kiri.atas.length, kanan.atas.length);
   const isi = (a: ReactNode[]) => [...a, ...Array(n - a.length).fill("")];
   return (
@@ -247,7 +247,7 @@ function TtdDua({ kiri, kanan }: { kiri: Parameters<typeof Ttd>[0]; kanan: Param
 }
 
 /** Angka rupiah gaya akuntansi Excel: "Rp" rata kiri, angka rata kanan */
-function Rp({ n }: { n: number }) {
+export function Rp({ n }: { n: number }) {
   return (
     <span className="rp">
       <span>Rp</span>
@@ -257,7 +257,7 @@ function Rp({ n }: { n: number }) {
 }
 
 /** Tabel kunci : nilai */
-function Kv({ baris, className = "" }: { baris: [ReactNode, ReactNode][]; className?: string }) {
+export function Kv({ baris, className = "" }: { baris: [ReactNode, ReactNode][]; className?: string }) {
   return (
     <table className={`dok-kv ${className}`}>
       <tbody>
@@ -274,7 +274,7 @@ function Kv({ baris, className = "" }: { baris: [ReactNode, ReactNode][]; classN
 }
 
 /** Baris uraian barang + baris spesifikasi "- …" */
-function barisItem(item: ItemPaket[], sel: (x: ItemPaket, i: number) => ReactNode[], kosong: number) {
+export function barisItem(item: ItemPaket[], sel: (x: ItemPaket, i: number) => ReactNode[], kosong: number) {
   return item.map((x, i) => (
     <Fragment key={i}>
       <tr className="baris-item">

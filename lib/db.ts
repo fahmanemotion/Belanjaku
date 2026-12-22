@@ -6,7 +6,7 @@
 import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
 import { labelJenisAkun } from "./data";
 import type { DataPok } from "./mak";
-import type { Aktivitas, BlokirManual, ItemPaket, JenisPencairan, Kegiatan, Paket, Pengguna, Peran, Referensi, Rekap, StatusBelanja, SumberDana, TargetPenarikan } from "./types";
+import type { Aktivitas, BlokirManual, DataKontrak, ItemPaket, JenisPencairan, Kegiatan, Paket, PengaturanDokumen, Pengguna, Peran, Referensi, Rekap, StatusBelanja, SumberDana, TargetPenarikan } from "./types";
 
 /* ---------- Galat ---------- */
 type Galat = Pick<PostgrestError, "message"> & { code?: string };
@@ -296,12 +296,15 @@ export function rapikanPaket(r: Mentah<Paket> & { id: string }): Paket {
     satuan: x.satuan ?? "",
     hargaHps: Number(x.hargaHps ?? 0),
     harga: x.harga === undefined || x.harga === null ? undefined : Number(x.harga),
+    hargaTawar: x.hargaTawar === undefined || x.hargaTawar === null ? undefined : Number(x.hargaTawar),
     ket: x.ket ?? "",
   }));
   return {
     id: r.id,
     tahun: Number(r.tahun),
     tahap: Number(r.tahap) as Paket["tahap"],
+    alur: r.alur === "Kontrak" ? "Kontrak" : "Kwitansi",
+    kontrak: r.kontrak ? rapikanKontrak(r.kontrak) : undefined,
     pekerjaan: r.pekerjaan ?? "",
     unit: r.unit ?? "",
     dana: r.dana as Paket["dana"],
@@ -322,6 +325,40 @@ export function rapikanPaket(r: Mentah<Paket> & { id: string }): Paket {
     dibuatOleh: r.dibuatOleh ?? "",
     dibuatPada: r.dibuatPada ?? "",
     diubahPada: r.diubahPada ?? "",
+  };
+}
+
+/** Isian tahap Kontrak dari jsonb: angka dijamin number */
+function rapikanKontrak(k: DataKontrak): DataKontrak {
+  return {
+    ...k,
+    nd: k.nd ? { ...k.nd, pagu: Number(k.nd.pagu), jangkaHari: Number(k.nd.jangkaHari) } : undefined,
+    undangan: k.undangan ? { ...k.undangan, berlakuHari: Number(k.undangan.berlakuHari) } : undefined,
+    penawaran: k.penawaran ? { ...k.penawaran, hari: Number(k.penawaran.hari) } : undefined,
+    evaluasi: k.evaluasi ? { ...k.evaluasi, ada: (k.evaluasi.ada ?? []).map(Boolean) } : undefined,
+    terima: k.terima ? { ...k.terima, centang: k.terima.centang !== false } : undefined,
+    bayar: k.bayar ? { ...k.bayar, kwNomor: k.bayar.kwNomor ?? "" } : undefined,
+  };
+}
+
+/** Data KPA & DIPA semua tahun anggaran */
+export async function muatPengaturanDokumen(sb: SupabaseClient): Promise<PengaturanDokumen[]> {
+  const { data, error } = await sb.from("pengaturan_dokumen").select("*").order("tahun", { ascending: false });
+  if (error) throw error;
+  return (data ?? []).map(kePengaturan);
+}
+
+/** Baris pengaturan_dokumen (snake_case) atau hasil RPC (camelCase) → PengaturanDokumen */
+export function kePengaturan(r: Record<string, unknown>): PengaturanDokumen {
+  const t = (a: string, b: string) => String(r[a] ?? r[b] ?? "");
+  return {
+    tahun: Number(r.tahun),
+    dipaNomor: t("dipa_nomor", "dipaNomor"),
+    dipaTanggal: t("dipa_tanggal", "dipaTanggal").slice(0, 10),
+    kpaNama: t("kpa_nama", "kpaNama"),
+    kpaPangkat: t("kpa_pangkat", "kpaPangkat"),
+    kpaNip: t("kpa_nip", "kpaNip"),
+    pembuatNama: t("pembuat_nama", "pembuatNama"),
   };
 }
 

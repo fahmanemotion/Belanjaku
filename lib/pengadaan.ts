@@ -4,7 +4,7 @@
  * (app.jumlah_item, app.total_ppn di supabase/migrations/20261020090000_pengadaan_kwitansi.sql).
  */
 import { terbilang } from "./format";
-import type { DataPejabat, DataPenyedia, ItemPaket, Paket, Pengguna, RefPenyedia, TahapPaket } from "./types";
+import type { DataPejabat, DataPenyedia, ItemPaket, Paket, Pengguna, RefPenyedia, TahapKontrak, TahapPaket } from "./types";
 
 /* ---------- Tahap ---------- */
 export const TAHAP: { tahap: TahapPaket; nama: string; singkat: string; pelaku: "PPK" | "Pejabat Pengadaan"; dokumen: string }[] = [
@@ -45,8 +45,8 @@ export interface Total {
   total: number;
 }
 
-/** Jumlah (Σ jumlah × harga satuan), PPN, dan total untuk harga HPS atau harga pembelian */
-export function hitungTotal(item: Pick<ItemPaket, "jumlah" | "hargaHps" | "harga">[], kolom: "hargaHps" | "harga", ppn: boolean): Total {
+/** Jumlah (Σ jumlah × harga satuan), PPN, dan total untuk harga HPS, penawaran (Kontrak), atau pembelian/negosiasi */
+export function hitungTotal(item: Pick<ItemPaket, "jumlah" | "hargaHps" | "harga" | "hargaTawar">[], kolom: "hargaHps" | "harga" | "hargaTawar", ppn: boolean): Total {
   const jumlah = item.reduce((s, x) => s + (Number(x.jumlah) || 0) * (Number(x[kolom]) || 0), 0);
   const p = ppn ? hitungPpn(jumlah) : 0;
   return { jumlah, ppn: p, total: jumlah + p };
@@ -55,7 +55,80 @@ export function hitungTotal(item: Pick<ItemPaket, "jumlah" | "hargaHps" | "harga
 export const totalHps = (p: Paket) => hitungTotal(p.item, "hargaHps", p.ppn);
 export const totalBeli = (p: Paket) => hitungTotal(p.item, "harga", p.nota?.ppn ?? p.ppn);
 /** Nilai paket yang paling mutakhir: total pembelian bila nota sudah dicatat, selain itu total HPS */
-export const nilaiPaket = (p: Paket) => (p.tahap >= 3 ? totalBeli(p).total : totalHps(p).total);
+export const nilaiPaket = (p: Paket) => (p.alur === "Kontrak" ? nilaiKontrak(p) : p.tahap >= 3 ? totalBeli(p).total : totalHps(p).total);
+
+/* ---------- Alur Kontrak (SPK) — sama dengan public.simpan_tahap_kontrak di database ---------- */
+export const TAHAP_KONTRAK: { tahap: TahapKontrak; nama: string; singkat: string; pelaku: "PPK" | "Pejabat Pengadaan"; menunggu: string }[] = [
+  { tahap: 1, nama: "Nota Dinas & HPS", singkat: "Nota Dinas", pelaku: "PPK", menunggu: "Menunggu undangan dari Pejabat Pengadaan" },
+  { tahap: 2, nama: "Dokumen Pengadaan & Undangan", singkat: "Undangan", pelaku: "Pejabat Pengadaan", menunggu: "Menunggu penawaran penyedia" },
+  { tahap: 3, nama: "Penawaran Penyedia", singkat: "Penawaran", pelaku: "Pejabat Pengadaan", menunggu: "Menunggu evaluasi & negosiasi" },
+  { tahap: 4, nama: "Evaluasi, Negosiasi & BAHPL", singkat: "BAHPL", pelaku: "Pejabat Pengadaan", menunggu: "Menunggu SPK dari PPK" },
+  { tahap: 5, nama: "SPK & Surat Pesanan", singkat: "SPK", pelaku: "PPK", menunggu: "Pekerjaan berjalan · menunggu serah terima" },
+  { tahap: 6, nama: "Pemeriksaan & Serah Terima", singkat: "Serah terima", pelaku: "PPK", menunggu: "Menunggu dokumen pembayaran" },
+  { tahap: 7, nama: "Dokumen Pembayaran", singkat: "Pembayaran", pelaku: "PPK", menunggu: "Masuk Daftar Pencairan" },
+];
+
+/** Nama tahap paket sesuai alurnya */
+export const namaTahap = (p: Pick<Paket, "alur" | "tahap">) =>
+  (p.alur === "Kontrak" ? TAHAP_KONTRAK[p.tahap - 1]?.nama : TAHAP[p.tahap - 1]?.nama) ?? `Tahap ${p.tahap}`;
+
+/** Kelengkapan dokumen penawaran yang dicentang di BA Pembukaan Penawaran (urutan = isian ada[] di database) */
+export const KELENGKAPAN_PENAWARAN = [
+  "Surat Penawaran",
+  "Surat Kuasa (apabila dikuasakan)",
+  "Dokumen Penawaran Teknis",
+  "Dokumen Penawaran Harga",
+  "Pakta Integritas",
+  "Formulir Isian Kualifikasi",
+];
+/** Bawaan centang kelengkapan: surat kuasa tidak ada (penawaran ditandatangani direktur sendiri) */
+export const ADA_BAWAAN = [true, false, true, true, true, true];
+
+export const totalTawar = (p: Paket) => hitungTotal(p.item, "hargaTawar", p.ppn);
+export const totalNego = (p: Paket) => hitungTotal(p.item, "harga", p.ppn);
+/** Nilai kontrak terkini: hasil negosiasi (≥ tahap 4), penawaran (tahap 3), atau HPS */
+export function nilaiKontrak(p: Paket): number {
+  return p.tahap >= 4 ? totalNego(p).total : p.tahap >= 3 ? totalTawar(p).total : totalHps(p).total;
+}
+
+/** Batas nilai bentuk kontrak kuitansi (Perpres 16/2018 jo. 12/2021 Pasal 28): di atasnya memakai SPK */
+export const BATAS_KWITANSI = 50_000_000;
+/** Batas nilai SPK untuk barang/jasa lainnya; di atasnya memakai surat perjanjian */
+export const BATAS_SPK = 200_000_000;
+
+/** 2026-10-13 + 7 → 2026-10-20 */
+export function tambahHari(iso: string, n: number): string {
+  const b = bagian(iso);
+  if (!b) return "";
+  const d = new Date(Date.UTC(b.y, b.m - 1, b.d + n));
+  return d.toISOString().slice(0, 10);
+}
+/** Selisih hari kalender b − a */
+export function selisihHari(a: string, b: string): number {
+  const x = bagian(a);
+  const y = bagian(b);
+  if (!x || !y) return 0;
+  return Math.round((Date.UTC(y.y, y.m - 1, y.d) - Date.UTC(x.y, x.m - 1, x.d)) / 86_400_000);
+}
+/** Hari pertama = tanggal surat pesanan: 13 Okt + 8 hari kalender → selesai 20 Okt */
+export const tanggalSelesai = (mulai: string, jangkaHari: number) => (mulai && jangkaHari > 0 ? tambahHari(mulai, jangkaHari - 1) : "");
+
+/** Denda keterlambatan 1‰ per hari dari nilai SPK tanpa PPN */
+export function dendaTerlambat(p: Paket, serahTerima: string): { hari: number; denda: number } {
+  const selesai = p.kontrak?.spk?.selesai;
+  if (!selesai || !serahTerima) return { hari: 0, denda: 0 };
+  const hari = Math.max(0, selisihHari(selesai, serahTerima));
+  return { hari, denda: Math.floor((totalNego(p).jumlah * hari) / 1000) };
+}
+
+/** "Kamis" dari tanggal ISO */
+export function namaHari(iso?: string): string {
+  const b = iso ? bagian(iso) : null;
+  return b ? HARI[new Date(Date.UTC(b.y, b.m - 1, b.d)).getUTCDay()] : "…………";
+}
+
+/** 8 → "8 (Delapan)" */
+export const angkaKata = (n: number) => `${n} (${kataBilangan(n)})`;
 
 /* ---------- Teks dokumen ---------- */
 const BULAN = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];

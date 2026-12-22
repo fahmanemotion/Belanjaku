@@ -1477,16 +1477,31 @@ export function TabelBeli({
   onPpn,
   totalHps,
   onInfo,
+  judul = "Harga sesuai Nota / Bukti Pembelian",
+  acuan,
+  labelTotal = "TOTAL PEMBELIAN",
+  labelBanding = "TOTAL HPS",
+  petunjuk = "sesuai nota (bawaan: harga HPS)",
 }: {
   item: ItemPaket[];
   /** harga satuan pembelian per barang (digit) */
   harga: string[];
   onHarga: (h: string[]) => void;
   ppn: boolean;
-  onPpn: (v: boolean) => void;
+  /** tanpa onPpn: PPN mengikuti HPS dan tidak bisa diubah (alur Kontrak) */
+  onPpn?: (v: boolean) => void;
+  /** total pembanding di bawah tabel (bawaan: total HPS) */
   totalHps: number;
   onInfo?: (pesan: string) => void;
+  judul?: string;
+  /** kolom harga acuan (hanya-baca); bawaan harga satuan HPS */
+  acuan?: { label: string; harga: number[]; nama: string };
+  labelTotal?: string;
+  labelBanding?: string;
+  petunjuk?: string;
 }) {
+  const hargaAcuan = (i: number) => acuan?.harga[i] ?? item[i].hargaHps;
+  const namaAcuan = acuan?.nama ?? "HPS";
   const ref = useRef<HTMLTableElement>(null);
   const { fokus } = useFokusSel(ref);
   const [bilah, setBilah] = useState<IsiBilah | null>(null);
@@ -1496,7 +1511,7 @@ export function TabelBeli({
   const blok = useBlok(ref, baris.length, 6);
   const riwayat = useRiwayat({ harga, ppn }, (v) => {
     onHarga(v.harga);
-    if (v.ppn !== ppn) onPpn(v.ppn);
+    if (v.ppn !== ppn) onPpn?.(v.ppn);
     setBilah(null);
     blok.tetapkan(null);
     blok.hapusSalinan();
@@ -1519,10 +1534,12 @@ export function TabelBeli({
       `ketik:${i}`,
       { r: indeksBaris(nSpek, i), c: 5 },
     );
-  const gantiPpn = (v: boolean) => {
-    riwayat.catat("ppn");
-    onPpn(v);
-  };
+  const gantiPpn = onPpn
+    ? (v: boolean) => {
+        riwayat.catat("ppn");
+        onPpn(v);
+      }
+    : undefined;
   const urungkan = () => {
     if (!riwayat.urungkan()) onInfo?.("Tidak ada yang bisa diurungkan");
   };
@@ -1542,7 +1559,7 @@ export function TabelBeli({
     const x = item[b.i];
     if (b.jenis === "spek") return c === 1 ? x.spesifikasi[b.j] : "";
     const h = Number(harga[b.i]) || 0;
-    return [String(b.i + 1), x.uraian, String(x.jumlah), x.satuan, String(x.hargaHps), harga[b.i] ?? "", h ? String(x.jumlah * h) : ""][c] ?? "";
+    return [String(b.i + 1), x.uraian, String(x.jumlah), x.satuan, String(hargaAcuan(b.i)), harga[b.i] ?? "", h ? String(x.jumlah * h) : ""][c] ?? "";
   };
   /** ubah harga barang yang kolom Harga Satuan-nya tercakup blok; false bila tidak ada yang berubah */
   const ubahRentang = (g: Rentang, aksi: string, nilaiBaru: (i: number) => string) => {
@@ -1768,7 +1785,7 @@ export function TabelBeli({
     <div className="full tabel-isian">
       <div className="tabel-isian-kepala">
         <div className="tik-judul">
-          <b>Harga sesuai Nota / Bukti Pembelian</b>
+          <b>{judul}</b>
           <small>
             {item.length} barang/jasa · total <b className="num">{rupiah(total)}</b>
           </small>
@@ -1831,7 +1848,7 @@ export function TabelBeli({
                 Satuan
               </th>
               <th data-hc={4} className={"r" + blok.kelasKolom(4)}>
-                Harga HPS (Rp)
+                {acuan?.label ?? "Harga HPS (Rp)"}
               </th>
               <th data-hc={5} className={"r g-kunci" + blok.kelasKolom(5)}>
                 Harga Satuan (Rp)
@@ -1857,7 +1874,7 @@ export function TabelBeli({
                   </tr>
                 );
               const h = Number(harga[b.i]) || 0;
-              const diAtas = h > x.hargaHps;
+              const diAtas = h > hargaAcuan(b.i);
               return (
                 <tr key={b.i} className="g-barang">
                   <td className={"g-no num" + blok.kelas(r, 0) + blok.kelasBaris(r)} {...atributSel(r, 0)} data-penuh="1" title="Pilih seluruh baris">
@@ -1873,7 +1890,7 @@ export function TabelBeli({
                     {x.satuan}
                   </td>
                   <td className={"g-teks r num g-redup" + blok.kelas(r, 4)} {...atributSel(r, 4)}>
-                    {angka(x.hargaHps)}
+                    {angka(hargaAcuan(b.i))}
                   </td>
                   <td className={`g-sel r${diAtas ? " g-ingat" : ""}${!h ? " g-salah" : ""}` + blok.kelas(r, 5)} {...atributSel(r, 5)}>
                     <InputRupiah
@@ -1885,7 +1902,7 @@ export function TabelBeli({
                       maks={11}
                       placeholder=""
                       aria-label={`Harga satuan pembelian barang/jasa ${b.i + 1}`}
-                      title={diAtas ? "Di atas harga satuan HPS (boleh selama total pembelian tidak melebihi total HPS)" : undefined}
+                      title={diAtas ? `Di atas harga satuan ${namaAcuan} (boleh selama total tidak melebihi total ${namaAcuan})` : undefined}
                     />
                   </td>
                   <td className={"g-hasil num" + blok.kelas(r, 6)} {...atributSel(r, 6)}>
@@ -1901,13 +1918,13 @@ export function TabelBeli({
             jumlah={jumlahRp}
             ppn={ppn}
             onPpn={gantiPpn}
-            label="TOTAL PEMBELIAN"
-            banding={{ label: "TOTAL HPS", nilai: totalHps, lebih: total > totalHps }}
+            label={labelTotal}
+            banding={{ label: labelBanding, nilai: totalHps, lebih: total > totalHps }}
           />
         </table>
       </div>
       <p className="tabel-isian-petunjuk">
-        Isi kolom <b>Harga Satuan</b> sesuai nota (bawaan: harga HPS)
+        Isi kolom <b>Harga Satuan</b> {petunjuk}
         <span className="tip-mouse">
           {" "}
           · blok sel seperti Excel dengan seret mouse / <kbd>Shift</kbd>+panah · <kbd>Ctrl/⌘</kbd>+<kbd>V</kbd> tempel kolom harga atau tabel

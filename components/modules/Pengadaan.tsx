@@ -9,6 +9,7 @@
  * Semua peran dapat melihat dan mencetak dokumen; tombol aksi hanya tampil untuk pelaku tahapnya.
  * Satu tahap bisa diubah selama tahap berikutnya belum terbit; tahap terakhir bisa dibatalkan (dengan alasan).
  * Aturan yang sama diperiksa ulang di database (supabase/migrations/20261020090000_pengadaan_kwitansi.sql).
+ * Paket alur Kontrak (SPK) dikelola di modul Kontrak (components/modules/Kontrak.tsx).
  */
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import dynamic from "next/dynamic";
@@ -60,6 +61,10 @@ const CetakPengadaan = dynamic(muatCetak, {
     </div>
   ),
 });
+
+/** Modul ini hanya menampilkan paket alur Kwitansi (tahap 1–4); paket Kontrak (SPK) ada di modul Kontrak */
+type PaketKwitansi = Paket & { tahap: TahapPaket };
+const alurKwitansi = (p: Paket): p is PaketKwitansi => p.alur !== "Kontrak";
 
 const TONE_TAHAP: Record<TahapPaket, Tone> = { 1: "w", 2: "i", 3: "p", 4: "g" };
 const MENUNGGU: Record<TahapPaket, string> = {
@@ -113,7 +118,8 @@ function tanggalBawaan(min: string, tahun: number) {
 }
 
 export default function Pengadaan() {
-  const { paket, kegiatan, pengguna, penggunaAktif, referensi, infoPengguna, namaUnit, namaAkun, danaAktif: dana, pilihDana } = useStore();
+  const { paket: semuaPaket, kegiatan, pengguna, penggunaAktif, referensi, infoPengguna, namaUnit, namaAkun, danaAktif: dana, pilihDana } = useStore();
+  const paket = useMemo(() => semuaPaket.filter(alurKwitansi), [semuaPaket]);
   const hak = useHakPaket();
   const [tab, setTab] = useState<FilterTahap>("Semua");
   const [saya, setSaya] = useState<"Semua" | "Saya">("Semua");
@@ -1210,16 +1216,18 @@ export function FormDataPejabat({ id, onClose }: { id: string; onClose: () => vo
   const [sk, setSk] = useState(u?.skNomor ?? "");
   const [skTgl, setSkTgl] = useState(u?.skTanggal ?? "");
   const ppk = adalahPpk(u?.peran);
+  /** SK penunjukan: PPK (dicetak di BAP) dan Pejabat Pengadaan (dicetak di BAHPL & berita acara Kontrak) */
+  const pakaiSk = ppk || u?.peran === "Pejabat Pengadaan";
   if (!u) return null;
   return (
     <Modal
       title="Data penanda tangan"
-      description={`Dicetak di bawah nama ${u.nama} pada dokumen pengadaan.${ppk ? " Nomor & tanggal SK penunjukan PPK dicetak di BAP." : ""}`}
+      description={`Dicetak di bawah nama ${u.nama} pada dokumen pengadaan.${ppk ? " Nomor & tanggal SK penunjukan PPK dicetak di BAP." : pakaiSk ? " Nomor & tanggal SK penunjukan Pejabat Pengadaan dicetak di BAHPL dan berita acara Kontrak." : ""}`}
       submitLabel="Simpan"
       onSubmit={async () => {
         const digit = nip.replace(/\s/g, "");
         if (nip.trim() && (!/^[\d ]+$/.test(nip) || digit.length !== 18)) return toast("NIP harus 18 digit angka (boleh berspasi)");
-        const r = await simpanDataPejabat(u.id, { nip, pangkat, skNomor: ppk ? sk : u.skNomor ?? "", skTanggal: ppk ? skTgl : u.skTanggal ?? "" });
+        const r = await simpanDataPejabat(u.id, { nip, pangkat, skNomor: pakaiSk ? sk : u.skNomor ?? "", skTanggal: pakaiSk ? skTgl : u.skTanggal ?? "" });
         if (!r) return;
         toast(r.berubah ? "Data penanda tangan tersimpan" : "Belum ada perubahan untuk disimpan");
         if (r.berubah) onClose();
@@ -1232,10 +1240,10 @@ export function FormDataPejabat({ id, onClose }: { id: string; onClose: () => vo
       <Field label="Pangkat/golongan">
         <input value={pangkat} onChange={(e) => setPangkat(e.target.value)} placeholder="mis. Penata (III/c)" />
       </Field>
-      {ppk && (
+      {pakaiSk && (
         <>
-          <Field label="Nomor SK penunjukan PPK" full>
-            <input value={sk} onChange={(e) => setSk(e.target.value)} placeholder="mis. SK-PIP.Mks 258 Tahun 2025" />
+          <Field label={`Nomor SK penunjukan ${ppk ? "PPK" : "Pejabat Pengadaan"}`} full>
+            <input value={sk} onChange={(e) => setSk(e.target.value)} placeholder={ppk ? "mis. SK-PIP.Mks 258 Tahun 2025" : "Nomor SK penunjukan Pejabat Pengadaan"} />
           </Field>
           <Field label="Tanggal SK">
             <input type="date" value={skTgl} onChange={(e) => setSkTgl(e.target.value)} />

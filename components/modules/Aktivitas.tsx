@@ -12,7 +12,7 @@ import { useStore } from "@/components/StoreProvider";
 import { TONE_BELANJA } from "@/components/modules/Belanja";
 import { Badge, BadgeDana, PageHead, Saring, SearchBox, Status } from "@/components/ui";
 import { JENIS_AKTIVITAS, MODUL_AKTIVITAS } from "@/lib/data";
-import { TAHAP } from "@/lib/pengadaan";
+import { namaTahap } from "@/lib/pengadaan";
 import { hariIni, inisial, jam, rupiah, selisihHari, tanggal, tanggalJam, tanggalPanjang } from "@/lib/format";
 import type { Aktivitas as TAktivitas, JenisAktivitas, ModulAktivitas } from "@/lib/types";
 
@@ -245,7 +245,7 @@ export default function Aktivitas() {
                 ) : paketLacak ? (
                   <>
                     <BadgeDana dana={paketLacak.dana} />
-                    <Badge tone="i">Tahap {paketLacak.tahap}: {TAHAP[paketLacak.tahap - 1].nama}</Badge>
+                    <Badge tone="i">Tahap {paketLacak.tahap}: {namaTahap(paketLacak)}</Badge>
                     {paketLacak.pengajuanId && <span className="mono">{paketLacak.pengajuanId}</span>}
                     <span>PPK {infoPengguna(paketLacak.ppkId).nama}</span>
                   </>

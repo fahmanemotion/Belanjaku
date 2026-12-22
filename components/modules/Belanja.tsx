@@ -217,7 +217,7 @@ export default function Belanja() {
                         )}
                         <span className={`oleh ${milikSaya ? "saya" : ""}`}>dicatat {milikSaya ? "Anda" : infoPengguna(k.dibuatOleh).nama}</span>
                         {k.paketId && (
-                          <span className="oleh" title="Kwitansi dari modul Pengadaan; diubah atau dibatalkan lewat paketnya">
+                          <span className="oleh" title="Dokumen dari modul Pengadaan/Kontrak; diubah atau dibatalkan lewat paketnya">
                             dari paket <span className="mono">{k.paketId}</span>
                           </span>
                         )}

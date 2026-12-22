@@ -1,10 +1,12 @@
 "use client";
 
 import { useRef, useState, type ChangeEvent, type ReactNode } from "react";
+import FormPengaturanDokumen from "@/components/FormPengaturanDokumen";
 import Icon from "@/components/Icon";
 import { useStore, type JenisReferensi } from "@/components/StoreProvider";
 import { Badge, EmptyRow, Field, Modal, PageHead, SearchBox, Status, Tabs } from "@/components/ui";
 import { labelJenisAkun } from "@/lib/data";
+import { hariIni, tanggal } from "@/lib/format";
 import {
   KOLOM_IMPOR,
   LABEL_IMPOR,
@@ -19,12 +21,15 @@ import type { RefAkun, RefDana, RefPenyedia, RefUnit } from "@/lib/types";
 
 type Jenis = JenisReferensi;
 type Baris = RefAkun | RefUnit | RefPenyedia | RefDana;
+/** tab "kpa": data KPA & DIPA per tahun anggaran (dicetak di dokumen Kontrak), tampil dengan tabelnya sendiri */
+type Tab = Jenis | "kpa";
 
-const TAB: { value: Jenis; label: string }[] = [
+const TAB: { value: Tab; label: string }[] = [
   { value: "akun", label: "Akun Belanja" },
   { value: "unit", label: "Unit Kerja" },
   { value: "penyedia", label: "Penyedia" },
   { value: "dana", label: "Sumber Dana" },
+  { value: "kpa", label: "KPA & DIPA" },
 ];
 
 const KOLOM: Record<Jenis, string[]> = {
@@ -38,7 +43,8 @@ export default function Referensi() {
   const { referensi, boleh, toast } = useStore();
   // Hanya Administrator yang menambah/mengubah data referensi; peran lain melihat saja
   const bisaKelola = boleh("referensi.kelola");
-  const [tab, setTab] = useState<Jenis>("akun");
+  const [tabAktif, setTabAktif] = useState<Tab>("akun");
+  const tab: Jenis = tabAktif === "kpa" ? "akun" : tabAktif;
   const [cari, setCari] = useState("");
   const [form, setForm] = useState<{ jenis: Jenis; awal?: Baris } | null>(null);
   const [akanHapus, setAkanHapus] = useState<{ jenis: Jenis; kode: string; label: string } | null>(null);
@@ -154,13 +160,13 @@ export default function Referensi() {
     <>
       <PageHead
         title="Referensi"
-        subtitle="Data acuan yang dipakai di seluruh modul: akun BAS, unit kerja, penyedia, dan sumber dana."
+        subtitle="Data acuan yang dipakai di seluruh modul: akun BAS, unit kerja, penyedia, sumber dana, serta KPA & DIPA untuk dokumen kontrak."
       />
 
       <section className="panel">
         <div className="ph">
-          <Tabs<Jenis> label="Jenis referensi" value={tab} onChange={setTab} items={TAB} />
-          <div className="tbar">
+          <Tabs<Tab> label="Jenis referensi" value={tabAktif} onChange={setTabAktif} items={TAB} />
+          <div className="tbar" hidden={tabAktif === "kpa"}>
             <SearchBox id="ref-cari" value={cari} onChange={setCari} placeholder="Cari referensi" />
             {bisaKelola && bisaDiimpor(tab) && (
               <>
@@ -195,24 +201,107 @@ export default function Referensi() {
             )}
           </div>
         </div>
-        <div className="tw stack">
-          <table className="narrow">
-            <thead>
-              <tr>
-                {KOLOM[tab].map((k) => <th key={k}>{k}</th>)}
-                {bisaKelola && <th className="r">Aksi</th>}
-              </tr>
-            </thead>
-            <tbody>
-              {rows.length ? rows : <EmptyRow cols={kolom}>Tidak ada data yang cocok.</EmptyRow>}
-            </tbody>
-          </table>
-        </div>
+        {tabAktif === "kpa" ? (
+          <TabelKpaDipa bisaKelola={bisaKelola} />
+        ) : (
+          <div className="tw stack">
+            <table className="narrow">
+              <thead>
+                <tr>
+                  {KOLOM[tab].map((k) => <th key={k}>{k}</th>)}
+                  {bisaKelola && <th className="r">Aksi</th>}
+                </tr>
+              </thead>
+              <tbody>
+                {rows.length ? rows : <EmptyRow cols={kolom}>Tidak ada data yang cocok.</EmptyRow>}
+              </tbody>
+            </table>
+          </div>
+        )}
       </section>
 
       {form && <FormReferensi jenis={form.jenis} awal={form.awal} onClose={() => setForm(null)} />}
       {akanHapus && <HapusReferensi {...akanHapus} onClose={() => setAkanHapus(null)} />}
       {impor && <PratinjauImpor {...impor} onClose={() => setImpor(null)} />}
+    </>
+  );
+}
+
+/** Data KPA & DIPA per tahun anggaran (dicetak di SPK, Lembar Data Pengadaan, BA Serah Terima, Kwitansi Kontrak) */
+function TabelKpaDipa({ bisaKelola }: { bisaKelola: boolean }) {
+  const { pengaturanDokumen } = useStore();
+  const [ubah, setUbah] = useState<number | null>(null);
+  const tahunIni = Number(hariIni().slice(0, 4));
+  const adaTahunIni = pengaturanDokumen.some((x) => x.tahun === tahunIni);
+  return (
+    <>
+      <p className="info-akses">
+        <Icon name="info" />
+        <span>
+          Nomor &amp; tanggal DIPA serta nama KPA dicetak di dokumen Kontrak (SPK, Lembar Data Pengadaan, BA Serah Terima ke KPA, Kwitansi). Dokumen pembayaran Kontrak baru bisa
+          diterbitkan setelah data tahun anggarannya diisi.
+          {bisaKelola && !adaTahunIni && (
+            <>
+              {" "}
+              <button type="button" className="tautan" onClick={() => setUbah(tahunIni)}>
+                Isi data TA {tahunIni}
+              </button>
+            </>
+          )}
+        </span>
+      </p>
+      <div className="tw stack">
+        <table className="narrow">
+          <thead>
+            <tr>
+              <th>Tahun</th>
+              <th>DIPA</th>
+              <th>Kuasa Pengguna Anggaran</th>
+              <th>Pembuat Dokumen</th>
+              {bisaKelola && <th className="r">Aksi</th>}
+            </tr>
+          </thead>
+          <tbody>
+            {pengaturanDokumen.length === 0 ? (
+              <EmptyRow cols={bisaKelola ? 5 : 4}>Belum ada data KPA &amp; DIPA.</EmptyRow>
+            ) : (
+              pengaturanDokumen.map((x) => (
+                <tr key={x.tahun}>
+                  <td className="main">
+                    <b className="num">TA {x.tahun}</b>
+                  </td>
+                  <td data-label="DIPA">
+                    <span className="mono">{x.dipaNomor}</span>
+                    <div className="note">{x.dipaTanggal ? tanggal(x.dipaTanggal) : "—"}</div>
+                  </td>
+                  <td data-label="KPA">
+                    <b>{x.kpaNama}</b>
+                    <div className="note">{[x.kpaPangkat, x.kpaNip && `NIP ${x.kpaNip}`].filter(Boolean).join(" · ") || "—"}</div>
+                  </td>
+                  <td data-label="Pembuat Dokumen">{x.pembuatNama || "—"}</td>
+                  {bisaKelola && (
+                    <td className="r">
+                      <button type="button" className="btn soft sm" onClick={() => setUbah(x.tahun)}>
+                        <Icon name="edit" />
+                        Ubah
+                      </button>
+                    </td>
+                  )}
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
+      {bisaKelola && adaTahunIni && (
+        <div className="tbar kpa-tambah">
+          <button type="button" className="btn dark sm" onClick={() => setUbah(tahunIni + 1)}>
+            <Icon name="plus" />
+            Tambah tahun anggaran
+          </button>
+        </div>
+      )}
+      {ubah !== null && <FormPengaturanDokumen tahun={ubah} onClose={() => setUbah(null)} />}
     </>
   );
 }

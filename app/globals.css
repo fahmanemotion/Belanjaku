@@ -1881,3 +1881,125 @@ button.doc-chip:hover { background: color-mix(in srgb, var(--accent) 10%, var(--
   .modal.tempel-dialog { width: 100%; }
   .grid-excel-wrap.tempel-wrap { max-height: 46vh; }
 }
+
+/* =====================================================================
+   Modul Kontrak (SPK): kartu 7 tahap, isian, dan dokumen cetak (kelas kt-*)
+   ===================================================================== */
+.alur-paket.alur-kontrak { grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 10px; }
+.alur-kontrak .alur-kartu { flex-direction: column; gap: 8px; padding: 12px; }
+.alur-kontrak .alur-isi b { font-size: 13.5px; }
+.alur-kontrak .alur-angka { font-size: 12px; }
+@media (max-width: 1279px) { .alur-paket.alur-kontrak { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (max-width: 767px) { .alur-paket.alur-kontrak { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.form fieldset.cek-grup { margin: 0; padding: 10px 12px 12px; border: 1px solid var(--line); border-radius: 12px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 14px; }
+.form fieldset.cek-grup legend { padding: 0 6px; font-size: 12.5px; font-weight: 600; color: var(--muted); }
+.form .peringatan-isian.netral { background: var(--sub); color: var(--ink); font-weight: 500; }
+.teks-peringatan { color: var(--warn); font-weight: 600; }
+.chip-dok.grup { background: none; border-color: transparent; color: var(--ink); font-weight: 800; padding-left: 4px; padding-right: 2px; }
+@media (max-width: 767px) { .form fieldset.cek-grup { grid-template-columns: minmax(0, 1fr); } }
+
+.dok-hal .tebal { font-weight: 700; }
+.dok-hal .jarak-kecil { margin-top: 0.6em; }
+.dok-hal .kt-kecil { font-size: 10.5pt; }
+.dok-hal .kt-menjorok { padding-left: 5mm; }
+.dok-hal .sela-kiri { margin-left: 4mm; }
+.kt-surat-atas { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); column-gap: 8mm; align-items: start; }
+.kt-kv-surat td:first-child { width: 21mm; }
+.kt-kepada { margin: 4mm 0 0 12mm; }
+.kt-kepada .jarak { margin-top: 1.6em; }
+.kt-butir { list-style: none; margin: 0; padding: 0; }
+.kt-butir > li { display: grid; grid-template-columns: 7mm minmax(0, 1fr); margin-top: 0.35em; }
+.kt-butir .kt-butir > li { grid-template-columns: 6mm minmax(0, 1fr); }
+.kt-kv-paket { margin: 2mm 0 0; }
+.kt-kv-paket td:first-child { width: 52mm; }
+.kt-kv-ba td:first-child { width: 46mm; }
+.kt-kv-pihak td:first-child { width: 30mm; }
+.kt-kv-sempit { width: auto; }
+.kt-kv-sempit td:first-child { width: 18mm; }
+.kt-kv-kw td:first-child { width: 38mm; }
+.kt-kv-kw td:nth-child(2) { width: 4mm; }
+.kt-uang { display: inline-flex; justify-content: space-between; min-width: 36mm; gap: 3mm; }
+.kt-tembusan { margin-top: 6mm; font-size: 11pt; }
+.kt-terbilang { display: flex; gap: 4mm; padding-left: 6mm; }
+.kt-tabel-harga .baris-item td:nth-child(5), .kt-tabel-harga .baris-item td:nth-child(6) { text-align: right; }
+.dok-tabel td.kt-tanpa-garis { border-left-color: transparent; border-bottom-color: transparent; }
+.dok-tabel .kt-tebal td { font-weight: 700; }
+.kt-arsir { background: #9a9a9a !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.kt-jadwal { font-size: 10pt; }
+.kt-jadwal td { height: 6mm; }
+.kt-ldp td { padding: 0 0 4mm; }
+.kt-ldp td:first-child { width: 8mm; }
+.kt-ldp td:nth-child(2) { width: 52mm; padding-right: 4mm; }
+.kt-kotak-spek { border: 1pt solid #000; padding: 3mm 4mm 10mm; }
+.kt-kotak-spek table td { padding: 1mm 0; }
+.kt-kotak-spek .kt-satuan { padding-left: 4mm; }
+.kt-kota { padding-left: 8mm; letter-spacing: 0.35em; }
+.kt-tempat { padding-left: 6mm; }
+.kt-tabel-jadwal td:first-child { text-align: center; }
+.kt-tabel-jadwal td { vertical-align: top; }
+.kt-tabel-ttd td { height: 22mm; vertical-align: middle; }
+.kt-kop-peny { display: flex; flex-direction: column; gap: 1mm; padding-bottom: 2mm; margin-bottom: 5mm; border-bottom: 1.5pt solid #000; }
+.kt-kop-peny b { font-family: Arial, "Liberation Sans", sans-serif; font-size: 20pt; letter-spacing: 0.08em; }
+.kt-kop-peny span { font-size: 9.5pt; text-align: right; }
+.kt-nilai { display: flex; gap: 5mm; margin-top: 3mm; }
+.kt-tabel-cek td { padding: 0.6mm 2mm; }
+.kt-centang { font-family: "Segoe UI Symbol", "DejaVu Sans", sans-serif; }
+.kt-catatan-kecil { font-size: 10pt; margin-top: 1mm; }
+.kt-tabel-eval { font-size: 9.5pt; }
+.kt-tabel-eval th.kecil { font-size: 8pt; font-weight: 400; }
+.kt-tabel-eval th:first-child { width: 7%; }
+.kt-tabel-eval th:nth-child(2) { width: 22%; }
+.kt-legenda { margin: 1.5mm 0 0 8mm; font-size: 9.5pt; line-height: 1.25; }
+.kt-hasil { width: auto; margin-top: 1mm; }
+.kt-hasil td { padding: 0 3mm 0 0; white-space: nowrap; }
+.kt-bayar td:first-child { min-width: 60mm; }
+.kt-garis-bawah td:last-child { border-bottom: 1pt solid #000; }
+.kt-tabel-ringkas { margin-top: 2mm; }
+.kt-tabel-ringkas td { height: 10mm; padding: 1mm 2mm; }
+.kt-spk { margin-top: 2mm; border-collapse: collapse; font-size: 9pt; line-height: 1.15; }
+.kt-spk > tbody > tr > td { border: 0.8pt solid #000; padding: 1mm 2mm; vertical-align: top; }
+.kt-spk .kt-spk-judul { vertical-align: middle; text-align: center; font-weight: 700; font-size: 13pt; }
+.kt-spk .kt-tengah-v { vertical-align: middle; }
+.kt-spk .kt-spk-isi { padding: 0; }
+.kt-spk .kt-spk-isi .dok-tabel { margin: 0; }
+.kt-spk .ttd-ruang { height: 16mm; }
+.kt-ssuk { font-size: 8.6pt; line-height: 1.22; }
+.kt-ssuk-kotak { margin-top: 2mm; padding: 2mm 4mm 4mm; border: 1pt solid #000; }
+.kt-ssuk-pasal { margin-top: 1.6mm; break-inside: avoid-page; }
+.kt-ssuk-isi { padding-left: 4mm; }
+.kt-ssuk .kt-butir > li { grid-template-columns: 5mm minmax(0, 1fr); margin-top: 0.2em; }
+.kt-paraf { display: flex; margin-top: 6mm; }
+.kt-paraf span { width: 30mm; height: 9mm; border: 0.8pt solid #000; }
+.kt-paraf span + span { border-left: 0; }
+.kt-dibuat { display: flex; justify-content: flex-end; margin-top: 4mm; }
+.kt-dibuat .dok-kv { width: auto; }
+.kt-dibuat .dok-kv td:first-child { width: 28mm; }
+.kt-resume { margin-top: 3mm; }
+.kt-resume td { padding-top: 0.6mm; padding-bottom: 0.6mm; }
+.kt-resume td:first-child { width: 8mm; }
+.kt-resume td:nth-child(2) { width: 62mm; }
+.kt-judul-kw { font-size: 15pt; font-weight: 700; margin-top: 6mm; letter-spacing: 0.15em; }
+.kt-banyak { display: grid; grid-template-columns: 38mm 4mm auto; align-items: center; }
+.kt-kotak-uang { display: inline-flex; justify-content: space-between; gap: 10mm; width: 58mm; padding: 1mm 4mm; border: 1.2pt solid #000; transform: skewX(-12deg); font-weight: 700; }
+.kt-kotak-uang i { transform: skewX(12deg); }
+.kt-materai { font-size: 8pt; font-style: italic; }
+.kt-kelengkapan { font-size: 10pt; }
+.kt-kelengkapan td { height: 5mm; }
+.kpa-tambah { justify-content: flex-end; padding: 12px 0 0; }
+.tbar[hidden] { display: none; }
+/* dokumen Kontrak yang padat (contoh berkas: satu halaman) */
+.dok-hal.kt-padat { font-size: 10.5pt; line-height: 1.18; }
+.dok-hal.kt-padat .jarak { margin-top: 0.6em; }
+.dok-hal.kt-padat .dok-kop { margin-bottom: 3mm; }
+.dok-hal.kt-padat .dok-kaki { padding-top: 3mm; }
+.dok-hal.kt-padat .ttd-ruang { height: 14mm; }
+.dok-hal.kt-padat .ttd-kanan, .dok-hal.kt-padat .ttd-dua { margin-top: 4mm; }
+.dok-hal.kt-padat .tabel-blok tbody .blok-jarak td { height: 3mm; }
+.dok-hal.kt-padat .kt-butir > li { margin-top: 0.2em; }
+.kt-surat-atas { grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); }
+.kt-kv-paket.kt-kv-sedang td:first-child { width: 40mm; }
+.kt-spk .kt-spk-isi .dok-tabel { border-style: hidden; }
+.kt-tabel-eval th.kecil { font-size: 7.5pt; overflow-wrap: normal; word-break: normal; hyphens: auto; }
+.dok-kv.kt-resume td:nth-child(2) { text-align: left; }
+.dok-kv.kt-resume td:nth-child(3) { width: 4mm; text-align: center; }
+.dok-kv.kt-resume td[colspan] { text-align: justify; }

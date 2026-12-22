@@ -209,6 +209,11 @@ export interface Referensi {
  * → 4 Kwitansi, BAP & BAST (PPK; otomatis menjadi dokumen belanja di Daftar Pencairan)
  */
 export type TahapPaket = 1 | 2 | 3 | 4;
+/** Alur Kontrak (SPK): 1 Nota Dinas & HPS · 2 Dokumen pengadaan & undangan · 3 Penawaran · 4 Evaluasi & negosiasi (BAHPL)
+ *  · 5 SPK & surat pesanan · 6 Pemeriksaan & serah terima · 7 Dokumen pembayaran (masuk Daftar Pencairan) */
+export type TahapKontrak = 1 | 2 | 3 | 4 | 5 | 6 | 7;
+/** Kwitansi: pembelian langsung dengan bukti kwitansi · Kontrak: pengadaan langsung dengan SPK */
+export type AlurPaket = "Kwitansi" | "Kontrak";
 
 /** Satu barang/jasa pada HPS */
 export interface ItemPaket {
@@ -219,8 +224,10 @@ export interface ItemPaket {
   satuan: string;
   /** harga satuan HPS */
   hargaHps: number;
-  /** harga satuan pembelian (Nota Pembelian, tahap 3) */
+  /** harga satuan pembelian (Nota Pembelian, tahap 3) · alur Kontrak: harga satuan hasil negosiasi (tahap 4) */
   harga?: number;
+  /** alur Kontrak: harga satuan penawaran penyedia (tahap 3) */
+  hargaTawar?: number;
   ket: string;
 }
 
@@ -247,11 +254,57 @@ export interface DataPejabat {
   skTanggal?: string;
 }
 
+/** Isian tahap alur Kontrak (kolom jsonb paket_pengadaan.kontrak); tanggal berformat YYYY-MM-DD */
+export interface DataKontrak {
+  nd?: { kegiatan: string; jenis: string; pagu: number; jangkaHari: number; syarat: string };
+  undangan?: {
+    dokNomor: string;
+    dokTanggal: string;
+    nomor: string;
+    tanggal: string;
+    masukTanggal: string;
+    masukJam: string;
+    bukaTanggal: string;
+    spkTanggal: string;
+    berlakuHari: number;
+  };
+  penawaran?: { nomor: string; tanggal: string; hari: number };
+  evaluasi?: {
+    tanggal: string;
+    jam: string;
+    bappNomor: string;
+    baepNomor: string;
+    baktnNomor: string;
+    bahplNomor: string;
+    /** kelengkapan dokumen penawaran (urut KELENGKAPAN_PENAWARAN) */
+    ada: boolean[];
+    memenuhi: boolean;
+  };
+  spk?: { nomor: string; tanggal: string; spNomor: string; spTanggal: string; selesai: string };
+  terima?: { bapNomor: string; bapTanggal: string; centang: boolean; bastNomor: string; bastTanggal: string; bsthpNomor: string; bsthpTanggal: string };
+  bayar?: { mohonNomor: string; mohonTanggal: string; kwNomor: string; kwTanggal: string; bapNomor: string; bapTanggal: string };
+}
+
+/** Data KPA & DIPA per tahun anggaran (Referensi → KPA & DIPA), dicetak di dokumen Kontrak */
+export interface PengaturanDokumen {
+  tahun: number;
+  dipaNomor: string;
+  dipaTanggal: string;
+  kpaNama: string;
+  kpaPangkat: string;
+  kpaNip: string;
+  pembuatNama: string;
+}
+
 export interface Paket {
   /** PKT-2026-0001 */
   id: string;
   tahun: number;
-  tahap: TahapPaket;
+  /** alur Kwitansi: 1–4 · alur Kontrak: 1–7 */
+  tahap: TahapKontrak;
+  alur: AlurPaket;
+  /** isian tahap alur Kontrak */
+  kontrak?: DataKontrak;
   pekerjaan: string;
   unit: string;
   dana: SumberDana;

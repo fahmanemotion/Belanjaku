@@ -16,11 +16,13 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { bolehModul, type Izin, type Modul } from "@/lib/akses";
 import type { Dana } from "@/lib/data";
 import {
+  kePengaturan,
   kePengguna,
   muatAktivitas,
   muatIzin,
   muatKegiatan,
   muatPaket,
+  muatPengaturanDokumen,
   muatPengguna,
   muatPok,
   muatReferensi,
@@ -46,6 +48,7 @@ import type {
   JenisRekap,
   Kegiatan,
   Paket,
+  PengaturanDokumen,
   Pengguna,
   Peran,
   Referensi,
@@ -118,6 +121,20 @@ export interface IsianPejabat {
   skNomor: string;
   skTanggal: string;
 }
+/* ---------- Isian alur Kontrak (SPK) — dikirim ke RPC simpan_nota_dinas_kontrak / simpan_tahap_kontrak ---------- */
+export interface IsianNdKontrak extends IsianNotaDinas {
+  kontrak: { kegiatan: string; jenis: string; pagu: number; jangkaHari: number; syarat: string };
+}
+/** Isian tahap 2–7 alur Kontrak; kunci sama dengan DataKontrak (+ harga[] di tahap 3 & 4, penyedia & ppId di tahap 2) */
+export type IsianTahapKontrak = Record<string, unknown>;
+export interface IsianPengaturan {
+  dipaNomor: string;
+  dipaTanggal: string;
+  kpaNama: string;
+  kpaPangkat: string;
+  kpaNip: string;
+  pembuatNama: string;
+}
 /** Hasil simpan tahap: paket terbaru + jumlah kolom yang berubah (0 = tidak ada perubahan) */
 export type HasilPaket = { paket: Paket; berubah: number } | null;
 
@@ -129,7 +146,7 @@ interface StoreValue {
   pengguna: Pengguna[];
   referensi: Referensi;
   aktivitas: Aktivitas[];
-  /** paket pengadaan (alur Kwitansi), terbaru di atas */
+  /** paket pengadaan (alur Kwitansi & Kontrak), terbaru di atas */
   paket: Paket[];
   /** target penarikan dana (Halaman III DIPA) semua tahun */
   target: TargetPenarikan[];
@@ -181,6 +198,13 @@ interface StoreValue {
   cekAnggaran: (ids: string[]) => Promise<{ ok: true; data: AnggaranMak[] } | { ok: false; pesan: string }>;
   /** ganti MAK kegiatan yang belum disahkan (izin pengesahan.sahkan), mis. karena sisa anggaran MAK lama kurang */
   gantiMak: (id: string, mak: string, alasan?: string) => Promise<Kegiatan | null>;
+
+  /* Pengadaan alur Kontrak (SPK): tahap 2–4 Pejabat Pengadaan, tahap 5–7 PPK (tahap 7 masuk Daftar Pencairan) */
+  simpanNdKontrak: (id: string | null, data: IsianNdKontrak) => Promise<HasilPaket>;
+  simpanTahapKontrak: (id: string, tahap: number, data: IsianTahapKontrak) => Promise<HasilPaket>;
+  /** data KPA & DIPA per tahun anggaran (dicetak di dokumen Kontrak) */
+  pengaturanDokumen: PengaturanDokumen[];
+  simpanPengaturanDokumen: (tahun: number, data: IsianPengaturan) => Promise<{ berubah: number } | null>;
 
   /* Pengadaan (alur dokumen Kwitansi) */
   simpanNotaDinas: (id: string | null, data: IsianNotaDinas) => Promise<HasilPaket>;
@@ -279,6 +303,7 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
   const [target, setTarget] = useState<TargetPenarikan[]>([]);
   const [dataPokFa, setDataPokFa] = useState<DataPok | null>(null);
   const [blokir, setBlokir] = useState<BlokirManual[]>([]);
+  const [pengaturanDokumen, setPengaturanDokumen] = useState<PengaturanDokumen[]>([]);
   const [profil, setProfil] = useState<Pengguna | null>(null);
   const [izinSaya, setIzinSaya] = useState<Set<string>>(new Set());
   const [siap, setSiap] = useState(false);
@@ -334,6 +359,7 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
     setTarget([]);
     setDataPokFa(null);
     setBlokir([]);
+    setPengaturanDokumen([]);
   }, []);
 
   const segarkan = useMemo(() => {
@@ -357,6 +383,7 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
       pok: async () => setDataPokFa(await muatPok(sb())),
       target: async () => setTarget(await muatTarget(sb())),
       blokir: async () => setBlokir(await muatBlokir(sb())),
+      pengaturan: async () => setPengaturanDokumen(await muatPengaturanDokumen(sb())),
     };
   }, [toast]);
 
@@ -477,6 +504,7 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
       .on("postgres_changes", { event: "*", schema: "public", table: "paket_pengadaan" }, () => jadwal("paket"))
       .on("postgres_changes", { event: "*", schema: "public", table: "target_penarikan" }, () => jadwal("target"))
       .on("postgres_changes", { event: "*", schema: "public", table: "blokir_manual" }, () => jadwal("blokir"))
+      .on("postgres_changes", { event: "*", schema: "public", table: "pengaturan_dokumen" }, () => jadwal("pengaturan"))
       .subscribe();
     let terakhir = Date.now();
     const kembali = () => {
@@ -601,8 +629,9 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
     return k;
   };
 
+  const paketKontrak = (id: string) => paket.some((x) => x.id === id && x.alur === "Kontrak");
   const izinUbah: StoreValue["izinUbah"] = (k) => {
-    if (k.paketId) return { boleh: false, alasan: `${k.id} terbit dari paket pengadaan ${k.paketId}; ubah atau batalkan kwitansinya lewat modul Pengadaan` };
+    if (k.paketId) return { boleh: false, alasan: `${k.id} terbit dari paket pengadaan ${k.paketId}; ubah atau batalkan lewat ${paketKontrak(k.paketId) ? "modul Kontrak" : "modul Pengadaan"}` };
     if (!boleh("belanja.buat")) return { boleh: false, alasan: `Peran ${penggunaAktif.peran} tidak dapat mengubah atau menghapus dokumen belanja` };
     if (k.dibuatOleh !== penggunaAktif.id)
       return { boleh: false, alasan: `Hanya ${infoPengguna(k.dibuatOleh).nama} (pencatat dokumen) yang dapat mengubah atau menghapus ${k.id}` };
@@ -772,6 +801,25 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
   const simpanKwitansi: StoreValue["simpanKwitansi"] = async (id, data) => {
     if (!wajib("pengadaan.ppk", "menerbitkan kwitansi")) return null;
     return terimaPaket(await rpc<BalasanPaket>("simpan_kwitansi", { p_id: id, p_data: data }));
+  };
+  const simpanNdKontrak: StoreValue["simpanNdKontrak"] = async (id, data) => {
+    if (!wajib("pengadaan.ppk", "menerbitkan nota dinas pengadaan")) return null;
+    return terimaPaket(await rpc<BalasanPaket>("simpan_nota_dinas_kontrak", { p_id: id, p_data: data }));
+  };
+  const simpanTahapKontrak: StoreValue["simpanTahapKontrak"] = async (id, tahap, data) => {
+    if (!wajib(tahap >= 5 ? "pengadaan.ppk" : "pengadaan.pp", "menjalankan tahap ini")) return null;
+    return terimaPaket(await rpc<BalasanPaket>("simpan_tahap_kontrak", { p_id: id, p_tahap: tahap, p_data: data }));
+  };
+  const simpanPengaturanDokumen: StoreValue["simpanPengaturanDokumen"] = async (tahun, data) => {
+    if (!wajib("referensi.kelola", "mengubah data KPA & DIPA")) return null;
+    const r = await rpc<{ berubah: number; pengaturan: Record<string, unknown> | null; aktivitas: Aktivitas[] }>("simpan_pengaturan_dokumen", { p_tahun: tahun, p_data: data });
+    if (!r) return null;
+    if (r.pengaturan) {
+      const baru = kePengaturan(r.pengaturan);
+      setPengaturanDokumen((prev) => [baru, ...prev.filter((x) => x.tahun !== baru.tahun)].sort((a, b) => b.tahun - a.tahun));
+    }
+    tambahLog(r.aktivitas);
+    return { berubah: r.berubah };
   };
   const batalTahapPaket: StoreValue["batalTahapPaket"] = async (id, alasan) => {
     const r = await rpc<{ paket: Paket; aktivitas: Aktivitas[]; pengajuanDihapus?: string }>("batal_tahap_paket", { p_id: id, p_alasan: alasan.trim() });
@@ -1006,6 +1054,10 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
     batalRekap,
     cekAnggaran,
     gantiMak,
+    simpanNdKontrak,
+    simpanTahapKontrak,
+    pengaturanDokumen,
+    simpanPengaturanDokumen,
     simpanNotaDinas,
     simpanPesanan,
     simpanPembelian,

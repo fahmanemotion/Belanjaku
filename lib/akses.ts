@@ -8,6 +8,7 @@
  *   PPK RM / PPK BLU    : Pengadaan — Nota Dinas & HPS, lalu Kwitansi, BAP & BAST     (→ Belum dicairkan) — boleh banyak akun;
  *                         dibatasi per sumber dana (PPK RM hanya paket RM, PPK BLU hanya paket BLU)
  *   Pejabat Pengadaan   : Pengadaan — Surat Pesanan ke penyedia & Nota Pembelian                          — boleh banyak akun
+ *                         Kontrak (SPK) — Undangan, Penawaran, Evaluasi & BAHPL; PPK: Nota Dinas, SPK, Serah Terima, Pembayaran
  *   Operator Pengadaan  : mencatat dokumen belanja untuk unit kerja mana pun   (→ Belum dicairkan) — boleh banyak akun
  *   Operator Pencairan  : mencentang belanja di Daftar Pencairan → Cairkan    (→ Dicairkan)       — satu akun aktif
  *   Operator Pengesahan : mencentang belanja yang sudah dicairkan → Sahkan    (→ Disahkan)        — satu akun aktif
@@ -21,7 +22,7 @@
  */
 import type { Peran } from "./types";
 
-export type Modul = "dashboard" | "perencanaan" | "pengadaan" | "belanja" | "aktivitas" | "pencairan" | "pengesahan" | "referensi" | "pengguna";
+export type Modul = "dashboard" | "perencanaan" | "pengadaan" | "kontrak" | "belanja" | "aktivitas" | "pencairan" | "pengesahan" | "referensi" | "pengguna";
 
 export type Izin =
   /** mencatat dokumen belanja baru; ubah & hapus dokumen catatan sendiri selama belum dicairkan */
@@ -56,7 +57,7 @@ interface AturanPeran {
 
 export const AKSES: Record<Peran, AturanPeran> = {
   Administrator: {
-    modul: ["dashboard", "perencanaan", "pengadaan", "belanja", "aktivitas", "pencairan", "pengesahan", "referensi", "pengguna"],
+    modul: ["dashboard", "perencanaan", "pengadaan", "kontrak", "belanja", "aktivitas", "pencairan", "pengesahan", "referensi", "pengguna"],
     izin: [
       "belanja.buat",
       "belanja.lihatSemua",
@@ -78,37 +79,37 @@ export const AKSES: Record<Peran, AturanPeran> = {
     tugas: "Isi target penarikan dana per jenis belanja per bulan (Hal. III DIPA) dan unggah FA Detail SAKTI",
   },
   "Operator Pengadaan": {
-    modul: ["dashboard", "perencanaan", "pengadaan", "belanja", "aktivitas", "referensi"],
+    modul: ["dashboard", "perencanaan", "pengadaan", "kontrak", "belanja", "aktivitas", "referensi"],
     izin: ["belanja.buat", "belanja.lihatSemua", "pok.unggah"],
     tugas: "Catat dokumen belanja kebutuhan unit kerja; unggah FA Detail",
   },
   "Operator Pencairan": {
-    modul: ["dashboard", "pengadaan", "belanja", "aktivitas", "pencairan", "pengesahan", "referensi"],
+    modul: ["dashboard", "pengadaan", "kontrak", "belanja", "aktivitas", "pencairan", "pengesahan", "referensi"],
     izin: ["belanja.lihatSemua", "pencairan.rekap", "aktivitas.semua"],
     tugas: "Centang belanja lalu cairkan (bayar ke penyedia / pihak ketiga)",
   },
   "Operator Pengesahan": {
-    modul: ["dashboard", "pengadaan", "belanja", "aktivitas", "pencairan", "pengesahan", "referensi"],
+    modul: ["dashboard", "pengadaan", "kontrak", "belanja", "aktivitas", "pencairan", "pengesahan", "referensi"],
     izin: ["belanja.lihatSemua", "pengesahan.sahkan", "aktivitas.semua"],
     tugas: "Centang belanja yang sudah dicairkan lalu sahkan",
   },
   "Pejabat Pengadaan": {
-    modul: ["dashboard", "pengadaan", "belanja", "aktivitas", "pencairan", "pengesahan", "referensi"],
+    modul: ["dashboard", "pengadaan", "kontrak", "belanja", "aktivitas", "pencairan", "pengesahan", "referensi"],
     izin: ["belanja.lihatSemua", "aktivitas.semua", "pengadaan.pp"],
     tugas: "Terbitkan Surat Pesanan ke penyedia dan catat Nota Pembelian",
   },
   "PPK RM": {
-    modul: ["dashboard", "pengadaan", "belanja", "aktivitas", "pencairan", "pengesahan", "referensi"],
+    modul: ["dashboard", "pengadaan", "kontrak", "belanja", "aktivitas", "pencairan", "pengesahan", "referensi"],
     izin: ["belanja.lihatSemua", "aktivitas.semua", "pengadaan.ppk"],
     tugas: "Terbitkan Nota Dinas & HPS, lalu Kwitansi, BAP & BAST untuk paket sumber dana RM",
   },
   "PPK BLU": {
-    modul: ["dashboard", "pengadaan", "belanja", "aktivitas", "pencairan", "pengesahan", "referensi"],
+    modul: ["dashboard", "pengadaan", "kontrak", "belanja", "aktivitas", "pencairan", "pengesahan", "referensi"],
     izin: ["belanja.lihatSemua", "aktivitas.semua", "pengadaan.ppk"],
     tugas: "Terbitkan Nota Dinas & HPS, lalu Kwitansi, BAP & BAST untuk paket sumber dana BLU",
   },
   Manajemen: {
-    modul: ["dashboard", "pengadaan", "belanja", "aktivitas", "pencairan", "pengesahan", "referensi"],
+    modul: ["dashboard", "pengadaan", "kontrak", "belanja", "aktivitas", "pencairan", "pengesahan", "referensi"],
     izin: ["belanja.lihatSemua", "aktivitas.semua"],
     tugas: "Pantau pengadaan, dokumen belanja, pencairan, dan pengesahan",
   },
@@ -120,6 +121,6 @@ export const bolehIzin = (peran: Peran, izin: Izin) => AKSES[peran]?.izin.includ
 /** Modul dari alamat halaman, mis. "/belanja" → "belanja" */
 export function modulDariPath(path: string): Modul | null {
   const seg = path.split("/")[1] ?? "";
-  const semua: Modul[] = ["dashboard", "perencanaan", "pengadaan", "belanja", "aktivitas", "pencairan", "pengesahan", "referensi", "pengguna"];
+  const semua: Modul[] = ["dashboard", "perencanaan", "pengadaan", "kontrak", "belanja", "aktivitas", "pencairan", "pengesahan", "referensi", "pengguna"];
   return (semua as string[]).includes(seg) ? (seg as Modul) : null;
 }

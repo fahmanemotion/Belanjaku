@@ -1,0 +1,1535 @@
+"use client";
+
+/**
+ * Modul Kontrak — pengadaan langsung dengan Surat Perintah Kerja (SPK), contoh berkas
+ * pengadaan langsung dengan SPK (Nota Dinas HPS s.d. Kwitansi & BA Pembayaran):
+ *   1. PPK               : Nota Dinas & HPS (+ nama kegiatan, jenis pengadaan, pagu, jangka waktu, bidang penyedia)
+ *   2. Pejabat Pengadaan : Dokumen Pengadaan, Lembar Data, Jadwal, Undangan kepada penyedia
+ *   3. Pejabat Pengadaan : Penawaran penyedia (harga satuan penawaran ≤ HPS)
+ *   4. Pejabat Pengadaan : BA Pembukaan, BA Evaluasi, BA Klarifikasi & Negosiasi (harga ≤ penawaran), BAHPL
+ *   5. PPK               : SPK & Surat Pesanan (batas selesai = tanggal SP + jangka waktu − 1)
+ *   6. PPK               : BA Pemeriksaan, BAST, BA Serah Terima Hasil Pekerjaan ke KPA
+ *   7. PPK               : Permohonan Pembayaran, Resume Kontrak, BA Pembayaran, Kwitansi
+ *                          → dokumen belanja jenis Kontrak (nomor SPK) di Daftar Pencairan
+ * Aturan tahap diperiksa ulang di database: public.simpan_nota_dinas_kontrak & public.simpan_tahap_kontrak
+ * (supabase/migrations/20261222150000_alur_kontrak_spk.sql).
+ */
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import dynamic from "next/dynamic";
+import Combobox, { type OpsiCombo } from "@/components/Combobox";
+import FormPengaturanDokumen from "@/components/FormPengaturanDokumen";
+import Icon from "@/components/Icon";
+import { TONE_BELANJA } from "@/components/modules/Belanja";
+import { FormDataPejabat } from "@/components/modules/Pengadaan";
+import { useStore } from "@/components/StoreProvider";
+import { TabelBeli, TabelHps, TabelLampiran, barisDariItem, barisKosong, barisTerisi, itemDariBaris, pesanSalah, salahBarang, type BarisBarang } from "@/components/TabelBarang";
+import { BadgeDana, Dialog, DiTabelLain, EmptyRow, Field, InputRupiah, Modal, PageHead, PilihDana, Saring, SearchBox, Status, Tabs, type Tone } from "@/components/ui";
+import { PERAN_PPK, adalahPpk, akunSesuaiDana, danaPpk, type Dana } from "@/lib/data";
+import { hariIni, rupiah, rupiahSingkat, tanggal } from "@/lib/format";
+import { akunDariMak } from "@/lib/mak";
+import {
+  ADA_BAWAAN,
+  BATAS_KWITANSI,
+  BATAS_SPK,
+  KELENGKAPAN_PENAWARAN,
+  TAHAP_KONTRAK,
+  dataPejabat,
+  dataPenyedia,
+  dendaTerlambat,
+  hitungTotal,
+  kurangPejabat,
+  kurangPenyedia,
+  nilaiKontrak,
+  tanggalSelesai,
+  terbilangRupiah,
+  totalHps,
+  totalNego,
+  totalTawar,
+} from "@/lib/pengadaan";
+import type { DataPenyedia, Kegiatan, Paket, TahapKontrak } from "@/lib/types";
+
+/** Pratinjau cetak 28 templat dokumen Kontrak dimuat terpisah agar halaman tetap ringan */
+const muatCetak = () => import("@/components/CetakKontrak");
+const CetakKontrak = dynamic(muatCetak, {
+  ssr: false,
+  loading: () => (
+    <div className="pratinjau pratinjau-dok" role="status" aria-live="polite">
+      <p className="pratinjau-kosong">Menyiapkan dokumen…</p>
+    </div>
+  ),
+});
+
+const TONE_TAHAP: Record<TahapKontrak, Tone> = { 1: "w", 2: "i", 3: "i", 4: "p", 5: "p", 6: "p", 7: "g" };
+/** Label tombol tindakan berikutnya per tahap */
+const AKSI_TAHAP: Record<TahapKontrak, string> = {
+  1: "Buat Nota Dinas",
+  2: "Buat Undangan",
+  3: "Catat Penawaran",
+  4: "Evaluasi & Negosiasi",
+  5: "Terbitkan SPK",
+  6: "Catat Serah Terima",
+  7: "Dokumen Pembayaran",
+};
+
+type FilterTahap = "Semua" | `${TahapKontrak}`;
+type FormAktif = { jenis: "nd" | "batal" | "hapus"; id?: string } | { jenis: "tahap"; id: string; tahap: TahapKontrak };
+
+const alurKontrak = (p: Paket) => p.alur === "Kontrak";
+const tahunIni = () => Number(hariIni().slice(0, 4));
+
+/** Siapa boleh menjalankan tahap apa (database memeriksa ulang aturan yang sama) */
+function useHakKontrak() {
+  const { boleh, penggunaAktif } = useStore();
+  const admin = penggunaAktif.peran === "Administrator";
+  const bisaPpk = boleh("pengadaan.ppk");
+  const bisaPp = boleh("pengadaan.pp");
+  const ppkPaket = (p: Paket) => bisaPpk && (admin || p.ppkId === penggunaAktif.id);
+  const ppPaket = (p: Paket) => bisaPp && (admin || p.ppId === penggunaAktif.id);
+  /** terbitkan (tahap berikutnya) atau ubah (tahap terakhir yang sudah terbit) */
+  const bisaIsi = (p: Paket, t: TahapKontrak, k?: Kegiatan) => {
+    if (p.tahap !== t && p.tahap !== t - 1) return false;
+    if (t === 1) return ppkPaket(p);
+    if (t === 2) return p.tahap === 1 ? bisaPp : ppPaket(p);
+    if (t <= 4) return ppPaket(p);
+    return ppkPaket(p) && !(t === 7 && p.tahap === 7 && k?.pencairan);
+  };
+  return {
+    admin,
+    bisaPpk,
+    bisaPp,
+    bisaIsi,
+    hapus: (p: Paket) => p.tahap === 1 && ppkPaket(p),
+    batal: (p: Paket, k?: Kegiatan) => (p.tahap >= 2 && p.tahap <= 4 ? ppPaket(p) : p.tahap >= 5 ? ppkPaket(p) && !(p.tahap === 7 && k?.pencairan) : false),
+    /** tindakan berikutnya yang menjadi tugas pengguna ini */
+    berikut: (p: Paket): TahapKontrak | null => {
+      const t = (p.tahap + 1) as TahapKontrak;
+      return p.tahap < 7 && bisaIsi(p, t) ? t : null;
+    },
+  };
+}
+
+export default function Kontrak() {
+  const { paket: semuaPaket, kegiatan, pengguna, penggunaAktif, referensi, pengaturanDokumen, boleh, infoPengguna, namaUnit, namaAkun, danaAktif: dana, pilihDana } = useStore();
+  const hak = useHakKontrak();
+  const paket = useMemo(() => semuaPaket.filter(alurKontrak), [semuaPaket]);
+  const [tab, setTab] = useState<FilterTahap>("Semua");
+  const [saya, setSaya] = useState<"Semua" | "Saya">("Semua");
+  const [cari, setCari] = useState("");
+  const [detail, setDetail] = useState<string | null>(null);
+  const [form, setForm] = useState<FormAktif | null>(null);
+  const [cetak, setCetak] = useState<{ id: string; tahap?: TahapKontrak } | null>(null);
+  const [dataSaya, setDataSaya] = useState(false);
+  const [aturDipa, setAturDipa] = useState(false);
+
+  // Unduh modul cetak di latar belakang setelah halaman tampil
+  useEffect(() => {
+    const t = window.setTimeout(() => void muatCetak().catch(() => undefined), 1500);
+    return () => window.clearTimeout(t);
+  }, []);
+
+  const cariPaket = (id?: string) => paket.find((x) => x.id === id);
+  const belanjaDari = (p: Paket) => (p.pengajuanId ? kegiatan.find((k) => k.id === p.pengajuanId) : undefined);
+  const namaPenyedia = (p: Paket) => p.arsip?.penyedia?.nama ?? referensi.penyedia.find((x) => x.id === p.penyediaId)?.nama;
+
+  const lain: Dana = dana === "RM" ? "BLU" : "RM";
+  const paketDana = useMemo(() => paket.filter((p) => p.dana === dana), [paket, dana]);
+  const cocok = useMemo(() => {
+    const q = cari.trim().toLowerCase();
+    return (p: Paket) =>
+      (tab === "Semua" || String(p.tahap) === tab) &&
+      (saya === "Semua" || hak.berikut(p) !== null) &&
+      (!q ||
+        [p.id, p.pekerjaan, p.mak, p.nd.nomor, p.kontrak?.undangan?.nomor, p.kontrak?.spk?.nomor, p.pengajuanId, namaPenyedia(p), namaUnit(p.unit), infoPengguna(p.ppkId).nama, p.ppId ? infoPengguna(p.ppId).nama : ""]
+          .join(" ")
+          .toLowerCase()
+          .includes(q));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tab, saya, cari, referensi.penyedia, namaUnit, infoPengguna, hak]);
+  const baris = useMemo(() => paketDana.filter(cocok), [paketDana, cocok]);
+
+  const perTahap = (t: TahapKontrak) => paketDana.filter((p) => p.tahap === t);
+  const tugasSaya = paketDana.filter((p) => hak.berikut(p) !== null).length;
+  const adaFilter = saya !== "Semua" || cari !== "";
+  const cocokLain = adaFilter ? paket.filter((p) => p.dana === lain && cocok(p)).length : 0;
+  const nilaiDana = (d: Dana) => paket.filter((p) => p.dana === d).reduce((s, p) => s + nilaiKontrak(p), 0);
+  const jumlahDana = (d: Dana) => paket.filter((p) => p.dana === d).length;
+
+  // Data penanda tangan akun sendiri & data KPA/DIPA tahun berjalan
+  const profil = pengguna.find((u) => u.id === penggunaAktif.id) ?? penggunaAktif;
+  const pejabatSaya = adalahPpk(penggunaAktif.peran) || penggunaAktif.peran === "Pejabat Pengadaan";
+  const kurangSaya = pejabatSaya ? kurangPejabat(dataPejabat(profil), adalahPpk(penggunaAktif.peran)) : [];
+  const tahun = tahunIni();
+  const dipaAda = pengaturanDokumen.some((x) => x.tahun === tahun && x.dipaNomor && x.kpaNama);
+  const bisaAturDipa = boleh("referensi.kelola");
+
+  const keterangan =
+    hak.bisaPpk && hak.bisaPp
+      ? "Anda dapat menjalankan semua tahap kontrak."
+      : hak.bisaPpk
+        ? `Sebagai ${penggunaAktif.peran} Anda menerbitkan Nota Dinas & HPS, SPK & Surat Pesanan, serah terima, dan dokumen pembayaran untuk paket ${danaPpk(penggunaAktif.peran) ?? ""}.`
+        : hak.bisaPp
+          ? "Sebagai Pejabat Pengadaan Anda menyusun dokumen pengadaan & undangan, mencatat penawaran, lalu evaluasi, negosiasi, dan BAHPL."
+          : "Anda dapat memantau dan mencetak dokumen kontrak.";
+
+  const p = cariPaket(form?.id);
+  const pDetail = cariPaket(detail ?? undefined);
+  const pCetak = cariPaket(cetak?.id);
+
+  return (
+    <>
+      <PageHead
+        title="Kontrak (SPK)"
+        subtitle="Pengadaan langsung dengan Surat Perintah Kerja untuk nilai di atas Rp50 juta: undangan, penawaran, evaluasi & negosiasi, SPK, serah terima, sampai dokumen pembayaran yang masuk Daftar Pencairan."
+        actions={
+          <>
+            {pejabatSaya && (
+              <button type="button" className="btn soft" onClick={() => setDataSaya(true)}>
+                <Icon name="edit" />
+                Data penanda tangan
+              </button>
+            )}
+            {bisaAturDipa && (
+              <button type="button" className="btn soft" onClick={() => setAturDipa(true)}>
+                <Icon name="book" />
+                KPA & DIPA
+              </button>
+            )}
+            {hak.bisaPpk && (
+              <button type="button" className="btn acc" onClick={() => setForm({ jenis: "nd" })}>
+                <Icon name="plus" />
+                Buat Nota Dinas
+              </button>
+            )}
+          </>
+        }
+      />
+
+      {kurangSaya.length > 0 && (
+        <p className="peringatan-data" role="status">
+          <Icon name="info" />
+          <span>Data penanda tangan Anda belum lengkap ({kurangSaya.join(", ")}). Isian ini dicetak di bawah nama Anda pada dokumen kontrak.</span>
+          <button type="button" className="btn soft sm" onClick={() => setDataSaya(true)}>
+            Lengkapi
+          </button>
+        </p>
+      )}
+      {!dipaAda && (
+        <p className="peringatan-data" role="status">
+          <Icon name="info" />
+          <span>
+            Data KPA & DIPA TA {tahun} belum diisi. Nomor DIPA dan nama KPA dicetak di SPK, Lembar Data Pengadaan, dan BA Serah Terima; dokumen pembayaran belum bisa
+            diterbitkan sebelum data ini diisi{bisaAturDipa ? "." : " (minta Administrator mengisinya di Referensi → KPA & DIPA)."}
+          </span>
+          {bisaAturDipa && (
+            <button type="button" className="btn soft sm" onClick={() => setAturDipa(true)}>
+              Isi sekarang
+            </button>
+          )}
+        </p>
+      )}
+
+      <PilihDana
+        value={dana}
+        onChange={(d) => {
+          pilihDana(d);
+          setDetail(null);
+        }}
+        info={{
+          RM: `${jumlahDana("RM")} kontrak · ${rupiahSingkat(nilaiDana("RM"))}`,
+          BLU: `${jumlahDana("BLU")} kontrak · ${rupiahSingkat(nilaiDana("BLU"))}`,
+        }}
+        tugas={
+          hak.bisaPpk || hak.bisaPp
+            ? {
+                RM: paket.filter((x) => x.dana === "RM" && hak.berikut(x) !== null).length,
+                BLU: paket.filter((x) => x.dana === "BLU" && hak.berikut(x) !== null).length,
+              }
+            : undefined
+        }
+      />
+
+      <ol className="alur-paket alur-kontrak" aria-label={`Tahap kontrak ${dana}`}>
+        {TAHAP_KONTRAK.map((t) => {
+          const xs = perTahap(t.tahap);
+          const aktif = tab === String(t.tahap);
+          const cair = t.tahap === 7 ? xs.filter((x) => belanjaDari(x)?.pencairan).length : 0;
+          return (
+            <li key={t.tahap}>
+              <button
+                type="button"
+                className={`alur-kartu ${aktif ? "on" : ""}`}
+                aria-pressed={aktif}
+                onClick={() => setTab(aktif ? "Semua" : (String(t.tahap) as FilterTahap))}
+              >
+                <span className="alur-no">{t.tahap}</span>
+                <span className="alur-isi">
+                  <small>{t.pelaku}</small>
+                  <b>{t.nama}</b>
+                  <span className="alur-angka num">
+                    {xs.length} · {rupiahSingkat(xs.reduce((s, x) => s + nilaiKontrak(x), 0))}
+                  </span>
+                  {t.tahap === 7 && <span className="alur-catatan">{cair} sudah dicairkan</span>}
+                </span>
+              </button>
+            </li>
+          );
+        })}
+      </ol>
+
+      <section className="panel" aria-label={`Tabel kontrak ${dana}`}>
+        <div className="ph">
+          <Tabs<FilterTahap>
+            label="Filter tahap"
+            value={tab}
+            onChange={setTab}
+            items={[
+              { value: "Semua", label: `Semua · ${paketDana.length}` },
+              ...TAHAP_KONTRAK.map((t) => ({ value: String(t.tahap) as FilterTahap, label: `${t.singkat} · ${perTahap(t.tahap).length}` })),
+            ]}
+          />
+          <div className="tbar filter-kegiatan">
+            {(hak.bisaPpk || hak.bisaPp) && (
+              <Saring<"Semua" | "Saya">
+                label="Tugas"
+                value={saya}
+                onChange={setSaya}
+                opsi={[
+                  { value: "Semua", label: "Semua kontrak" },
+                  { value: "Saya", label: `Perlu tindakan saya · ${tugasSaya}` },
+                ]}
+              />
+            )}
+            <SearchBox id="kontrak-cari" value={cari} onChange={setCari} placeholder="Cari pekerjaan, nomor SPK, penyedia" />
+            {adaFilter && (
+              <button
+                type="button"
+                className="btn soft sm"
+                onClick={() => {
+                  setSaya("Semua");
+                  setCari("");
+                }}
+              >
+                <Icon name="close" />
+                Reset
+              </button>
+            )}
+          </div>
+        </div>
+        <p className="info-akses">
+          <Icon name="shield" />
+          <span>
+            Masuk sebagai <b>{penggunaAktif.nama}</b> ({penggunaAktif.peran}) · {keterangan}
+          </span>
+        </p>
+        <DiTabelLain jumlah={cocokLain} dana={lain} satuan="kontrak" onBuka={() => pilihDana(lain)} />
+        <div className="tw stack">
+          <table className="tabel-paket">
+            <thead>
+              <tr>
+                <th>Paket Pekerjaan</th>
+                <th>Akun</th>
+                <th>Pejabat</th>
+                <th>Penyedia</th>
+                <th className="r">Nilai</th>
+                <th>Tahap</th>
+                <th className="th-aksi">Aksi</th>
+              </tr>
+            </thead>
+            <tbody>
+              {baris.length === 0 ? (
+                <EmptyRow cols={7}>
+                  {paketDana.length === 0
+                    ? hak.bisaPpk
+                      ? `Belum ada kontrak ${dana}. Klik Buat Nota Dinas untuk memulai pengadaan dengan SPK.`
+                      : `Belum ada kontrak ${dana}. Kontrak dimulai dari Nota Dinas yang diterbitkan PPK.`
+                    : `Tidak ada kontrak ${dana} yang cocok dengan filter.`}
+                </EmptyRow>
+              ) : (
+                baris.map((x) => {
+                  const k = belanjaDari(x);
+                  const berikut = hak.berikut(x);
+                  const akun = akunDariMak(x.mak);
+                  return (
+                    <tr key={x.id}>
+                      <td className="main">
+                        <div className="act">
+                          <span className="ai">
+                            <Icon name="contract" />
+                          </span>
+                          <div>
+                            <button type="button" className="tautan-paket" onClick={() => setDetail(x.id)}>
+                              {x.pekerjaan}
+                            </button>
+                            <span className="mak-keg" title={x.kontrak?.spk ? `SPK ${x.kontrak.spk.nomor}` : `Nota Dinas ${x.nd.nomor}`}>
+                              {x.id}
+                            </span>
+                            <small>
+                              {namaUnit(x.unit)} · ND {tanggal(x.nd.tanggal)}
+                            </small>
+                          </div>
+                        </div>
+                      </td>
+                      <td data-label="Akun" title={namaAkun(akun)}>
+                        <span className="mono">{akun}</span>
+                        <div className="note akun-ur">{namaAkun(akun)}</div>
+                      </td>
+                      <td data-label="Pejabat" className="sel-pejabat">
+                        <span>
+                          <small>PPK</small> {infoPengguna(x.ppkId).nama}
+                        </span>
+                        <span>
+                          <small>PP</small> {x.ppId && x.tahap >= 2 ? infoPengguna(x.ppId).nama : "—"}
+                        </span>
+                      </td>
+                      <td data-label="Penyedia">{x.tahap >= 2 ? (namaPenyedia(x) ?? "—") : "—"}</td>
+                      <td className="r num" data-label={x.tahap >= 4 ? "Nilai SPK" : x.tahap >= 3 ? "Penawaran" : "Nilai HPS"}>
+                        <b>{rupiah(nilaiKontrak(x))}</b>
+                        {x.tahap >= 3 && <span className="note">HPS {rupiah(totalHps(x).total)}</span>}
+                      </td>
+                      <td data-label="Tahap">
+                        <Status tone={TONE_TAHAP[x.tahap]}>
+                          {x.tahap}. {TAHAP_KONTRAK[x.tahap - 1].singkat}
+                        </Status>
+                        {x.tahap === 7 && k ? (
+                          <span className="status-rekap">
+                            <span className="mono">{k.id}</span> · {k.status}
+                          </span>
+                        ) : (
+                          <span className="status-rekap">{TAHAP_KONTRAK[x.tahap - 1].menunggu}</span>
+                        )}
+                      </td>
+                      <td className="full sel-aksi">
+                        <div className="aksi-baris">
+                          {berikut && (
+                            <button type="button" className="btn acc sm" onClick={() => setForm({ jenis: "tahap", id: x.id, tahap: berikut })}>
+                              {AKSI_TAHAP[berikut]}
+                            </button>
+                          )}
+                          <div className="ikon-aksi">
+                            <button type="button" className="ib-aksi" aria-label={`Rincian ${x.id}`} title={`Rincian ${x.id}`} onClick={() => setDetail(x.id)}>
+                              <Icon name="eye" />
+                            </button>
+                            <button type="button" className="ib-aksi" aria-label={`Cetak dokumen ${x.id}`} title={`Cetak dokumen ${x.id}`} onClick={() => setCetak({ id: x.id, tahap: x.tahap })}>
+                              <Icon name="print" />
+                            </button>
+                          </div>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      {pDetail && (
+        <DetailKontrak
+          p={pDetail}
+          onClose={() => setDetail(null)}
+          onForm={(f) => setForm({ ...f, id: pDetail.id } as FormAktif)}
+          onCetak={(t) => setCetak({ id: pDetail.id, tahap: t })}
+        />
+      )}
+      {form?.jenis === "nd" && (
+        <FormNdKontrak
+          awal={p}
+          danaAwal={dana}
+          onClose={() => setForm(null)}
+          onSaved={(baru) => {
+            setForm(null);
+            if (baru.dana !== dana && (baru.dana === "RM" || baru.dana === "BLU")) pilihDana(baru.dana);
+            if (!p) {
+              setTab("Semua");
+              setDetail(baru.id);
+            }
+          }}
+        />
+      )}
+      {form?.jenis === "tahap" && p && form.tahap === 1 && (
+        <FormNdKontrak awal={p} danaAwal={dana} onClose={() => setForm(null)} onSaved={() => setForm(null)} />
+      )}
+      {form?.jenis === "tahap" && p && form.tahap === 2 && <FormUndangan p={p} onClose={() => setForm(null)} />}
+      {form?.jenis === "tahap" && p && form.tahap === 3 && <FormPenawaran p={p} onClose={() => setForm(null)} />}
+      {form?.jenis === "tahap" && p && form.tahap === 4 && <FormEvaluasi p={p} onClose={() => setForm(null)} />}
+      {form?.jenis === "tahap" && p && form.tahap === 5 && <FormSpk p={p} onClose={() => setForm(null)} />}
+      {form?.jenis === "tahap" && p && form.tahap === 6 && <FormSerahTerima p={p} onClose={() => setForm(null)} />}
+      {form?.jenis === "tahap" && p && form.tahap === 7 && <FormPembayaran p={p} onClose={() => setForm(null)} onAturDipa={() => setAturDipa(true)} />}
+      {form?.jenis === "batal" && p && <FormBatal p={p} onClose={() => setForm(null)} />}
+      {form?.jenis === "hapus" && p && (
+        <FormHapus
+          p={p}
+          onClose={() => setForm(null)}
+          onDone={() => {
+            setForm(null);
+            setDetail(null);
+          }}
+        />
+      )}
+      {dataSaya && <FormDataPejabat id={penggunaAktif.id} onClose={() => setDataSaya(false)} />}
+      {aturDipa && <FormPengaturanDokumen tahun={pCetak?.tahun ?? p?.tahun ?? tahun} onClose={() => setAturDipa(false)} />}
+      {cetak && pCetak && <CetakKontrak p={pCetak} tahap={cetak.tahap} onClose={() => setCetak(null)} />}
+    </>
+  );
+}
+
+/* =====================================================================
+   Rincian kontrak: tujuh tahap + daftar barang
+   ===================================================================== */
+type FormDariDetail = { jenis: "batal" | "hapus" } | { jenis: "tahap"; tahap: TahapKontrak };
+
+function DetailKontrak({ p, onClose, onForm, onCetak }: { p: Paket; onClose: () => void; onForm: (f: FormDariDetail) => void; onCetak: (t?: TahapKontrak) => void }) {
+  const { kegiatan, referensi, infoPengguna, namaUnit } = useStore();
+  const hak = useHakKontrak();
+  const k = p.pengajuanId ? kegiatan.find((x) => x.id === p.pengajuanId) : undefined;
+  const ko = p.kontrak ?? {};
+  const hps = totalHps(p);
+  const penyedia = p.arsip?.penyedia ?? dataPenyedia(referensi.penyedia.find((x) => x.id === p.penyediaId));
+  const terlambat = ko.terima ? dendaTerlambat(p, ko.terima.bastTanggal) : null;
+
+  const aksi = (t: TahapKontrak) => (
+    <div className="tahap-aksi">
+      {hak.bisaIsi(p, t, k) && (
+        <button type="button" className={`btn ${p.tahap === t - 1 ? "acc" : "soft"} sm`} onClick={() => onForm({ jenis: "tahap", tahap: t })}>
+          {p.tahap === t - 1 ? AKSI_TAHAP[t] : "Ubah"}
+        </button>
+      )}
+      {t === 1 && hak.hapus(p) && (
+        <button type="button" className="btn danger sm" onClick={() => onForm({ jenis: "hapus" })}>
+          Hapus paket
+        </button>
+      )}
+      {t > 1 && p.tahap === t && hak.batal(p, k) && (
+        <button type="button" className="btn danger sm" onClick={() => onForm({ jenis: "batal" })}>
+          Batalkan
+        </button>
+      )}
+      {p.tahap >= t && (
+        <button type="button" className="btn soft sm" onClick={() => onCetak(t)}>
+          <Icon name="print" />
+          Cetak
+        </button>
+      )}
+    </div>
+  );
+  const tunggu = (teks: string) => <p className="tahap-tunggu">{teks}</p>;
+  const pp = p.ppId ? infoPengguna(p.ppId).nama : "";
+
+  return (
+    <Dialog
+      title={p.pekerjaan}
+      subtitle={
+        <>
+          <span className="mono">{p.id}</span>
+          <span>{namaUnit(p.unit)}</span>
+          <BadgeDana dana={p.dana} />
+          <span className="mono">{p.mak}</span>
+        </>
+      }
+      onClose={onClose}
+      aksi={
+        <button type="button" className="btn soft sm" onClick={() => onCetak()} aria-label="Cetak semua dokumen">
+          <Icon name="print" />
+          <span className="teks-lebar">Cetak semua</span>
+        </button>
+      }
+    >
+      <ol className="tahap-paket">
+        <Langkah no={1} p={p} pelaku={`PPK · ${infoPengguna(p.ppkId).nama}`}>
+          <dl className="rinci">
+            <div><dt>No. Nota Dinas</dt><dd className="mono">{p.nd.nomor} · {tanggal(p.nd.tanggal)}</dd></div>
+            <div><dt>Nama kegiatan</dt><dd>{ko.nd?.kegiatan ?? "—"}</dd></div>
+            <div><dt>Jenis pengadaan</dt><dd>{ko.nd?.jenis ?? "—"} · {ko.nd ? `${ko.nd.jangkaHari} hari kalender` : ""}</dd></div>
+            <div><dt>Pagu · HPS</dt><dd>{ko.nd ? rupiah(ko.nd.pagu) : "—"} · <b>{rupiah(hps.total)}</b> {p.ppn ? "termasuk PPN 11%" : "tanpa PPN"}</dd></div>
+          </dl>
+          {aksi(1)}
+        </Langkah>
+
+        <Langkah no={2} p={p} pelaku={`Pejabat Pengadaan${pp ? ` · ${pp}` : ""}`}>
+          {p.tahap >= 2 && ko.undangan ? (
+            <dl className="rinci">
+              <div><dt>Dokumen pengadaan</dt><dd className="mono">{ko.undangan.dokNomor} · {tanggal(ko.undangan.dokTanggal)}</dd></div>
+              <div><dt>Undangan</dt><dd className="mono">{ko.undangan.nomor} · {tanggal(ko.undangan.tanggal)}</dd></div>
+              <div><dt>Penyedia</dt><dd>{penyedia?.nama ?? "—"}{penyedia?.pimpinan ? ` · ${penyedia.pimpinan}` : ""}</dd></div>
+              <div><dt>Jadwal</dt><dd>Pemasukan {tanggal(ko.undangan.masukTanggal)} {ko.undangan.masukJam} · pembukaan {tanggal(ko.undangan.bukaTanggal)} · SPK {tanggal(ko.undangan.spkTanggal)}</dd></div>
+            </dl>
+          ) : (
+            tunggu("Pejabat Pengadaan menyusun dokumen pengadaan, lembar data, jadwal, lalu mengundang penyedia.")
+          )}
+          {aksi(2)}
+        </Langkah>
+
+        <Langkah no={3} p={p} pelaku="Pejabat Pengadaan">
+          {p.tahap >= 3 && ko.penawaran ? (
+            <dl className="rinci">
+              <div><dt>Surat penawaran</dt><dd className="mono">{ko.penawaran.nomor} · {tanggal(ko.penawaran.tanggal)}</dd></div>
+              <div><dt>Nilai penawaran</dt><dd><b>{rupiah(totalTawar(p).total)}</b> · {ko.penawaran.hari} hari kalender</dd></div>
+            </dl>
+          ) : (
+            tunggu("Penawaran administrasi, teknis, dan harga dari penyedia dicatat sebelum batas pemasukan.")
+          )}
+          {aksi(3)}
+        </Langkah>
+
+        <Langkah no={4} p={p} pelaku="Pejabat Pengadaan">
+          {p.tahap >= 4 && ko.evaluasi ? (
+            <dl className="rinci">
+              <div><dt>Tanggal</dt><dd>{tanggal(ko.evaluasi.tanggal)} pukul {ko.evaluasi.jam}</dd></div>
+              <div><dt>BAHPL</dt><dd className="mono">{ko.evaluasi.bahplNomor}</dd></div>
+              <div><dt>Hasil negosiasi</dt><dd><b>{rupiah(totalNego(p).total)}</b>{totalTawar(p).total > totalNego(p).total && <span className="note"> · turun {rupiah(totalTawar(p).total - totalNego(p).total)} dari penawaran</span>}</dd></div>
+            </dl>
+          ) : (
+            tunggu("BA Pembukaan, BA Evaluasi, BA Klarifikasi & Negosiasi, lalu BAHPL menetapkan calon penyedia dan harga.")
+          )}
+          {aksi(4)}
+        </Langkah>
+
+        <Langkah no={5} p={p} pelaku={`PPK · ${infoPengguna(p.ppkId).nama}`}>
+          {p.tahap >= 5 && ko.spk ? (
+            <dl className="rinci">
+              <div><dt>SPK</dt><dd className="mono">{ko.spk.nomor} · {tanggal(ko.spk.tanggal)}</dd></div>
+              <div><dt>Surat Pesanan</dt><dd className="mono">{ko.spk.spNomor} · {tanggal(ko.spk.spTanggal)}</dd></div>
+              <div><dt>Pelaksanaan</dt><dd>{tanggal(ko.spk.spTanggal)} s.d. <b>{tanggal(ko.spk.selesai)}</b></dd></div>
+            </dl>
+          ) : (
+            tunggu("PPK menandatangani SPK dan Surat Pesanan berdasarkan BAHPL.")
+          )}
+          {aksi(5)}
+        </Langkah>
+
+        <Langkah no={6} p={p} pelaku="PPK">
+          {p.tahap >= 6 && ko.terima ? (
+            <dl className="rinci">
+              <div><dt>BA Pemeriksaan</dt><dd className="mono">{ko.terima.bapNomor} · {tanggal(ko.terima.bapTanggal)}</dd></div>
+              <div><dt>BAST</dt><dd className="mono">{ko.terima.bastNomor} · {tanggal(ko.terima.bastTanggal)}</dd></div>
+              <div><dt>Serah terima ke KPA</dt><dd className="mono">{ko.terima.bsthpNomor} · {tanggal(ko.terima.bsthpTanggal)}</dd></div>
+              {terlambat && terlambat.hari > 0 && (
+                <div><dt>Keterlambatan</dt><dd className="teks-peringatan">{terlambat.hari} hari · denda {rupiah(terlambat.denda)}</dd></div>
+              )}
+            </dl>
+          ) : (
+            tunggu("Setelah barang diterima: BA Pemeriksaan, BAST dengan penyedia, dan BA Serah Terima hasil pekerjaan ke KPA.")
+          )}
+          {aksi(6)}
+        </Langkah>
+
+        <Langkah no={7} p={p} pelaku="PPK">
+          {p.tahap === 7 && ko.bayar ? (
+            <dl className="rinci">
+              <div><dt>Permohonan</dt><dd className="mono">{ko.bayar.mohonNomor} · {tanggal(ko.bayar.mohonTanggal)}</dd></div>
+              <div><dt>BA Pembayaran</dt><dd className="mono">{ko.bayar.bapNomor} · {tanggal(ko.bayar.bapTanggal)}</dd></div>
+              <div>
+                <dt>Dokumen belanja</dt>
+                <dd>
+                  {k ? (
+                    <>
+                      <span className="mono">{k.id}</span> <Status tone={TONE_BELANJA[k.status]}>{k.status}</Status>
+                      {k.pencairan && <span className="note"> · {k.pencairan.nomor}</span>}
+                    </>
+                  ) : (
+                    <span className="mono">{p.pengajuanId}</span>
+                  )}
+                </dd>
+              </div>
+            </dl>
+          ) : (
+            tunggu("Permohonan pembayaran, Resume Kontrak, BA Pembayaran, dan Kwitansi; langsung masuk Daftar Pencairan sebagai dokumen belanja jenis Kontrak.")
+          )}
+          {aksi(7)}
+          {p.tahap === 7 && k?.pencairan && tunggu("Kontrak sudah dicairkan sehingga dokumen pembayaran tidak bisa diubah atau dibatalkan.")}
+        </Langkah>
+      </ol>
+
+      <h4 className="judul-item">Daftar barang/jasa</h4>
+      <div className="tw">
+        <table className="tabel-item">
+          <thead>
+            <tr>
+              <th>No.</th>
+              <th>Uraian</th>
+              <th className="r">Jumlah</th>
+              <th className="r">HPS</th>
+              {p.tahap >= 3 && <th className="r">Penawaran</th>}
+              {p.tahap >= 4 && <th className="r">Negosiasi</th>}
+            </tr>
+          </thead>
+          <tbody>
+            {p.item.map((x, i) => (
+              <tr key={i}>
+                <td>{i + 1}</td>
+                <td>
+                  <b>{x.uraian}</b>
+                  {x.spesifikasi.map((s, j) => (
+                    <small key={j} className="spek">
+                      {s}
+                    </small>
+                  ))}
+                </td>
+                <td className="r num">
+                  {x.jumlah} {x.satuan}
+                </td>
+                <td className="r num">{rupiah(x.hargaHps)}</td>
+                {p.tahap >= 3 && <td className="r num">{rupiah(x.hargaTawar ?? 0)}</td>}
+                {p.tahap >= 4 && <td className="r num">{rupiah(x.harga ?? 0)}</td>}
+              </tr>
+            ))}
+          </tbody>
+          <tfoot>
+            <tr className="total">
+              <td colSpan={3} className="r">
+                Total {p.ppn ? "(termasuk PPN 11%)" : ""}
+              </td>
+              <td className="r num">{rupiah(hps.total)}</td>
+              {p.tahap >= 3 && <td className="r num">{rupiah(totalTawar(p).total)}</td>}
+              {p.tahap >= 4 && <td className="r num">{rupiah(totalNego(p).total)}</td>}
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+    </Dialog>
+  );
+}
+
+function Langkah({ no, p, pelaku, children }: { no: TahapKontrak; p: Paket; pelaku: string; children: ReactNode }) {
+  const status = p.tahap >= no ? "selesai" : p.tahap + 1 === no ? "berjalan" : "belum";
+  return (
+    <li className={`langkah ${status}`}>
+      <span className="langkah-no" aria-hidden="true">
+        {status === "selesai" ? <Icon name="check" /> : no}
+      </span>
+      <div className="langkah-isi">
+        <div className="langkah-kepala">
+          <b>{TAHAP_KONTRAK[no - 1].nama}</b>
+          <small>{pelaku}</small>
+          <span className="sr">{status === "selesai" ? "sudah terbit" : status === "berjalan" ? "tahap berikutnya" : "belum"}</span>
+        </div>
+        {children}
+      </div>
+    </li>
+  );
+}
+
+/* =====================================================================
+   Isian bersama
+   ===================================================================== */
+function Teks({ label, value, onChange, placeholder, full, mono = true }: { label: string; value: string; onChange: (v: string) => void; placeholder?: string; full?: boolean; mono?: boolean }) {
+  return (
+    <Field label={label} full={full}>
+      <input value={value} onChange={(e) => onChange(e.target.value)} className={mono ? "mono" : undefined} placeholder={placeholder} />
+    </Field>
+  );
+}
+
+function Tgl({ label, value, onChange, min }: { label: string; value: string; onChange: (v: string) => void; min?: string }) {
+  return (
+    <Field label={label}>
+      <input type="date" value={value} min={min} onChange={(e) => onChange(e.target.value)} />
+    </Field>
+  );
+}
+
+function Hari({ label, value, onChange, catatan }: { label: string; value: string; onChange: (v: string) => void; catatan?: ReactNode }) {
+  return (
+    <Field label={label}>
+      <input inputMode="numeric" className="num" value={value} onChange={(e) => onChange(e.target.value.replace(/\D/g, "").slice(0, 3))} />
+      {catatan && <small className="isian-catatan">{catatan}</small>}
+    </Field>
+  );
+}
+
+/** Ringkasan paket di atas form tahap */
+function Ringkas({ p, nilai, label = "Nilai" }: { p: Paket; nilai: number; label?: string }) {
+  return (
+    <div className="full ringkas">
+      <div><span>Paket</span><b>{p.id}</b></div>
+      <div><span>Pekerjaan</span><b>{p.pekerjaan}</b></div>
+      <div><span>MAK</span><b className="mono">{p.mak}</b></div>
+      <div className="total"><span>{label}</span><b>{rupiah(nilai)}</b></div>
+    </div>
+  );
+}
+
+/** Tanggal paling awal yang wajar: hari ini bila sudah lewat `min` dan masih di tahun anggaran paket; selain itu `min` */
+function tanggalBawaan(min: string, tahun: number) {
+  const h = hariIni();
+  return min && h >= min && h.startsWith(String(tahun)) ? h : min;
+}
+
+/** Periksa urutan tanggal di form sebelum dikirim (database memeriksa ulang) */
+function urutanSalah(daftar: [string, string, string, string][]): string | null {
+  for (const [label, nilai, min, labelMin] of daftar) {
+    if (!nilai) return `Isi ${label.toLowerCase()}`;
+    if (min && nilai < min) return `${label} tidak boleh sebelum ${labelMin} (${tanggal(min)})`;
+  }
+  return null;
+}
+
+/* =====================================================================
+   Tahap 1 — Nota Dinas & HPS (PPK)
+   ===================================================================== */
+function FormNdKontrak({ awal, danaAwal, onClose, onSaved }: { awal?: Paket; danaAwal?: Dana; onClose: () => void; onSaved: (p: Paket) => void }) {
+  const { referensi, daftarMak, pengguna, penggunaAktif, simpanNdKontrak, toast } = useStore();
+  const admin = penggunaAktif.peran === "Administrator";
+  const nd = awal?.kontrak?.nd;
+  const [pekerjaan, setPekerjaan] = useState(awal?.pekerjaan ?? "");
+  const [kegiatan, setKegiatan] = useState(nd?.kegiatan ?? "");
+  const [jenis, setJenis] = useState(nd?.jenis ?? "Belanja Barang");
+  const [unit, setUnit] = useState(awal?.unit ?? "");
+  const danaSaya = danaPpk(penggunaAktif.peran);
+  const [dana, setDana] = useState<string>(awal?.dana ?? danaSaya ?? danaAwal ?? "");
+  const [mak, setMak] = useState(awal?.mak ?? "");
+  const [tgl, setTgl] = useState(awal?.nd.tanggal ?? hariIni());
+  const [nomor, setNomor] = useState(awal?.nd.nomor ?? "");
+  const [pagu, setPagu] = useState(nd ? String(nd.pagu) : "");
+  const [jangka, setJangka] = useState(nd ? String(nd.jangkaHari) : "8");
+  const [syarat, setSyarat] = useState(nd?.syarat ?? "");
+  const [ppn, setPpn] = useState(awal?.ppn ?? true);
+  const ppkUntuk = (d: string) => (d === "RM" || d === "BLU" ? pengguna.filter((u) => u.peran === PERAN_PPK[d] && u.aktif && !u.dihapus) : []);
+  const daftarPpk = ppkUntuk(dana);
+  const peranPpkDana = dana === "RM" || dana === "BLU" ? PERAN_PPK[dana] : "PPK";
+  const [ppkId, setPpkId] = useState(awal?.ppkId ?? (daftarPpk.length === 1 ? daftarPpk[0].id : ""));
+  const [barang, setBarang] = useState<BarisBarang[]>(() => (awal ? [...awal.item.flatMap(barisDariItem), barisKosong()] : [barisKosong(), barisKosong(), barisKosong()]));
+  const [coba, setCoba] = useState(0);
+  const [diubah, setDiubah] = useState(false);
+
+  const opsiUnit: OpsiCombo[] = referensi.unit.map((u) => ({ value: u.kode, label: u.nama }));
+  const opsiDana: OpsiCombo[] = referensi.dana.filter((d) => (d.kode === "RM" || d.kode === "BLU") && (!danaSaya || d.kode === danaSaya)).map((d) => ({ value: d.kode, label: d.kode }));
+  const opsiMak: OpsiCombo[] = useMemo(
+    () => (dana ? daftarMak.filter((m) => akunSesuaiDana(m.akun, dana)).map((m) => ({ value: m.kode, label: m.kode, mono: true })) : []),
+    [dana, daftarMak],
+  );
+  const infoMak = daftarMak.find((m) => m.kode === mak);
+  const gantiDana = (d: string) => {
+    setDana(d);
+    if (mak && !akunSesuaiDana(akunDariMak(mak), d)) setMak("");
+    const calon = ppkUntuk(d);
+    if (!calon.some((u) => u.id === ppkId)) setPpkId(calon.length === 1 ? calon[0].id : "");
+  };
+
+  // total HPS dari isian tabel (baris yang lengkap)
+  const terisi = barang.filter(barisTerisi);
+  const hps = terisi.length && terisi.every((b) => salahBarang(b).length === 0) ? hitungTotal(itemDariBaris(barang), "hargaHps", ppn).total : 0;
+  const nPagu = Number(pagu) || 0;
+
+  const simpan = async () => {
+    const kurang = [
+      !pekerjaan.trim() && "nama pekerjaan",
+      !kegiatan.trim() && "nama kegiatan",
+      !jenis.trim() && "jenis pengadaan",
+      !unit && "unit kerja",
+      !dana && "sumber dana",
+      !mak && "MAK",
+      nomor.trim().length < 3 && "nomor nota dinas",
+      !tgl && "tanggal",
+      !(nPagu > 0) && "pagu anggaran",
+      !(Number(jangka) >= 1) && "jangka waktu",
+      syarat.trim().length < 3 && "bidang/sub bidang penyedia",
+      admin && !ppkId && `${peranPpkDana} penanda tangan`,
+    ].filter(Boolean);
+    if (kurang.length) return toast(`Lengkapi ${kurang.join(", ")}`);
+    const isi = barang.filter(barisTerisi);
+    if (!isi.length) {
+      setCoba((c) => c + 1);
+      return toast("Isi minimal satu barang/jasa pada tabel HPS");
+    }
+    const k = isi.findIndex((b) => salahBarang(b).length > 0);
+    if (k >= 0) {
+      setCoba((c) => c + 1);
+      return toast(`Lengkapi ${pesanSalah(isi[k])} barang/jasa nomor ${k + 1} (sel bertanda merah)`);
+    }
+    if (hps > nPagu) return toast(`Total HPS ${rupiah(hps)} melebihi pagu anggaran ${rupiah(nPagu)}`);
+    const r = await simpanNdKontrak(awal?.id ?? null, {
+      pekerjaan: pekerjaan.trim(),
+      unit,
+      dana,
+      mak,
+      ndNomor: nomor.trim(),
+      ndTanggal: tgl,
+      ppn,
+      item: itemDariBaris(barang),
+      ppkId: admin ? ppkId : undefined,
+      kontrak: { kegiatan: kegiatan.trim(), jenis: jenis.trim(), pagu: nPagu, jangkaHari: Number(jangka), syarat: syarat.trim() },
+    });
+    if (!r) return;
+    if (awal && r.berubah === 0) return toast("Belum ada perubahan untuk disimpan");
+    toast(awal ? `${awal.id}: nota dinas & HPS diperbarui` : `${r.paket.id} terbit · menunggu undangan dari Pejabat Pengadaan`);
+    onSaved(r.paket);
+  };
+
+  return (
+    <Modal
+      lebar="tabel"
+      jaga={diubah}
+      title={awal ? `Ubah Nota Dinas ${awal.id}` : "Nota Dinas & HPS — Kontrak (SPK)"}
+      description="Nota Dinas PPK kepada Pejabat Pengadaan untuk melaksanakan pengadaan langsung dengan SPK, beserta Harga Perkiraan Sendiri. Masih bisa diubah selama undangan belum terbit."
+      submitLabel={awal ? "Simpan Perubahan" : "Terbitkan Nota Dinas"}
+      onSubmit={simpan}
+      onClose={onClose}
+    >
+      <Field label="Nama pekerjaan" full>
+        <input value={pekerjaan} onChange={(e) => setPekerjaan(e.target.value)} placeholder="mis. Belanja Kebutuhan Pengukuran Survey Indeks Kepuasan Masyarakat Yaitu Cinderamata" />
+      </Field>
+      <Field label="Nama kegiatan" full>
+        <input value={kegiatan} onChange={(e) => setKegiatan(e.target.value)} placeholder="mis. Dokumen Hasil Evaluasi Pasca Diklat Transportasi Laut" />
+      </Field>
+      <Field label="Jenis pengadaan">
+        <input value={jenis} onChange={(e) => setJenis(e.target.value)} placeholder="mis. Belanja Bahan" />
+      </Field>
+      <Field label="Unit kerja pengguna">
+        <Combobox value={unit} onChange={setUnit} opsi={opsiUnit} placeholder="Pilih unit kerja" />
+      </Field>
+      <Field label="Sumber dana">
+        <Combobox value={dana} onChange={gantiDana} opsi={opsiDana} placeholder="Pilih RM atau BLU" />
+      </Field>
+      <Field label="Mata Anggaran Kegiatan (MAK)" full>
+        <Combobox value={mak} onChange={setMak} opsi={opsiMak} disabled={!dana} placeholder={dana ? "Ketik kode MAK" : "Pilih sumber dana terlebih dahulu"} kosong={`Tidak ada MAK ${dana} yang cocok`} />
+        {infoMak && (
+          <small className="isian-catatan">
+            {infoMak.akunUraian} · pagu MAK {rupiah(infoMak.pagu)} · sisa {rupiah(infoMak.sisa)}
+          </small>
+        )}
+      </Field>
+      {admin && (
+        <Field label={`${peranPpkDana} penanda tangan`} full>
+          <select value={ppkId} onChange={(e) => setPpkId(e.target.value)} disabled={!dana}>
+            <option value="">{dana ? `Pilih ${peranPpkDana}` : "Pilih sumber dana terlebih dahulu"}</option>
+            {daftarPpk.map((u) => (
+              <option key={u.id} value={u.id}>
+                {u.nama}
+              </option>
+            ))}
+          </select>
+        </Field>
+      )}
+      <Teks label="Nomor Nota Dinas" value={nomor} onChange={setNomor} placeholder="PL.102/PPK/KO/092528/PIP-MKS.2026" full />
+      <Tgl label="Tanggal Nota Dinas" value={tgl} onChange={setTgl} />
+      <Field label="Nilai pagu anggaran (Rp)">
+        <InputRupiah value={pagu} onChange={setPagu} />
+      </Field>
+      <Hari label="Jangka waktu pelaksanaan (hari kalender)" value={jangka} onChange={setJangka} />
+      <Field label="Bidang/sub bidang penyedia (syarat penyedia)" full>
+        <input value={syarat} onChange={(e) => setSyarat(e.target.value)} placeholder="mis. Perlengkapan Rumah Tangga Lainnya, Alas Kaki (Sepatu dan Perlengkapan Lainnya)" />
+      </Field>
+      <TabelHps
+        nilai={barang}
+        onChange={(xs) => {
+          setBarang(xs);
+          setDiubah(true);
+        }}
+        ppn={ppn}
+        onPpn={(v) => {
+          setPpn(v);
+          setDiubah(true);
+        }}
+        coba={coba}
+        onInfo={toast}
+      />
+      {hps > 0 && nPagu > 0 && hps > nPagu && <p className="full unggah-galat">Total HPS {rupiah(hps)} melebihi pagu anggaran {rupiah(nPagu)}.</p>}
+      {hps > 0 && hps <= BATAS_KWITANSI && (
+        <p className="full peringatan-isian">
+          Total HPS {rupiah(hps)} tidak lebih dari Rp50 juta: cukup memakai alur Kwitansi di menu Pengadaan (bukti kuitansi).
+        </p>
+      )}
+      {hps > BATAS_SPK && (
+        <p className="full peringatan-isian">Total HPS {rupiah(hps)} di atas Rp200 juta: bentuk kontraknya surat perjanjian, bukan SPK. Pastikan sesuai ketentuan.</p>
+      )}
+      {infoMak && hps > infoMak.sisa && <p className="full peringatan-isian">Total HPS melebihi sisa anggaran MAK di FA Detail ({rupiah(infoMak.sisa)}).</p>}
+    </Modal>
+  );
+}
+
+/* =====================================================================
+   Tahap 2 — Dokumen Pengadaan & Undangan (Pejabat Pengadaan)
+   ===================================================================== */
+const PENYEDIA_BARU = "__baru";
+const penyediaKosong = (): DataPenyedia => ({ nama: "", pimpinan: "", jabatan: "Direktur", alamat: "", kota: "Makassar", npwp: "", bank: "", rekening: "" });
+
+function FormUndangan({ p, onClose }: { p: Paket; onClose: () => void }) {
+  const { referensi, pengguna, penggunaAktif, simpanTahapKontrak, toast } = useStore();
+  const admin = penggunaAktif.peran === "Administrator";
+  const baru = p.tahap === 1;
+  const u = p.kontrak?.undangan;
+  const [pilih, setPilih] = useState(p.penyediaId ?? "");
+  const [d, setD] = useState<DataPenyedia>(() => dataPenyedia(referensi.penyedia.find((x) => x.id === p.penyediaId)) ?? penyediaKosong());
+  const [dokNomor, setDokNomor] = useState(u?.dokNomor ?? "");
+  const [dokTgl, setDokTgl] = useState(u?.dokTanggal ?? p.nd.tanggal);
+  const [nomor, setNomor] = useState(u?.nomor ?? "");
+  const [tgl, setTgl] = useState(u?.tanggal ?? p.nd.tanggal);
+  const [masukTgl, setMasukTgl] = useState(u?.masukTanggal ?? "");
+  const [masukJam, setMasukJam] = useState(u?.masukJam ?? "09.00 - 15.00");
+  const [bukaTgl, setBukaTgl] = useState(u?.bukaTanggal ?? "");
+  const [spkTgl, setSpkTgl] = useState(u?.spkTanggal ?? "");
+  const [berlaku, setBerlaku] = useState(String(u?.berlakuHari ?? 12));
+  const daftarPp = pengguna.filter((x) => x.peran === "Pejabat Pengadaan" && x.aktif && !x.dihapus);
+  const [ppId, setPpId] = useState(p.ppId ?? (daftarPp.length === 1 ? daftarPp[0].id : ""));
+
+  const opsiPenyedia: OpsiCombo[] = [
+    ...referensi.penyedia.filter((x) => x.aktif || x.id === p.penyediaId).map((x) => ({ value: x.id, label: x.aktif ? x.nama : `${x.nama} (tidak aktif)` })),
+    { value: PENYEDIA_BARU, label: "+ Penyedia baru (belum ada di Referensi)" },
+  ];
+  const gantiPenyedia = (id: string) => {
+    setPilih(id);
+    setD(id === PENYEDIA_BARU ? penyediaKosong() : (dataPenyedia(referensi.penyedia.find((x) => x.id === id)) ?? penyediaKosong()));
+  };
+  const isi = (k: keyof DataPenyedia) => (e: { target: { value: string } }) => setD((x) => ({ ...x, [k]: e.target.value }));
+
+  const simpan = async () => {
+    const kurang = [
+      !pilih && "penyedia",
+      pilih === PENYEDIA_BARU && !d.nama.trim() && "nama penyedia",
+      ...(pilih ? kurangPenyedia(d) : []),
+      dokNomor.trim().length < 3 && "nomor dokumen pengadaan",
+      nomor.trim().length < 3 && "nomor undangan",
+      masukJam.trim().length < 3 && "jam pemasukan penawaran",
+      !(Number(berlaku) >= 1) && "masa berlaku penawaran",
+      admin && !ppId && "Pejabat Pengadaan",
+    ].filter(Boolean);
+    if (kurang.length) return toast(`Lengkapi ${kurang.join(", ")}`);
+    const digitNpwp = d.npwp.replace(/\D/g, "").length;
+    if (digitNpwp < 15 || digitNpwp > 16) return toast("NPWP penyedia harus 15 atau 16 digit");
+    const salah = urutanSalah([
+      ["Tanggal dokumen pengadaan", dokTgl, p.nd.tanggal, "tanggal nota dinas"],
+      ["Tanggal undangan", tgl, dokTgl, "tanggal dokumen pengadaan"],
+      ["Tanggal pemasukan penawaran", masukTgl, tgl, "tanggal undangan"],
+      ["Tanggal pembukaan penawaran", bukaTgl, masukTgl, "tanggal pemasukan"],
+      ["Rencana tanggal SPK", spkTgl, bukaTgl, "tanggal pembukaan"],
+    ]);
+    if (salah) return toast(salah);
+    const r = await simpanTahapKontrak(p.id, 2, {
+      dokNomor: dokNomor.trim(),
+      dokTanggal: dokTgl,
+      nomor: nomor.trim(),
+      tanggal: tgl,
+      masukTanggal: masukTgl,
+      masukJam: masukJam.trim(),
+      bukaTanggal: bukaTgl,
+      spkTanggal: spkTgl,
+      berlakuHari: Number(berlaku),
+      penyedia: { ...d, id: pilih === PENYEDIA_BARU ? undefined : pilih },
+      ppId: admin ? ppId : undefined,
+    });
+    if (!r) return;
+    if (!baru && r.berubah === 0) return toast("Belum ada perubahan untuk disimpan");
+    toast(baru ? `${p.id}: undangan terbit · menunggu penawaran penyedia` : `${p.id}: dokumen pengadaan & undangan diperbarui`);
+    onClose();
+  };
+
+  return (
+    <Modal
+      lebar="tabel"
+      title={baru ? "Dokumen Pengadaan & Undangan" : `Ubah Undangan ${p.id}`}
+      description="Dokumen pengadaan (Lembar Data, Jadwal, Spesifikasi, Daftar Kuantitas & Harga) dan undangan pengadaan langsung kepada penyedia. Data penyedia ikut tersimpan di Referensi."
+      submitLabel={baru ? "Terbitkan Undangan" : "Simpan Perubahan"}
+      onSubmit={simpan}
+      onClose={onClose}
+    >
+      <Ringkas p={p} nilai={totalHps(p).total} label="Total HPS" />
+      {admin && (
+        <Field label="Pejabat Pengadaan penanda tangan" full>
+          <select value={ppId} onChange={(e) => setPpId(e.target.value)}>
+            <option value="">Pilih Pejabat Pengadaan</option>
+            {daftarPp.map((x) => (
+              <option key={x.id} value={x.id}>
+                {x.nama}
+              </option>
+            ))}
+          </select>
+        </Field>
+      )}
+      <Field label="Penyedia yang diundang" full>
+        <Combobox value={pilih} onChange={gantiPenyedia} opsi={opsiPenyedia} placeholder="Ketik untuk mencari penyedia" />
+      </Field>
+      {pilih && (
+        <>
+          {pilih === PENYEDIA_BARU && (
+            <Field label="Nama penyedia" full>
+              <input value={d.nama} onChange={isi("nama")} placeholder="mis. CV. NAMA PENYEDIA" />
+            </Field>
+          )}
+          <Field label="Nama pimpinan">
+            <input value={d.pimpinan} onChange={isi("pimpinan")} />
+          </Field>
+          <Field label="Jabatan pimpinan">
+            <input value={d.jabatan} onChange={isi("jabatan")} placeholder="Direktur" />
+          </Field>
+          <Field label="Alamat" full>
+            <input value={d.alamat} onChange={isi("alamat")} />
+          </Field>
+          <Field label="Kota">
+            <input value={d.kota} onChange={isi("kota")} />
+          </Field>
+          <Field label="NPWP">
+            <input value={d.npwp} onChange={isi("npwp")} className="mono" />
+          </Field>
+          <Field label="Bank">
+            <input value={d.bank} onChange={isi("bank")} placeholder="BANK BNI" />
+          </Field>
+          <Field label="No. rekening">
+            <input value={d.rekening} onChange={isi("rekening")} className="mono" inputMode="numeric" />
+          </Field>
+        </>
+      )}
+      <Teks label="Nomor dokumen pengadaan" value={dokNomor} onChange={setDokNomor} placeholder="PL.102/PP/092823/PIP.MKS-2026" full />
+      <Tgl label="Tanggal dokumen pengadaan" value={dokTgl} onChange={setDokTgl} min={p.nd.tanggal} />
+      <Hari label="Masa berlaku penawaran (hari kalender)" value={berlaku} onChange={setBerlaku} />
+      <Teks label="Nomor undangan" value={nomor} onChange={setNomor} placeholder="PL.102/PP/092824/PIP.MKS-2026" full />
+      <Tgl label="Tanggal undangan" value={tgl} onChange={setTgl} min={dokTgl} />
+      <Teks label="Jam pemasukan penawaran" value={masukJam} onChange={setMasukJam} placeholder="09.00 - 15.00" mono={false} />
+      <Tgl label="Batas pemasukan penawaran" value={masukTgl} onChange={setMasukTgl} min={tgl} />
+      <Tgl label="Pembukaan, evaluasi & negosiasi" value={bukaTgl} onChange={setBukaTgl} min={masukTgl || tgl} />
+      <Tgl label="Rencana penandatanganan SPK" value={spkTgl} onChange={setSpkTgl} min={bukaTgl || tgl} />
+      <TabelLampiran judul="Barang/jasa yang diadakan (dari HPS)" item={p.item} harga="hps" ppn={p.ppn} onInfo={toast} />
+    </Modal>
+  );
+}
+
+/* =====================================================================
+   Tahap 3 — Penawaran penyedia (Pejabat Pengadaan)
+   ===================================================================== */
+function FormPenawaran({ p, onClose }: { p: Paket; onClose: () => void }) {
+  const { simpanTahapKontrak, toast } = useStore();
+  const baru = p.tahap === 2;
+  const u = p.kontrak?.undangan;
+  const w = p.kontrak?.penawaran;
+  const jangka = p.kontrak?.nd?.jangkaHari ?? 0;
+  const [nomor, setNomor] = useState(w?.nomor ?? "");
+  const [tgl, setTgl] = useState(w?.tanggal ?? u?.tanggal ?? "");
+  const [hari, setHari] = useState(String(w?.hari ?? jangka));
+  const [harga, setHarga] = useState<string[]>(() => p.item.map((x) => String(x.hargaTawar ?? x.hargaHps)));
+  const [diubah, setDiubah] = useState(false);
+  const tawar = hitungTotal(p.item.map((x, i) => ({ jumlah: x.jumlah, hargaHps: x.hargaHps, harga: Number(harga[i]) || 0 })), "harga", p.ppn);
+  const hps = totalHps(p);
+  const lebih = tawar.total > hps.total;
+
+  const simpan = async () => {
+    if (nomor.trim().length < 3) return toast("Isi nomor surat penawaran");
+    const salah = urutanSalah([["Tanggal surat penawaran", tgl, u?.tanggal ?? "", "tanggal undangan"]]);
+    if (salah) return toast(salah);
+    if (u?.masukTanggal && tgl > u.masukTanggal) return toast(`Tanggal surat penawaran melewati batas pemasukan (${tanggal(u.masukTanggal)})`);
+    if (!(Number(hari) >= 1) || Number(hari) > jangka) return toast(`Waktu pelaksanaan yang ditawarkan 1–${jangka} hari kalender`);
+    const i = harga.findIndex((h) => !(Number(h) > 0));
+    if (i >= 0) return toast(`Isi harga satuan penawaran barang/jasa nomor ${i + 1}`);
+    if (lebih) return toast("Total penawaran melebihi HPS");
+    const r = await simpanTahapKontrak(p.id, 3, { nomor: nomor.trim(), tanggal: tgl, hari: Number(hari), harga: harga.map(Number) });
+    if (!r) return;
+    if (!baru && r.berubah === 0) return toast("Belum ada perubahan untuk disimpan");
+    toast(baru ? `${p.id}: penawaran dicatat · lanjut evaluasi & negosiasi` : `${p.id}: penawaran diperbarui`);
+    onClose();
+  };
+
+  return (
+    <Modal
+      lebar="tabel"
+      jaga={diubah}
+      title={baru ? "Catat Penawaran Penyedia" : `Ubah Penawaran ${p.id}`}
+      description="Surat penawaran beserta daftar kuantitas & harga dari penyedia. Total penawaran tidak boleh melebihi HPS; waktu pelaksanaan tidak boleh melebihi jangka waktu paket."
+      submitLabel={baru ? "Simpan Penawaran" : "Simpan Perubahan"}
+      onSubmit={simpan}
+      onClose={onClose}
+      nonaktif={lebih}
+    >
+      <Teks label="Nomor surat penawaran" value={nomor} onChange={setNomor} placeholder="SP-NO.027/CV.SA/SURVEY-MASYARAKAT/X/2026" full />
+      <Tgl label="Tanggal surat penawaran" value={tgl} onChange={setTgl} min={u?.tanggal} />
+      <Hari label="Waktu pelaksanaan ditawarkan (hari)" value={hari} onChange={setHari} catatan={`Paling lama ${jangka} hari kalender (jangka waktu paket)`} />
+      <TabelBeli
+        item={p.item}
+        harga={harga}
+        onHarga={(h) => {
+          setHarga(h);
+          setDiubah(true);
+        }}
+        ppn={p.ppn}
+        totalHps={hps.total}
+        onInfo={toast}
+        judul="Harga satuan sesuai surat penawaran"
+        labelTotal="TOTAL PENAWARAN"
+        petunjuk="sesuai surat penawaran (bawaan: harga HPS)"
+      />
+      {lebih && <p className="full unggah-galat">Total penawaran {rupiah(tawar.total)} melebihi HPS {rupiah(hps.total)}.</p>}
+    </Modal>
+  );
+}
+
+/* =====================================================================
+   Tahap 4 — Evaluasi, klarifikasi & negosiasi, BAHPL (Pejabat Pengadaan)
+   ===================================================================== */
+function FormEvaluasi({ p, onClose }: { p: Paket; onClose: () => void }) {
+  const { simpanTahapKontrak, toast } = useStore();
+  const baru = p.tahap === 3;
+  const e0 = p.kontrak?.evaluasi;
+  const minimal = p.kontrak?.penawaran?.tanggal ?? "";
+  const [tgl, setTgl] = useState(e0?.tanggal ?? p.kontrak?.undangan?.bukaTanggal ?? minimal);
+  const [jam, setJam] = useState(e0?.jam ?? "13.00");
+  const [bapp, setBapp] = useState(e0?.bappNomor ?? "");
+  const [baep, setBaep] = useState(e0?.baepNomor ?? "");
+  const [baktn, setBaktn] = useState(e0?.baktnNomor ?? "");
+  const [bahpl, setBahpl] = useState(e0?.bahplNomor ?? "");
+  const [ada, setAda] = useState<boolean[]>(() => (e0?.ada?.length === 6 ? e0.ada : ADA_BAWAAN));
+  const [memenuhi, setMemenuhi] = useState(e0?.memenuhi ?? false);
+  const [harga, setHarga] = useState<string[]>(() => p.item.map((x) => String((e0 ? x.harga : undefined) ?? x.hargaTawar ?? x.hargaHps)));
+  const [diubah, setDiubah] = useState(false);
+  const tawar = totalTawar(p);
+  const nego = hitungTotal(p.item.map((x, i) => ({ jumlah: x.jumlah, hargaHps: x.hargaHps, harga: Number(harga[i]) || 0 })), "harga", p.ppn);
+  const lebih = nego.total > tawar.total;
+
+  const simpan = async () => {
+    const kurang = [bapp.trim().length < 3 && "nomor BA pembukaan", baep.trim().length < 3 && "nomor BA evaluasi", baktn.trim().length < 3 && "nomor BA klarifikasi & negosiasi", bahpl.trim().length < 3 && "nomor BAHPL", jam.trim().length < 3 && "jam pembukaan"].filter(Boolean);
+    if (kurang.length) return toast(`Lengkapi ${kurang.join(", ")}`);
+    const salah = urutanSalah([["Tanggal evaluasi", tgl, minimal, "tanggal surat penawaran"]]);
+    if (salah) return toast(salah);
+    if (!memenuhi) return toast("Centang pernyataan bahwa penawaran memenuhi persyaratan (bila tidak, batalkan penawaran dan undang penyedia lain)");
+    const i = harga.findIndex((h) => !(Number(h) > 0));
+    if (i >= 0) return toast(`Isi harga satuan negosiasi barang/jasa nomor ${i + 1}`);
+    if (lebih) return toast("Total hasil negosiasi melebihi penawaran");
+    const r = await simpanTahapKontrak(p.id, 4, {
+      tanggal: tgl,
+      jam: jam.trim(),
+      bappNomor: bapp.trim(),
+      baepNomor: baep.trim(),
+      baktnNomor: baktn.trim(),
+      bahplNomor: bahpl.trim(),
+      ada,
+      memenuhi,
+      harga: harga.map(Number),
+    });
+    if (!r) return;
+    if (!baru && r.berubah === 0) return toast("Belum ada perubahan untuk disimpan");
+    toast(baru ? `${p.id}: BAHPL terbit · menunggu SPK dari PPK` : `${p.id}: evaluasi & negosiasi diperbarui`);
+    onClose();
+  };
+
+  return (
+    <Modal
+      lebar="tabel"
+      jaga={diubah}
+      title={baru ? "Evaluasi, Negosiasi & BAHPL" : `Ubah Evaluasi ${p.id}`}
+      description="BA Pembukaan Penawaran, BA Evaluasi, BA Klarifikasi Teknis & Negosiasi Harga, dan BAHPL dibuat pada tanggal yang sama. Harga hasil negosiasi tidak boleh melebihi penawaran."
+      submitLabel={baru ? "Terbitkan BAHPL" : "Simpan Perubahan"}
+      onSubmit={simpan}
+      onClose={onClose}
+      nonaktif={lebih}
+    >
+      <Ringkas p={p} nilai={tawar.total} label="Nilai penawaran" />
+      <Tgl label="Tanggal pembukaan & evaluasi" value={tgl} onChange={setTgl} min={minimal} />
+      <Teks label="Jam pembukaan (WITA)" value={jam} onChange={setJam} placeholder="13.00" mono={false} />
+      <Teks label="Nomor BA Pembukaan Penawaran" value={bapp} onChange={setBapp} placeholder="PL.102/PP/BAPP/093010/PIP.MKS-2026" full />
+      <Teks label="Nomor BA Evaluasi Penawaran" value={baep} onChange={setBaep} placeholder="PL.102/PP/BAEP/093011/PIP.MKS-2026" full />
+      <Teks label="Nomor BA Klarifikasi & Negosiasi" value={baktn} onChange={setBaktn} placeholder="PL.102/PP/BAKTN/093012/PIP.MKS-2026" full />
+      <Teks label="Nomor BAHPL" value={bahpl} onChange={setBahpl} placeholder="PL.102/PP/BAHPL/093013/PIP.MKS-2026" full />
+      <fieldset className="full cek-grup">
+        <legend>Kelengkapan dokumen penawaran (dicetak di BA Pembukaan)</legend>
+        {KELENGKAPAN_PENAWARAN.map((nama, i) => (
+          <label key={nama} className="cek-baris">
+            <input type="checkbox" checked={ada[i]} onChange={(e) => setAda((xs) => xs.map((v, j) => (j === i ? e.target.checked : v)))} />
+            {nama}
+          </label>
+        ))}
+      </fieldset>
+      <label className="full cek-baris">
+        <input type="checkbox" checked={memenuhi} onChange={(e) => setMemenuhi(e.target.checked)} />
+        Penawaran memenuhi persyaratan administrasi, teknis, kewajaran harga, dan kualifikasi (dicetak di BA Evaluasi)
+      </label>
+      <TabelBeli
+        item={p.item}
+        harga={harga}
+        onHarga={(h) => {
+          setHarga(h);
+          setDiubah(true);
+        }}
+        ppn={p.ppn}
+        totalHps={tawar.total}
+        onInfo={toast}
+        judul="Harga satuan hasil klarifikasi & negosiasi"
+        acuan={{ label: "Penawaran (Rp)", harga: p.item.map((x) => x.hargaTawar ?? x.hargaHps), nama: "penawaran" }}
+        labelTotal="TOTAL NEGOSIASI"
+        labelBanding="TOTAL PENAWARAN"
+        petunjuk="hasil negosiasi (bawaan: harga penawaran)"
+      />
+      {lebih && <p className="full unggah-galat">Total negosiasi {rupiah(nego.total)} melebihi penawaran {rupiah(tawar.total)}.</p>}
+    </Modal>
+  );
+}
+
+/* =====================================================================
+   Tahap 5 — SPK & Surat Pesanan (PPK)
+   ===================================================================== */
+function FormSpk({ p, onClose }: { p: Paket; onClose: () => void }) {
+  const { simpanTahapKontrak, toast } = useStore();
+  const baru = p.tahap === 4;
+  const s = p.kontrak?.spk;
+  const minimal = p.kontrak?.evaluasi?.tanggal ?? "";
+  const jangka = p.kontrak?.nd?.jangkaHari ?? 0;
+  const [nomor, setNomor] = useState(s?.nomor ?? "");
+  const [tgl, setTgl] = useState(s?.tanggal ?? p.kontrak?.undangan?.spkTanggal ?? minimal);
+  const [spNomor, setSpNomor] = useState(s?.spNomor ?? "");
+  const [spTgl, setSpTgl] = useState(s?.spTanggal ?? s?.tanggal ?? p.kontrak?.undangan?.spkTanggal ?? minimal);
+  const selesai = tanggalSelesai(spTgl, jangka);
+
+  const simpan = async () => {
+    if (nomor.trim().length < 3) return toast("Isi nomor SPK");
+    if (spNomor.trim().length < 3) return toast("Isi nomor surat pesanan");
+    const salah = urutanSalah([
+      ["Tanggal SPK", tgl, minimal, "tanggal BAHPL"],
+      ["Tanggal surat pesanan", spTgl, tgl, "tanggal SPK"],
+    ]);
+    if (salah) return toast(salah);
+    const r = await simpanTahapKontrak(p.id, 5, { nomor: nomor.trim(), tanggal: tgl, spNomor: spNomor.trim(), spTanggal: spTgl });
+    if (!r) return;
+    if (!baru && r.berubah === 0) return toast("Belum ada perubahan untuk disimpan");
+    toast(baru ? `${p.id}: SPK terbit · pekerjaan selesai paling lambat ${tanggal(selesai)}` : `${p.id}: SPK diperbarui`);
+    onClose();
+  };
+
+  return (
+    <Modal
+      title={baru ? "Terbitkan SPK & Surat Pesanan" : `Ubah SPK ${p.id}`}
+      description={`Surat Perintah Kerja dan Surat Pesanan kepada penyedia sesuai BAHPL. Pekerjaan ${jangka} hari kalender dihitung sejak tanggal surat pesanan.`}
+      submitLabel={baru ? "Terbitkan SPK" : "Simpan Perubahan"}
+      onSubmit={simpan}
+      onClose={onClose}
+    >
+      <Ringkas p={p} nilai={totalNego(p).total} label="Nilai SPK" />
+      <Teks label="Nomor SPK" value={nomor} onChange={setNomor} placeholder="PL.102/PPK-RM/KO/100138/PIP.MKS-2026" full />
+      <Tgl label="Tanggal SPK" value={tgl} onChange={setTgl} min={minimal} />
+      <Tgl label="Tanggal surat pesanan (mulai kerja)" value={spTgl} onChange={setSpTgl} min={tgl} />
+      <Teks label="Nomor surat pesanan" value={spNomor} onChange={setSpNomor} placeholder="PL.102/PPK-RM/KO/100139/PIP.MKS-2026" full />
+      <p className="full peringatan-isian netral">
+        Pelaksanaan {jangka} hari kalender: {tanggal(spTgl)} s.d. <b>{tanggal(selesai)}</b>. Keterlambatan dikenakan denda 1‰ per hari dari nilai SPK tanpa PPN.
+      </p>
+    </Modal>
+  );
+}
+
+/* =====================================================================
+   Tahap 6 — Pemeriksaan & serah terima (PPK)
+   ===================================================================== */
+function FormSerahTerima({ p, onClose }: { p: Paket; onClose: () => void }) {
+  const { simpanTahapKontrak, toast } = useStore();
+  const baru = p.tahap === 5;
+  const t = p.kontrak?.terima;
+  const minimal = p.kontrak?.spk?.spTanggal ?? "";
+  const awalTgl = tanggalBawaan(p.kontrak?.spk?.selesai ?? minimal, p.tahun);
+  const [bapNomor, setBapNomor] = useState(t?.bapNomor ?? "");
+  const [bapTgl, setBapTgl] = useState(t?.bapTanggal ?? awalTgl);
+  const [centang, setCentang] = useState(t?.centang ?? true);
+  const [bastNomor, setBastNomor] = useState(t?.bastNomor ?? "");
+  const [bastTgl, setBastTgl] = useState(t?.bastTanggal ?? awalTgl);
+  const [bsthpNomor, setBsthpNomor] = useState(t?.bsthpNomor ?? "");
+  const [bsthpTgl, setBsthpTgl] = useState(t?.bsthpTanggal ?? awalTgl);
+  const telat = dendaTerlambat(p, bastTgl);
+
+  const simpan = async () => {
+    const kurang = [bapNomor.trim().length < 3 && "nomor BA pemeriksaan", bastNomor.trim().length < 3 && "nomor BAST", bsthpNomor.trim().length < 3 && "nomor BA serah terima ke KPA"].filter(Boolean);
+    if (kurang.length) return toast(`Lengkapi ${kurang.join(", ")}`);
+    const salah = urutanSalah([
+      ["Tanggal BA pemeriksaan", bapTgl, minimal, "tanggal surat pesanan"],
+      ["Tanggal BAST", bastTgl, bapTgl, "tanggal BA pemeriksaan"],
+      ["Tanggal serah terima ke KPA", bsthpTgl, bastTgl, "tanggal BAST"],
+    ]);
+    if (salah) return toast(salah);
+    const r = await simpanTahapKontrak(p.id, 6, {
+      bapNomor: bapNomor.trim(),
+      bapTanggal: bapTgl,
+      centang,
+      bastNomor: bastNomor.trim(),
+      bastTanggal: bastTgl,
+      bsthpNomor: bsthpNomor.trim(),
+      bsthpTanggal: bsthpTgl,
+    });
+    if (!r) return;
+    if (!baru && r.berubah === 0) return toast("Belum ada perubahan untuk disimpan");
+    toast(baru ? `${p.id}: serah terima dicatat · lanjut dokumen pembayaran` : `${p.id}: serah terima diperbarui`);
+    onClose();
+  };
+
+  return (
+    <Modal
+      lebar="tabel"
+      title={baru ? "Pemeriksaan & Serah Terima" : `Ubah Serah Terima ${p.id}`}
+      description="BA Pemeriksaan Barang, BAST antara PPK dan penyedia, lalu BA Serah Terima Hasil Pekerjaan dari PPK kepada KPA."
+      submitLabel={baru ? "Simpan Serah Terima" : "Simpan Perubahan"}
+      onSubmit={simpan}
+      onClose={onClose}
+    >
+      <Ringkas p={p} nilai={totalNego(p).total} label="Nilai SPK" />
+      <Teks label="Nomor BA Pemeriksaan Barang" value={bapNomor} onChange={setBapNomor} placeholder="PL.102/BAPP/100802/PIP.MKS-2026" full />
+      <Tgl label="Tanggal BA pemeriksaan" value={bapTgl} onChange={setBapTgl} min={minimal} />
+      <label className="cek-baris sejajar">
+        <input type="checkbox" checked={centang} onChange={(e) => setCentang(e.target.checked)} />
+        Tanda √ kolom Memenuhi di lampiran
+      </label>
+      <Teks label="Nomor BAST Barang/Pekerjaan" value={bastNomor} onChange={setBastNomor} placeholder="PL.102/BAST/100803/PIP.MKS-2026" full />
+      <Tgl label="Tanggal BAST" value={bastTgl} onChange={setBastTgl} min={bapTgl} />
+      <Teks label="Nomor BA Serah Terima Hasil Pekerjaan ke KPA" value={bsthpNomor} onChange={setBsthpNomor} placeholder="PL.102/PPK/BAST/100804/PIP.MKS-2026" full />
+      <Tgl label="Tanggal serah terima ke KPA" value={bsthpTgl} onChange={setBsthpTgl} min={bastTgl} />
+      {telat.hari > 0 ? (
+        <p className="full peringatan-isian">
+          BAST {telat.hari} hari setelah batas penyelesaian ({tanggal(p.kontrak?.spk?.selesai ?? "")}). Denda keterlambatan 1‰ × {telat.hari} hari × nilai SPK tanpa PPN ={" "}
+          <b>{rupiah(telat.denda)}</b>; potong dari pembayaran atau setorkan ke kas negara.
+        </p>
+      ) : (
+        <p className="full peringatan-isian netral">Batas penyelesaian pekerjaan: {tanggal(p.kontrak?.spk?.selesai ?? "")}.</p>
+      )}
+      <TabelLampiran judul="Barang/jasa yang diserahterimakan" item={p.item} harga="beli" ppn={p.ppn} centang={centang} onInfo={toast} />
+    </Modal>
+  );
+}
+
+/* =====================================================================
+   Tahap 7 — Dokumen pembayaran (PPK) → Daftar Pencairan
+   ===================================================================== */
+function FormPembayaran({ p, onClose, onAturDipa }: { p: Paket; onClose: () => void; onAturDipa: () => void }) {
+  const { referensi, pengaturanDokumen, boleh, simpanTahapKontrak, toast } = useStore();
+  const baru = p.tahap === 6;
+  const b = p.kontrak?.bayar;
+  const minimal = p.kontrak?.terima?.bastTanggal ?? "";
+  const [mohonNomor, setMohonNomor] = useState(b?.mohonNomor ?? "");
+  const [mohonTgl, setMohonTgl] = useState(b?.mohonTanggal ?? minimal);
+  const [kwNomor, setKwNomor] = useState(b?.kwNomor ?? "");
+  const [kwTgl, setKwTgl] = useState(b?.kwTanggal ?? minimal);
+  const [bapNomor, setBapNomor] = useState(b?.bapNomor ?? "");
+  const [bapTgl, setBapTgl] = useState(b?.bapTanggal ?? minimal);
+  const penyedia = dataPenyedia(referensi.penyedia.find((x) => x.id === p.penyediaId));
+  const kurangPeny = kurangPenyedia(penyedia);
+  const dipa = pengaturanDokumen.find((x) => x.tahun === p.tahun && x.dipaNomor && x.kpaNama);
+  const nilai = totalNego(p).total;
+  const telat = p.kontrak?.terima ? dendaTerlambat(p, p.kontrak.terima.bastTanggal) : { hari: 0, denda: 0 };
+
+  const simpan = async () => {
+    const kurang = [mohonNomor.trim().length < 3 && "nomor permohonan pembayaran", bapNomor.trim().length < 3 && "nomor BA pembayaran"].filter(Boolean);
+    if (kurang.length) return toast(`Lengkapi ${kurang.join(", ")}`);
+    const salah = urutanSalah([
+      ["Tanggal permohonan", mohonTgl, minimal, "tanggal BAST"],
+      ["Tanggal kuitansi", kwTgl, mohonTgl, "tanggal permohonan"],
+      ["Tanggal BA pembayaran", bapTgl, mohonTgl, "tanggal permohonan"],
+    ]);
+    if (salah) return toast(salah);
+    const r = await simpanTahapKontrak(p.id, 7, {
+      mohonNomor: mohonNomor.trim(),
+      mohonTanggal: mohonTgl,
+      kwNomor: kwNomor.trim(),
+      kwTanggal: kwTgl,
+      bapNomor: bapNomor.trim(),
+      bapTanggal: bapTgl,
+    });
+    if (!r) return;
+    if (!baru && r.berubah === 0) return toast("Belum ada perubahan untuk disimpan");
+    toast(baru ? `${p.id}: dokumen pembayaran terbit · ${r.paket.pengajuanId} masuk Daftar Pencairan` : `${p.id}: dokumen pembayaran diperbarui`);
+    onClose();
+  };
+
+  return (
+    <Modal
+      lebar="tabel"
+      title={baru ? "Dokumen Pembayaran" : `Ubah Dokumen Pembayaran ${p.id}`}
+      description={
+        baru
+          ? "Permohonan pembayaran, Resume Kontrak, BA Pembayaran, dan Kwitansi. Setelah disimpan, kontrak langsung masuk Daftar Pencairan sebagai dokumen belanja jenis Kontrak (nomor SPK)."
+          : "Perubahan tanggal BA pembayaran ikut diperbarui pada dokumen belanjanya. Data penyedia dan pejabat ikut diperbarui dari data terbaru."
+      }
+      submitLabel={baru ? "Terbitkan & Ajukan ke Pencairan" : "Simpan Perubahan"}
+      onSubmit={simpan}
+      onClose={onClose}
+      nonaktif={kurangPeny.length > 0 || !dipa}
+    >
+      <div className="full ringkas">
+        <div><span>Pekerjaan</span><b>{p.pekerjaan}</b></div>
+        <div><span>Penyedia</span><b>{penyedia?.nama ?? "—"}</b></div>
+        <div><span>SPK</span><b className="mono">{p.kontrak?.spk?.nomor}</b></div>
+        <div className="total"><span>Nilai SPK</span><b>{rupiah(nilai)}</b></div>
+        <small className="terbilang-ringkas">{terbilangRupiah(nilai)}</small>
+      </div>
+      {!dipa && (
+        <p className="full unggah-galat">
+          Data KPA & DIPA TA {p.tahun} belum diisi.{" "}
+          {boleh("referensi.kelola") ? (
+            <button type="button" className="tautan" onClick={onAturDipa}>
+              Isi sekarang
+            </button>
+          ) : (
+            "Minta Administrator mengisinya di Referensi → KPA & DIPA."
+          )}
+        </p>
+      )}
+      {kurangPeny.length > 0 && <p className="full unggah-galat">Data penyedia belum lengkap ({kurangPeny.join(", ")}). Lengkapi lewat Ubah Undangan atau di Referensi.</p>}
+      {telat.hari > 0 && (
+        <p className="full peringatan-isian">
+          Pekerjaan terlambat {telat.hari} hari: denda {rupiah(telat.denda)} (1‰ per hari dari nilai SPK tanpa PPN) dipotong saat pembayaran / disetor ke kas negara.
+        </p>
+      )}
+      <Teks label="Nomor permohonan pembayaran (dari penyedia)" value={mohonNomor} onChange={setMohonNomor} placeholder="PP-NO.030/SURVEY-MASYARAKAT/X/2026" full />
+      <Tgl label="Tanggal permohonan" value={mohonTgl} onChange={setMohonTgl} min={minimal} />
+      <Teks label="Nomor SPTJB/kuitansi (opsional)" value={kwNomor} onChange={setKwNomor} placeholder="339" />
+      <Tgl label="Tanggal kuitansi" value={kwTgl} onChange={setKwTgl} min={mohonTgl} />
+      <Teks label="Nomor BA Pembayaran" value={bapNomor} onChange={setBapNomor} placeholder="PL.102/PPK/BAP/100805/PIP.MKS-2026" full />
+      <Tgl label="Tanggal BA pembayaran" value={bapTgl} onChange={setBapTgl} min={mohonTgl} />
+    </Modal>
+  );
+}
+
+/* =====================================================================
+   Batalkan tahap terakhir & hapus paket
+   ===================================================================== */
+function FormBatal({ p, onClose }: { p: Paket; onClose: () => void }) {
+  const { batalTahapPaket, toast } = useStore();
+  const [alasan, setAlasan] = useState("");
+  const nama = TAHAP_KONTRAK[p.tahap - 1].nama;
+  const kembali = TAHAP_KONTRAK[p.tahap - 2]?.nama;
+  return (
+    <Modal
+      title={`Batalkan ${nama}?`}
+      description={
+        p.tahap === 7
+          ? `Dokumen belanja ${p.pengajuanId} dikeluarkan dari Daftar Pencairan. Isian dokumen pembayaran tetap tersimpan sehingga bisa diperbaiki lalu diterbitkan ulang.`
+          : `Kontrak kembali ke tahap ${kembali} sehingga tahap itu bisa diperbaiki. Isian ${nama.toLowerCase()} tetap tersimpan untuk diterbitkan ulang.`
+      }
+      submitLabel={`Batalkan ${nama}`}
+      bahaya
+      onSubmit={async () => {
+        if (alasan.trim().length < 5) return toast("Tuliskan alasan pembatalan (minimal 5 karakter)");
+        if (!(await batalTahapPaket(p.id, alasan))) return;
+        toast(`${p.id}: ${nama} dibatalkan`);
+        onClose();
+      }}
+      onClose={onClose}
+    >
+      <div className="full ringkas">
+        <div><span>Paket</span><b>{p.id}</b></div>
+        <div><span>Pekerjaan</span><b>{p.pekerjaan}</b></div>
+      </div>
+      <Field label="Alasan pembatalan" full>
+        <textarea rows={2} value={alasan} onChange={(e) => setAlasan(e.target.value)} placeholder="mis. Nomor SPK salah ketik" />
+      </Field>
+    </Modal>
+  );
+}
+
+function FormHapus({ p, onClose, onDone }: { p: Paket; onClose: () => void; onDone: () => void }) {
+  const { hapusPaket, toast } = useStore();
+  const [alasan, setAlasan] = useState("");
+  return (
+    <Modal
+      title={`Hapus paket ${p.id}?`}
+      description="Nota Dinas & HPS paket ini dihapus dari daftar. Isi dan alasan penghapusan tetap tersimpan di Riwayat Aktivitas."
+      submitLabel="Hapus paket"
+      bahaya
+      onSubmit={async () => {
+        if (alasan.trim().length < 5) return toast("Tuliskan alasan penghapusan (minimal 5 karakter)");
+        if (!(await hapusPaket(p.id, alasan))) return;
+        toast(`${p.id} dihapus`);
+        onDone();
+      }}
+      onClose={onClose}
+    >
+      <div className="full ringkas">
+        <div><span>Pekerjaan</span><b>{p.pekerjaan}</b></div>
+        <div><span>Nota Dinas</span><b className="mono">{p.nd.nomor}</b></div>
+        <div className="total"><span>Total HPS</span><b>{rupiah(totalHps(p).total)}</b></div>
+      </div>
+      <Field label="Alasan penghapusan" full>
+        <textarea rows={2} value={alasan} onChange={(e) => setAlasan(e.target.value)} placeholder="mis. Kegiatan dibatalkan" />
+      </Field>
+    </Modal>
+  );
+}

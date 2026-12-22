@@ -14,6 +14,9 @@ Aplikasi pengelolaan belanja Politeknik Ilmu Pelayaran Makassar (Satker 287494).
 ## Alur dokumen
 
 ```
+Kontrak (SPK, di atas Rp50 juta)
+PPK: Nota Dinas & HPS ─▶ PP: Undangan ─▶ Penawaran ─▶ Evaluasi & BAHPL ─▶ PPK: SPK & SP ─▶ Serah Terima ─▶ Pembayaran ─┐
+                                                                                                    dokumen belanja Kontrak ▼
 Pengadaan (alur Kwitansi)
 PPK: Nota Dinas & HPS ─▶ Pejabat Pengadaan: Surat Pesanan ─▶ Nota Pembelian ─▶ PPK: Kwitansi, BAP & BAST ─┐
                                                                                                           │ otomatis
@@ -26,6 +29,8 @@ status: Belum dicairkan         status: Dicairkan (CAIR-2026-…)      status: D
 
 0. **Pengadaan** — alur dokumen Kwitansi dari Nota Dinas sampai BAST (lihat *Pengadaan: alur dokumen Kwitansi* di bawah).
    Saat PPK menerbitkan Kwitansi, BAP & BAST, kwitansinya **otomatis menjadi dokumen belanja** jenis Kwitansi di Daftar Pencairan.
+0. **Kontrak (SPK)** — pengadaan langsung dengan Surat Perintah Kerja (lihat *Kontrak: alur SPK* di bawah). Saat PPK menerbitkan
+   dokumen pembayaran, kontraknya **otomatis menjadi dokumen belanja** jenis Kontrak (nomor SPK) di Daftar Pencairan.
 1. **Belanja** — bagian pengadaan barang/jasa mencatat semua dokumen belanja kebutuhan unit kerja di satu tempat
    (boleh beberapa operator sekaligus, untuk unit kerja mana pun). Dokumen yang tersimpan **langsung masuk Daftar Pencairan**.
    Dokumen hanya bisa diubah / dihapus oleh **pencatatnya** dan hanya **selama belum dicairkan**.
@@ -157,6 +162,29 @@ Mengikuti berkas `NODIN_KWITANSI.xlsx` (sheet pertama s.d. terakhir). Satu **pak
   browser, jaraknya diganti padding lembar); di Safari / Firefox matikan **Header dan footer** di jendela cetak.
   Kop surat & logo kaki halaman **tertanam di kode** (`lib/gambarDokumen.ts`, data URI) sehingga tidak ada file gambar
   terpisah yang perlu diunggah; motto kaki halaman memakai huruf *Brush Script MT* (tersedia di Windows & macOS).
+
+### Kontrak: alur SPK
+
+Menu **Kontrak** (`/kontrak`) untuk pengadaan langsung bernilai di atas Rp50 juta (format dokumen mengikuti berkas contoh
+pengadaan langsung dengan SPK yang dipakai PPK). Paket alur Kontrak tersimpan di tabel yang sama (`paket_pengadaan.alur = 'Kontrak'`, isian tiap
+tahap di kolom `kontrak`), tetapi tidak tampil di menu Pengadaan.
+
+| Tahap | Pelaku | Isian | Dokumen cetak |
+|---|---|---|---|
+| 1. Nota Dinas & HPS | **PPK** | Seperti alur Kwitansi + nama kegiatan, jenis pengadaan, pagu, jangka waktu (hari kalender), bidang/sub bidang penyedia. HPS tidak boleh melebihi pagu | Nota Dinas HPS, HPS |
+| 2. Dokumen Pengadaan & Undangan | **Pejabat Pengadaan** | Penyedia + data pembayarannya, nomor & tanggal dokumen pengadaan dan undangan, jadwal pemasukan / pembukaan / SPK, masa berlaku penawaran | Jadwal, Lembar Data Pengadaan, Spesifikasi Teknis, Daftar Kuantitas & Harga, Undangan |
+| 3. Penawaran | **Pejabat Pengadaan** | Nomor & tanggal surat penawaran, waktu pelaksanaan ditawarkan, harga satuan penawaran (total ≤ HPS) | Tanda Terima Penawaran, Surat Penawaran, Spesifikasi & Daftar Harga penyedia |
+| 4. Evaluasi, Negosiasi & BAHPL | **Pejabat Pengadaan** | Tanggal & jam, nomor BA Pembukaan / Evaluasi / Klarifikasi & Negosiasi / BAHPL, kelengkapan penawaran, harga hasil negosiasi (total ≤ penawaran) | BA Pembukaan, BA Evaluasi, BA Klarifikasi & Negosiasi + lampiran, BAHPL |
+| 5. SPK & Surat Pesanan | **PPK** | Nomor & tanggal SPK dan SP; batas selesai = tanggal SP + jangka waktu − 1 | SPK, Syarat Umum SPK, Surat Pesanan, Tanda Terima Dokumen |
+| 6. Pemeriksaan & Serah Terima | **PPK** | BA Pemeriksaan, BAST, BA Serah Terima Hasil Pekerjaan ke KPA. Keterlambatan & denda 1‰/hari (nilai SPK tanpa PPN) ditampilkan | BA Pemeriksaan + lampiran, BAST + lampiran, BA Serah Terima ke KPA, Tanda Terima Barang |
+| 7. Dokumen Pembayaran | **PPK** | Permohonan pembayaran, nomor SPTJB/kuitansi (opsional), BA Pembayaran → **dokumen belanja jenis Kontrak** | Permintaan Pembayaran, Resume Kontrak, BA Pembayaran, Kwitansi (KPA & penyedia), Daftar Kelengkapan SPK |
+
+- **KPA & DIPA**: nomor & tanggal DIPA, nama/pangkat/NIP KPA, dan pembuat dokumen per tahun anggaran diisi Administrator di
+  **Referensi → KPA & DIPA** (atau tombol *KPA & DIPA* di menu Kontrak). Dicetak di SPK, Lembar Data Pengadaan, BA Serah Terima, Kwitansi;
+  dokumen pembayaran baru bisa diterbitkan setelah data tahun anggarannya diisi.
+- **SK Pejabat Pengadaan** (dicetak di BAHPL dan berita acara) diisi lewat *Data penanda tangan*, sama seperti SK PPK.
+- Ubah, batalkan, dan hapus mengikuti aturan alur Kwitansi: tahap terakhir bisa diubah/dibatalkan pelakunya; tahap 7 tidak bisa diubah
+  setelah dicairkan. Database: `supabase/migrations/20261222150000_alur_kontrak_spk.sql`.
 
 ### Sisa anggaran saat pengesahan
 
@@ -322,13 +350,14 @@ Font (Bricolage Grotesque, Onest, JetBrains Mono) dimuat dari Google Fonts; tanp
 
 | Route         | Isi |
 |---------------|-----|
+| `/kontrak`    | Alur Kontrak (SPK) 7 tahap: tombol **RM \| BLU**, kartu tahap & tabel kontrak, rincian per tahap, form tiap tahap, cetak 32 dokumen (Nota Dinas HPS s.d. Kwitansi & BA Pembayaran) |
 | `/pengadaan`  | Alur dokumen Kwitansi: tombol **RM \| BLU**, kartu 4 tahap & tabel paket per sumber dana (filter tahap, *Perlu tindakan saya*), rincian paket per tahap, form tiap tahap, cetak 10 dokumen sesuai format Excel |
 | `/dashboard`  | Pagu & jenis belanja dari FA Detail (filter **Gabung / RM / BLU**), kartu BLU & RM, grafik Target vs Realisasi, target per jenis belanja, tabel **Kegiatan Belanja / Kertas Kerja POK** (pilih lewat judul tabel) |
 | `/belanja`    | Catat dokumen belanja (bagian pengadaan; nilai berformat *5.000.000* + terbilang, tidak dibatasi sisa anggaran); status **Belum dicairkan → Dicairkan → Disahkan** beserta nomor rekapnya; tabel RM / BLU terpisah (tombol **RM \| BLU**), filter status & "Catatan saya"; edit/hapus oleh pencatat; cetak lembar dokumen belanja |
 | `/aktivitas`  | Riwayat aktivitas (jejak audit): siapa, kapan, dokumen apa, apa yang berubah; lacak paket (PKT-…), dokumen (BLJ-…), atau rekap (CAIR-… / SAH-…); ekspor CSV |
 | `/pencairan`  | Tombol **RM \| BLU**; **Daftar** berceklist per sumber dana → **Cairkan** (satu rekap untuk dana tabel itu); **Riwayat Pencairan** berupa tabel rekapan per dana → *Lihat daftar* kegiatan yang sudah dicairkan (status pengesahan, batal rekap) |
 | `/pengesahan` | Tombol **RM \| BLU**; **Daftar** kegiatan yang sudah dicairkan (berceklist, per dana) → **Sahkan** (cek *Sisa anggaran per MAK*, terkunci bila kurang); **Riwayat Pengesahan** berupa tabel rekapan per dana → *Lihat daftar* kegiatan yang sudah disahkan (batal rekap) |
-| `/referensi`  | Akun belanja, unit kerja, penyedia (termasuk pimpinan, alamat, NPWP, bank, rekening), sumber dana (tambah, ubah & hapus oleh Administrator; data yang sudah dipakai dokumen/POK tidak bisa dihapus, RM & BLU dilindungi). **Draft Excel / Upload Excel** untuk menambah banyak akun belanja, unit kerja, atau penyedia sekaligus |
+| `/referensi`  | Akun belanja, unit kerja, penyedia (termasuk pimpinan, alamat, NPWP, bank, rekening), sumber dana, **KPA & DIPA** per tahun anggaran (tambah, ubah & hapus oleh Administrator; data yang sudah dipakai dokumen/POK tidak bisa dihapus, RM & BLU dilindungi). **Draft Excel / Upload Excel** untuk menambah banyak akun belanja, unit kerja, atau penyedia sekaligus |
 | `/pengguna`   | Kelola pengguna, peran, status, data penanda tangan PPK & Pejabat Pengadaan (NIP, pangkat, SK), atur ulang kata sandi (khusus Administrator) |
 
 Nomor dibuat database: paket pengadaan `PKT-2026-0001` (tahun mengikuti tanggal Nota Dinas), dokumen belanja `BLJ-2026-0001`,
@@ -404,7 +433,8 @@ kode satker 287494). Setelah **Terapkan data**:
 | `izin_peran` | Matriks izin per peran (sama dengan `lib/akses.ts`) |
 | `unit_kerja`, `sumber_dana`, `akun`, `penyedia` | Referensi (penyedia termasuk data pembayaran untuk dokumen pengadaan) |
 | `pengguna` | Profil pengguna, tertaut ke akun Supabase Auth (`auth_id`); NIP, pangkat, SK untuk penanda tangan |
-| `paket_pengadaan`, view `v_paket` | Paket pengadaan alur Kwitansi: tahap 1–4, daftar barang (JSON), nomor & tanggal tiap dokumen, PPK, Pejabat Pengadaan, penyedia, salinan data cetak (`arsip`), dokumen belanja hasil kwitansi (`pengajuan_id`) |
+| `pengaturan_dokumen` | Data KPA & DIPA serta pembuat dokumen per tahun anggaran (dicetak di dokumen Kontrak) |
+| `paket_pengadaan`, view `v_paket` | Paket pengadaan alur Kwitansi (tahap 1–4) atau Kontrak (`alur`, tahap 1–7, isian di `kontrak`): daftar barang (JSON), nomor & tanggal tiap dokumen, PPK, Pejabat Pengadaan, penyedia, salinan data cetak (`arsip`), dokumen belanja hasil kwitansi (`pengajuan_id`) |
 | `pengajuan` | Dokumen belanja (kolom `pencairan_nomor`, `pengesahan_nomor` menunjuk rekapnya) |
 | `rekap_pencairan`, `rekap_pengesahan` | Rekap berceklist: tanggal, sumber dana, jenis pembayaran (pencairan), No. referensi, jumlah & total |
 | view `v_pengajuan` | Dokumen belanja + status (*Belum dicairkan / Dicairkan / Disahkan*) yang dihitung dari rekapnya + nomor paket asal (`paket_id`) |
