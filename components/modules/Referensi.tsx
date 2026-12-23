@@ -4,7 +4,7 @@ import { useRef, useState, type ChangeEvent, type ReactNode } from "react";
 import FormPengaturanDokumen from "@/components/FormPengaturanDokumen";
 import Icon from "@/components/Icon";
 import { useStore, type JenisReferensi } from "@/components/StoreProvider";
-import { Badge, EmptyRow, Field, Modal, PageHead, SearchBox, Status, Tabs } from "@/components/ui";
+import { Badge, EmptyRow, Field, Modal, PageHead, Paginasi, SearchBox, Status, Tabs, useHalaman } from "@/components/ui";
 import { labelJenisAkun } from "@/lib/data";
 import { hariIni, tanggal } from "@/lib/format";
 import {
@@ -38,6 +38,9 @@ const KOLOM: Record<Jenis, string[]> = {
   penyedia: ["Nama Penyedia", "Pimpinan", "Bidang", "Kota", "Status"],
   dana: ["Kode", "Sumber Dana", "Warna"],
 };
+
+/** Satuan di keterangan paginasi ("Menampilkan 1–20 dari 312 akun") */
+const SATUAN: Record<Jenis, string> = { akun: "akun", unit: "unit kerja", penyedia: "penyedia", dana: "sumber dana" };
 
 export default function Referensi() {
   const { referensi, boleh, toast } = useStore();
@@ -155,6 +158,7 @@ export default function Referensi() {
     ));
 
   const kolom = KOLOM[tab].length + (bisaKelola ? 1 : 0);
+  const hal = useHalaman(rows);
 
   return (
     <>
@@ -163,11 +167,27 @@ export default function Referensi() {
         subtitle="Data acuan yang dipakai di seluruh modul: akun BAS, unit kerja, penyedia, sumber dana, serta KPA & DIPA untuk dokumen kontrak."
       />
 
-      <section className="panel">
+      <section className="panel ada-paginasi" ref={hal.ref}>
         <div className="ph">
-          <Tabs<Tab> label="Jenis referensi" value={tabAktif} onChange={setTabAktif} items={TAB} />
+          <Tabs<Tab>
+            label="Jenis referensi"
+            value={tabAktif}
+            onChange={(t) => {
+              setTabAktif(t);
+              hal.awal();
+            }}
+            items={TAB}
+          />
           <div className="tbar" hidden={tabAktif === "kpa"}>
-            <SearchBox id="ref-cari" value={cari} onChange={setCari} placeholder="Cari referensi" />
+            <SearchBox
+              id="ref-cari"
+              value={cari}
+              onChange={(v) => {
+                setCari(v);
+                hal.awal();
+              }}
+              placeholder="Cari referensi"
+            />
             {bisaKelola && bisaDiimpor(tab) && (
               <>
                 <button type="button" className="btn soft sm" onClick={unduhDraft} title={`Unduh draft Excel ${LABEL_IMPOR[tab]} untuk diisi`}>
@@ -204,19 +224,29 @@ export default function Referensi() {
         {tabAktif === "kpa" ? (
           <TabelKpaDipa bisaKelola={bisaKelola} />
         ) : (
-          <div className="tw stack">
-            <table className="narrow">
-              <thead>
-                <tr>
-                  {KOLOM[tab].map((k) => <th key={k}>{k}</th>)}
-                  {bisaKelola && <th className="r">Aksi</th>}
-                </tr>
-              </thead>
-              <tbody>
-                {rows.length ? rows : <EmptyRow cols={kolom}>Tidak ada data yang cocok.</EmptyRow>}
-              </tbody>
-            </table>
-          </div>
+          <>
+            <div className="tw stack">
+              <table className="narrow">
+                <thead>
+                  <tr>
+                    {KOLOM[tab].map((k) => <th key={k}>{k}</th>)}
+                    {bisaKelola && <th className="r">Aksi</th>}
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.length ? hal.tampil : <EmptyRow cols={kolom}>Tidak ada data yang cocok.</EmptyRow>}
+                </tbody>
+              </table>
+            </div>
+            <Paginasi
+              halaman={hal.halaman}
+              jumlahHalaman={hal.jumlahHalaman}
+              total={rows.length}
+              ukuran={hal.ukuran}
+              satuan={SATUAN[tab]}
+              onPindah={hal.pindah}
+            />
+          </>
         )}
       </section>
 

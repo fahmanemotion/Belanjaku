@@ -447,10 +447,10 @@ export function Saring<T extends string>({
 }
 
 /* ---------- Pagination tabel ---------- */
-export const BARIS_PER_HALAMAN = 30;
+export const BARIS_PER_HALAMAN = 20;
 
 /**
- * Membagi baris tabel per halaman (30 baris).
+ * Membagi baris tabel per halaman (20 baris) agar daftar tidak memanjang ke bawah.
  * Panggil `awal()` saat filter berubah; halaman otomatis disesuaikan bila jumlah baris berkurang.
  * Pasang `ref` di panel tabel agar layar kembali ke judul tabel saat pindah halaman.
  */

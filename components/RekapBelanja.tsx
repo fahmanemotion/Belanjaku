@@ -337,7 +337,7 @@ function DaftarRekap({
     (!q || [k.id, k.uraian, k.noDokumen, k.penyedia, k.akun, k.mak, namaUnit(k.unit), k.pencairan?.nomor ?? ""].join(" ").toLowerCase().includes(q));
   const baris = menunggu.filter((k) => (unit === "Semua" || k.unit === unit) && cocokCari(k));
 
-  // 30 kegiatan per halaman; setiap filter berubah kembali ke halaman 1
+  // 20 kegiatan per halaman; setiap filter berubah kembali ke halaman 1
   const hal = useHalaman(baris);
   const saring =
     <T,>(set: (v: T) => void) =>

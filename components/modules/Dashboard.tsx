@@ -478,7 +478,7 @@ function TabelKegiatan({ judul, tahun }: { judul: ReactNode; tahun: number }) {
     );
   }, [kegiatan, tahun, sumber, jenisBel, dok, cari]);
   const total = jumlah(baris.map((k) => k.nilai));
-  // 30 kegiatan per halaman; setiap filter berubah kembali ke halaman 1
+  // 20 kegiatan per halaman; setiap filter berubah kembali ke halaman 1
   const hal = useHalaman(baris);
   const saring =
     <T,>(set: (v: T) => void) =>
@@ -734,7 +734,7 @@ function TabelPokIsi({ judul, barisPok, dataPok, bisaUnggah }: { judul: ReactNod
   );
   const jumlahMak = useMemo(() => new Set(baris.map((b) => b.mak.kode)).size, [baris]);
   const adaItem = barisPok.some((b) => b.noItem);
-  // 30 baris per halaman; setiap filter berubah kembali ke halaman 1
+  // 20 baris per halaman; setiap filter berubah kembali ke halaman 1
   const hal = useHalaman(baris);
   const saring =
     <T,>(set: (v: T) => void) =>
