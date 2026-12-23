@@ -4,7 +4,7 @@
  * Data transaksi (pengajuan, pencairan, pengesahan, pengguna, referensi, aktivitas, Kertas Kerja POK)
  * sudah diambil dari database Supabase — lihat components/StoreProvider.tsx dan lib/db.ts.
  */
-import type { JenisAktivitas, JenisDokumen, JenisPencairan, ModulAktivitas, Peran, StatusBelanja } from "./types";
+import type { JenisAktivitas, JenisDokumen, JenisPencairan, Kegiatan, ModulAktivitas, Peran, StatusBelanja } from "./types";
 
 export const TAHUN_ANGGARAN = 2026;
 export const KODE_DIPA = "DIPA 022.12.4.287494";
@@ -120,6 +120,20 @@ export const PERAN_SATU_AKUN: Peran[] = ["Operator Pencairan", "Operator Pengesa
 
 /** Urutan status dokumen belanja: dicatat pengadaan → dicairkan → disahkan */
 export const STATUS_BELANJA: StatusBelanja[] = ["Belum dicairkan", "Dicairkan", "Disahkan"];
+
+/**
+ * Belanja RM tidak dicentang di Daftar Pencairan: begitu dicatat dianggap sudah dicairkan operator — langsung tampil
+ * di Riwayat Pencairan RM dan siap disahkan. Rekap pencairannya (tanggal, No. dokumen) dibuat otomatis oleh database
+ * mengikuti pengesahan. Belanja BLU tetap dicairkan lewat Daftar Pencairan.
+ */
+export const cairOtomatis = (dana: string) => dana === "RM";
+/** Sudah dicairkan: punya rekap pencairan, atau belanja RM (dicairkan otomatis) */
+export const sudahDicairkan = (k: Pick<Kegiatan, "dana" | "pencairan">) => Boolean(k.pencairan) || cairOtomatis(k.dana);
+/** Tujuan dokumen belanja yang baru terbit: BLU → Daftar Pencairan, RM → Daftar Pengesahan (dicairkan otomatis) */
+export const tujuanBelanja = (dana: string) => (cairOtomatis(dana) ? "Daftar Pengesahan" : "Daftar Pencairan");
+/** Status belanja untuk tampilan: belanja RM yang belum disahkan berstatus Dicairkan */
+export const statusBelanja = (dana: string, status: StatusBelanja): StatusBelanja =>
+  cairOtomatis(dana) && status === "Belum dicairkan" ? "Dicairkan" : status;
 
 /** Mekanisme pembayaran pada rekap pencairan */
 export const JENIS_PENCAIRAN: { value: JenisPencairan; label: string }[] = [

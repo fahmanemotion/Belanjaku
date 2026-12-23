@@ -18,6 +18,7 @@ import {
   NAMA_BULAN,
   jumlah,
   jenisBelanjaDariAkun,
+  sudahDicairkan,
   type Dana,
   type FilterDana,
   type JenisBelanja,
@@ -150,7 +151,7 @@ function Tile({
 /**
  * Kartu belanja per sumber dana dari data aplikasi:
  * pagu dari Kertas Kerja POK (FA Detail), nilai pencairan & pengesahan dari rekap di modul Pencairan dan Pengesahan.
- * Total Belanja = belanja yang sudah dicairkan (termasuk yang sudah disahkan).
+ * Total Belanja = belanja yang sudah dicairkan (termasuk yang sudah disahkan); belanja RM dianggap dicairkan sejak dicatat.
  */
 function KartuDana({ dana, tahun, daftarMak }: { dana: Dana; tahun: number; daftarMak: InfoMak[] }) {
   const { kegiatan, referensi } = useStore();
@@ -194,7 +195,7 @@ function KartuDana({ dana, tahun, daftarMak }: { dana: Dana; tahun: number; daft
               {jml(dok.length)} <small>kegiatan</small>
             </>
           }
-          delta={`${jml(dok.filter((k) => k.pencairan).length)} dicairkan`}
+          delta={`${jml(dok.filter(sudahDicairkan).length)} dicairkan`}
           deltaTone="plain"
           delta2={{ teks: `${jml(hitung("Disahkan"))} disahkan`, tone: "up", title: "Kegiatan yang sudah disahkan (bagian dari yang dicairkan)" }}
         />

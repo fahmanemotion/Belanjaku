@@ -7,7 +7,7 @@ import Icon, { type IconName } from "@/components/Icon";
 import { KepalaKegiatan, SelKegiatan, kolomKegiatan } from "@/components/KolomKegiatan";
 import { useStore } from "@/components/StoreProvider";
 import { DiTabelLain, EmptyRow, Field, InputRupiah, Modal, PageHead, Paginasi, PilihDana, Saring, SearchBox, Status, Tabs, useHalaman, type Tone } from "@/components/ui";
-import { JENIS_DOKUMEN, STATUS_BELANJA, akunSesuaiDana, infoJenisDokumen, type Dana } from "@/lib/data";
+import { JENIS_DOKUMEN, STATUS_BELANJA, akunSesuaiDana, cairOtomatis, infoJenisDokumen, type Dana } from "@/lib/data";
 import { hariIni, rupiah, rupiahSingkat, tanggal, terbilang } from "@/lib/format";
 import { BATAS_KWITANSI } from "@/lib/pengadaan";
 import { akunDariMak } from "@/lib/mak";
@@ -25,8 +25,8 @@ type FilterPencatat = "Semua" | "Saya";
 /**
  * Modul Belanja — dipakai bagian pengadaan barang/jasa untuk mencatat seluruh dokumen belanja
  * kebutuhan unit kerja secara terpusat (boleh oleh beberapa operator sekaligus).
- * Dokumen yang tersimpan langsung masuk Daftar Pencairan; status berikutnya mengikuti rekap
- * pencairan dan pengesahan oleh bagian keuangan.
+ * Dokumen BLU yang tersimpan langsung masuk Daftar Pencairan; dokumen RM dianggap sudah dicairkan (Riwayat Pencairan RM)
+ * dan langsung masuk Daftar Pengesahan. Status berikutnya mengikuti rekap pencairan dan pengesahan oleh bagian keuangan.
  * Tabel dipisah per sumber dana: tombol RM | BLU memindah tabel, kartu ringkasan ikut sumber dana yang dipilih.
  */
 export default function Belanja() {
@@ -61,7 +61,7 @@ export default function Belanja() {
   }, [filter, pencatat, cari, penggunaAktif.id, namaUnit]);
   const baris = useMemo(() => terlihat.filter(cocok), [terlihat, cocok]);
 
-  // 30 dokumen per halaman; setiap filter berubah kembali ke halaman 1
+  // 20 dokumen per halaman; setiap filter berubah kembali ke halaman 1
   const hal = useHalaman(baris);
   const saring =
     <T,>(set: (v: T) => void) =>
@@ -102,7 +102,7 @@ export default function Belanja() {
   // Keterangan hak akses di atas tabel
   const keterangan = [
     bisaBuat
-      ? "Catat dokumen belanja untuk unit kerja mana pun; edit & hapus hanya untuk dokumen catatan Anda yang belum dicairkan."
+      ? "Catat dokumen belanja untuk unit kerja mana pun; edit & hapus hanya untuk dokumen catatan Anda yang belum dicairkan (RM: belum disahkan)."
       : "Anda dapat melihat dan mencetak dokumen belanja yang dicatat bagian pengadaan.",
   ].filter(Boolean);
 
@@ -110,7 +110,7 @@ export default function Belanja() {
     <>
       <PageHead
         title="Belanja"
-        subtitle="Pencatatan dokumen belanja kebutuhan unit kerja oleh bagian pengadaan barang/jasa. Dokumen yang tersimpan langsung masuk daftar pencairan."
+        subtitle="Pencatatan dokumen belanja kebutuhan unit kerja oleh bagian pengadaan barang/jasa. Dokumen BLU langsung masuk Daftar Pencairan; dokumen RM dianggap sudah dicairkan dan langsung siap disahkan."
         actions={
           bisaBuat ? (
             <button type="button" className="btn acc" onClick={() => setFormBaru(true)}>
@@ -307,7 +307,7 @@ function KonfirmasiHapus({ k, onClose }: { k: Kegiatan; onClose: () => void }) {
   return (
     <Modal
       title={`Hapus ${k.id}?`}
-      description="Dokumen akan hilang dari daftar belanja dan daftar pencairan. Isi dokumen dan alasan penghapusan tetap tersimpan di Riwayat Aktivitas."
+      description="Dokumen akan hilang dari daftar belanja serta daftar pencairan/pengesahan. Isi dokumen dan alasan penghapusan tetap tersimpan di Riwayat Aktivitas."
       submitLabel="Hapus dokumen"
       bahaya
       onSubmit={async () => {
@@ -437,7 +437,11 @@ function FormBelanja({
     } else {
       const baru = await tambahKegiatan(data);
       if (!baru) return;
-      toast(`${baru.id} tersimpan di tabel ${data.dana} dan masuk Daftar Pencairan`);
+      toast(
+        cairOtomatis(data.dana)
+          ? `${baru.id} tersimpan di tabel ${data.dana} · dicairkan otomatis dan masuk Daftar Pengesahan`
+          : `${baru.id} tersimpan di tabel ${data.dana} dan masuk Daftar Pencairan`,
+      );
     }
     onSaved(data.dana);
   };
@@ -447,8 +451,8 @@ function FormBelanja({
       title={awal ? `Ubah ${awal.id}` : "Catat Dokumen Belanja"}
       description={
         awal
-          ? "Dokumen masih bisa diubah selama belum dicairkan. Setiap perubahan tercatat di Riwayat Aktivitas beserta nilai sebelum dan sesudahnya."
-          : "Isi rincian dokumen belanja kebutuhan unit kerja. Setelah disimpan, dokumen langsung masuk Daftar Pencairan; hanya Anda yang dapat mengubah atau menghapusnya selama belum dicairkan."
+          ? "Dokumen masih bisa diubah selama belum dicairkan (RM: belum disahkan). Setiap perubahan tercatat di Riwayat Aktivitas beserta nilai sebelum dan sesudahnya."
+          : "Isi rincian dokumen belanja kebutuhan unit kerja. Setelah disimpan, dokumen BLU masuk Daftar Pencairan, sedangkan dokumen RM dianggap sudah dicairkan dan langsung masuk Daftar Pengesahan. Hanya Anda yang dapat mengubah atau menghapusnya selama belum dicairkan (RM: belum disahkan)."
       }
       submitLabel={awal ? "Simpan Perubahan" : "Simpan Dokumen"}
       onSubmit={simpan}

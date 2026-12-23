@@ -4,7 +4,7 @@
  * Semua pembacaan dibatasi Row Level Security; semua perubahan lewat RPC (lihat supabase/migrations).
  */
 import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
-import { labelJenisAkun } from "./data";
+import { labelJenisAkun, statusBelanja } from "./data";
 import type { DataPok } from "./mak";
 import type { Aktivitas, BlokirManual, DataKontrak, ItemPaket, JenisPencairan, Kegiatan, Paket, PengaturanDokumen, Pengguna, Peran, Referensi, Rekap, StatusBelanja, SumberDana, TargetPenarikan } from "./types";
 
@@ -81,7 +81,7 @@ export function keKegiatan(r: BarisVPengajuan): Kegiatan {
     unit: r.unit,
     nilai: Number(r.nilai),
     tanggal: r.tanggal,
-    status: r.status,
+    status: statusBelanja(r.dana, r.status),
     dibuatOleh: r.dibuat_oleh,
     pencairan: r.pencairan_nomor ? { nomor: r.pencairan_nomor, tanggal: r.pencairan_tanggal!, jenis: r.pencairan_jenis! } : undefined,
     pengesahan: r.pengesahan_nomor ? { nomor: r.pengesahan_nomor, tanggal: r.pengesahan_tanggal! } : undefined,
@@ -90,7 +90,7 @@ export function keKegiatan(r: BarisVPengajuan): Kegiatan {
 }
 
 /** Dokumen hasil RPC (sudah berbentuk Kegiatan; angka dijamin number) */
-export const rapikanKegiatan = (k: Kegiatan): Kegiatan => ({ ...k, nilai: Number(k.nilai) });
+export const rapikanKegiatan = (k: Kegiatan): Kegiatan => ({ ...k, nilai: Number(k.nilai), status: statusBelanja(k.dana, k.status) });
 
 /** Rekap hasil RPC (sudah berbentuk Rekap; angka dijamin number) */
 export const rapikanRekap = (r: Rekap): Rekap => ({ ...r, jumlah: Number(r.jumlah), total: Number(r.total) });
@@ -100,6 +100,7 @@ interface BarisRekap {
   tanggal: string;
   dana: SumberDana;
   jenis?: JenisPencairan;
+  dari_pengesahan?: string | null;
   referensi: string | null;
   catatan: string | null;
   jumlah: number;
@@ -116,6 +117,7 @@ const keRekap = (r: BarisRekap, jenisRekap: Rekap["jenisRekap"]): Rekap => ({
   jenisBayar: r.jenis ?? undefined,
   referensi: r.referensi ?? undefined,
   catatan: r.catatan ?? undefined,
+  dariPengesahan: r.dari_pengesahan ?? undefined,
   jumlah: Number(r.jumlah),
   total: Number(r.total),
   dibuatOleh: r.dibuat_oleh,
@@ -187,7 +189,7 @@ export async function muatRekap(sb: SupabaseClient): Promise<Rekap[]> {
   const kolom = "nomor, tanggal, dana, referensi, catatan, jumlah, total, dibuat_oleh, created_at";
   const [cair, sah] = await Promise.all([
     ambilSemua<BarisRekap>((dari, sampai) =>
-      sb.from("rekap_pencairan").select(`${kolom}, jenis`).order("created_at", { ascending: false }).range(dari, sampai),
+      sb.from("rekap_pencairan").select(`${kolom}, jenis, dari_pengesahan`).order("created_at", { ascending: false }).range(dari, sampai),
     ),
     ambilSemua<BarisRekap>((dari, sampai) =>
       sb.from("rekap_pengesahan").select(kolom).order("created_at", { ascending: false }).range(dari, sampai),

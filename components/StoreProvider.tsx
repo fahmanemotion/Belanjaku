@@ -669,14 +669,20 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
       p_referensi: isian.referensi?.trim() || null,
       p_catatan: isian.catatan?.trim() || null,
     };
-    const r = await rpc<{ rekap: Rekap; pengajuan: Kegiatan[]; aktivitas: Aktivitas[] }>(
+    // Pengesahan belanja RM juga mengembalikan rekap pencairan otomatis yang mengikuti pengesahan itu
+    const r = await rpc<{ rekap: Rekap; rekapPencairan?: Rekap | null; pengajuan: Kegiatan[]; aktivitas: Aktivitas[] }>(
       cair ? "buat_rekap_pencairan" : "buat_rekap_pengesahan",
       cair ? { ...umum, p_jenis: isian.jenisBayar } : umum,
     );
     if (!r) return null;
     const baru = rapikanRekap(r.rekap);
+    const ikut = r.rekapPencairan ? [rapikanRekap(r.rekapPencairan)] : [];
     r.pengajuan.forEach((k) => pasangKegiatan(rapikanKegiatan(k)));
-    setRekap((prev) => [baru, ...prev.filter((x) => !(x.jenisRekap === jenis && x.nomor === baru.nomor))]);
+    setRekap((prev) => [
+      baru,
+      ...ikut,
+      ...prev.filter((x) => !(x.jenisRekap === jenis && x.nomor === baru.nomor) && !ikut.some((y) => y.jenisRekap === x.jenisRekap && y.nomor === x.nomor)),
+    ]);
     tambahLog(r.aktivitas);
     return baru;
   };
@@ -755,13 +761,15 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
   const batalRekap: StoreValue["batalRekap"] = async (jenis, nomor, alasan) => {
     const cair = jenis === "pencairan";
     if (!wajib(cair ? "pencairan.rekap" : "pengesahan.sahkan", "membatalkan rekap")) return false;
-    const r = await rpc<{ pengajuan: Kegiatan[]; aktivitas: Aktivitas[] }>(cair ? "batal_rekap_pencairan" : "batal_rekap_pengesahan", {
-      p_nomor: nomor,
-      p_alasan: alasan.trim(),
-    });
+    // Batal pengesahan RM ikut menghapus rekap pencairan otomatisnya (rekapPencairanBatal)
+    const r = await rpc<{ pengajuan: Kegiatan[]; aktivitas: Aktivitas[]; rekapPencairanBatal?: string[] }>(
+      cair ? "batal_rekap_pencairan" : "batal_rekap_pengesahan",
+      { p_nomor: nomor, p_alasan: alasan.trim() },
+    );
     if (!r) return false;
+    const ikut = new Set(r.rekapPencairanBatal ?? []);
     r.pengajuan.forEach((k) => pasangKegiatan(rapikanKegiatan(k)));
-    setRekap((prev) => prev.filter((x) => !(x.jenisRekap === jenis && x.nomor === nomor)));
+    setRekap((prev) => prev.filter((x) => !(x.jenisRekap === jenis && x.nomor === nomor) && !(x.jenisRekap === "pencairan" && ikut.has(x.nomor))));
     tambahLog(r.aktivitas);
     return true;
   };

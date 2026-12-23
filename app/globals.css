@@ -1251,6 +1251,9 @@ button.doc-chip:hover { background: color-mix(in srgb, var(--accent) 10%, var(--
 .uraian-rekap small .mono { font-size: 11px; }
 .status-rekap-baris .st { font-size: 11.5px; }
 .tabel-rekap td.aksi-rekap { white-space: nowrap; }
+/* Riwayat Pencairan RM: baris "Pencairan otomatis" (belanja RM yang belum disahkan) disematkan paling atas */
+.tabel-rekap tr.baris-otomatis td { background: color-mix(in srgb, var(--info) 6%, var(--panel)); }
+.tabel-rekap tr.baris-otomatis:hover td { background: color-mix(in srgb, var(--info) 10%, var(--panel)); }
 .btn svg.kiri { transform: rotate(90deg); }
 /* Daftar kegiatan satu rekap */
 .kembali-rekap { margin-bottom: 14px; }

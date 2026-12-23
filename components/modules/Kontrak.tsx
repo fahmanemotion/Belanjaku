@@ -24,7 +24,7 @@ import { FormDataPejabat } from "@/components/modules/Pengadaan";
 import { useStore } from "@/components/StoreProvider";
 import { TabelBeli, TabelHps, TabelLampiran, barisDariItem, barisKosong, barisTerisi, itemDariBaris, pesanSalah, salahBarang, type BarisBarang } from "@/components/TabelBarang";
 import { BadgeDana, Dialog, DiTabelLain, EmptyRow, Field, InputRupiah, Modal, PageHead, PilihDana, Saring, SearchBox, Status, Tabs, type Tone } from "@/components/ui";
-import { PERAN_PPK, adalahPpk, akunSesuaiDana, danaPpk, type Dana } from "@/lib/data";
+import { PERAN_PPK, adalahPpk, akunSesuaiDana, danaPpk, sudahDicairkan, tujuanBelanja, type Dana } from "@/lib/data";
 import { hariIni, rupiah, rupiahSingkat, tanggal } from "@/lib/format";
 import { akunDariMak } from "@/lib/mak";
 import {
@@ -252,7 +252,7 @@ export default function Kontrak() {
         {TAHAP_KONTRAK.map((t) => {
           const xs = perTahap(t.tahap);
           const aktif = tab === String(t.tahap);
-          const cair = t.tahap === 7 ? xs.filter((x) => belanjaDari(x)?.pencairan).length : 0;
+          const cair = t.tahap === 7 ? xs.filter((x) => { const b = belanjaDari(x); return b ? sudahDicairkan(b) : false; }).length : 0;
           return (
             <li key={t.tahap}>
               <button
@@ -395,7 +395,7 @@ export default function Kontrak() {
                             <span className="mono">{k.id}</span> · {k.status}
                           </span>
                         ) : (
-                          <span className="status-rekap">{TAHAP_KONTRAK[x.tahap - 1].menunggu}</span>
+                          <span className="status-rekap">{x.tahap === 7 ? `Masuk ${tujuanBelanja(x.dana)}` : TAHAP_KONTRAK[x.tahap - 1].menunggu}</span>
                         )}
                       </td>
                       <td className="full sel-aksi">
@@ -634,7 +634,7 @@ function DetailKontrak({ p, onClose, onForm, onCetak }: { p: Paket; onClose: () 
               </div>
             </dl>
           ) : (
-            tunggu("Permohonan pembayaran, Resume Kontrak, BA Pembayaran, dan Kwitansi; langsung masuk Daftar Pencairan sebagai dokumen belanja jenis Kontrak.")
+            tunggu(`Permohonan pembayaran, Resume Kontrak, BA Pembayaran, dan Kwitansi; langsung masuk ${tujuanBelanja(p.dana)} sebagai dokumen belanja jenis Kontrak.`)
           )}
           {aksi(7)}
           {p.tahap === 7 && k?.pencairan && tunggu("Kontrak sudah dicairkan sehingga dokumen pembayaran tidak bisa diubah atau dibatalkan.")}
@@ -1415,7 +1415,7 @@ function FormPembayaran({ p, onClose, onAturDipa }: { p: Paket; onClose: () => v
     });
     if (!r) return;
     if (!baru && r.berubah === 0) return toast("Belum ada perubahan untuk disimpan");
-    toast(baru ? `${p.id}: dokumen pembayaran terbit · ${r.paket.pengajuanId} masuk Daftar Pencairan` : `${p.id}: dokumen pembayaran diperbarui`);
+    toast(baru ? `${p.id}: dokumen pembayaran terbit · ${r.paket.pengajuanId} masuk ${tujuanBelanja(p.dana)}` : `${p.id}: dokumen pembayaran diperbarui`);
     onClose();
   };
 
@@ -1425,10 +1425,10 @@ function FormPembayaran({ p, onClose, onAturDipa }: { p: Paket; onClose: () => v
       title={baru ? "Dokumen Pembayaran" : `Ubah Dokumen Pembayaran ${p.id}`}
       description={
         baru
-          ? "Permohonan pembayaran, Resume Kontrak, BA Pembayaran, dan Kwitansi. Setelah disimpan, kontrak langsung masuk Daftar Pencairan sebagai dokumen belanja jenis Kontrak (nomor SPK)."
+          ? `Permohonan pembayaran, Resume Kontrak, BA Pembayaran, dan Kwitansi. Setelah disimpan, kontrak langsung masuk ${tujuanBelanja(p.dana)}${p.dana === "RM" ? " (dianggap sudah dicairkan)" : ""} sebagai dokumen belanja jenis Kontrak (nomor SPK).`
           : "Perubahan tanggal BA pembayaran ikut diperbarui pada dokumen belanjanya. Data penyedia dan pejabat ikut diperbarui dari data terbaru."
       }
-      submitLabel={baru ? "Terbitkan & Ajukan ke Pencairan" : "Simpan Perubahan"}
+      submitLabel={baru ? (p.dana === "RM" ? "Terbitkan & Ajukan ke Pengesahan" : "Terbitkan & Ajukan ke Pencairan") : "Simpan Perubahan"}
       onSubmit={simpan}
       onClose={onClose}
       nonaktif={kurangPeny.length > 0 || !dipa}
@@ -1481,7 +1481,7 @@ function FormBatal({ p, onClose }: { p: Paket; onClose: () => void }) {
       title={`Batalkan ${nama}?`}
       description={
         p.tahap === 7
-          ? `Dokumen belanja ${p.pengajuanId} dikeluarkan dari Daftar Pencairan. Isian dokumen pembayaran tetap tersimpan sehingga bisa diperbaiki lalu diterbitkan ulang.`
+          ? `Dokumen belanja ${p.pengajuanId} dikeluarkan dari ${tujuanBelanja(p.dana)}. Isian dokumen pembayaran tetap tersimpan sehingga bisa diperbaiki lalu diterbitkan ulang.`
           : `Kontrak kembali ke tahap ${kembali} sehingga tahap itu bisa diperbaiki. Isian ${nama.toLowerCase()} tetap tersimpan untuk diterbitkan ulang.`
       }
       submitLabel={`Batalkan ${nama}`}

@@ -31,7 +31,7 @@ import {
   type BarisBarang,
 } from "@/components/TabelBarang";
 import { BadgeDana, Dialog, DiTabelLain, EmptyRow, Field, Modal, PageHead, PilihDana, Saring, SearchBox, Status, Tabs, type Tone } from "@/components/ui";
-import { PERAN_PPK, adalahPpk, akunSesuaiDana, danaPpk, type Dana } from "@/lib/data";
+import { PERAN_PPK, adalahPpk, akunSesuaiDana, danaPpk, sudahDicairkan, tujuanBelanja, type Dana } from "@/lib/data";
 import { hariIni, rupiah, rupiahSingkat, tanggal } from "@/lib/format";
 import { akunDariMak } from "@/lib/mak";
 import {
@@ -74,7 +74,7 @@ const MENUNGGU: Record<TahapPaket, string> = {
   1: "Menunggu Surat Pesanan",
   2: "Menunggu Nota Pembelian",
   3: "Menunggu Kwitansi dari PPK",
-  4: "Masuk Daftar Pencairan",
+  4: "Masuk Daftar Pencairan", // RM: Daftar Pengesahan (lihat tujuanBelanja)
 };
 
 type FilterTahap = "Semua" | "1" | "2" | "3" | "4";
@@ -243,7 +243,7 @@ export default function Pengadaan() {
         {TAHAP.map((t) => {
           const xs = perTahap(t.tahap);
           const nilai = xs.reduce((s, x) => s + nilaiPaket(x), 0);
-          const cair = t.tahap === 4 ? xs.filter((x) => belanjaDari(x)?.pencairan).length : 0;
+          const cair = t.tahap === 4 ? xs.filter((x) => { const b = belanjaDari(x); return b ? sudahDicairkan(b) : false; }).length : 0;
           const aktif = tab === String(t.tahap);
           return (
             <li key={t.tahap}>
@@ -387,7 +387,7 @@ export default function Pengadaan() {
                             <span className="mono">{k.id}</span> · {k.status}
                           </span>
                         ) : (
-                          <span className="status-rekap">{MENUNGGU[x.tahap]}</span>
+                          <span className="status-rekap">{x.tahap === 4 ? `Masuk ${tujuanBelanja(x.dana)}` : MENUNGGU[x.tahap]}</span>
                         )}
                       </td>
                       <td className="full sel-aksi">
@@ -595,7 +595,7 @@ function DetailPaket({
               </div>
             </dl>
           ) : (
-            <p className="tahap-tunggu">PPK menerbitkan Kwitansi, BAP, dan BAST; kwitansi langsung masuk Daftar Pencairan.</p>
+            <p className="tahap-tunggu">PPK menerbitkan Kwitansi, BAP, dan BAST; kwitansi langsung masuk {tujuanBelanja(p.dana)}.</p>
           )}
           <div className="tahap-aksi">
             {hak.terbitKw(p) && tombol("Terbitkan Kwitansi, BAP & BAST", "kw", "acc")}
@@ -1106,7 +1106,7 @@ function FormKwitansi({ p, onClose }: { p: Paket; onClose: () => void }) {
     });
     if (!r) return;
     if (!baru && r.berubah === 0) return toast("Belum ada perubahan untuk disimpan");
-    toast(baru ? `${p.id}: Kwitansi terbit · ${r.paket.pengajuanId} masuk Daftar Pencairan` : `${p.id}: kwitansi, BAP & BAST diperbarui`);
+    toast(baru ? `${p.id}: Kwitansi terbit · ${r.paket.pengajuanId} masuk ${tujuanBelanja(p.dana)}` : `${p.id}: kwitansi, BAP & BAST diperbarui`);
     onClose();
   };
 
@@ -1116,10 +1116,12 @@ function FormKwitansi({ p, onClose }: { p: Paket; onClose: () => void }) {
       title={baru ? "Terbitkan Kwitansi, BAP & BAST" : `Ubah Kwitansi ${p.id}`}
       description={
         baru
-          ? "Setelah disimpan, kwitansi langsung masuk Daftar Pencairan sebagai dokumen belanja jenis Kwitansi. Masih bisa diubah atau dibatalkan selama belum dicairkan."
+          ? p.dana === "RM"
+            ? "Setelah disimpan, kwitansi menjadi dokumen belanja jenis Kwitansi yang dianggap sudah dicairkan dan langsung masuk Daftar Pengesahan. Masih bisa diubah atau dibatalkan selama belum disahkan."
+            : "Setelah disimpan, kwitansi langsung masuk Daftar Pencairan sebagai dokumen belanja jenis Kwitansi. Masih bisa diubah atau dibatalkan selama belum dicairkan."
           : "Perubahan nomor dan tanggal kwitansi ikut diperbarui pada dokumen belanjanya. Data penyedia dan pejabat ikut diperbarui dari data terbaru."
       }
-      submitLabel={baru ? "Terbitkan & Ajukan ke Pencairan" : "Simpan Perubahan"}
+      submitLabel={baru ? (p.dana === "RM" ? "Terbitkan & Ajukan ke Pengesahan" : "Terbitkan & Ajukan ke Pencairan") : "Simpan Perubahan"}
       onSubmit={simpan}
       onClose={onClose}
       nonaktif={kurangPeny.length > 0}
@@ -1185,7 +1187,7 @@ function FormBatal({ p, onClose }: { p: Paket; onClose: () => void }) {
       title={`Batalkan ${nama}?`}
       description={
         p.tahap === 4
-          ? `Dokumen belanja ${p.pengajuanId} dikeluarkan dari Daftar Pencairan. Isian kwitansi tetap tersimpan sehingga bisa diperbaiki lalu diterbitkan ulang.`
+          ? `Dokumen belanja ${p.pengajuanId} dikeluarkan dari ${tujuanBelanja(p.dana)}. Isian kwitansi tetap tersimpan sehingga bisa diperbaiki lalu diterbitkan ulang.`
           : `Paket kembali ke tahap ${kembali} sehingga tahap itu bisa diperbaiki. Isian ${nama.toLowerCase()} tetap tersimpan untuk diterbitkan ulang.`
       }
       submitLabel={`Batalkan ${nama}`}

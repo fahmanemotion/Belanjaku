@@ -61,6 +61,8 @@ export interface Rekap {
   jenisBayar?: JenisPencairan;
   /** nomor dokumen di SAKTI, mis. SP2D / SPM / SP3B */
   referensi?: string;
+  /** rekap pencairan RM yang dibuat otomatis mengikuti rekap pengesahan ini (SAH-…) */
+  dariPengesahan?: string;
   catatan?: string;
   jumlah: number;
   total: number;
