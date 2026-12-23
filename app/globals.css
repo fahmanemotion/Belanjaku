@@ -359,11 +359,11 @@ tfoot td { background: var(--sub); font-weight: 700; border-top: 1px solid var(-
 /* Perencanaan: tabel target penarikan (Hal. III DIPA) */
 .target-panel { margin-bottom: 18px; }
 .target-tw { overflow: auto; }
-/* Kop & kaki berwarna aksen: judul kolom dan baris total mudah dibedakan dari isian (aman di mode gelap — campuran dengan --panel/--ink) */
-.target-tabel { min-width: 1760px; --kop-bg: color-mix(in srgb, var(--accent) 15%, var(--panel)); --kop-ink: color-mix(in srgb, var(--accent) 62%, var(--ink)); --kaki-bg: color-mix(in srgb, var(--accent) 9%, var(--panel)); --kaki-kum-bg: color-mix(in srgb, var(--accent) 4%, var(--panel)); --kaki-garis: color-mix(in srgb, var(--accent) 45%, var(--line)); }
+/* Kop hijau & kaki biru: judul kolom dan baris total mudah dibedakan dari isian (aman di mode gelap — campuran dengan --panel/--ink) */
+.target-tabel { min-width: 1760px; --kop-bg: color-mix(in srgb, var(--good) 15%, var(--panel)); --kop-ink: color-mix(in srgb, var(--good) 62%, var(--ink)); --kop-garis: color-mix(in srgb, var(--good) 50%, var(--line)); --kaki-bg: color-mix(in srgb, var(--info) 12%, var(--panel)); --kaki-kum-bg: color-mix(in srgb, var(--info) 5%, var(--panel)); --kaki-garis: color-mix(in srgb, var(--info) 50%, var(--line)); }
 .target-tabel th, .target-tabel td { padding: 8px 8px; font-size: 13px; white-space: nowrap; }
 .target-tabel thead th:first-child, .target-tabel tbody th, .target-tabel tfoot th { position: sticky; left: 0; z-index: 1; background: var(--panel); text-align: left; }
-.target-tabel thead th { background: var(--kop-bg); color: var(--kop-ink); font-weight: 700; border-bottom: 2px solid var(--kaki-garis); }
+.target-tabel thead th { background: var(--kop-bg); color: var(--kop-ink); font-weight: 700; border-bottom: 2px solid var(--kop-garis); }
 .target-tabel thead th:first-child { background: var(--kop-bg); z-index: 2; }
 .target-tabel .target-jenis { display: table-cell; min-width: 190px; }
 .target-tabel .target-jenis b { margin-right: 6px; }
@@ -374,7 +374,7 @@ tfoot td { background: var(--sub); font-weight: 700; border-top: 1px solid var(-
 .target-tabel .target-total { font-weight: 700; }
 .target-tabel tr.target-sub th, .target-tabel tr.target-sub td { background: var(--sub); font-weight: 700; }
 .target-tabel tfoot th, .target-tabel tfoot td { background: var(--kaki-bg); font-weight: 700; border-top: 2px solid var(--kaki-garis); }
-.target-tabel tr.target-kum th, .target-tabel tr.target-kum td { background: var(--kaki-kum-bg); font-weight: 500; color: var(--muted); border-top: 1px solid color-mix(in srgb, var(--accent) 18%, var(--line)); }
+.target-tabel tr.target-kum th, .target-tabel tr.target-kum td { background: var(--kaki-kum-bg); font-weight: 500; color: var(--muted); border-top: 1px solid color-mix(in srgb, var(--info) 20%, var(--line)); }
 .target-tabel td.cocok { color: var(--good); font-weight: 700; }
 /* Selisih target vs pagu FA Detail: lebih maupun kurang dari pagu → kuning (baris kuning + label + notifikasi) */
 /* Selisih target vs pagu FA Detail: melebihi pagu → merah (tidak bisa disimpan), kurang dari pagu → kuning */
