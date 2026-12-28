@@ -13,7 +13,7 @@
  *   Bendahara Pengeluaran & Bendahara Pengeluaran Pembantu : mencairkan dan mengesahkan                — boleh banyak akun
  *   Operator Pencairan  : (membantu bendahara) mencentang belanja di Daftar Pencairan → Cairkan    (→ Dicairkan)       — satu akun aktif
  *   Operator Pengesahan : (membantu bendahara) mencentang belanja yang sudah dicairkan → Sahkan    (→ Disahkan)        — satu akun aktif
- *   Kuasa Pengguna Anggaran, PPSPM, Manajemen : memantau seluruh modul
+ *   Manajemen           : memantau seluruh modul (mis. KPA & PPSPM bila ingin ikut melihat)
  *   Perencanaan         : target penarikan dana per jenis belanja per bulan (Hal. III DIPA) & unggah FA Detail SAKTI
  *   Administrator       : kelola pengguna & referensi; boleh menjalankan semua tahap
  *
@@ -113,16 +113,6 @@ export const AKSES: Record<Peran, AturanPeran> = {
     modul: ["dashboard", "pengadaan", "kontrak", "belanja", "aktivitas", "pencairan", "pengesahan", "referensi"],
     izin: ["belanja.lihatSemua", "aktivitas.semua", "pengadaan.pp"],
     tugas: "Terbitkan Surat Pesanan ke penyedia dan catat Nota Pembelian untuk paket sumber dana BLU",
-  },
-  "Kuasa Pengguna Anggaran": {
-    modul: ["dashboard", "pengadaan", "kontrak", "belanja", "aktivitas", "pencairan", "pengesahan", "referensi"],
-    izin: ["belanja.lihatSemua", "aktivitas.semua"],
-    tugas: "Pantau pengadaan, dokumen belanja, pencairan, dan pengesahan",
-  },
-  PPSPM: {
-    modul: ["dashboard", "pengadaan", "kontrak", "belanja", "aktivitas", "pencairan", "pengesahan", "referensi"],
-    izin: ["belanja.lihatSemua", "aktivitas.semua"],
-    tugas: "Pantau pengadaan, dokumen belanja, pencairan, dan pengesahan",
   },
   "PPK RM": {
     modul: ["dashboard", "pengadaan", "kontrak", "belanja", "aktivitas", "pencairan", "pengesahan", "referensi"],

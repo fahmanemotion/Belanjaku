@@ -270,6 +270,8 @@ barunya di-push:
 - `20261228190000_peran_pengelola_anggaran.sql` (v63): peran **Bendahara Pengeluaran** & **Bendahara Pengeluaran Pembantu** (mencairkan dan
   mengesahkan), **Kuasa Pengguna Anggaran** & **PPSPM** (memantau), dan **Pejabat Pengadaan** dipecah menjadi **RM** & **BLU**
   (akun lama menjadi RM). Jalankan sebelum menerbitkan versinya. Aman dijalankan ulang.
+- `20261228220000_hapus_peran_kpa_ppspm.sql` (v65): menghapus lagi peran **Kuasa Pengguna Anggaran** & **PPSPM** (tidak bertugas di alur dokumen;
+  izinnya sama dengan Manajemen). Data KPA di dokumen tetap dari Referensi → KPA & DIPA. Aman dijalankan ulang.
 
 ### Langkah pertama (sekali saja, di dashboard Supabase)
 
@@ -335,7 +337,7 @@ Font (Bricolage Grotesque, Onest, JetBrains Mono) dimuat dari Google Fonts; tanp
 | Operator Pengadaan | boleh banyak | Dashboard, Perencanaan (lihat target), Pengadaan, Belanja, Aktivitas, Referensi | Catat dokumen belanja untuk **unit kerja mana pun**; ubah & hapus dokumen catatannya sendiri selama belum dicairkan; **upload FA Detail**; melihat aktivitas semua dokumen belanja & pengadaan |
 | Operator Pencairan | **1 akun aktif** | Semua kecuali Pengguna | Membantu bendahara. **Pencairan**: centang kegiatan → Cairkan; batalkan rekap pencairan |
 | Operator Pengesahan | **1 akun aktif** | Semua kecuali Pengguna | Membantu bendahara. **Pengesahan**: centang kegiatan yang sudah dicairkan → Sahkan; batalkan rekap pengesahan |
-| Kuasa Pengguna Anggaran, PPSPM, Manajemen | boleh banyak | Semua kecuali Pengguna | Memantau & mencetak (hanya melihat) |
+| Manajemen | boleh banyak | Semua kecuali Pengguna | Memantau & mencetak (hanya melihat); dipakai juga untuk KPA & PPSPM bila ingin ikut memantau |
 | Administrator | boleh banyak (minimal 1) | Semua modul | Kelola pengguna & referensi, semua tahap pengadaan, catat dokumen belanja, pencairan **dan** pengesahan, **upload FA Detail**, **isi target penarikan dana** |
 
 - Pengguna hanya dibedakan menurut **peran**; akun pengguna **tidak terikat unit kerja** (unit kerja tetap diisi pada dokumen belanja).

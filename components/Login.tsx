@@ -18,7 +18,7 @@ const ALUR = [
   { peran: "Operator Pengadaan", aksi: "Catat dokumen belanja" },
   { peran: "Bendahara Pengeluaran & Pembantu", aksi: "Cairkan & sahkan" },
   { peran: "Operator Pencairan / Pengesahan", aksi: "Bantu bendahara: cairkan / sahkan" },
-  { peran: "KPA, PPSPM & Manajemen", aksi: "Pantau seluruh modul" },
+  { peran: "Manajemen", aksi: "Pantau seluruh modul" },
   { peran: "Perencanaan", aksi: "Target Hal. III DIPA & FA Detail" },
   { peran: "Administrator", aksi: "Kelola pengguna & referensi" },
 ];

@@ -108,8 +108,6 @@ export const infoJenisDokumen = (j: JenisDokumen) => JENIS_DOKUMEN.find((x) => x
 
 export const PERAN: Peran[] = [
   "Administrator",
-  "Kuasa Pengguna Anggaran",
-  "PPSPM",
   "PPK RM",
   "PPK BLU",
   "Pejabat Pengadaan RM",
@@ -134,9 +132,9 @@ export const danaPpk = (p: string | null | undefined): Dana | null => (p === "PP
 export const peranPp = (dana: string): Peran => (dana === "BLU" ? "Pejabat Pengadaan BLU" : "Pejabat Pengadaan RM");
 /** true untuk Pejabat Pengadaan RM maupun BLU */
 export const adalahPp = (p: string | null | undefined): boolean => p === "Pejabat Pengadaan RM" || p === "Pejabat Pengadaan BLU";
-/** Peran lain dalam susunan pengelola anggaran yang datanya memuat NIP */
+/** Bendahara: datanya memuat NIP & pangkat (tidak menandatangani dokumen pengadaan) */
 export const adalahPengelola = (p: string | null | undefined): boolean =>
-  p === "Kuasa Pengguna Anggaran" || p === "PPSPM" || p === "Bendahara Pengeluaran" || p === "Bendahara Pengeluaran Pembantu";
+  p === "Bendahara Pengeluaran" || p === "Bendahara Pengeluaran Pembantu";
 
 /** Peran yang hanya boleh dipegang SATU akun aktif (database juga menolak akun aktif kedua) */
 export const PERAN_SATU_AKUN: Peran[] = ["Operator Pencairan", "Operator Pengesahan"];

@@ -20,8 +20,6 @@ const TONE_PERAN: Record<Peran, Tone> = {
   "Operator Pengesahan": "p",
   "Bendahara Pengeluaran": "g",
   "Bendahara Pengeluaran Pembantu": "g",
-  "Kuasa Pengguna Anggaran": "",
-  PPSPM: "",
   "Pejabat Pengadaan RM": "w",
   "Pejabat Pengadaan BLU": "w",
   "PPK RM": "w",
