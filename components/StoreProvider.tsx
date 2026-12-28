@@ -8,13 +8,14 @@
  * - Mengubah data: fungsi RPC di database (supabase/migrations) yang memeriksa peran, status dokumen,
  *   dan menulis Riwayat Aktivitas dalam satu transaksi. Pemeriksaan izin di sini hanya untuk tampilan.
  * - Alur: Pengadaan (Nota Dinas & HPS → Surat Pesanan → Nota Pembelian → Kwitansi, BAP & BAST)
- *         atau Belanja (dicatat Operator Pengadaan) → rekap pencairan → rekap pengesahan.
+ *         atau Belanja (dicatat Operator Pengadaan), atau honorarium, gaji & remunerasi (dicatat bendahara di Pencairan)
+ *         → rekap pencairan → rekap pengesahan.
  * - Kelola pengguna: API server app/api/pengguna (butuh kunci rahasia, hanya Administrator).
  * - Realtime: perubahan oleh pengguna lain langsung dimuat ulang; saat tab kembali aktif data disegarkan.
  */
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { bolehModul, type Izin, type Modul } from "@/lib/akses";
-import type { Dana } from "@/lib/data";
+import { adalahLangsung, type Dana } from "@/lib/data";
 import {
   kePengaturan,
   kePengguna,
@@ -619,8 +620,11 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
     tanggal: d.tanggal,
   });
 
+  /** belanja.buat: semua jenis; belanja.langsung: hanya honorarium, gaji & remunerasi (sama dengan app.wajib_catat) */
+  const bolehCatat = (jenis: Kegiatan["jenisDokumen"]) => boleh("belanja.buat") || (boleh("belanja.langsung") && adalahLangsung(jenis));
+
   const tambahKegiatan: StoreValue["tambahKegiatan"] = async (data) => {
-    if (!wajib("belanja.buat", "mencatat dokumen belanja")) return null;
+    if (!bolehCatat(data.jenisDokumen) && !wajib("belanja.buat", `mencatat dokumen ${data.jenisDokumen}`)) return null;
     const r = await rpc<{ pengajuan: Kegiatan; aktivitas: Aktivitas[] }>("buat_pengajuan", { p_data: isiPengajuan(data) });
     if (!r) return null;
     const k = rapikanKegiatan(r.pengajuan);
@@ -632,7 +636,8 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
   const paketKontrak = (id: string) => paket.some((x) => x.id === id && x.alur === "Kontrak");
   const izinUbah: StoreValue["izinUbah"] = (k) => {
     if (k.paketId) return { boleh: false, alasan: `${k.id} terbit dari paket pengadaan ${k.paketId}; ubah atau batalkan lewat ${paketKontrak(k.paketId) ? "modul Kontrak" : "modul Pengadaan"}` };
-    if (!boleh("belanja.buat")) return { boleh: false, alasan: `Peran ${penggunaAktif.peran} tidak dapat mengubah atau menghapus dokumen belanja` };
+    if (!bolehCatat(k.jenisDokumen))
+      return { boleh: false, alasan: `Peran ${penggunaAktif.peran} tidak dapat mengubah atau menghapus dokumen ${k.jenisDokumen}` };
     // dokumen milik akun yang dihapus / nonaktif ditangani Administrator (sama dengan app.wajib_pemilik)
     const pencatat = pengguna.find((u) => u.id === k.dibuatOleh);
     const ambilAlih = penggunaAktif.peran === "Administrator" && !!pencatat && (!pencatat.aktif || !!pencatat.dihapus);

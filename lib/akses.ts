@@ -12,6 +12,7 @@
  *   Operator Pengadaan  : mencatat dokumen belanja untuk unit kerja mana pun   (→ Belum dicairkan) — boleh banyak akun
  *   Bendahara Pengeluaran & Bendahara Pengeluaran Pembantu : mencairkan dan mengesahkan                — boleh banyak akun
  *   Operator Pencairan  : (membantu bendahara) mencentang belanja di Daftar Pencairan → Cairkan    (→ Dicairkan)       — satu akun aktif
+ *                         Ketiganya juga mencatat honorarium, gaji & remunerasi langsung di menu Pencairan (tanpa pengadaan)
  *   Operator Pengesahan : (membantu bendahara) mencentang belanja yang sudah dicairkan → Sahkan    (→ Disahkan)        — satu akun aktif
  *   Manajemen           : memantau seluruh modul (mis. KPA & PPSPM bila ingin ikut melihat)
  *   Perencanaan         : target penarikan dana per jenis belanja per bulan (Hal. III DIPA) & unggah FA Detail SAKTI
@@ -28,6 +29,8 @@ export type Modul = "dashboard" | "perencanaan" | "pengadaan" | "kontrak" | "bel
 export type Izin =
   /** mencatat dokumen belanja baru; ubah & hapus dokumen catatan sendiri selama belum dicairkan */
   | "belanja.buat"
+  /** mencatat honorarium, gaji & remunerasi langsung dari menu Pencairan, tanpa paket pengadaan (hanya ketiga jenis itu) */
+  | "belanja.langsung"
   /** melihat semua dokumen belanja (saat ini dimiliki semua peran) */
   | "belanja.lihatSemua"
   /** mencentang belanja lalu membuat / membatalkan rekap pencairan */
@@ -61,6 +64,7 @@ export const AKSES: Record<Peran, AturanPeran> = {
     modul: ["dashboard", "perencanaan", "pengadaan", "kontrak", "belanja", "aktivitas", "pencairan", "pengesahan", "referensi", "pengguna"],
     izin: [
       "belanja.buat",
+      "belanja.langsung",
       "belanja.lihatSemua",
       "pencairan.rekap",
       "pengesahan.sahkan",
@@ -86,8 +90,8 @@ export const AKSES: Record<Peran, AturanPeran> = {
   },
   "Operator Pencairan": {
     modul: ["dashboard", "pengadaan", "kontrak", "belanja", "aktivitas", "pencairan", "pengesahan", "referensi"],
-    izin: ["belanja.lihatSemua", "pencairan.rekap", "aktivitas.semua"],
-    tugas: "Centang belanja lalu cairkan (bayar ke penyedia / pihak ketiga)",
+    izin: ["belanja.langsung", "belanja.lihatSemua", "pencairan.rekap", "aktivitas.semua"],
+    tugas: "Catat honorarium, gaji & remunerasi; centang belanja lalu cairkan",
   },
   "Operator Pengesahan": {
     modul: ["dashboard", "pengadaan", "kontrak", "belanja", "aktivitas", "pencairan", "pengesahan", "referensi"],
@@ -96,13 +100,13 @@ export const AKSES: Record<Peran, AturanPeran> = {
   },
   "Bendahara Pengeluaran": {
     modul: ["dashboard", "pengadaan", "kontrak", "belanja", "aktivitas", "pencairan", "pengesahan", "referensi"],
-    izin: ["belanja.lihatSemua", "pencairan.rekap", "pengesahan.sahkan", "aktivitas.semua"],
-    tugas: "Cairkan dan sahkan belanja; dibantu Operator Pencairan & Operator Pengesahan",
+    izin: ["belanja.langsung", "belanja.lihatSemua", "pencairan.rekap", "pengesahan.sahkan", "aktivitas.semua"],
+    tugas: "Catat honorarium, gaji & remunerasi; cairkan dan sahkan belanja, dibantu Operator Pencairan & Operator Pengesahan",
   },
   "Bendahara Pengeluaran Pembantu": {
     modul: ["dashboard", "pengadaan", "kontrak", "belanja", "aktivitas", "pencairan", "pengesahan", "referensi"],
-    izin: ["belanja.lihatSemua", "pencairan.rekap", "pengesahan.sahkan", "aktivitas.semua"],
-    tugas: "Cairkan dan sahkan belanja, sama seperti Bendahara Pengeluaran",
+    izin: ["belanja.langsung", "belanja.lihatSemua", "pencairan.rekap", "pengesahan.sahkan", "aktivitas.semua"],
+    tugas: "Catat honorarium, gaji & remunerasi; cairkan dan sahkan belanja, sama seperti Bendahara Pengeluaran",
   },
   "Pejabat Pengadaan RM": {
     modul: ["dashboard", "pengadaan", "kontrak", "belanja", "aktivitas", "pencairan", "pengesahan", "referensi"],

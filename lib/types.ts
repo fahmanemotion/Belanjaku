@@ -6,7 +6,7 @@ export type SumberDana = "RM" | "BLU" | "HBH";
  */
 export type StatusBelanja = "Belum dicairkan" | "Dicairkan" | "Disahkan";
 
-export type JenisDokumen = "Kwitansi" | "Kontrak" | "Honorarium" | "Gaji" | "Perjadin";
+export type JenisDokumen = "Kwitansi" | "Kontrak" | "Honorarium" | "Gaji" | "Remunerasi" | "Perjadin";
 
 /** Mekanisme pembayaran pada rekap pencairan */
 export type JenisPencairan = "LS" | "GU" | "TUP";

@@ -89,7 +89,7 @@ export function labelJenisAkun(akun: string): string {
   return `${jenis} (${akun.startsWith("525") || akun.startsWith("537") ? "BLU" : "RM"})`;
 }
 
-/** Lima jenis dokumen belanja beserta warna badge, ikon, dan contoh nomornya */
+/** Jenis dokumen belanja beserta warna badge, ikon, dan contoh nomornya */
 export const JENIS_DOKUMEN: {
   value: JenisDokumen;
   info: string;
@@ -99,10 +99,16 @@ export const JENIS_DOKUMEN: {
 }[] = [
   { value: "Kwitansi", info: "belanja langsung", tone: "w", ikon: "receipt", contohNo: "0420/KWT/BLU/X/2026" },
   { value: "Kontrak", info: "SPK / kontrak", tone: "i", ikon: "contract", contohNo: "014/KTR/PPK-BLU/X/2026" },
-  { value: "Honorarium", info: "honor narasumber / panitia", tone: "g", ikon: "cap", contohNo: "0115/HON/RM/X/2026" },
+  { value: "Honorarium", info: "honor mengajar, narasumber, panitia", tone: "g", ikon: "cap", contohNo: "0115/HON/RM/X/2026" },
   { value: "Gaji", info: "gaji, tunjangan, uang makan, lembur", tone: "", ikon: "wallet", contohNo: "0232/GJ/RM/X/2026" },
+  { value: "Remunerasi", info: "remunerasi pegawai BLU", tone: "", ikon: "wallet", contohNo: "0233/REM/BLU/X/2026" },
   { value: "Perjadin", info: "perjalanan dinas (SPD)", tone: "p", ikon: "plane", contohNo: "0416/SPD/BLU/X/2026" },
 ];
+
+/** Dicatat langsung oleh bendahara / Operator Pencairan dari menu Pencairan, tanpa paket pengadaan (izin belanja.langsung).
+    Database memeriksa daftar yang sama di app.wajib_catat. */
+export const JENIS_LANGSUNG: JenisDokumen[] = ["Honorarium", "Gaji", "Remunerasi"];
+export const adalahLangsung = (j: string | null | undefined): boolean => (JENIS_LANGSUNG as string[]).includes(j ?? "");
 
 export const infoJenisDokumen = (j: JenisDokumen) => JENIS_DOKUMEN.find((x) => x.value === j) ?? JENIS_DOKUMEN[0];
 

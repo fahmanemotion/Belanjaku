@@ -1,0 +1,239 @@
+"use client";
+
+/**
+ * Formulir catat / ubah dokumen belanja dan konfirmasi hapusnya. Dipakai bersama oleh:
+ *   Belanja   : semua jenis dokumen (izin belanja.buat)
+ *   Pencairan : `langsung` — hanya honorarium, gaji & remunerasi, tanpa paket pengadaan (izin belanja.langsung)
+ */
+import { useMemo, useState } from "react";
+import Combobox, { type OpsiCombo } from "@/components/Combobox";
+import { useStore } from "@/components/StoreProvider";
+import { CatatanMakTahun, useMakTahun } from "@/components/usePokTahun";
+import { Field, InputRupiah, Modal } from "@/components/ui";
+import { JENIS_DOKUMEN, adalahLangsung, akunSesuaiDana, cairOtomatis, infoJenisDokumen, type Dana } from "@/lib/data";
+import { hariIni, rupiah, terbilang } from "@/lib/format";
+import { akunDariMak } from "@/lib/mak";
+import { BATAS_KWITANSI, nomorKembar } from "@/lib/pengadaan";
+import type { JenisDokumen, Kegiatan, SumberDana } from "@/lib/types";
+
+/** Penerima bawaan pencatatan langsung: daftar nominatif (dari data awal Referensi → Penyedia) */
+const PENERIMA_NOMINATIF = "daftar nominatif pegawai";
+
+/* ---------- Konfirmasi hapus (wajib alasan, tercatat di Riwayat Aktivitas) ---------- */
+export function KonfirmasiHapus({ k, onClose }: { k: Kegiatan; onClose: () => void }) {
+  const { hapusKegiatan, namaAkun, toast } = useStore();
+  const [alasan, setAlasan] = useState("");
+
+  return (
+    <Modal
+      title={`Hapus ${k.id}?`}
+      description="Dokumen akan hilang dari daftar belanja serta daftar pencairan/pengesahan. Isi dokumen dan alasan penghapusan tetap tersimpan di Riwayat Aktivitas."
+      submitLabel="Hapus dokumen"
+      bahaya
+      onSubmit={async () => {
+        if (alasan.trim().length < 5) {
+          toast("Tuliskan alasan penghapusan (minimal 5 karakter)");
+          return;
+        }
+        if (!(await hapusKegiatan(k.id, alasan))) return;
+        toast(`${k.id} dihapus`);
+        onClose();
+      }}
+      onClose={onClose}
+    >
+      <div className="full ringkas">
+        <div><span>Uraian</span><b>{k.uraian}</b></div>
+        <div><span>{k.jenisDokumen}</span><b className="mono">{k.noDokumen}</b></div>
+        <div><span>MAK</span><b className="mono">{k.mak}</b></div>
+        <div><span>Akun</span><b>{k.akun} {namaAkun(k.akun)}</b></div>
+        <div><span>Status</span><b>{k.status}</b></div>
+        <div className="total"><span>Nilai</span><b>{rupiah(k.nilai)}</b></div>
+      </div>
+      <Field label="Alasan penghapusan" full>
+        <textarea rows={2} value={alasan} onChange={(e) => setAlasan(e.target.value)} placeholder="mis. Terinput dua kali, yang dipakai BLJ-2026-0408" />
+      </Field>
+    </Modal>
+  );
+}
+
+/* ---------- Form catat dokumen belanja / ubah dokumen ---------- */
+export default function FormBelanja({
+  awal,
+  danaAwal,
+  langsung = false,
+  onClose,
+  onSaved,
+}: {
+  awal?: Kegiatan;
+  /** dokumen baru: sumber dana tabel yang sedang dibuka */
+  danaAwal?: Dana;
+  /** hanya honorarium, gaji & remunerasi; penyedia disebut penerima */
+  langsung?: boolean;
+  onClose: () => void;
+  /** dipanggil dengan sumber dana dokumen yang tersimpan */
+  onSaved: (dana: SumberDana) => void;
+}) {
+  const { referensi, kegiatan, paket, tambahKegiatan, editKegiatan, toast } = useStore();
+  const [uraian, setUraian] = useState(awal?.uraian ?? "");
+  const [jenisDokumen, setJenisDokumen] = useState<JenisDokumen | "">(awal?.jenisDokumen ?? (langsung ? "Honorarium" : "Kwitansi"));
+  const [noDokumen, setNoDokumen] = useState(awal?.noDokumen ?? "");
+  const [penyedia, setPenyedia] = useState(
+    awal?.penyediaId ?? (langsung ? (referensi.penyedia.find((p) => p.aktif && p.nama.trim().toLowerCase() === PENERIMA_NOMINATIF)?.id ?? "") : ""),
+  );
+  const [unit, setUnit] = useState(awal?.unit ?? "");
+  const [dana, setDana] = useState<SumberDana | "">(awal?.dana ?? danaAwal ?? "");
+  const [mak, setMak] = useState(awal?.mak ?? "");
+  const [nilai, setNilai] = useState(awal ? String(awal.nilai) : "");
+  const [tgl, setTgl] = useState(awal?.tanggal ?? hariIni());
+  const [catatan, setCatatan] = useState("");
+
+  /* ---------- pilihan combobox: cukup nama / kode, tanpa keterangan tambahan ---------- */
+  const opsiDokumen: OpsiCombo[] = JENIS_DOKUMEN.filter((j) => !langsung || adalahLangsung(j.value)).map((j) => ({ value: j.value, label: j.value }));
+  // penyedia nonaktif tetap tampil bila sudah dipakai dokumen ini (agar namanya terbaca, lalu bisa diganti)
+  const opsiPenyedia: OpsiCombo[] = referensi.penyedia
+    .filter((p) => p.aktif || p.id === awal?.penyediaId)
+    .map((p) => ({ value: p.id, label: p.aktif ? p.nama : `${p.nama} (tidak aktif)` }));
+  const opsiUnit: OpsiCombo[] = referensi.unit.map((u) => ({ value: u.kode, label: u.nama }));
+  const opsiDana: OpsiCombo[] = referensi.dana
+    .filter((d) => d.kode === "RM" || d.kode === "BLU")
+    .map((d) => ({ value: d.kode, label: d.kode }));
+
+  // MAK dari DIPA tahun dokumen (urutan sesuai DIPA), hanya yang akunnya sesuai sumber dana
+  const makTahun = useMakTahun(tgl);
+  const { daftarMak } = makTahun;
+  const opsiMak: OpsiCombo[] = useMemo(
+    () => (dana ? daftarMak.filter((m) => akunSesuaiDana(m.akun, dana)).map((m) => ({ value: m.kode, label: m.kode, mono: true })) : []),
+    [dana, daftarMak],
+  );
+  // Nilai tidak dibatasi sisa anggaran MAK (sisa anggaran baru berlaku saat pengesahan)
+  const n = Number(nilai);
+  const kalimatNilai = n > 0 ? terbilang(n) : "";
+  // Peringatan (tidak memblokir): nomor dokumen sudah dipakai, kuitansi di atas Rp50 juta
+  const noKembar = nomorKembar(noDokumen, kegiatan, paket, { kegiatan: awal?.id });
+
+  const gantiDana = (d: string) => {
+    setDana(d as SumberDana);
+    // MAK lama dikosongkan bila akunnya tidak sesuai sumber dana baru
+    if (mak && !akunSesuaiDana(akunDariMak(mak), d)) setMak("");
+  };
+
+  const simpan = async () => {
+    const kurang = [
+      !uraian.trim() && "uraian kegiatan",
+      !jenisDokumen && "jenis dokumen",
+      !noDokumen.trim() && "nomor dokumen",
+      !penyedia && (langsung ? "penerima" : "penyedia"),
+      !unit && "unit kerja",
+      !dana && "sumber dana",
+      !mak && "Mata Anggaran Kegiatan",
+      !(n > 0) && "nilai",
+    ].filter(Boolean);
+    if (kurang.length) {
+      toast(`Lengkapi ${kurang.join(", ")}`);
+      return;
+    }
+    if (!akunSesuaiDana(akunDariMak(mak), dana)) {
+      toast(`MAK ${mak} tidak sesuai untuk sumber dana ${dana}`);
+      return;
+    }
+    const data = {
+      uraian: uraian.trim(),
+      unit,
+      dana: dana as SumberDana,
+      mak,
+      akun: akunDariMak(mak),
+      jenisDokumen: jenisDokumen as JenisDokumen,
+      noDokumen: noDokumen.trim(),
+      penyediaId: penyedia,
+      penyedia: referensi.penyedia.find((p) => p.id === penyedia)?.nama ?? "",
+      nilai: n,
+      tanggal: tgl,
+    };
+    if (awal) {
+      const hasil = await editKegiatan(awal.id, data, catatan);
+      if (!hasil) return;
+      if (hasil.berubah === 0) {
+        toast("Belum ada perubahan untuk disimpan");
+        return;
+      }
+      toast(`${awal.id}: ${hasil.berubah} kolom diubah`);
+    } else {
+      const baru = await tambahKegiatan(data);
+      if (!baru) return;
+      toast(
+        cairOtomatis(data.dana)
+          ? `${baru.id} tersimpan di tabel ${data.dana} · dicairkan otomatis dan masuk Daftar Pengesahan`
+          : `${baru.id} tersimpan di tabel ${data.dana} dan masuk Daftar Pencairan`,
+      );
+    }
+    onSaved(data.dana);
+  };
+
+  return (
+    <Modal
+      title={awal ? `Ubah ${awal.id}` : langsung ? "Catat Honor, Gaji & Remunerasi" : "Catat Dokumen Belanja"}
+      description={
+        awal
+          ? "Dokumen masih bisa diubah selama belum dicairkan (RM: belum disahkan). Setiap perubahan tercatat di Riwayat Aktivitas beserta nilai sebelum dan sesudahnya."
+          : langsung
+            ? "Dicatat langsung tanpa paket pengadaan. Setelah disimpan, dokumen BLU masuk Daftar Pencairan, sedangkan dokumen RM dianggap sudah dicairkan dan langsung masuk Daftar Pengesahan. Hanya Anda yang dapat mengubah atau menghapusnya selama belum diproses."
+            : "Isi rincian dokumen belanja kebutuhan unit kerja. Setelah disimpan, dokumen BLU masuk Daftar Pencairan, sedangkan dokumen RM dianggap sudah dicairkan dan langsung masuk Daftar Pengesahan. Hanya Anda yang dapat mengubah atau menghapusnya selama belum dicairkan (RM: belum disahkan)."
+      }
+      submitLabel={awal ? "Simpan Perubahan" : "Simpan Dokumen"}
+      onSubmit={simpan}
+      onClose={onClose}
+    >
+      <Field label="Uraian kegiatan" full>
+        <input value={uraian} onChange={(e) => setUraian(e.target.value)} placeholder={langsung ? "mis. Honorarium mengajar dosen bulan Januari" : "mis. Pengadaan bahan praktik Diklat BST"} />
+      </Field>
+      <Field label="Jenis dokumen">
+        <Combobox value={jenisDokumen} onChange={(v) => setJenisDokumen(v as JenisDokumen)} opsi={opsiDokumen} placeholder="Pilih jenis dokumen" />
+      </Field>
+      <Field label="No. dokumen">
+        <input value={noDokumen} onChange={(e) => setNoDokumen(e.target.value)} placeholder={infoJenisDokumen(jenisDokumen || "Kwitansi").contohNo} />
+        {noKembar && (
+          <small className="isian-catatan teks-peringatan">
+            Nomor ini sudah dipakai {noKembar} — periksa agar tidak tercatat dua kali.
+          </small>
+        )}
+      </Field>
+      <Field label={langsung ? "Penerima" : "Penyedia"} full>
+        <Combobox value={penyedia} onChange={setPenyedia} opsi={opsiPenyedia} placeholder={`Ketik untuk mencari ${langsung ? "penerima" : "penyedia"}`} />
+        {langsung && <small className="isian-catatan">Untuk banyak orang pilih daftar nominatif; rincian per orang tetap di lampiran dokumennya.</small>}
+      </Field>
+      <Field label="Unit kerja">
+        <Combobox value={unit} onChange={setUnit} opsi={opsiUnit} placeholder="Pilih unit kerja" />
+      </Field>
+      <Field label="Sumber dana">
+        <Combobox value={dana} onChange={gantiDana} opsi={opsiDana} placeholder="Pilih RM atau BLU" />
+      </Field>
+      <Field label="Mata Anggaran Kegiatan (MAK)" full>
+        <Combobox
+          value={mak}
+          onChange={setMak}
+          opsi={opsiMak}
+          disabled={!dana}
+          placeholder={dana ? "Ketik kode MAK" : "Pilih sumber dana terlebih dahulu"}
+          kosong={`Tidak ada MAK ${dana} yang cocok`}
+        />
+        <CatatanMakTahun mak={mak} info={makTahun} />
+      </Field>
+      <Field label="Nilai (Rp)">
+        <InputRupiah value={nilai} onChange={setNilai} />
+        {langsung && <small className="isian-catatan">Isi jumlah bruto (sebelum potongan pajak).</small>}
+        {kalimatNilai && <small className="isian-catatan">{kalimatNilai.charAt(0).toUpperCase() + kalimatNilai.slice(1)}</small>}
+        {jenisDokumen === "Kwitansi" && n > BATAS_KWITANSI && (
+          <small className="isian-catatan teks-peringatan">Kuitansi paling banyak Rp50 juta; di atasnya memakai Kontrak (SPK) lewat menu Kontrak.</small>
+        )}
+      </Field>
+      <Field label="Tanggal dokumen">
+        <input type="date" value={tgl} onChange={(e) => setTgl(e.target.value)} />
+      </Field>
+      {awal && (
+        <Field label="Catatan perubahan (opsional)" full>
+          <textarea rows={2} value={catatan} onChange={(e) => setCatatan(e.target.value)} placeholder="mis. Penyesuaian harga sesuai penawaran akhir" />
+        </Field>
+      )}
+    </Modal>
+  );
+}

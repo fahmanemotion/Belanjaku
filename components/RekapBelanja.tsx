@@ -30,6 +30,7 @@
  * Database (RPC buat_rekap_* / batal_rekap_*) memeriksa ulang semua aturan ini.
  */
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import FormBelanja, { KonfirmasiHapus } from "@/components/FormBelanja";
 import Icon, { type IconName } from "@/components/Icon";
 import { KepalaKegiatan, SelKegiatan, kolomKegiatan } from "@/components/KolomKegiatan";
 import Combobox, { type OpsiCombo } from "@/components/Combobox";
@@ -44,6 +45,7 @@ import {
   JENIS_DOKUMEN,
   JENIS_PENCAIRAN,
   NAMA_DANA,
+  adalahLangsung,
   cairOtomatis,
   infoJenisDokumen,
   jenisBelanjaDariAkun,
@@ -88,7 +90,7 @@ interface Konfig {
 const KONFIG: Record<JenisRekap, Konfig> = {
   pencairan: {
     judul: "Pencairan",
-    subjudul: "Kegiatan dari bagian pengadaan yang akan dibayarkan ke penyedia atau pihak ketiga. Centang kegiatan, lalu cairkan sekaligus.",
+    subjudul: "Belanja dari pengadaan serta honorarium, gaji & remunerasi yang dicatat langsung di sini. Centang kegiatan, lalu cairkan sekaligus.",
     izin: "pencairan.rekap",
     ikon: "wallet",
     tombol: "Cairkan",
@@ -102,7 +104,7 @@ const KONFIG: Record<JenisRekap, Konfig> = {
     refSingkat: "No. Dokumen",
     contohRef: "mis. Pencairan.BLU 01/DES/PIP.MKS-2026",
     contohCatatan: "mis. Pencairan Honor BLU Des / Pencairan BLU Barang Des",
-    kosong: "Belum ada kegiatan {dana} yang menunggu dicairkan. Kegiatan dicatat bagian pengadaan di modul Belanja.",
+    kosong: "Belum ada kegiatan {dana} yang menunggu dicairkan. Kegiatan masuk dari Pengadaan, Kontrak, dan Belanja, atau dicatat langsung di sini (honorarium, gaji & remunerasi).",
   },
   pengesahan: {
     judul: "Pengesahan",
@@ -181,6 +183,9 @@ export default function RekapBelanja({ jenis }: { jenis: JenisRekap }) {
   const [isiForm, setIsiForm] = useState<Kegiatan[] | null>(null);
   /** nomor rekap yang baru dibuat (disorot di Riwayat) */
   const [baru, setBaru] = useState<string[]>([]);
+  /** Honorarium, gaji & remunerasi: dicatat langsung dari menu Pencairan, tanpa paket pengadaan */
+  const bisaLangsung = cair && boleh("belanja.langsung");
+  const [catat, setCatat] = useState(false);
 
   // Centang berlaku per tabel: hanya kegiatan dana yang sedang dibuka yang ikut dicairkan/disahkan.
   // Centang di tabel dana lain tetap tersimpan; yang sudah tidak menunggu (diproses pengguna lain) diabaikan.
@@ -225,7 +230,18 @@ export default function RekapBelanja({ jenis }: { jenis: JenisRekap }) {
 
   return (
     <>
-      <PageHead title={K.judul} subtitle={K.subjudul} />
+      <PageHead
+        title={K.judul}
+        subtitle={K.subjudul}
+        actions={
+          bisaLangsung ? (
+            <button type="button" className="btn acc" onClick={() => setCatat(true)}>
+              <Icon name="plus" />
+              Catat Honor &amp; Gaji
+            </button>
+          ) : undefined
+        }
+      />
 
       <PilihDana value={dana} onChange={gantiDana} info={{ RM: infoDana("RM"), BLU: infoDana("BLU") }} />
 
@@ -304,6 +320,21 @@ export default function RekapBelanja({ jenis }: { jenis: JenisRekap }) {
         />
       )}
 
+      {catat && (
+        <FormBelanja
+          langsung
+          danaAwal={dana}
+          onClose={() => setCatat(false)}
+          onSaved={(d) => {
+            setCatat(false);
+            // catatan baru langsung terlihat: BLU di Daftar Pencairan, RM di Riwayat (pencairan otomatis)
+            if (d !== "RM" && d !== "BLU") return;
+            if (d !== dana) pilihDana(d);
+            setTampilan(cairOtomatis(d) ? "riwayat" : "daftar");
+          }}
+        />
+      )}
+
       {isiForm && (
         <FormRekap
           jenis={jenis}
@@ -353,7 +384,9 @@ function DaftarRekap({
 }) {
   const K = KONFIG[jenis];
   const cair = jenis === "pencairan";
-  const { namaUnit, infoPengguna, penggunaAktif } = useStore();
+  const { namaUnit, infoPengguna, penggunaAktif, izinUbah } = useStore();
+  const [diedit, setDiedit] = useState<Kegiatan | null>(null);
+  const [dihapus, setDihapus] = useState<Kegiatan | null>(null);
   const [dok, setDok] = useState<FilterDok>("Semua");
   const [unit, setUnit] = useState("Semua");
   const [cari, setCari] = useState("");
@@ -506,6 +539,17 @@ function DaftarRekap({
                       ) : (
                         <InfoPencairan k={k} />
                       )}
+                      {/* honorarium, gaji & remunerasi catatan sendiri: ubah / hapus langsung dari sini (baris bisa diklik, jadi kliknya ditahan) */}
+                      {adalahLangsung(k.jenisDokumen) && izinUbah(k).boleh && (
+                        <span className="ikon-aksi aksi-langsung" onClick={(e) => e.stopPropagation()}>
+                          <button type="button" className="ib-aksi" aria-label={`Ubah ${k.id}`} title={`Ubah ${k.id}`} onClick={() => setDiedit(k)}>
+                            <Icon name="edit" />
+                          </button>
+                          <button type="button" className="ib-aksi bahaya" aria-label={`Hapus ${k.id}`} title={`Hapus ${k.id}`} onClick={() => setDihapus(k)}>
+                            <Icon name="trash" />
+                          </button>
+                        </span>
+                      )}
                     </td>
                   </tr>
                 );
@@ -553,6 +597,19 @@ function DaftarRekap({
           </div>
         </div>
       )}
+
+      {diedit && (
+        <FormBelanja
+          awal={diedit}
+          langsung
+          onClose={() => setDiedit(null)}
+          onSaved={(d) => {
+            setDiedit(null);
+            if (d !== dana && (d === "RM" || d === "BLU")) onPindahDana(d);
+          }}
+        />
+      )}
+      {dihapus && <KonfirmasiHapus k={dihapus} onClose={() => setDihapus(null)} />}
     </section>
   );
 }

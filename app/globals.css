@@ -648,6 +648,7 @@ button.me:hover, button.me.buka { box-shadow: 0 0 0 2px color-mix(in srgb, var(-
 .aksi-baris > .note, .aksi-baris > .btn, .aksi-baris > .tbar { flex: none; }
 .aksi-baris .btn.sm { padding: 8px 12px; }
 .ikon-aksi { display: flex; gap: 4px; flex: none; }
+.ikon-aksi.aksi-langsung { margin-top: 6px; }
 .ib-aksi {
   position: relative; width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center;
   background: var(--sub); color: var(--ink); transition: background 0.15s, color 0.15s;
