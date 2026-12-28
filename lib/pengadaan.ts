@@ -203,13 +203,13 @@ export const barisSpesifikasi = (s: string) => (/^[-–•*]/.test(s.trim()) ? s
 export type JenisNomor = "nd" | "sp" | "kw" | "bap" | "bast";
 
 /**
- * Bagian tetap di depan & belakang nomor; bagian tengah diisi pengguna (nomor agenda atau kode paket):
+ * Bagian tetap di depan & belakang nomor; bagian tengah diisi pengguna (nomor agenda):
  *   Nota Dinas : PL.102/PPK/KW-RM/[100142]/X/PIP.MKS-2026
  *   SP         : PL.102/PP/KW-RM/[100143]/X/PIP.MKS-2026
  *   Kwitansi   : PL.102/PPK/KW-RM/[100802]/X/PIP.MKS-2026
  *   (KW = kwitansi; nomor yang terbit sebelum v73 memakai KO)
- *   BAP        : PL.102/PPK-RM/BAP/[CINDERAMATA-KERJASAMA]/X/2026
- *   BAST       : PL.102/PPK-RM/BAST/[CINDERAMATA-KERJASAMA]/X/PIP.MKS-2026
+ *   BAP        : PL.102/PPK-RM/BAP/[100803]/X/2026
+ *   BAST       : PL.102/PPK-RM/BAST/[100804]/X/PIP.MKS-2026
  */
 export function polaNomor(jenis: JenisNomor, dana: string, tanggalIso: string): { awal: string; akhir: string; contoh: string } {
   const r = romawiBulan(tanggalIso);
@@ -223,9 +223,9 @@ export function polaNomor(jenis: JenisNomor, dana: string, tanggalIso: string): 
     case "kw":
       return { awal: `PL.102/PPK/KW-${d}/`, akhir: `/${r}/PIP.MKS-${t}`, contoh: "100802" };
     case "bap":
-      return { awal: `PL.102/PPK-${d}/BAP/`, akhir: `/${r}/${t}`, contoh: "CINDERAMATA-KERJASAMA" };
+      return { awal: `PL.102/PPK-${d}/BAP/`, akhir: `/${r}/${t}`, contoh: "100803" };
     case "bast":
-      return { awal: `PL.102/PPK-${d}/BAST/`, akhir: `/${r}/PIP.MKS-${t}`, contoh: "CINDERAMATA-KERJASAMA" };
+      return { awal: `PL.102/PPK-${d}/BAST/`, akhir: `/${r}/PIP.MKS-${t}`, contoh: "100804" };
   }
 }
 

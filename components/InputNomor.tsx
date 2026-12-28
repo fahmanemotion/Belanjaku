@@ -3,7 +3,7 @@
 /**
  * Isian nomor dokumen pengadaan mengikuti pola nomor di berkas Excel, mis.
  *   PL.102/PPK/KW-RM/ [100142] /X/PIP.MKS-2026
- * Pengguna cukup mengetik bagian tengah (nomor agenda / kode paket); sumber dana, bulan Romawi, dan tahun
+ * Pengguna cukup mengetik bagian tengah (nomor agenda); sumber dana, bulan Romawi, dan tahun
  * mengikuti isian lain di form. Bila nomornya berbeda pola, nomor bisa ditulis lengkap. Nomor lengkap yang
  * ditempel ke kolom tengah dikenali (lihat isiTengah), tidak lagi dipotong garis miringnya.
  */
