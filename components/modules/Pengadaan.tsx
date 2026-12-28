@@ -1104,12 +1104,6 @@ function FormKwitansi({ p, onClose }: { p: Paket; onClose: () => void }) {
 
   const kwKembar = nomorKembar(nomorLengkap(kw, polaNomor("kw", p.dana, kwTgl)), kegiatan, paket, { paket: p.id });
 
-  // kode paket di nomor BAST mengikuti nomor BAP selama belum diubah sendiri
-  const gantiBap = (n: NilaiNomor) => {
-    if (!bast.manual && (bast.tengah === "" || bast.tengah === bap.tengah)) setBast((b) => ({ ...b, tengah: n.tengah }));
-    setBap(n);
-  };
-
   const simpan = async () => {
     const nomor = {
       kw: nomorLengkap(kw, polaNomor("kw", p.dana, kwTgl)),
@@ -1182,7 +1176,7 @@ function FormKwitansi({ p, onClose }: { p: Paket; onClose: () => void }) {
       <Field label="Tanggal Kwitansi">
         <input type="date" value={kwTgl} min={minimal} onChange={(e) => setKwTgl(e.target.value)} />
       </Field>
-      <InputNomor label="Nomor BAP (Berita Acara Pemeriksaan)" jenis="bap" dana={p.dana} tanggal={bapTgl} nilai={bap} onChange={gantiBap} />
+      <InputNomor label="Nomor BAP (Berita Acara Pemeriksaan)" jenis="bap" dana={p.dana} tanggal={bapTgl} nilai={bap} onChange={setBap} />
       <Field label="Tanggal BAP">
         <input type="date" value={bapTgl} min={minimal} onChange={(e) => setBapTgl(e.target.value)} />
       </Field>
