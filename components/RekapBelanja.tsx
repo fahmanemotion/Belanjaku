@@ -167,9 +167,12 @@ export default function RekapBelanja({ jenis }: { jenis: JenisRekap }) {
   /** Pencairan RM: tidak ada yang dicentang — Riwayat Pencairan RM langsung dibuka */
   const otomatis = cair && cairOtomatis(dana);
   const [tampilan, setTampilan] = useState<Tampilan>(otomatis ? "riwayat" : "daftar");
+  /** Tampilan yang dibuka saat memilih tabel dana. Pencairan: RM → Riwayat (otomatis), BLU → Daftar (yang menunggu dicairkan);
+      Pengesahan: tetap di tampilan yang sedang dibuka. */
+  const tampilanUntuk = (d: Dana): Tampilan => (!cair || d === dana ? tampilan : cairOtomatis(d) ? "riwayat" : "daftar");
   const gantiDana = (d: Dana) => {
     pilihDana(d);
-    if (cair && cairOtomatis(d)) setTampilan("riwayat");
+    setTampilan(tampilanUntuk(d));
   };
   /** Pencairan RM: belanja RM yang dicairkan otomatis dan belum disahkan (baris "Pencairan otomatis" di Riwayat) */
   const otomatisTunggu = useMemo(() => (otomatis ? kegiatan.filter(tungguOtomatis) : []), [otomatis, kegiatan]);
@@ -209,9 +212,9 @@ export default function RekapBelanja({ jenis }: { jenis: JenisRekap }) {
         { lbl: `Total belanja ${dana}`, xs: kegDana, note: `${jml(kegDana.length)} kegiatan` },
       ];
 
-  // Ringkasan di tombol RM | BLU mengikuti tampilan: Daftar → menunggu, Riwayat → rekap
+  // Ringkasan di tombol RM | BLU mengikuti tampilan yang akan dibuka: Daftar → menunggu, Riwayat → rekap
   const infoDana = (d: Dana) => {
-    if (tampilan === "daftar") {
+    if (tampilanUntuk(d) === "daftar") {
       const xs = menungguSemua.filter((k) => k.dana === d);
       return `${jml(xs.length)} menunggu · ${rupiahSingkat(totalNilai(xs))}`;
     }
@@ -294,7 +297,8 @@ export default function RekapBelanja({ jenis }: { jenis: JenisRekap }) {
           daftar={daftarRekap}
           daftarLain={rekapSemua.filter((r) => r.dana !== dana)}
           otomatis={otomatisTunggu}
-          onPindahDana={gantiDana}
+          // pencarian di Riwayat cocok di tabel dana lain: tetap di Riwayat
+          onPindahDana={pilihDana}
           bisa={bisa}
           baru={baru}
         />
