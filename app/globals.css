@@ -578,27 +578,91 @@ button.me:hover, button.me.buka { box-shadow: 0 0 0 2px color-mix(in srgb, var(-
 .login-brand {
   position: relative; overflow: hidden; display: flex; flex-direction: column; gap: 26px;
   padding: clamp(28px, 4vw, 56px); color: #fff;
-  background: radial-gradient(120% 90% at 0% 0%, #ff9a5c 0%, #f05a1a 40%, #a8360a 100%);
+  background: linear-gradient(180deg, #7d2507 0%, #b83c0c 26%, #e8611f 48%, #ff9a5c 66%, #ffc48f 76%);
 }
-.login-brand::before, .login-brand::after { content: ""; position: absolute; border-radius: 50%; background: rgba(255, 255, 255, 0.08); pointer-events: none; }
-.login-brand::before { width: 420px; height: 420px; right: -160px; top: -140px; }
-.login-brand::after { width: 300px; height: 300px; right: -90px; bottom: -110px; }
 .login-brand > * { position: relative; z-index: 1; }
 .login-logo { display: flex; align-items: center; gap: 12px; }
 .login-logo small { display: block; font-size: 10.5px; letter-spacing: 0.08em; text-transform: uppercase; font-weight: 600; }
 .login-brand .logo { box-shadow: 0 10px 24px -8px rgba(0, 0, 0, 0.4); }
 .login-brand .wordmark { color: #fff; font-size: 24px; }
-.login-brand .wordmark em { color: #1c1007; }
+.login-brand .wordmark em { color: #ffb884; }
 .login-brand .login-logo small { opacity: 0.85; }
-.login-hero { margin-top: auto; }
-.login-hero h1 { font-family: var(--f-display); font-size: clamp(30px, 3.1vw, 46px); line-height: 1.04; letter-spacing: -0.035em; margin: 0 0 12px; max-width: 15ch; font-variation-settings: "opsz" 72; }
-.login-hero p { margin: 0; max-width: 42ch; opacity: 0.9; font-size: 15px; line-height: 1.5; }
-.login-alur { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; max-width: 440px; }
-.login-alur li { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 9px 14px; border-radius: 14px; background: rgba(255, 255, 255, 0.13); }
-.login-alur span { width: 28px; height: 28px; border-radius: 50%; background: #fff; color: #c2410c; display: grid; place-items: center; font-weight: 800; font-size: 13px; }
-.login-alur b { font-size: 14px; }
-.login-alur em { font-style: normal; font-size: 12.5px; opacity: 0.88; text-align: right; }
-.login-kaki { margin: 0; font-size: 12px; opacity: 0.8; }
+/* judul di langit, kaki halaman di atas laut */
+.login-hero { margin-top: clamp(4px, 3dvh, 34px); }
+.login-hero h1 { font-family: var(--f-display); font-size: clamp(30px, 3.1vw, 46px); line-height: 1.04; letter-spacing: -0.035em; margin: 0; max-width: 15ch; text-shadow: 0 2px 18px rgba(70, 18, 0, 0.35); font-variation-settings: "opsz" 72; }
+.login-kaki { margin: auto 0 0; font-size: 12px; opacity: 0.9; text-shadow: 0 1px 6px rgba(0, 0, 0, 0.5); }
+
+/* ---------- Pemandangan pelabuhan di halaman masuk (components/PelabuhanSenja.tsx) ----------
+   1em = 1/40 lebar gambar dermaga; mengikuti lebar panel dan tinggi layar. Yang bergerak hanya transform & opacity. */
+.login-brand > .laut { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; font-size: clamp(8px, min(1.72dvh, 1.12vw), 30px); }
+.laut > * { position: absolute; }
+.laut-sinar { left: 4em; bottom: 2em; width: 30em; height: 30em; border-radius: 50%; background: radial-gradient(circle, rgba(255, 236, 200, 0.75) 0%, rgba(255, 205, 150, 0.35) 34%, rgba(255, 190, 130, 0) 68%); animation: laut-denyut 7s ease-in-out infinite; }
+.laut-matahari { left: 14.5em; bottom: 12.4em; width: 9em; height: 9em; border-radius: 50%; background: linear-gradient(180deg, #fffaf0, #ffe0ae); box-shadow: 0 0 3em 0.6em rgba(255, 232, 190, 0.65); }
+
+.laut-awan { overflow: visible; fill: #ffe9d6; opacity: 0.3; animation: laut-awan linear infinite; }
+.laut-awan.a1 { width: 9em; left: 62%; bottom: 33em; animation-duration: 95s; animation-delay: -20s; }
+.laut-awan.a2 { width: 6em; left: 12%; bottom: 26.5em; opacity: 0.38; animation-duration: 120s; animation-delay: -64s; }
+.laut-awan.a3 { width: 12em; left: 78%; bottom: 39em; opacity: 0.16; animation-duration: 150s; animation-delay: -88s; }
+.laut-camar { width: 1.9em; animation: laut-camar linear infinite; }
+.laut-camar svg { display: block; width: 100%; animation: laut-kepak 0.6s ease-in-out infinite; }
+.laut-camar.c1 { left: 40%; bottom: 28.5em; animation-duration: 26s; }
+.laut-camar.c2 { left: 48%; bottom: 30.2em; width: 1.3em; animation-duration: 34s; animation-delay: -12s; }
+.laut-camar.c3 { left: 24%; bottom: 24.8em; width: 1.5em; animation-duration: 30s; animation-delay: -21s; }
+.laut-layar { left: 6%; bottom: 12.9em; width: 2.6em; animation: laut-lintas 80s linear -8s infinite; }
+
+.laut-ombak { left: 0; bottom: 0; width: 200%; fill: currentColor; animation: laut-ombak linear infinite; }
+.laut-ombak.o1 { height: 13.4em; color: #c9501c; animation-duration: 46s; }
+.laut-ombak.o2 { height: 11em; color: #9c3510; animation-duration: 32s; animation-direction: reverse; }
+.laut-ombak.o3 { height: 8.2em; color: #6b210b; animation-duration: 22s; }
+.laut-ombak.o4 { height: 5.6em; color: #3f1207; animation-duration: 15s; animation-direction: reverse; }
+.laut-buih { fill: none; stroke: #ffc394; stroke-opacity: 0.6; stroke-width: 1.6px; }
+.laut-kilau { left: 14em; bottom: 9.6em; width: 10em; display: grid; justify-items: center; gap: 0.42em; }
+.laut-kilau i { height: 0.24em; border-radius: 1em; background: #ffe6c2; opacity: 0.7; animation: laut-kilau 3.4s ease-in-out infinite; }
+.laut-kilau i:nth-child(1) { width: 9em; }
+.laut-kilau i:nth-child(2) { width: 6.6em; animation-delay: -0.9s; }
+.laut-kilau i:nth-child(3) { width: 7.6em; animation-delay: -1.9s; }
+.laut-kilau i:nth-child(4) { width: 4.6em; animation-delay: -2.6s; }
+.laut-kilau i:nth-child(5) { width: 3em; animation-delay: -1.3s; }
+
+.laut-dermaga { right: 0; bottom: 5.2em; width: 40em; height: 25em; overflow: visible; }
+.laut-kapal { animation: laut-ayun 6.4s ease-in-out infinite; transform-origin: 228px 372px; }
+.laut-nama { font: 700 15px var(--f-sans); letter-spacing: 0.34em; fill: #ffd9b8; }
+.laut-lampu { fill: #ffe08a; animation: laut-lampu 1.8s ease-in-out infinite; }
+.laut-lampu.l2 { animation-delay: -0.9s; }
+.laut-asap circle { opacity: 0; transform-box: fill-box; transform-origin: center; animation: laut-asap 6s ease-out infinite; }
+.laut-asap circle:nth-child(2) { animation-delay: 2s; }
+.laut-asap circle:nth-child(3) { animation-delay: 4s; }
+/* satu putaran muat = 16 detik: jepit di dermaga → angkat → geser ke kapal → turunkan ke palka → kembali */
+.laut-troli { animation: laut-troli 16s ease-in-out infinite; }
+.laut-angkat { animation: laut-angkat 16s ease-in-out infinite; }
+.laut-peti-angkat { animation: laut-peti-angkat 16s step-end infinite; }
+.laut-kereta { animation: laut-kereta 16s ease-in-out infinite; }
+.laut-peti-kereta { opacity: 0; animation: laut-peti-kereta 16s step-end infinite; }
+
+@keyframes laut-ombak { to { transform: translateX(-50%); } }
+@keyframes laut-denyut { 50% { transform: scale(1.07); opacity: 0.8; } }
+@keyframes laut-awan { from { transform: translateX(-110vw); } to { transform: translateX(60vw); } }
+@keyframes laut-camar { 0% { transform: translate(-32vw, 1em); } 40% { transform: translate(-6vw, -1.2em); } 70% { transform: translate(12vw, 0.5em); } 100% { transform: translate(38vw, -1em); } }
+@keyframes laut-kepak { 50% { transform: scaleY(0.45); } }
+@keyframes laut-lintas { from { transform: translateX(-8vw); } to { transform: translateX(52vw); } }
+@keyframes laut-kilau { 50% { transform: scaleX(0.6); opacity: 0.35; } }
+@keyframes laut-ayun { 0%, 100% { transform: translateY(0) rotate(-0.45deg); } 50% { transform: translateY(3px) rotate(0.45deg); } }
+@keyframes laut-lampu { 50% { opacity: 0.25; } }
+@keyframes laut-asap { 0% { transform: translate(0, 0) scale(0.5); opacity: 0; } 15% { opacity: 0.5; } 100% { transform: translate(34px, -46px) scale(2.2); opacity: 0; } }
+@keyframes laut-troli { 0%, 18% { transform: translateX(0); } 42%, 66% { transform: translateX(-272px); } 86%, 100% { transform: translateX(0); } }
+@keyframes laut-angkat { 0%, 3% { transform: translateY(0); } 18%, 42% { transform: translateY(-136px); } 56%, 58% { transform: translateY(-44px); } 68%, 86% { transform: translateY(-136px); } 97%, 100% { transform: translateY(0); } }
+@keyframes laut-peti-angkat { 0% { opacity: 1; } 57% { opacity: 0; } 99.5% { opacity: 1; } }
+@keyframes laut-kereta { 0%, 8% { transform: translateX(0); } 24%, 70% { transform: translateX(170px); } 86%, 100% { transform: translateX(0); } }
+@keyframes laut-peti-kereta { 0% { opacity: 0; } 40% { opacity: 1; } 99.5% { opacity: 0; } }
+
+/* kartu & judul muncul halus saat halaman dibuka */
+.login-hero, .login-kartu { animation: login-naik 0.7s cubic-bezier(0.16, 1, 0.3, 1) both; }
+@keyframes login-naik { from { opacity: 0; transform: translateY(18px); } }
+
+.laut-kaki { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  .laut *, .laut-kaki *, .login-hero, .login-kartu { animation: none !important; }
+}
 
 .login-isi { display: grid; place-items: center; padding: clamp(20px, 4vw, 48px); }
 .login-kartu { width: min(470px, 100%); display: grid; gap: 22px; }
@@ -1055,9 +1119,16 @@ button.doc-chip:hover { background: color-mix(in srgb, var(--accent) 10%, var(--
   .login-brand { display: none; }
   .login-logo-hp { display: flex; justify-content: center; }
   .login-logo-hp small { color: var(--muted); }
+  /* pemandangan tidak tampil: gelombang tipis di dasar halaman */
+  .login-isi { position: relative; overflow: hidden; padding-bottom: 130px; }
+  .login-kartu { position: relative; z-index: 1; }
+  .laut-kaki { display: block; position: absolute; inset: auto 0 0; height: 96px; overflow: hidden; pointer-events: none; }
+  .laut-kaki svg { position: absolute; }
+  .laut-ombak.k1 { height: 100%; color: color-mix(in srgb, var(--accent) 22%, transparent); animation-duration: 24s; }
+  .laut-ombak.k2 { height: 72%; color: color-mix(in srgb, var(--accent) 34%, transparent); animation-duration: 15s; animation-direction: reverse; }
 }
 @media (max-width: 480px) {
-  .login-isi { padding: 20px 14px 28px; place-items: start center; }
+  .login-isi { padding: 20px 14px 120px; place-items: start center; }
   .login-form { padding: 22px 18px; }
 }
 

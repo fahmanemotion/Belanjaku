@@ -529,6 +529,7 @@ belanjaku-pip/
 ├── components/
 │   ├── AppShell.tsx        # rail ikon + navigasi + menu akun; Login bila belum masuk
 │   ├── Login.tsx           # halaman masuk (Supabase Auth)
+│   ├── PelabuhanSenja.tsx  # pemandangan beranimasi di halaman masuk (SVG + CSS, diam bila perangkat mengurangi gerakan)
 │   ├── GantiSandi.tsx      # ganti kata sandi sendiri; mode wajib setelah diatur ulang Administrator
 │   ├── StoreProvider.tsx   # sesi, data dari Supabase, realtime, aksi (RPC), hak akses, toast
 │   ├── RekapBelanja.tsx    # daftar berceklist + riwayat rekap (dipakai Pencairan & Pengesahan)

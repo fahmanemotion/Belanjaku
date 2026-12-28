@@ -8,20 +8,9 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import Icon from "./Icon";
 import Logo, { Wordmark } from "./Logo";
+import PelabuhanSenja, { OmbakKaki } from "./PelabuhanSenja";
 import { tahunBerjalan } from "@/lib/data";
 import { useStore } from "./StoreProvider";
-
-/** Alur dokumen per peran, ditampilkan di panel kiri */
-const ALUR = [
-  { peran: "PPK RM / PPK BLU", aksi: "Nota Dinas & HPS, lalu Kwitansi (sesuai sumber dana)" },
-  { peran: "Pejabat Pengadaan RM / BLU", aksi: "Surat Pesanan & Nota Pembelian" },
-  { peran: "Operator Pengadaan", aksi: "Catat dokumen belanja" },
-  { peran: "Bendahara Pengeluaran & Pembantu", aksi: "Cairkan & sahkan" },
-  { peran: "Operator Pencairan / Pengesahan", aksi: "Bantu bendahara: cairkan / sahkan" },
-  { peran: "Manajemen", aksi: "Pantau seluruh modul" },
-  { peran: "Perencanaan", aksi: "Target Hal. III DIPA & FA Detail" },
-  { peran: "Administrator", aksi: "Kelola pengguna & referensi" },
-];
 
 export default function Login() {
   const { masuk, toast } = useStore();
@@ -56,6 +45,7 @@ export default function Login() {
   return (
     <div className="login">
       <aside className="login-brand">
+        <PelabuhanSenja />
         <div className="login-logo">
           <Logo size={44} />
           <span>
@@ -66,18 +56,7 @@ export default function Login() {
 
         <div className="login-hero">
           <h1>Belanja tertib, dari pencatatan sampai pengesahan.</h1>
-          <p>Pengadaan berjalan dari Nota Dinas PPK sampai Kwitansi, BAP &amp; BAST; dokumen belanja lalu direkap keuangan saat dicairkan dan disahkan. Setiap langkah tercatat di riwayat aktivitas.</p>
         </div>
-
-        <ol className="login-alur" aria-label="Alur dokumen per peran">
-          {ALUR.map((a, i) => (
-            <li key={i}>
-              <span>{i + 1}</span>
-              <b>{a.peran}</b>
-              <em>{a.aksi}</em>
-            </li>
-          ))}
-        </ol>
 
         <p className="login-kaki">Politeknik Ilmu Pelayaran Makassar · Tahun Anggaran {tahunBerjalan()}</p>
       </aside>
@@ -148,6 +127,7 @@ export default function Login() {
             </p>
           </form>
         </div>
+        <OmbakKaki />
       </main>
     </div>
   );
