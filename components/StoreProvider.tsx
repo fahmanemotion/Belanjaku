@@ -8,7 +8,7 @@
  * - Mengubah data: fungsi RPC di database (supabase/migrations) yang memeriksa peran, status dokumen,
  *   dan menulis Riwayat Aktivitas dalam satu transaksi. Pemeriksaan izin di sini hanya untuk tampilan.
  * - Alur: Pengadaan (Nota Dinas & HPS → Surat Pesanan → Nota Pembelian → Kwitansi, BAP & BAST)
- *         atau Belanja (dicatat Operator Pengadaan), atau honorarium, gaji & remunerasi (dicatat bendahara di Pencairan)
+ *         atau Belanja (dicatat Operator Pengadaan), atau honorarium, gaji, remunerasi & perjadin (dicatat bendahara di Pencairan)
  *         → rekap pencairan → rekap pengesahan.
  * - Kelola pengguna: API server app/api/pengguna (butuh kunci rahasia, hanya Administrator).
  * - Realtime: perubahan oleh pengguna lain langsung dimuat ulang; saat tab kembali aktif data disegarkan.
@@ -620,7 +620,7 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
     tanggal: d.tanggal,
   });
 
-  /** belanja.buat: semua jenis; belanja.langsung: hanya honorarium, gaji & remunerasi (sama dengan app.wajib_catat) */
+  /** belanja.buat: semua jenis; belanja.langsung: hanya honorarium, gaji, remunerasi & perjadin (sama dengan app.wajib_catat) */
   const bolehCatat = (jenis: Kegiatan["jenisDokumen"]) => boleh("belanja.buat") || (boleh("belanja.langsung") && adalahLangsung(jenis));
 
   const tambahKegiatan: StoreValue["tambahKegiatan"] = async (data) => {

@@ -24,7 +24,7 @@ type FilterPencatat = "Semua" | "Saya";
  * Modul Belanja — dipakai bagian pengadaan barang/jasa untuk mencatat seluruh dokumen belanja
  * kebutuhan unit kerja secara terpusat (boleh oleh beberapa operator sekaligus).
  * Dokumen BLU yang tersimpan langsung masuk Daftar Pencairan; dokumen RM dianggap sudah dicairkan (Riwayat Pencairan RM)
- * dan langsung masuk Daftar Pengesahan. Honorarium, gaji & remunerasi dicatat bendahara dari menu Pencairan. Status berikutnya mengikuti rekap pencairan dan pengesahan oleh bagian keuangan.
+ * dan langsung masuk Daftar Pengesahan. Honorarium, gaji, remunerasi & perjadin dicatat bendahara dari menu Pencairan. Status berikutnya mengikuti rekap pencairan dan pengesahan oleh bagian keuangan.
  * Tabel dipisah per sumber dana: tombol RM | BLU memindah tabel, kartu ringkasan ikut sumber dana yang dipilih.
  */
 export default function Belanja() {
@@ -38,7 +38,7 @@ export default function Belanja() {
   const [dicetak, setDicetak] = useState<Kegiatan | null>(null);
 
   const bisaBuat = boleh("belanja.buat");
-  /** bendahara & Operator Pencairan: honorarium, gaji & remunerasi dicatat dari menu Pencairan; di sini hanya ubah / hapus catatannya */
+  /** bendahara & Operator Pencairan: honorarium, gaji, remunerasi & perjadin dicatat dari menu Pencairan; di sini hanya ubah / hapus catatannya */
   const bisaLangsung = !bisaBuat && boleh("belanja.langsung");
   const lain: Dana = dana === "RM" ? "BLU" : "RM";
   // Semua peran melihat seluruh dokumen belanja (pengguna tidak terikat unit kerja); tabel per sumber dana
@@ -104,7 +104,7 @@ export default function Belanja() {
     bisaBuat
       ? "Catat dokumen belanja untuk unit kerja mana pun; edit & hapus hanya untuk dokumen catatan Anda yang belum dicairkan (RM: belum disahkan)."
       : bisaLangsung
-        ? "Honorarium, gaji & remunerasi Anda catat dari menu Pencairan (tombol Catat Honor & Gaji); catatan Anda bisa diubah atau dihapus di sini selama belum diproses."
+        ? "Honorarium, gaji, remunerasi & perjadin Anda catat dari menu Pencairan (tombol Catat Honor, Gaji & Perjadin); catatan Anda bisa diubah atau dihapus di sini selama belum diproses."
         : "Anda dapat melihat dan mencetak seluruh dokumen belanja.",
   ].filter(Boolean);
 
@@ -112,7 +112,7 @@ export default function Belanja() {
     <>
       <PageHead
         title="Belanja"
-        subtitle="Seluruh dokumen belanja: dari Pengadaan & Kontrak, catatan bagian pengadaan, serta honorarium, gaji & remunerasi dari bendahara. Dokumen BLU langsung masuk Daftar Pencairan; dokumen RM dianggap sudah dicairkan dan langsung siap disahkan."
+        subtitle="Seluruh dokumen belanja: dari Pengadaan & Kontrak, catatan bagian pengadaan, serta honorarium, gaji, remunerasi & perjadin dari bendahara. Dokumen BLU langsung masuk Daftar Pencairan; dokumen RM dianggap sudah dicairkan dan langsung siap disahkan."
         actions={
           bisaBuat ? (
             <button type="button" className="btn acc" onClick={() => setFormBaru(true)}>

@@ -107,7 +107,7 @@ export const JENIS_DOKUMEN: {
 
 /** Dicatat langsung oleh bendahara / Operator Pencairan dari menu Pencairan, tanpa paket pengadaan (izin belanja.langsung).
     Database memeriksa daftar yang sama di app.wajib_catat. */
-export const JENIS_LANGSUNG: JenisDokumen[] = ["Honorarium", "Gaji", "Remunerasi"];
+export const JENIS_LANGSUNG: JenisDokumen[] = ["Honorarium", "Gaji", "Remunerasi", "Perjadin"];
 export const adalahLangsung = (j: string | null | undefined): boolean => (JENIS_LANGSUNG as string[]).includes(j ?? "");
 
 export const infoJenisDokumen = (j: JenisDokumen) => JENIS_DOKUMEN.find((x) => x.value === j) ?? JENIS_DOKUMEN[0];

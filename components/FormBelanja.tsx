@@ -3,7 +3,7 @@
 /**
  * Formulir catat / ubah dokumen belanja dan konfirmasi hapusnya. Dipakai bersama oleh:
  *   Belanja   : semua jenis dokumen (izin belanja.buat)
- *   Pencairan : `langsung` — hanya honorarium, gaji & remunerasi, tanpa paket pengadaan (izin belanja.langsung)
+ *   Pencairan : `langsung` — hanya honorarium, gaji, remunerasi & perjadin, tanpa paket pengadaan (izin belanja.langsung)
  */
 import { useMemo, useState } from "react";
 import Combobox, { type OpsiCombo } from "@/components/Combobox";
@@ -67,7 +67,7 @@ export default function FormBelanja({
   awal?: Kegiatan;
   /** dokumen baru: sumber dana tabel yang sedang dibuka */
   danaAwal?: Dana;
-  /** hanya honorarium, gaji & remunerasi; penyedia disebut penerima */
+  /** hanya honorarium, gaji, remunerasi & perjadin; penyedia disebut penerima */
   langsung?: boolean;
   onClose: () => void;
   /** dipanggil dengan sumber dana dokumen yang tersimpan */
@@ -171,7 +171,7 @@ export default function FormBelanja({
 
   return (
     <Modal
-      title={awal ? `Ubah ${awal.id}` : langsung ? "Catat Honor, Gaji & Remunerasi" : "Catat Dokumen Belanja"}
+      title={awal ? `Ubah ${awal.id}` : langsung ? "Catat Honor, Gaji, Remunerasi & Perjadin" : "Catat Dokumen Belanja"}
       description={
         awal
           ? "Dokumen masih bisa diubah selama belum dicairkan (RM: belum disahkan). Setiap perubahan tercatat di Riwayat Aktivitas beserta nilai sebelum dan sesudahnya."
@@ -184,7 +184,13 @@ export default function FormBelanja({
       onClose={onClose}
     >
       <Field label="Uraian kegiatan" full>
-        <input value={uraian} onChange={(e) => setUraian(e.target.value)} placeholder={langsung ? "mis. Honorarium mengajar dosen bulan Januari" : "mis. Pengadaan bahan praktik Diklat BST"} />
+        <input value={uraian} onChange={(e) => setUraian(e.target.value)} placeholder={
+            !langsung
+              ? "mis. Pengadaan bahan praktik Diklat BST"
+              : jenisDokumen === "Perjadin"
+                ? "mis. Perjalanan dinas konsultasi anggaran ke Jakarta, 2 orang"
+                : "mis. Honorarium mengajar dosen bulan Januari"
+          } />
       </Field>
       <Field label="Jenis dokumen">
         <Combobox value={jenisDokumen} onChange={(v) => setJenisDokumen(v as JenisDokumen)} opsi={opsiDokumen} placeholder="Pilih jenis dokumen" />
@@ -220,7 +226,7 @@ export default function FormBelanja({
       </Field>
       <Field label="Nilai (Rp)">
         <InputRupiah value={nilai} onChange={setNilai} />
-        {langsung && <small className="isian-catatan">Isi jumlah bruto (sebelum potongan pajak).</small>}
+        {langsung && jenisDokumen !== "Perjadin" && <small className="isian-catatan">Isi jumlah bruto (sebelum potongan pajak).</small>}
         {kalimatNilai && <small className="isian-catatan">{kalimatNilai.charAt(0).toUpperCase() + kalimatNilai.slice(1)}</small>}
         {jenisDokumen === "Kwitansi" && n > BATAS_KWITANSI && (
           <small className="isian-catatan teks-peringatan">Kuitansi paling banyak Rp50 juta; di atasnya memakai Kontrak (SPK) lewat menu Kontrak.</small>
