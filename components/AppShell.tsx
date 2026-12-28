@@ -8,7 +8,7 @@ import Icon, { type IconName } from "./Icon";
 import Login from "./Login";
 import Logo, { Wordmark } from "./Logo";
 import { useStore } from "./StoreProvider";
-import { AKSES, modulDariPath, type Modul } from "@/lib/akses";
+import { AKSES, modulDariPath, modulTersembunyi, type Modul } from "@/lib/akses";
 import { inisial } from "@/lib/format";
 
 export const MODUL: { kode: Modul; href: string; label: string; icon: IconName }[] = [
@@ -176,7 +176,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
         </header>
 
         <main key={pathname} className="view">
-          {ditolak ? <AksesDitolak peran={penggunaAktif.peran} /> : children}
+          {ditolak ? <AksesDitolak peran={penggunaAktif.peran} tersembunyi={modulTersembunyi(modulHalaman)} /> : children}
         </main>
       </div>
 
@@ -290,15 +290,19 @@ function BelumTerkonfigurasi() {
   );
 }
 
-/** Ditampilkan bila peran membuka alamat modul yang tidak menjadi haknya */
-function AksesDitolak({ peran }: { peran: string }) {
+/** Ditampilkan bila peran membuka alamat modul yang tidak menjadi haknya, atau menu yang sedang disembunyikan (MODUL_DISEMBUNYIKAN) */
+function AksesDitolak({ peran, tersembunyi }: { peran: string; tersembunyi: boolean }) {
   return (
     <section className="panel akses-ditolak" role="alert">
       <span className="akses-ikon">
         <Icon name="lock" />
       </span>
-      <h1>Halaman ini bukan untuk peran {peran}</h1>
-      <p>Hubungi Administrator bila Anda memerlukan akses ke modul ini, atau kembali ke Dashboard.</p>
+      <h1>{tersembunyi ? "Menu ini sedang disembunyikan" : `Halaman ini bukan untuk peran ${peran}`}</h1>
+      <p>
+        {tersembunyi
+          ? "Datanya tidak dihapus. Dokumen belanja tetap diproses di menu Pencairan dan Pengesahan."
+          : "Hubungi Administrator bila Anda memerlukan akses ke modul ini, atau kembali ke Dashboard."}
+      </p>
       <Link href="/dashboard" className="btn acc">
         <Icon name="grid" />
         Ke Dashboard

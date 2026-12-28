@@ -137,7 +137,15 @@ export const AKSES: Record<Peran, AturanPeran> = {
   },
 };
 
-export const bolehModul = (peran: Peran, modul: Modul) => AKSES[peran]?.modul.includes(modul) ?? false;
+/**
+ * Menu yang SEMENTARA disembunyikan dari semua peran. Data, izin, dan database tidak berubah: dokumen belanja tetap terbit
+ * dari Kwitansi, Kontrak & Pencairan. Kosongkan daftar ini untuk menampilkan menunya lagi.
+ * "belanja": disembunyikan sejak v76 selama simulasi, untuk menilai apakah menu ini masih diperlukan.
+ */
+export const MODUL_DISEMBUNYIKAN: readonly Modul[] = ["belanja"];
+export const modulTersembunyi = (modul: Modul) => MODUL_DISEMBUNYIKAN.includes(modul);
+
+export const bolehModul = (peran: Peran, modul: Modul) => !modulTersembunyi(modul) && (AKSES[peran]?.modul.includes(modul) ?? false);
 export const bolehIzin = (peran: Peran, izin: Izin) => AKSES[peran]?.izin.includes(izin) ?? false;
 
 /** Modul dari alamat halaman, mis. "/belanja" → "belanja" */

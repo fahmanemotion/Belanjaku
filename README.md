@@ -35,7 +35,8 @@ perjadin ───────────────────────�
    Saat PPK menerbitkan Kwitansi, BAP & BAST, kwitansinya **otomatis menjadi dokumen belanja** jenis Kwitansi di Daftar Pencairan.
 0. **Kontrak (SPK)** — pengadaan langsung dengan Surat Perintah Kerja (lihat *Kontrak: alur SPK* di bawah). Saat PPK menerbitkan
    dokumen pembayaran, kontraknya **otomatis menjadi dokumen belanja** jenis Kontrak (nomor SPK) di Daftar Pencairan.
-1. **Belanja** — bagian pengadaan barang/jasa mencatat dokumen belanja (Kwitansi & Kontrak) kebutuhan unit kerja di satu tempat
+1. **Belanja** (menunya **sementara disembunyikan** sejak v76 selama simulasi; tampilkan lagi dengan mengosongkan `MODUL_DISEMBUNYIKAN`
+   di `lib/akses.ts`, datanya tidak berubah) — bagian pengadaan barang/jasa mencatat dokumen belanja (Kwitansi & Kontrak) kebutuhan unit kerja di satu tempat
    (boleh beberapa operator sekaligus, untuk unit kerja mana pun). Dokumen yang tersimpan **langsung masuk Daftar Pencairan**.
    Dokumen hanya bisa diubah / dihapus oleh **pencatatnya** dan hanya **selama belum dicairkan**
    (bila akun pencatatnya sudah dihapus / nonaktif: oleh Administrator).

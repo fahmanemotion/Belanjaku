@@ -107,7 +107,7 @@ const KONFIG: Record<JenisRekap, Konfig> = {
     refSingkat: "No. Dokumen",
     contohRef: "mis. Pencairan.BLU 01/DES/PIP.MKS-2026",
     contohCatatan: "mis. Pencairan Honor BLU Des / Pencairan BLU Barang Des",
-    kosong: "Belum ada kegiatan {dana} yang menunggu dicairkan. Kegiatan masuk dari menu Kwitansi, Kontrak, dan Belanja, atau dicatat langsung di sini (honorarium, gaji, remunerasi & perjadin).",
+    kosong: "Belum ada kegiatan {dana} yang menunggu dicairkan. Kegiatan masuk dari menu Kwitansi dan Kontrak, atau dicatat langsung di sini (honorarium, gaji, remunerasi & perjadin).",
   },
   pengesahan: {
     judul: "Pengesahan",
