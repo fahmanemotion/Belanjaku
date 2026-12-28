@@ -7,12 +7,13 @@
  * Alur dokumen & pelakunya (pengguna hanya dibedakan menurut peran, tidak terikat unit kerja):
  *   PPK RM / PPK BLU    : Pengadaan — Nota Dinas & HPS, lalu Kwitansi, BAP & BAST     (→ Belum dicairkan) — boleh banyak akun;
  *                         dibatasi per sumber dana (PPK RM hanya paket RM, PPK BLU hanya paket BLU)
- *   Pejabat Pengadaan   : Pengadaan — Surat Pesanan ke penyedia & Nota Pembelian                          — boleh banyak akun
+ *   Pejabat Pengadaan RM / BLU : Pengadaan — Surat Pesanan ke penyedia & Nota Pembelian, sesuai sumber dana — boleh banyak akun
  *                         Kontrak (SPK) — Undangan, Penawaran, Evaluasi & BAHPL; PPK: Nota Dinas, SPK, Serah Terima, Pembayaran
  *   Operator Pengadaan  : mencatat dokumen belanja untuk unit kerja mana pun   (→ Belum dicairkan) — boleh banyak akun
- *   Operator Pencairan  : mencentang belanja di Daftar Pencairan → Cairkan    (→ Dicairkan)       — satu akun aktif
- *   Operator Pengesahan : mencentang belanja yang sudah dicairkan → Sahkan    (→ Disahkan)        — satu akun aktif
- *   Manajemen           : memantau seluruh modul
+ *   Bendahara Pengeluaran & Bendahara Pengeluaran Pembantu : mencairkan dan mengesahkan                — boleh banyak akun
+ *   Operator Pencairan  : (membantu bendahara) mencentang belanja di Daftar Pencairan → Cairkan    (→ Dicairkan)       — satu akun aktif
+ *   Operator Pengesahan : (membantu bendahara) mencentang belanja yang sudah dicairkan → Sahkan    (→ Disahkan)        — satu akun aktif
+ *   Kuasa Pengguna Anggaran, PPSPM, Manajemen : memantau seluruh modul
  *   Perencanaan         : target penarikan dana per jenis belanja per bulan (Hal. III DIPA) & unggah FA Detail SAKTI
  *   Administrator       : kelola pengguna & referensi; boleh menjalankan semua tahap
  *
@@ -93,10 +94,35 @@ export const AKSES: Record<Peran, AturanPeran> = {
     izin: ["belanja.lihatSemua", "pengesahan.sahkan", "aktivitas.semua"],
     tugas: "Centang belanja yang sudah dicairkan lalu sahkan",
   },
-  "Pejabat Pengadaan": {
+  "Bendahara Pengeluaran": {
+    modul: ["dashboard", "pengadaan", "kontrak", "belanja", "aktivitas", "pencairan", "pengesahan", "referensi"],
+    izin: ["belanja.lihatSemua", "pencairan.rekap", "pengesahan.sahkan", "aktivitas.semua"],
+    tugas: "Cairkan dan sahkan belanja; dibantu Operator Pencairan & Operator Pengesahan",
+  },
+  "Bendahara Pengeluaran Pembantu": {
+    modul: ["dashboard", "pengadaan", "kontrak", "belanja", "aktivitas", "pencairan", "pengesahan", "referensi"],
+    izin: ["belanja.lihatSemua", "pencairan.rekap", "pengesahan.sahkan", "aktivitas.semua"],
+    tugas: "Cairkan dan sahkan belanja, sama seperti Bendahara Pengeluaran",
+  },
+  "Pejabat Pengadaan RM": {
     modul: ["dashboard", "pengadaan", "kontrak", "belanja", "aktivitas", "pencairan", "pengesahan", "referensi"],
     izin: ["belanja.lihatSemua", "aktivitas.semua", "pengadaan.pp"],
-    tugas: "Terbitkan Surat Pesanan ke penyedia dan catat Nota Pembelian",
+    tugas: "Terbitkan Surat Pesanan ke penyedia dan catat Nota Pembelian untuk paket sumber dana RM",
+  },
+  "Pejabat Pengadaan BLU": {
+    modul: ["dashboard", "pengadaan", "kontrak", "belanja", "aktivitas", "pencairan", "pengesahan", "referensi"],
+    izin: ["belanja.lihatSemua", "aktivitas.semua", "pengadaan.pp"],
+    tugas: "Terbitkan Surat Pesanan ke penyedia dan catat Nota Pembelian untuk paket sumber dana BLU",
+  },
+  "Kuasa Pengguna Anggaran": {
+    modul: ["dashboard", "pengadaan", "kontrak", "belanja", "aktivitas", "pencairan", "pengesahan", "referensi"],
+    izin: ["belanja.lihatSemua", "aktivitas.semua"],
+    tugas: "Pantau pengadaan, dokumen belanja, pencairan, dan pengesahan",
+  },
+  PPSPM: {
+    modul: ["dashboard", "pengadaan", "kontrak", "belanja", "aktivitas", "pencairan", "pengesahan", "referensi"],
+    izin: ["belanja.lihatSemua", "aktivitas.semua"],
+    tugas: "Pantau pengadaan, dokumen belanja, pencairan, dan pengesahan",
   },
   "PPK RM": {
     modul: ["dashboard", "pengadaan", "kontrak", "belanja", "aktivitas", "pencairan", "pengesahan", "referensi"],

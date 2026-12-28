@@ -5,7 +5,7 @@ import Icon from "@/components/Icon";
 import { useStore } from "@/components/StoreProvider";
 import { Badge, Field, Modal, PageHead, SearchBox, Status, type Tone } from "@/components/ui";
 import { AKSES } from "@/lib/akses";
-import { PERAN, PERAN_SATU_AKUN, adalahPpk } from "@/lib/data";
+import { PERAN, PERAN_SATU_AKUN, adalahPengelola, adalahPp, adalahPpk } from "@/lib/data";
 import { inisial, tanggalJam } from "@/lib/format";
 import { ATURAN_SANDI, buatSandiSementara, cekSandi, type StatusSandi } from "@/lib/sandi";
 import type { Peran, Pengguna as TPengguna } from "@/lib/types";
@@ -17,7 +17,12 @@ const TONE_PERAN: Record<Peran, Tone> = {
   "Operator Pengadaan": "",
   "Operator Pencairan": "g",
   "Operator Pengesahan": "p",
-  "Pejabat Pengadaan": "w",
+  "Bendahara Pengeluaran": "g",
+  "Bendahara Pengeluaran Pembantu": "g",
+  "Kuasa Pengguna Anggaran": "",
+  PPSPM: "",
+  "Pejabat Pengadaan RM": "w",
+  "Pejabat Pengadaan BLU": "w",
   "PPK RM": "w",
   "PPK BLU": "w",
   Manajemen: "",
@@ -29,7 +34,7 @@ const TONE_PERAN: Record<Peran, Tone> = {
  * PPK & Pejabat Pengadaan menyimpan data penanda tangan (NIP, pangkat, SK penunjukan) untuk dokumen pengadaan.
  */
 const satuAkun = (r: Peran) => PERAN_SATU_AKUN.includes(r);
-const penandaTangan = (r: Peran) => adalahPpk(r) || r === "Pejabat Pengadaan";
+const penandaTangan = (r: Peran) => adalahPpk(r) || adalahPp(r);
 /** Pemegang aktif peran satu-akun selain `kecuali` (untuk menandai pilihan peran yang sudah terisi) */
 const pemegang = (daftar: TPengguna[], r: Peran, kecuali?: string) =>
   satuAkun(r) ? daftar.find((u) => u.peran === r && u.aktif && !u.dihapus && u.id !== kecuali) : undefined;
@@ -118,11 +123,11 @@ export default function Pengguna() {
               <Status tone={u.aktif ? "g" : "m"}>{u.aktif ? "Aktif" : "Nonaktif"}</Status>
             </div>
             <p className="tugas-peran">{AKSES[u.peran]?.tugas}</p>
-            {penandaTangan(u.peran) && (
+            {(penandaTangan(u.peran) || adalahPengelola(u.peran)) && (
               <p className={`data-pejabat ${u.nip ? "" : "kurang"}`}>
                 {u.nip ? `NIP ${u.nip}` : "NIP belum diisi"}
                 {u.pangkat ? ` · ${u.pangkat}` : ""}
-                {!u.skNomor ? " · SK belum diisi" : ""}
+                {penandaTangan(u.peran) && !u.skNomor ? " · SK belum diisi" : ""}
               </p>
             )}
             {u.id !== ID_AKUN_SAYA && <KeteranganSandi s={statusSandi[u.id]} />}
@@ -257,6 +262,8 @@ function FormPengguna({ onClose, awal }: { onClose: () => void; awal?: TPengguna
   const [skNomor, setSkNomor] = useState(awal?.skNomor ?? "");
   const [skTanggal, setSkTanggal] = useState(awal?.skTanggal ?? "");
   const pejabat = penandaTangan(peran);
+  /** NIP & pangkat: penanda tangan dokumen dan pengelola anggaran lain; SK hanya penanda tangan */
+  const pakaiNip = pejabat || adalahPengelola(peran);
   const dataPejabat = {
     nip: nip.trim(),
     pangkat: pangkat.trim(),
@@ -264,7 +271,7 @@ function FormPengguna({ onClose, awal }: { onClose: () => void; awal?: TPengguna
     skTanggal: pejabat ? skTanggal : awal?.skTanggal ?? "",
   };
   const pejabatBerubah =
-    pejabat &&
+    pakaiNip &&
     (dataPejabat.nip !== (awal?.nip ?? "") ||
       dataPejabat.pangkat !== (awal?.pangkat ?? "") ||
       dataPejabat.skNomor !== (awal?.skNomor ?? "") ||
@@ -284,7 +291,7 @@ function FormPengguna({ onClose, awal }: { onClose: () => void; awal?: TPengguna
       toast(`Peran ${peran} hanya boleh satu akun aktif dan saat ini dipakai ${terisi.nama}`);
       return;
     }
-    if (pejabat && dataPejabat.nip && (!/^[\d ]+$/.test(dataPejabat.nip) || dataPejabat.nip.replace(/\s/g, "").length !== 18)) {
+    if (pakaiNip && dataPejabat.nip && (!/^[\d ]+$/.test(dataPejabat.nip) || dataPejabat.nip.replace(/\s/g, "").length !== 18)) {
       toast("NIP harus 18 digit angka (boleh berspasi)");
       return;
     }
@@ -357,21 +364,25 @@ function FormPengguna({ onClose, awal }: { onClose: () => void; awal?: TPengguna
           </span>
         </Field>
       )}
-      {pejabat && (
+      {pakaiNip && (
         <>
-          <p className="hint">Data penanda tangan — dicetak di bawah nama pada dokumen pengadaan.</p>
+          <p className="hint">{pejabat ? "Data penanda tangan — dicetak di bawah nama pada dokumen pengadaan." : "Data pengelola anggaran (boleh diisi nanti)."}</p>
           <Field label="NIP">
             <input value={nip} onChange={(e) => setNip(e.target.value)} className="mono" inputMode="numeric" placeholder="18 digit, boleh berspasi" />
           </Field>
           <Field label="Pangkat/golongan">
             <input value={pangkat} onChange={(e) => setPangkat(e.target.value)} placeholder="mis. Penata (III/c)" />
           </Field>
-          <Field label={`No. SK penunjukan ${adalahPpk(peran) ? "PPK" : "Pejabat Pengadaan"}`}>
-            <input value={skNomor} onChange={(e) => setSkNomor(e.target.value)} placeholder="mis. SK-PIP.Mks 258 Tahun 2025" />
-          </Field>
-          <Field label="Tanggal SK">
-            <input type="date" value={skTanggal} onChange={(e) => setSkTanggal(e.target.value)} />
-          </Field>
+          {pejabat && (
+            <>
+              <Field label={`No. SK penunjukan ${adalahPpk(peran) ? "PPK" : "Pejabat Pengadaan"}`}>
+                <input value={skNomor} onChange={(e) => setSkNomor(e.target.value)} placeholder="mis. SK-PIP.Mks 258 Tahun 2025" />
+              </Field>
+              <Field label="Tanggal SK">
+                <input type="date" value={skTanggal} onChange={(e) => setSkTanggal(e.target.value)} />
+              </Field>
+            </>
+          )}
         </>
       )}
       {modeEdit && (

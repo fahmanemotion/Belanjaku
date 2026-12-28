@@ -14,11 +14,11 @@ import { useStore } from "./StoreProvider";
 /** Alur dokumen per peran, ditampilkan di panel kiri */
 const ALUR = [
   { peran: "PPK RM / PPK BLU", aksi: "Nota Dinas & HPS, lalu Kwitansi (sesuai sumber dana)" },
-  { peran: "Pejabat Pengadaan", aksi: "Surat Pesanan & Nota Pembelian" },
+  { peran: "Pejabat Pengadaan RM / BLU", aksi: "Surat Pesanan & Nota Pembelian" },
   { peran: "Operator Pengadaan", aksi: "Catat dokumen belanja" },
-  { peran: "Operator Pencairan", aksi: "Centang & cairkan" },
-  { peran: "Operator Pengesahan", aksi: "Centang & sahkan" },
-  { peran: "Manajemen", aksi: "Pantau seluruh modul" },
+  { peran: "Bendahara Pengeluaran & Pembantu", aksi: "Cairkan & sahkan" },
+  { peran: "Operator Pencairan / Pengesahan", aksi: "Bantu bendahara: cairkan / sahkan" },
+  { peran: "KPA, PPSPM & Manajemen", aksi: "Pantau seluruh modul" },
   { peran: "Perencanaan", aksi: "Target Hal. III DIPA & FA Detail" },
   { peran: "Administrator", aksi: "Kelola pengguna & referensi" },
 ];

@@ -106,7 +106,22 @@ export const JENIS_DOKUMEN: {
 
 export const infoJenisDokumen = (j: JenisDokumen) => JENIS_DOKUMEN.find((x) => x.value === j) ?? JENIS_DOKUMEN[0];
 
-export const PERAN: Peran[] = ["Administrator", "Perencanaan", "Operator Pengadaan", "Operator Pencairan", "Operator Pengesahan", "Pejabat Pengadaan", "PPK RM", "PPK BLU", "Manajemen"];
+export const PERAN: Peran[] = [
+  "Administrator",
+  "Kuasa Pengguna Anggaran",
+  "PPSPM",
+  "PPK RM",
+  "PPK BLU",
+  "Pejabat Pengadaan RM",
+  "Pejabat Pengadaan BLU",
+  "Bendahara Pengeluaran",
+  "Bendahara Pengeluaran Pembantu",
+  "Perencanaan",
+  "Operator Pengadaan",
+  "Operator Pencairan",
+  "Operator Pengesahan",
+  "Manajemen",
+];
 
 /** Peran PPK untuk tiap sumber dana: paket RM ditangani PPK RM, paket BLU ditangani PPK BLU (database memeriksa ulang) */
 export const PERAN_PPK: Record<Dana, Peran> = { RM: "PPK RM", BLU: "PPK BLU" };
@@ -114,6 +129,14 @@ export const PERAN_PPK: Record<Dana, Peran> = { RM: "PPK RM", BLU: "PPK BLU" };
 export const adalahPpk = (p: string | null | undefined): boolean => p === "PPK RM" || p === "PPK BLU";
 /** Sumber dana yang ditangani seorang PPK; null bila bukan PPK */
 export const danaPpk = (p: string | null | undefined): Dana | null => (p === "PPK RM" ? "RM" : p === "PPK BLU" ? "BLU" : null);
+
+/** Peran Pejabat Pengadaan untuk sumber dana paket (database memeriksa ulang) */
+export const peranPp = (dana: string): Peran => (dana === "BLU" ? "Pejabat Pengadaan BLU" : "Pejabat Pengadaan RM");
+/** true untuk Pejabat Pengadaan RM maupun BLU */
+export const adalahPp = (p: string | null | undefined): boolean => p === "Pejabat Pengadaan RM" || p === "Pejabat Pengadaan BLU";
+/** Peran lain dalam susunan pengelola anggaran yang datanya memuat NIP */
+export const adalahPengelola = (p: string | null | undefined): boolean =>
+  p === "Kuasa Pengguna Anggaran" || p === "PPSPM" || p === "Bendahara Pengeluaran" || p === "Bendahara Pengeluaran Pembantu";
 
 /** Peran yang hanya boleh dipegang SATU akun aktif (database juga menolak akun aktif kedua) */
 export const PERAN_SATU_AKUN: Peran[] = ["Operator Pencairan", "Operator Pengesahan"];

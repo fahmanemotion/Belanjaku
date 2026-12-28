@@ -47,7 +47,7 @@ status: Belum dicairkan         status: Dicairkan (CAIR-2026-…)      status: D
    sebelum tanggal pencairan. **Di sinilah sisa anggaran berlaku**: form Sahkan menampilkan *Sisa anggaran per MAK* dan
    tombol Sahkan terkunci bila total kegiatan terpilih pada suatu MAK melebihi sisanya (lihat *Sisa anggaran saat pengesahan*).
 
-- Administrator boleh mencairkan maupun mengesahkan. Operator Pencairan dan Operator Pengesahan masing-masing **hanya satu akun aktif**.
+- Bendahara Pengeluaran, Bendahara Pengeluaran Pembantu, dan Administrator boleh mencairkan maupun mengesahkan. Operator Pencairan dan Operator Pengesahan masing-masing **hanya satu akun aktif**.
 - **Tabel per sumber dana**: Pengadaan, Belanja, Pencairan, dan Pengesahan punya **tabel RM** dan **tabel BLU** sendiri.
   Tombol **RM | BLU** di bawah judul halaman memindah tabel (ringkasan jumlah & nilai tiap dana tampil di tombolnya); kartu
   ringkasan, tab, dan tabel di bawahnya mengikuti dana yang dipilih. Pilihan ini sama di keempat modul dan diingat di
@@ -267,6 +267,9 @@ barunya di-push:
   akun login baru menjadi Administrator hanya bila tabel `pengguna` masih kosong, `simpan_nota_dinas` menolak paket Kontrak,
   dokumen milik akun terhapus/nonaktif ditangani Administrator, ganti MAK ikut mengubah paketnya, batas tanggal pengesahan RM.
   Aman dijalankan ulang; tidak mengubah data.
+- `20261228190000_peran_pengelola_anggaran.sql` (v63): peran **Bendahara Pengeluaran** & **Bendahara Pengeluaran Pembantu** (mencairkan dan
+  mengesahkan), **Kuasa Pengguna Anggaran** & **PPSPM** (memantau), dan **Pejabat Pengadaan** dipecah menjadi **RM** & **BLU**
+  (akun lama menjadi RM). Jalankan sebelum menerbitkan versinya. Aman dijalankan ulang.
 
 ### Langkah pertama (sekali saja, di dashboard Supabase)
 
@@ -325,12 +328,14 @@ Font (Bricolage Grotesque, Onest, JetBrains Mono) dimuat dari Google Fonts; tanp
 | Peran | Jumlah akun | Modul yang terbuka | Yang bisa dilakukan |
 |---|---|---|---|
 | PPK RM / PPK BLU | boleh banyak | Semua kecuali Pengguna | **Pengadaan**: terbitkan Nota Dinas & HPS, lalu Kwitansi, BAP & BAST untuk paketnya (ubah, batalkan, hapus sesuai tahap); selebihnya memantau. **Dibatasi per sumber dana**: PPK RM hanya paket RM, PPK BLU hanya paket BLU (database juga menolak) |
-| Pejabat Pengadaan | boleh banyak | Semua kecuali Pengguna | **Pengadaan**: terbitkan Surat Pesanan (memilih / menambah penyedia) dan catat Nota Pembelian; selebihnya memantau |
+| Pejabat Pengadaan RM / BLU | boleh banyak | Semua kecuali Pengguna | **Pengadaan**: terbitkan Surat Pesanan (memilih / menambah penyedia) dan catat Nota Pembelian; **Kontrak**: undangan s.d. BAHPL. **Dibatasi per sumber dana** paket; selebihnya memantau |
+| Bendahara Pengeluaran | boleh banyak | Semua kecuali Pengguna | **Pencairan dan Pengesahan**: cairkan, sahkan, ganti MAK saat pengesahan, batalkan rekapnya |
+| Bendahara Pengeluaran Pembantu | boleh banyak | Semua kecuali Pengguna | Sama dengan Bendahara Pengeluaran |
 | Perencanaan | boleh banyak | Dashboard, Perencanaan, Belanja, Aktivitas, Pencairan, Pengesahan, Referensi | **Isi target penarikan dana** per jenis belanja per bulan (Halaman III DIPA) di menu Perencanaan; **upload FA Detail**; selebihnya memantau |
 | Operator Pengadaan | boleh banyak | Dashboard, Perencanaan (lihat target), Pengadaan, Belanja, Aktivitas, Referensi | Catat dokumen belanja untuk **unit kerja mana pun**; ubah & hapus dokumen catatannya sendiri selama belum dicairkan; **upload FA Detail**; melihat aktivitas semua dokumen belanja & pengadaan |
-| Operator Pencairan | **1 akun aktif** | Semua kecuali Pengguna | **Pencairan**: centang kegiatan → Cairkan; batalkan rekap pencairan |
-| Operator Pengesahan | **1 akun aktif** | Semua kecuali Pengguna | **Pengesahan**: centang kegiatan yang sudah dicairkan → Sahkan; batalkan rekap pengesahan |
-| Manajemen | boleh banyak | Semua kecuali Pengguna | Memantau & mencetak (hanya melihat) |
+| Operator Pencairan | **1 akun aktif** | Semua kecuali Pengguna | Membantu bendahara. **Pencairan**: centang kegiatan → Cairkan; batalkan rekap pencairan |
+| Operator Pengesahan | **1 akun aktif** | Semua kecuali Pengguna | Membantu bendahara. **Pengesahan**: centang kegiatan yang sudah dicairkan → Sahkan; batalkan rekap pengesahan |
+| Kuasa Pengguna Anggaran, PPSPM, Manajemen | boleh banyak | Semua kecuali Pengguna | Memantau & mencetak (hanya melihat) |
 | Administrator | boleh banyak (minimal 1) | Semua modul | Kelola pengguna & referensi, semua tahap pengadaan, catat dokumen belanja, pencairan **dan** pengesahan, **upload FA Detail**, **isi target penarikan dana** |
 
 - Pengguna hanya dibedakan menurut **peran**; akun pengguna **tidak terikat unit kerja** (unit kerja tetap diisi pada dokumen belanja).
@@ -540,8 +545,8 @@ belanjaku-pip/
 | *"Akun ini nonaktif"* | Akun dinonaktifkan Administrator; aktifkan lagi di modul Pengguna. |
 | Data tidak muncul setelah upload FA Detail | Pastikan file `.xlsx` hasil SAKTI *FA Detail 16 Segmen* dan hasil validasi tidak berisi galat. |
 | *"Database belum diperbarui ke versi aplikasi ini"* | Migrasi terbaru belum dijalankan di Supabase. Jalankan file migrasi yang belum ada (urut nama file) di SQL Editor. |
-| Kotak centang / tombol **Cairkan** tidak muncul | Peran Anda hanya melihat. Pencairan: Operator Pencairan, Administrator. |
-| Kotak centang / tombol **Sahkan** tidak muncul | Pengesahan: Operator Pengesahan, Administrator. |
+| Kotak centang / tombol **Cairkan** tidak muncul | Peran Anda hanya melihat. Pencairan: Bendahara Pengeluaran (& Pembantu), Operator Pencairan, Administrator. |
+| Kotak centang / tombol **Sahkan** tidak muncul | Pengesahan: Bendahara Pengeluaran (& Pembantu), Operator Pengesahan, Administrator. |
 | *"Peran … hanya boleh satu akun aktif"* | Operator Pencairan / Operator Pengesahan sudah dipegang akun lain. Nonaktifkan atau ubah peran akun itu dulu. |
 | Tombol **Terbitkan / Catat** di Pengadaan tidak muncul | Tahap paket bukan giliran peran Anda, atau paket milik PPK / Pejabat Pengadaan lain. Nota Dinas & Kwitansi: PPK paket itu; Surat Pesanan & Nota Pembelian: Pejabat Pengadaan (Administrator boleh semua). |
 | *"Nota dinas … tidak bisa diubah karena Surat Pesanan sudah terbit"* | Minta Pejabat Pengadaan **membatalkan** Surat Pesanan (isiannya tetap tersimpan), perbaiki Nota Dinas, lalu SP diterbitkan ulang. |

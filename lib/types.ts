@@ -143,7 +143,15 @@ export type Peran =
   | "Operator Pengadaan"
   | "Operator Pencairan"
   | "Operator Pengesahan"
-  | "Pejabat Pengadaan"
+  /** mencairkan & mengesahkan; Operator Pencairan / Pengesahan membantu tugasnya */
+  | "Bendahara Pengeluaran"
+  | "Bendahara Pengeluaran Pembantu"
+  /** pemantau */
+  | "Kuasa Pengguna Anggaran"
+  | "PPSPM"
+  /** Pejabat Pengadaan dibatasi per sumber dana, sama seperti PPK */
+  | "Pejabat Pengadaan RM"
+  | "Pejabat Pengadaan BLU"
   /** PPK dibatasi per sumber dana: paket RM → PPK RM, paket BLU → PPK BLU */
   | "PPK RM"
   | "PPK BLU"

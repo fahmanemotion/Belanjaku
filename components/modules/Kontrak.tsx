@@ -25,7 +25,7 @@ import { useStore } from "@/components/StoreProvider";
 import { CatatanMakTahun, useMakTahun } from "@/components/usePokTahun";
 import { TabelBeli, TabelHps, TabelLampiran, barisDariItem, barisKosong, barisTerisi, itemDariBaris, pesanSalah, salahBarang, type BarisBarang } from "@/components/TabelBarang";
 import { BadgeDana, Dialog, DiTabelLain, EmptyRow, Field, InputRupiah, Modal, PageHead, PilihDana, Saring, SearchBox, Status, Tabs, type Tone } from "@/components/ui";
-import { PERAN_PPK, adalahPpk, akunSesuaiDana, danaPpk, sudahDicairkan, tujuanBelanja, type Dana } from "@/lib/data";
+import { PERAN_PPK, adalahPp, adalahPpk, akunSesuaiDana, danaPpk, peranPp, sudahDicairkan, tujuanBelanja, type Dana } from "@/lib/data";
 import { hariIni, rupiah, rupiahSingkat, tanggal } from "@/lib/format";
 import { akunDariMak } from "@/lib/mak";
 import {
@@ -91,7 +91,8 @@ function useHakKontrak() {
   const bisaIsi = (p: Paket, t: TahapKontrak, k?: Kegiatan) => {
     if (p.tahap !== t && p.tahap !== t - 1) return false;
     if (t === 1) return ppkPaket(p);
-    if (t === 2) return p.tahap === 1 ? bisaPp : ppPaket(p);
+    // Pejabat Pengadaan hanya menangani paket sumber dananya
+    if (t === 2) return p.tahap === 1 ? bisaPp && (admin || penggunaAktif.peran === peranPp(p.dana)) : ppPaket(p);
     if (t <= 4) return ppPaket(p);
     return ppkPaket(p) && !(t === 7 && p.tahap === 7 && k?.pencairan);
   };
@@ -158,7 +159,7 @@ export default function Kontrak() {
 
   // Data penanda tangan akun sendiri & data KPA/DIPA tahun berjalan
   const profil = pengguna.find((u) => u.id === penggunaAktif.id) ?? penggunaAktif;
-  const pejabatSaya = adalahPpk(penggunaAktif.peran) || penggunaAktif.peran === "Pejabat Pengadaan";
+  const pejabatSaya = adalahPpk(penggunaAktif.peran) || adalahPp(penggunaAktif.peran);
   const kurangSaya = pejabatSaya ? kurangPejabat(dataPejabat(profil), adalahPpk(penggunaAktif.peran)) : [];
   const tahun = tahunIni();
   const dipaAda = pengaturanDokumen.some((x) => x.tahun === tahun && x.dipaNomor && x.kpaNama);
@@ -170,7 +171,7 @@ export default function Kontrak() {
       : hak.bisaPpk
         ? `Sebagai ${penggunaAktif.peran} Anda menerbitkan Nota Dinas & HPS, SPK & Surat Pesanan, serah terima, dan dokumen pembayaran untuk paket ${danaPpk(penggunaAktif.peran) ?? ""}.`
         : hak.bisaPp
-          ? "Sebagai Pejabat Pengadaan Anda menyusun dokumen pengadaan & undangan, mencatat penawaran, lalu evaluasi, negosiasi, dan BAHPL."
+          ? `Sebagai ${penggunaAktif.peran} Anda menyusun dokumen pengadaan & undangan, mencatat penawaran, lalu evaluasi, negosiasi, dan BAHPL untuk paket sumber dana ${penggunaAktif.peran.slice(-3).trim()}.`
           : "Anda dapat memantau dan mencetak dokumen kontrak.";
 
   const p = cariPaket(form?.id);
@@ -967,7 +968,7 @@ function FormUndangan({ p, onClose }: { p: Paket; onClose: () => void }) {
   const [bukaTgl, setBukaTgl] = useState(u?.bukaTanggal ?? "");
   const [spkTgl, setSpkTgl] = useState(u?.spkTanggal ?? "");
   const [berlaku, setBerlaku] = useState(String(u?.berlakuHari ?? 12));
-  const daftarPp = pengguna.filter((x) => x.peran === "Pejabat Pengadaan" && x.aktif && !x.dihapus);
+  const daftarPp = pengguna.filter((x) => x.peran === peranPp(p.dana) && x.aktif && !x.dihapus);
   const [ppId, setPpId] = useState(p.ppId ?? (daftarPp.length === 1 ? daftarPp[0].id : ""));
 
   const opsiPenyedia: OpsiCombo[] = [

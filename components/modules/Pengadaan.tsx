@@ -32,7 +32,7 @@ import {
   type BarisBarang,
 } from "@/components/TabelBarang";
 import { BadgeDana, Dialog, DiTabelLain, EmptyRow, Field, Modal, PageHead, PilihDana, Saring, SearchBox, Status, Tabs, type Tone } from "@/components/ui";
-import { PERAN_PPK, adalahPpk, akunSesuaiDana, danaPpk, sudahDicairkan, tujuanBelanja, type Dana } from "@/lib/data";
+import { PERAN_PPK, adalahPp, adalahPpk, akunSesuaiDana, danaPpk, peranPp, sudahDicairkan, tujuanBelanja, type Dana } from "@/lib/data";
 import { hariIni, rupiah, rupiahSingkat, tanggal } from "@/lib/format";
 import { akunDariMak } from "@/lib/mak";
 import {
@@ -91,13 +91,15 @@ function useHakPaket() {
   const bisaPp = boleh("pengadaan.pp");
   const ppkPaket = (p: Paket) => bisaPpk && (admin || p.ppkId === penggunaAktif.id);
   const ppPaket = (p: Paket) => bisaPp && (admin || p.ppId === penggunaAktif.id);
+  /** Pejabat Pengadaan hanya menangani paket sumber dananya */
+  const terbitSp = (p: Paket) => p.tahap === 1 && bisaPp && (admin || penggunaAktif.peran === peranPp(p.dana));
   return {
     admin,
     bisaPpk,
     bisaPp,
     ubahNd: (p: Paket) => p.tahap === 1 && ppkPaket(p),
     hapus: (p: Paket) => p.tahap === 1 && ppkPaket(p),
-    terbitSp: (p: Paket) => p.tahap === 1 && bisaPp,
+    terbitSp,
     ubahSp: (p: Paket) => p.tahap === 2 && ppPaket(p),
     catatNota: (p: Paket) => p.tahap === 2 && ppPaket(p),
     ubahNota: (p: Paket) => p.tahap === 3 && ppPaket(p),
@@ -106,7 +108,7 @@ function useHakPaket() {
     batal: (p: Paket, k?: Kegiatan) => (p.tahap === 2 || p.tahap === 3 ? ppPaket(p) : p.tahap === 4 ? ppkPaket(p) && !k?.pencairan : false),
     /** tindakan berikutnya yang menjadi tugas pengguna ini */
     berikut: (p: Paket): { label: string; jenis: JenisForm } | null =>
-      p.tahap === 1 && bisaPp
+      terbitSp(p)
         ? { label: "Terbitkan Surat Pesanan", jenis: "sp" }
         : p.tahap === 2 && ppPaket(p)
           ? { label: "Catat Nota Pembelian", jenis: "nota" }
@@ -170,7 +172,7 @@ export default function Pengadaan() {
 
   // Data penanda tangan akun sendiri (PPK / Pejabat Pengadaan) yang belum diisi
   const profil = pengguna.find((u) => u.id === penggunaAktif.id) ?? penggunaAktif;
-  const pejabatSaya = adalahPpk(penggunaAktif.peran) || penggunaAktif.peran === "Pejabat Pengadaan";
+  const pejabatSaya = adalahPpk(penggunaAktif.peran) || adalahPp(penggunaAktif.peran);
   const kurangSaya = pejabatSaya ? kurangPejabat(dataPejabat(profil), adalahPpk(penggunaAktif.peran)) : [];
 
   const keterangan = hak.bisaPpk && hak.bisaPp
@@ -178,7 +180,7 @@ export default function Pengadaan() {
     : hak.bisaPpk
       ? `Sebagai ${penggunaAktif.peran} Anda menerbitkan Nota Dinas & HPS, lalu Kwitansi, BAP & BAST untuk paket sumber dana ${danaPpk(penggunaAktif.peran) ?? "Anda"}.`
       : hak.bisaPp
-        ? "Sebagai Pejabat Pengadaan Anda menerbitkan Surat Pesanan dan mencatat Nota Pembelian."
+        ? `Sebagai ${penggunaAktif.peran} Anda menerbitkan Surat Pesanan dan mencatat Nota Pembelian untuk paket sumber dana ${penggunaAktif.peran.slice(-3).trim()}.`
         : "Anda dapat memantau dan mencetak dokumen pengadaan.";
 
   const bukaForm = (jenis: JenisForm, id?: string) => setForm({ jenis, id });
@@ -872,7 +874,7 @@ function FormPesanan({ p, onClose }: { p: Paket; onClose: () => void }) {
   const [tgl, setTgl] = useState(p.sp?.tanggal ?? p.nd.tanggal);
   const [nomor, setNomor] = useState<NilaiNomor>(() => nomorAwal("sp", p.sp?.nomor));
   const [batas, setBatas] = useState(String(p.sp?.batasHari ?? 7));
-  const daftarPp = pengguna.filter((u) => u.peran === "Pejabat Pengadaan" && u.aktif && !u.dihapus);
+  const daftarPp = pengguna.filter((u) => u.peran === peranPp(p.dana) && u.aktif && !u.dihapus);
   const [ppId, setPpId] = useState(p.ppId ?? (daftarPp.length === 1 ? daftarPp[0].id : ""));
 
   const opsiPenyedia: OpsiCombo[] = [
@@ -940,7 +942,7 @@ function FormPesanan({ p, onClose }: { p: Paket; onClose: () => void }) {
             ))}
           </select>
           {daftarPp.length === 0 && (
-            <small className="isian-catatan">Belum ada akun Pejabat Pengadaan aktif. Tambahkan di modul Pengguna.</small>
+            <small className="isian-catatan">Belum ada akun {peranPp(p.dana)} aktif. Tambahkan di modul Pengguna.</small>
           )}
         </Field>
       )}
@@ -1261,7 +1263,7 @@ export function FormDataPejabat({ id, onClose }: { id: string; onClose: () => vo
   const [skTgl, setSkTgl] = useState(u?.skTanggal ?? "");
   const ppk = adalahPpk(u?.peran);
   /** SK penunjukan: PPK (dicetak di BAP) dan Pejabat Pengadaan (dicetak di BAHPL & berita acara Kontrak) */
-  const pakaiSk = ppk || u?.peran === "Pejabat Pengadaan";
+  const pakaiSk = ppk || adalahPp(u?.peran);
   if (!u) return null;
   return (
     <Modal

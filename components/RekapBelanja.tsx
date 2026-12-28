@@ -96,7 +96,7 @@ const KONFIG: Record<JenisRekap, Konfig> = {
     proses: "pencairan",
     daftar: "Daftar Pencairan",
     riwayat: "Riwayat Pencairan",
-    pelaku: "Pencairan dilakukan oleh Operator Pencairan atau Administrator.",
+    pelaku: "Pencairan dilakukan oleh Bendahara Pengeluaran, Bendahara Pengeluaran Pembantu, Operator Pencairan, atau Administrator.",
     labelTanggal: "Tanggal pencairan",
     labelRef: "No. Dokumen (opsional)",
     refSingkat: "No. Dokumen",
@@ -114,7 +114,7 @@ const KONFIG: Record<JenisRekap, Konfig> = {
     proses: "pengesahan",
     daftar: "Daftar Pengesahan",
     riwayat: "Riwayat Pengesahan",
-    pelaku: "Pengesahan dilakukan oleh Operator Pengesahan atau Administrator.",
+    pelaku: "Pengesahan dilakukan oleh Bendahara Pengeluaran, Bendahara Pengeluaran Pembantu, Operator Pengesahan, atau Administrator.",
     labelTanggal: "Tanggal pengesahan",
     labelRef: "No. dokumen pengesahan (opsional)",
     refSingkat: "No. dokumen pengesahan",
@@ -145,7 +145,7 @@ export default function RekapBelanja({ jenis }: { jenis: JenisRekap }) {
   const K = KONFIG[jenis];
   const cair = jenis === "pencairan";
   const { kegiatan, rekap, boleh, danaAktif: dana, pilihDana } = useStore();
-  // Pencairan: Operator Pencairan; Pengesahan: Operator Pengesahan; Administrator: keduanya
+  // Pencairan: Operator Pencairan; Pengesahan: Operator Pengesahan; Bendahara Pengeluaran (& Pembantu) dan Administrator: keduanya
   const bisa = boleh(K.izin);
 
   // Pencairan: belum dicairkan. Pengesahan: sudah dicairkan, belum disahkan. (kedua sumber dana)
