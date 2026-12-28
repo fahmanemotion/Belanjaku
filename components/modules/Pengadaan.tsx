@@ -177,7 +177,7 @@ export default function Pengadaan() {
     ? { xs: paketLain.filter(cocok), satuan: "paket yang cocok" }
     : tugasLain.length
       ? { xs: tugasLain, satuan: "paket yang perlu tindakan Anda" }
-      : { xs: paket.length === 0 ? paketLain : [], satuan: "paket pengadaan" };
+      : { xs: paket.length === 0 ? paketLain : [], satuan: "paket kwitansi" };
   const nilaiDana = (d: Dana) => paket.filter((p) => p.dana === d).reduce((s, p) => s + nilaiPaket(p), 0);
   const jumlahDana = (d: Dana) => paket.filter((p) => p.dana === d).length;
 
@@ -202,8 +202,8 @@ export default function Pengadaan() {
   return (
     <>
       <PageHead
-        title="Pengadaan"
-        subtitle="Alur dokumen Kwitansi: PPK menerbitkan Nota Dinas & HPS, Pejabat Pengadaan memesan dan membeli dari penyedia, lalu PPK menerbitkan Kwitansi, BAP & BAST untuk pencairan."
+        title="Kwitansi"
+        subtitle="Pengadaan dengan kwitansi, nilai sampai Rp50 juta: PPK menerbitkan Nota Dinas & HPS, Pejabat Pengadaan memesan dan membeli dari penyedia, lalu PPK menerbitkan Kwitansi, BAP & BAST untuk pencairan."
         actions={
           <>
             <PilihTahun />
@@ -255,7 +255,7 @@ export default function Pengadaan() {
         }
       />
 
-      <ol className="alur-paket" aria-label={`Tahap pengadaan ${dana}`}>
+      <ol className="alur-paket" aria-label={`Tahap kwitansi ${dana}`}>
         {TAHAP.map((t) => {
           const xs = perTahap(t.tahap);
           const nilai = xs.reduce((s, x) => s + nilaiPaket(x), 0);
@@ -284,7 +284,7 @@ export default function Pengadaan() {
         })}
       </ol>
 
-      <section className="panel" aria-label={`Tabel paket pengadaan ${dana}`}>
+      <section className="panel" aria-label={`Tabel paket kwitansi ${dana}`}>
         <div className="ph">
           <Tabs<FilterTahap>
             label="Filter tahap"
@@ -349,8 +349,8 @@ export default function Pengadaan() {
                 <EmptyRow cols={7}>
                   {paketDana.length === 0
                     ? hak.bisaPpk
-                      ? `Belum ada paket pengadaan ${dana}. Klik Buat Nota Dinas untuk memulai.`
-                      : `Belum ada paket pengadaan ${dana}. Paket dimulai dari Nota Dinas yang diterbitkan PPK.`
+                      ? `Belum ada paket kwitansi ${dana}. Klik Buat Nota Dinas untuk memulai.`
+                      : `Belum ada paket kwitansi ${dana}. Paket dimulai dari Nota Dinas yang diterbitkan PPK.`
                     : `Tidak ada paket ${dana} yang cocok dengan filter.`}
                 </EmptyRow>
               ) : (

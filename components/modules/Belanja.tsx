@@ -117,7 +117,7 @@ export default function Belanja() {
     <>
       <PageHead
         title="Belanja"
-        subtitle="Seluruh dokumen belanja: dari Pengadaan & Kontrak, catatan bagian pengadaan, serta honorarium, gaji, remunerasi & perjadin dari bendahara. Dokumen BLU langsung masuk Daftar Pencairan; dokumen RM dianggap sudah dicairkan dan langsung siap disahkan."
+        subtitle="Seluruh dokumen belanja: dari menu Kwitansi & Kontrak, catatan bagian pengadaan, serta honorarium, gaji, remunerasi & perjadin dari bendahara. Dokumen BLU langsung masuk Daftar Pencairan; dokumen RM dianggap sudah dicairkan dan langsung siap disahkan."
         actions={
           <>
             <PilihTahun onGanti={hal.awal} />
@@ -229,7 +229,7 @@ export default function Belanja() {
                         )}
                         <span className={`oleh ${milikSaya ? "saya" : ""}`}>dicatat {milikSaya ? "Anda" : infoPengguna(k.dibuatOleh).nama}</span>
                         {k.paketId && (
-                          <span className="oleh" title="Dokumen dari modul Pengadaan/Kontrak; diubah atau dibatalkan lewat paketnya">
+                          <span className="oleh" title="Dokumen dari menu Kwitansi/Kontrak; diubah atau dibatalkan lewat paketnya">
                             dari paket <span className="mono">{k.paketId}</span>
                           </span>
                         )}

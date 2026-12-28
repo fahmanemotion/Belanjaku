@@ -11,7 +11,7 @@ import Icon from "@/components/Icon";
 import { useStore } from "@/components/StoreProvider";
 import { TONE_BELANJA } from "@/components/modules/Belanja";
 import { Badge, BadgeDana, PageHead, Saring, SearchBox, Status } from "@/components/ui";
-import { JENIS_AKTIVITAS, MODUL_AKTIVITAS } from "@/lib/data";
+import { JENIS_AKTIVITAS, MODUL_AKTIVITAS, labelModul } from "@/lib/data";
 import { namaTahap } from "@/lib/pengadaan";
 import { hariIni, inisial, jam, rupiah, selisihHari, tanggal, tanggalJam, tanggalPanjang } from "@/lib/format";
 import type { Aktivitas as TAktivitas, JenisAktivitas, ModulAktivitas } from "@/lib/types";
@@ -166,7 +166,7 @@ export default function Aktivitas() {
         tanggalJam(a.waktu),
         u.nama,
         u.peran,
-        a.modul,
+        labelModul(a.modul),
         infoJenis(a.jenis).label,
         a.aksi,
         a.objekId,
@@ -295,7 +295,7 @@ export default function Aktivitas() {
                 label="Modul"
                 value={modul}
                 onChange={(v) => { setModul(v); setBatas(PER_HALAMAN); }}
-                opsi={[{ value: "Semua", label: "Semua modul" }, ...MODUL_AKTIVITAS.map((m) => ({ value: m, label: m }))]}
+                opsi={[{ value: "Semua", label: "Semua modul" }, ...MODUL_AKTIVITAS.map((m) => ({ value: m, label: labelModul(m) }))]}
               />
               <Saring<FilterPeriode>
                 label="Periode"
@@ -432,7 +432,7 @@ function BarisLog({ a, onLacak, buka, onBuka }: { a: TAktivitas; onLacak?: (id: 
             ))}
           {a.objekLabel ? <span className="log-objek">{a.objekLabel}</span> : !dokumen && <span className="log-strip">-</span>}
         </td>
-        <td data-label="Modul">{a.modul}</td>
+        <td data-label="Modul">{labelModul(a.modul)}</td>
         <td className="full log-rinci-sel" data-label="Rincian">
           {hapus && ubah.length > 0 && <span className="log-lagi">Isi dokumen saat dihapus · {ubah.length} kolom</span>}
           {!hapus &&

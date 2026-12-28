@@ -18,7 +18,8 @@ export function pesanGalat(e: Galat | Error | null | undefined): string {
   if (/JWT expired|invalid JWT|Sesi tidak valid/i.test(m)) return "Sesi berakhir atau akun dinonaktifkan. Silakan masuk kembali.";
   if (/permission denied/i.test(m)) return "Anda tidak berwenang melakukan aksi ini";
   if (/Could not find the function/i.test(m)) return "Database belum diperbarui ke versi aplikasi ini. Hubungi Administrator.";
-  return m;
+  // Menu "Pengadaan" kini bernama "Kwitansi"; pesan dari database masih memakai nama lama
+  return m.replace(/\b(modul|lewat) Pengadaan\b/g, "$1 Kwitansi");
 }
 
 /** Waktu database (timestamptz) → waktu lokal Makassar tanpa zona: 2026-10-18T13:38:05 */

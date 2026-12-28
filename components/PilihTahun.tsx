@@ -2,7 +2,7 @@
 
 /**
  * Pilihan tahun anggaran (TA) — SATU untuk seluruh aplikasi.
- * Memilih tahun di menu mana pun langsung berlaku di Dashboard, Perencanaan, Pengadaan, Kontrak, Belanja, Pencairan, Pengesahan,
+ * Memilih tahun di menu mana pun langsung berlaku di Dashboard, Perencanaan, Kwitansi, Kontrak, Belanja, Pencairan, Pengesahan,
  * dan KPA & DIPA di Referensi (tahunAktif di StoreProvider; diingat selama tab browser terbuka, kembali ke tahun berjalan setelah keluar).
  * Tahun belanja = tahun tanggal dokumennya, tahun paket = tahun nota dinasnya; sama dengan aturan pagu di database.
  */

@@ -41,7 +41,7 @@ export interface Kegiatan {
   pengesahan?: { nomor: string; tanggal: string };
   /** id pengguna pencatat dokumen — hanya dia yang boleh mengubah / menghapus selama belum dicairkan */
   dibuatOleh: string;
-  /** terisi bila dokumen terbit dari paket pengadaan (Kwitansi oleh PPK); diubah lewat modul Pengadaan */
+  /** terisi bila dokumen terbit dari paket pengadaan (Kwitansi oleh PPK); diubah lewat menu Kwitansi (berkas modules/Pengadaan.tsx) */
   paketId?: string;
 }
 

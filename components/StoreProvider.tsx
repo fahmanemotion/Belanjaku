@@ -675,7 +675,7 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
 
   const paketKontrak = (id: string) => paket.some((x) => x.id === id && x.alur === "Kontrak");
   const izinUbah: StoreValue["izinUbah"] = (k) => {
-    if (k.paketId) return { boleh: false, alasan: `${k.id} terbit dari paket pengadaan ${k.paketId}; ubah atau batalkan lewat ${paketKontrak(k.paketId) ? "modul Kontrak" : "modul Pengadaan"}` };
+    if (k.paketId) return { boleh: false, alasan: `${k.id} terbit dari paket pengadaan ${k.paketId}; ubah atau batalkan lewat ${paketKontrak(k.paketId) ? "menu Kontrak" : "menu Kwitansi"}` };
     if (!bolehCatat(k.jenisDokumen))
       return { boleh: false, alasan: `Peran ${penggunaAktif.peran} tidak dapat mengubah atau menghapus dokumen ${k.jenisDokumen}` };
     // dokumen milik akun yang dihapus / nonaktif ditangani Administrator (sama dengan app.wajib_pemilik)

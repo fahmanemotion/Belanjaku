@@ -17,7 +17,7 @@ Aplikasi pengelolaan belanja Politeknik Ilmu Pelayaran Makassar (Satker 287494).
 Kontrak (SPK, di atas Rp50 juta)
 PPK: Nota Dinas & HPS ─▶ PP: Undangan ─▶ Penawaran ─▶ Evaluasi & BAHPL ─▶ PPK: SPK & SP ─▶ Serah Terima ─▶ Pembayaran ─┐
                                                                                                     dokumen belanja Kontrak ▼
-Pengadaan (alur Kwitansi)
+Kwitansi (sampai Rp50 juta)
 PPK: Nota Dinas & HPS ─▶ Pejabat Pengadaan: Surat Pesanan ─▶ Nota Pembelian ─▶ PPK: Kwitansi, BAP & BAST ─┐
                                                                                                           │ otomatis
 Belanja                         Pencairan                            Pengesahan                           ▼
@@ -31,7 +31,7 @@ perjadin ───────────────────────�
                                         Pengeluaran, Bendahara Pengeluaran Pembantu, atau Operator Pencairan
 ```
 
-0. **Pengadaan** — alur dokumen Kwitansi dari Nota Dinas sampai BAST (lihat *Pengadaan: alur dokumen Kwitansi* di bawah).
+0. **Kwitansi** (dulu bernama *Pengadaan*; alamatnya tetap `/pengadaan`) — alur dokumen dari Nota Dinas sampai BAST (lihat *Menu Kwitansi: alur dokumen* di bawah).
    Saat PPK menerbitkan Kwitansi, BAP & BAST, kwitansinya **otomatis menjadi dokumen belanja** jenis Kwitansi di Daftar Pencairan.
 0. **Kontrak (SPK)** — pengadaan langsung dengan Surat Perintah Kerja (lihat *Kontrak: alur SPK* di bawah). Saat PPK menerbitkan
    dokumen pembayaran, kontraknya **otomatis menjadi dokumen belanja** jenis Kontrak (nomor SPK) di Daftar Pencairan.
@@ -57,12 +57,12 @@ perjadin ───────────────────────�
    tombol Sahkan terkunci bila total kegiatan terpilih pada suatu MAK melebihi sisanya (lihat *Sisa anggaran saat pengesahan*).
 
 - Bendahara Pengeluaran, Bendahara Pengeluaran Pembantu, dan Administrator boleh mencairkan maupun mengesahkan. Operator Pencairan dan Operator Pengesahan masing-masing **hanya satu akun aktif**.
-- **Tabel per sumber dana**: Pengadaan, Belanja, Pencairan, dan Pengesahan punya **tabel RM** dan **tabel BLU** sendiri.
+- **Tabel per sumber dana**: Kwitansi, Kontrak, Belanja, Pencairan, dan Pengesahan punya **tabel RM** dan **tabel BLU** sendiri.
   Tombol **RM | BLU** di bawah judul halaman memindah tabel (ringkasan jumlah & nilai tiap dana tampil di tombolnya); kartu
   ringkasan, tab, dan tabel di bawahnya mengikuti dana yang dipilih. Pilihan ini sama di keempat modul dan diingat di
   browser. Bila pencarian/saringan cocok dengan data di tabel dana lain, muncul ajakan **Buka tabel …**. Dashboard tetap gabungan.
 - **Tahun anggaran: satu pilihan untuk semua menu** (`components/PilihTahun.tsx`, `tahunAktif` di StoreProvider). Tahun yang dipilih di
-  Dashboard, Perencanaan, Pengadaan, Kontrak, Belanja, Pencairan, atau Pengesahan langsung berlaku di menu lainnya (juga KPA & DIPA di
+  Dashboard, Perencanaan, Kwitansi, Kontrak, Belanja, Pencairan, atau Pengesahan langsung berlaku di menu lainnya (juga KPA & DIPA di
   Referensi). Isi tabel, kartu, dan tab hanya tahun itu: belanja menurut tanggal dokumen, paket menurut tanggal nota dinas, rekap menurut tahun
   dokumen di dalamnya. Pilihan diingat selama tab browser terbuka; setelah keluar kembali ke tahun berjalan. Dokumen tahun lain yang masih
   menunggu diberitahukan dengan tombol **Buka TA …**. Dokumen baru bertanggal hari ini; bila tahun lain yang dibuka, 1 Januari (tahun depan)
@@ -81,7 +81,7 @@ perjadin ───────────────────────�
   perubahan (Sebelum → Sesudah) dan catatan, tombol panah membuka tabel perubahan lengkap ("Buka semua rincian" untuk semua baris).
   Di HP tiap aktivitas tampil sebagai kartu.
 
-### Pengadaan: alur dokumen Kwitansi
+### Menu Kwitansi: alur dokumen
 
 Mengikuti berkas `NODIN_KWITANSI.xlsx` (sheet pertama s.d. terakhir). Satu **paket** (`PKT-2026-0001`) berjalan 4 tahap:
 
@@ -161,14 +161,14 @@ Mengikuti berkas `NODIN_KWITANSI.xlsx` (sheet pertama s.d. terakhir). Satu **pak
   dan PPN 11% dihitung otomatis (PPN dibulatkan ke rupiah terdekat).
 - **Penanda tangan**: PPK paket (yang menerbitkan Nota Dinas) dan Pejabat Pengadaan yang menerbitkan Surat Pesanan. NIP, pangkat/golongan,
   serta nomor & tanggal **SK penunjukan PPK** (dicetak di BAP) diisi Administrator di modul **Pengguna** atau oleh pejabatnya sendiri lewat
-  tombol **Data penanda tangan** di modul Pengadaan. Isian yang kosong tercetak titik-titik.
+  tombol **Data penanda tangan** di menu Kwitansi. Isian yang kosong tercetak titik-titik.
 - **Data penyedia** (pimpinan, jabatan, alamat, NPWP, bank, rekening) wajib lengkap saat Surat Pesanan; perubahannya ikut tersimpan di Referensi.
   Saat kwitansi terbit, data penyedia & pejabat **disalin ke paket** sehingga cetakan ulang tetap sama walau referensi berubah.
 - **Ubah & batal**: satu tahap bisa diubah pelakunya selama tahap berikutnya belum terbit. Tahap terakhir bisa **dibatalkan** (wajib alasan)
   agar tahap sebelumnya bisa diperbaiki; isiannya tetap tersimpan untuk diterbitkan ulang. Membatalkan kwitansi mengeluarkan dokumen
   belanjanya dari Daftar Pencairan. Kwitansi yang **sudah dicairkan** tidak bisa diubah atau dibatalkan. Paket hanya bisa **dihapus**
   selama masih di tahap Nota Dinas.
-- Dokumen belanja hasil paket hanya diubah lewat modul Pengadaan (di modul Belanja tombol ubah/hapusnya terkunci dan diberi label *dari paket PKT-…*).
+- Dokumen belanja hasil paket hanya diubah lewat menu Kwitansi (di modul Belanja tombol ubah/hapusnya terkunci dan diberi label *dari paket PKT-…*).
 - Administrator boleh menjalankan semua tahap (memilih PPK / Pejabat Pengadaan penanda tangan). Peran lain hanya melihat dan mencetak.
 - **PPK per sumber dana**: paket RM ditangani **PPK RM**, paket BLU ditangani **PPK BLU**. Pilihan PPK di Nota Dinas mengikuti sumber dana,
   PPK hanya bisa membuat Nota Dinas untuk sumber dananya, dan cetak dokumen belanja menawarkan PPK sesuai sumber dana dokumen.
@@ -184,7 +184,7 @@ Mengikuti berkas `NODIN_KWITANSI.xlsx` (sheet pertama s.d. terakhir). Satu **pak
 
 Menu **Kontrak** (`/kontrak`) untuk pengadaan langsung bernilai di atas Rp50 juta (format dokumen mengikuti berkas contoh
 pengadaan langsung dengan SPK yang dipakai PPK). Paket alur Kontrak tersimpan di tabel yang sama (`paket_pengadaan.alur = 'Kontrak'`, isian tiap
-tahap di kolom `kontrak`), tetapi tidak tampil di menu Pengadaan.
+tahap di kolom `kontrak`), tetapi tidak tampil di menu Kwitansi.
 
 | Tahap | Pelaku | Isian | Dokumen cetak |
 |---|---|---|---|
@@ -210,11 +210,11 @@ tahap di kolom `kontrak`), tetapi tidak tampil di menu Pengadaan.
 
 ### Peringatan isian (tidak memblokir)
 
-- **Pengadaan (Kwitansi)**: total HPS / nilai kwitansi di atas **Rp50 juta** (bentuk kuitansi paling banyak Rp50 juta — gunakan menu Kontrak);
+- **Kwitansi**: total HPS / nilai kwitansi di atas **Rp50 juta** (bentuk kuitansi paling banyak Rp50 juta — gunakan menu Kontrak);
   HPS melebihi sisa anggaran MAK; nota pembelian melewati batas Surat Pesanan; kwitansi bertanggal sebelum BAP/BAST.
 - **Kontrak**: HPS di bawah Rp50 juta (cukup alur Kwitansi) atau di atas Rp200 juta (surat perjanjian); keterlambatan serah terima & dendanya.
 - **Belanja**: nomor dokumen yang sudah dipakai dokumen lain, Kwitansi di atas Rp50 juta, FA Detail tahun dokumen belum diunggah.
-- **Nomor kembar** juga diperingatkan pada nomor Kwitansi (Pengadaan) dan nomor SPK (Kontrak).
+- **Nomor kembar** juga diperingatkan pada nomor Kwitansi (menu Kwitansi) dan nomor SPK (Kontrak).
 
 ### Sisa anggaran saat pengesahan
 
@@ -352,12 +352,12 @@ Font (Bricolage Grotesque, Onest, JetBrains Mono) dimuat dari Google Fonts; tanp
 
 | Peran | Jumlah akun | Modul yang terbuka | Yang bisa dilakukan |
 |---|---|---|---|
-| PPK RM / PPK BLU | boleh banyak | Semua kecuali Pengguna | **Pengadaan**: terbitkan Nota Dinas & HPS, lalu Kwitansi, BAP & BAST untuk paketnya (ubah, batalkan, hapus sesuai tahap); selebihnya memantau. **Dibatasi per sumber dana**: PPK RM hanya paket RM, PPK BLU hanya paket BLU (database juga menolak) |
-| Pejabat Pengadaan RM / BLU | boleh banyak | Semua kecuali Pengguna | **Pengadaan**: terbitkan Surat Pesanan (memilih / menambah penyedia) dan catat Nota Pembelian; **Kontrak**: undangan s.d. BAHPL. **Dibatasi per sumber dana** paket; selebihnya memantau |
+| PPK RM / PPK BLU | boleh banyak | Semua kecuali Pengguna | **Kwitansi**: terbitkan Nota Dinas & HPS, lalu Kwitansi, BAP & BAST untuk paketnya (ubah, batalkan, hapus sesuai tahap); selebihnya memantau. **Dibatasi per sumber dana**: PPK RM hanya paket RM, PPK BLU hanya paket BLU (database juga menolak) |
+| Pejabat Pengadaan RM / BLU | boleh banyak | Semua kecuali Pengguna | **Kwitansi**: terbitkan Surat Pesanan (memilih / menambah penyedia) dan catat Nota Pembelian; **Kontrak**: undangan s.d. BAHPL. **Dibatasi per sumber dana** paket; selebihnya memantau |
 | Bendahara Pengeluaran | boleh banyak | Semua kecuali Pengguna | **Pencairan dan Pengesahan**: catat honorarium, gaji, remunerasi & perjadin; cairkan, sahkan, ganti MAK saat pengesahan, batalkan rekapnya |
 | Bendahara Pengeluaran Pembantu | boleh banyak | Semua kecuali Pengguna | Sama dengan Bendahara Pengeluaran |
 | Perencanaan | boleh banyak | Dashboard, Perencanaan, Belanja, Aktivitas, Pencairan, Pengesahan, Referensi | **Isi target penarikan dana** per jenis belanja per bulan (Halaman III DIPA) di menu Perencanaan; **upload FA Detail**; selebihnya memantau |
-| Operator Pengadaan | boleh banyak | Dashboard, Perencanaan (lihat target), Pengadaan, Belanja, Aktivitas, Referensi | Catat belanja **Kwitansi & Kontrak** untuk **unit kerja mana pun**; ubah & hapus dokumen catatannya sendiri selama belum dicairkan; **upload FA Detail**; melihat aktivitas semua dokumen belanja & pengadaan |
+| Operator Pengadaan | boleh banyak | Dashboard, Perencanaan (lihat target), Kwitansi, Belanja, Aktivitas, Referensi | Catat belanja **Kwitansi & Kontrak** untuk **unit kerja mana pun**; ubah & hapus dokumen catatannya sendiri selama belum dicairkan; **upload FA Detail**; melihat aktivitas semua dokumen belanja & pengadaan |
 | Operator Pencairan | **1 akun aktif** | Semua kecuali Pengguna | Membantu bendahara. **Pencairan**: catat honorarium, gaji, remunerasi & perjadin; centang kegiatan → Cairkan; batalkan rekap pencairan |
 | Operator Pengesahan | **1 akun aktif** | Semua kecuali Pengguna | Membantu bendahara. **Pengesahan**: centang kegiatan yang sudah dicairkan → Sahkan; batalkan rekap pengesahan |
 | Manajemen | boleh banyak | Semua kecuali Pengguna | Memantau & mencetak (hanya melihat); dipakai juga untuk KPA & PPSPM bila ingin ikut memantau |
@@ -578,7 +578,7 @@ belanjaku-pip/
 | Tombol **Terbitkan / Catat** di Pengadaan tidak muncul | Tahap paket bukan giliran peran Anda, atau paket milik PPK / Pejabat Pengadaan lain. Nota Dinas & Kwitansi: PPK paket itu; Surat Pesanan & Nota Pembelian: Pejabat Pengadaan (Administrator boleh semua). |
 | *"Nota dinas … tidak bisa diubah karena Surat Pesanan sudah terbit"* | Minta Pejabat Pengadaan **membatalkan** Surat Pesanan (isiannya tetap tersimpan), perbaiki Nota Dinas, lalu SP diterbitkan ulang. |
 | Hasil cetak dokumen mengecil, terpotong, atau ada tanggal/alamat web di tepi kertas | Di jendela cetak: kertas **A4**, skala **100% / Default**, margin **Default** (bukan *Minimum*/*Kustom*). Chrome & Edge tidak mencetak tanggal/URL bila margin Default; di Safari / Firefox matikan **Header dan footer**. |
-| NIP / SK tercetak titik-titik | Data penanda tangan belum diisi: modul Pengguna (Administrator) atau tombol **Data penanda tangan** di Pengadaan. |
+| NIP / SK tercetak titik-titik | Data penanda tangan belum diisi: modul Pengguna (Administrator) atau tombol **Data penanda tangan** di menu Kwitansi. |
 | Daftar dari Excel masuk ke kolom yang salah saat ditempel | Klik **Atur kolom & baris…** di bilah hasil tempel, pilih arti kolom yang benar (atau ubah jenis baris), lalu **Masukkan** — atau **Urungkan** (`Ctrl/⌘+Z`). Ikut menyalin baris judul kolom (Uraian, Volume, Satuan, Harga Satuan, Jumlah) membuat pengenalan otomatis paling tepat. |
 | Spesifikasi barang tidak ada kolomnya / barisnya | Sejak v29 setiap baris tabel HPS adalah barang/jasa. Tulis spesifikasi langsung di teks Uraian (mis. `Solar non subsidi`), atau jadikan baris sendiri dengan jumlah, satuan, dan harga. |
 | Seret mouse di tabel malah memilih teks, bukan memblok sel | Sel itu sedang disunting (kursor di dalam teks). Tekan `Esc` / `Enter` atau klik sel lain dulu, lalu seret. Blok sel memakai mouse/trackpad; di HP sel cukup diketuk. |
