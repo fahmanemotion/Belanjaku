@@ -9,21 +9,43 @@ import { useState } from "react";
 import Icon from "./Icon";
 import { useStore } from "./StoreProvider";
 import { Modal } from "./ui";
+import { bacaPeriode, jumlah } from "@/lib/data";
 import { bacaFaDetail, type HasilFa } from "@/lib/faDetail";
 import { desimal, rupiah } from "@/lib/format";
 
 export default function UnggahFaDetail({ onClose }: { onClose: () => void }) {
-  const { terapkanPok, toast } = useStore();
+  const { terapkanPok, dataPokFa, muatPokTahun, kegiatan, rekap, toast } = useStore();
   const [membaca, setMembaca] = useState(false);
   const [hasil, setHasil] = useState<HasilFa | null>(null);
   const [berkas, setBerkas] = useState<File | null>(null);
   const [seret, setSeret] = useState(false);
+  /** peringatan bila berkas tampak lebih lama dari FA Detail yang sedang dipakai */
+  const [usang, setUsang] = useState<string | null>(null);
+
+  const cekUsang = async (h: HasilFa): Promise<string | null> => {
+    const p = h.ok ? bacaPeriode(h.ringkasan.periode) : null;
+    if (!h.ok || !p) return null;
+    const lama = dataPokFa?.sumber.tahun === p.tahun ? dataPokFa : await muatPokTahun(p.tahun);
+    if (!lama) return null;
+    const pl = bacaPeriode(lama.sumber.periode);
+    if (pl && p.bulan < pl.bulan) return `Berkas ini periode ${h.ringkasan.periode}, lebih lama dari FA Detail yang sedang dipakai (${lama.sumber.periode}). Pagu dan realisasi akan mundur ke periode itu.`;
+    // realisasi tidak bertambah padahal sudah ada pengesahan → berkas kemungkinan diunduh sebelum pengesahan
+    // (dihitung menurut tahun dokumen, sama dengan database: dokumen 2026 yang disahkan Januari 2027 tetap memotong pagu 2026)
+    const { diunggah } = lama.sumber;
+    const rekapBaru = new Set(rekap.filter((r) => r.jenisRekap === "pengesahan" && !!diunggah && r.dibuatPada >= diunggah).map((r) => r.nomor));
+    const sejak = kegiatan.filter((k) => k.pengesahan && rekapBaru.has(k.pengesahan.nomor) && k.tanggal.startsWith(`${p.tahun}-`));
+    if (sejak.length && h.ringkasan.total.realisasi <= jumlah(lama.mak.map((m) => m[3])))
+      return `Realisasi di berkas ini tidak bertambah, padahal ada ${sejak.length} dokumen TA ${p.tahun} (${rupiah(jumlah(sejak.map((k) => k.nilai)))}) yang disahkan sejak FA Detail terakhir diunggah. Pastikan berkas diunduh dari SAKTI setelah pengesahan itu; bila tidak, sisa anggaran akan tampak lebih besar dari sebenarnya.`;
+    return null;
+  };
 
   const baca = async (f?: File | null) => {
     if (!f) return;
     setMembaca(true);
     setHasil(null);
+    setUsang(null);
     const h = await bacaFaDetail(f);
+    setUsang(await cekUsang(h));
     setHasil(h);
     setBerkas(h.ok ? f : null);
     setMembaca(false);
@@ -100,6 +122,12 @@ export default function UnggahFaDetail({ onClose }: { onClose: () => void }) {
           </div>
 
           <ul className="unggah-cek full" aria-label="Hasil validasi">
+            {usang && (
+              <li className="warn">
+                <Icon name="info" />
+                {usang}
+              </li>
+            )}
             {r.totalLaporan && (
               <li className={r.totalCocok ? "ok" : "warn"}>
                 <Icon name={r.totalCocok ? "check" : "info"} />

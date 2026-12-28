@@ -18,6 +18,7 @@ import Icon from "@/components/Icon";
 import InputNomor, { nomorAwal, nomorLengkap, type NilaiNomor } from "@/components/InputNomor";
 import { TONE_BELANJA } from "@/components/modules/Belanja";
 import { useStore } from "@/components/StoreProvider";
+import { CatatanMakTahun, useMakTahun } from "@/components/usePokTahun";
 import {
   TabelBeli,
   TabelHps,
@@ -51,6 +52,7 @@ import {
   totalBeli,
   totalHps,
   type KodeDokumen,
+  nomorKembar,
 } from "@/lib/pengadaan";
 import type { DataPenyedia, Kegiatan, Paket, TahapPaket } from "@/lib/types";
 
@@ -698,7 +700,7 @@ function FormNotaDinas({
   onClose: () => void;
   onSaved: (p: Paket) => void;
 }) {
-  const { referensi, daftarMak, pengguna, penggunaAktif, simpanNotaDinas, toast } = useStore();
+  const { referensi, pengguna, penggunaAktif, simpanNotaDinas, toast } = useStore();
   const admin = penggunaAktif.peran === "Administrator";
   const [pekerjaan, setPekerjaan] = useState(awal?.pekerjaan ?? "");
   const [unit, setUnit] = useState(awal?.unit ?? "");
@@ -708,6 +710,9 @@ function FormNotaDinas({
   const [mak, setMak] = useState(awal?.mak ?? "");
   const [tgl, setTgl] = useState(awal?.nd.tanggal ?? hariIni());
   const [nomor, setNomor] = useState<NilaiNomor>(() => nomorAwal("nd", awal?.nd.nomor));
+  /** MAK dari FA Detail tahun nota dinas */
+  const makTahun = useMakTahun(tgl);
+  const { daftarMak } = makTahun;
   const [ppn, setPpn] = useState(awal?.ppn ?? true);
   /** PPK penanda tangan = PPK sumber dana paket (PPK RM untuk RM, PPK BLU untuk BLU) */
   const ppkUntuk = (d: string) =>
@@ -819,6 +824,7 @@ function FormNotaDinas({
           placeholder={dana ? "Ketik kode MAK" : "Pilih sumber dana terlebih dahulu"}
           kosong={`Tidak ada MAK ${dana} yang cocok`}
         />
+        <CatatanMakTahun mak={mak} info={makTahun} />
       </Field>
       {admin && (
         <Field label={`${peranPpkDana} penanda tangan`} full>
@@ -1064,7 +1070,7 @@ function FormPembelian({ p, onClose }: { p: Paket; onClose: () => void }) {
    Tahap 4 — Kwitansi, BAP & BAST (PPK) → Daftar Pencairan
    ===================================================================== */
 function FormKwitansi({ p, onClose }: { p: Paket; onClose: () => void }) {
-  const { referensi, pengguna, simpanKwitansi, toast } = useStore();
+  const { referensi, pengguna, kegiatan, paket, simpanKwitansi, toast } = useStore();
   const baru = p.tahap === 3;
   const minimal = p.nota?.tanggal ?? p.nd.tanggal;
   const [kwTgl, setKwTgl] = useState(p.kwitansi?.tanggal ?? minimal);
@@ -1079,6 +1085,8 @@ function FormKwitansi({ p, onClose }: { p: Paket; onClose: () => void }) {
   const kurangPeny = kurangPenyedia(penyedia);
   const ppk = dataPejabat(pengguna.find((u) => u.id === p.ppkId));
   const kurangPpk = kurangPejabat(ppk, true);
+
+  const kwKembar = nomorKembar(nomorLengkap(kw, polaNomor("kw", p.dana, kwTgl)), kegiatan, paket, { paket: p.id });
 
   // kode paket di nomor BAST mengikuti nomor BAP selama belum diubah sendiri
   const gantiBap = (n: NilaiNomor) => {
@@ -1143,6 +1151,7 @@ function FormKwitansi({ p, onClose }: { p: Paket; onClose: () => void }) {
           Data penanda tangan PPK belum lengkap ({kurangPpk.join(", ")}); bagian itu tercetak titik-titik. Lengkapi lewat tombol Data penanda tangan.
         </p>
       )}
+      {kwKembar && <p className="full peringatan-isian">Nomor kwitansi ini sudah dipakai {kwKembar} — periksa agar tidak tercatat dua kali.</p>}
       {kwTgl && (kwTgl < bapTgl || kwTgl < bastTgl) && (
         <p className="full peringatan-isian">
           Tanggal kwitansi lebih awal dari BAP/BAST: pembayaran tercatat sebelum barang diperiksa dan diserahterimakan. Biasanya kwitansi bertanggal sama atau

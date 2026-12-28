@@ -4,7 +4,7 @@
  * (app.jumlah_item, app.total_ppn di supabase/migrations/20261020090000_pengadaan_kwitansi.sql).
  */
 import { terbilang } from "./format";
-import type { DataPejabat, DataPenyedia, ItemPaket, Paket, Pengguna, RefPenyedia, TahapKontrak, TahapPaket } from "./types";
+import type { DataPejabat, DataPenyedia, ItemPaket, Kegiatan, Paket, Pengguna, RefPenyedia, TahapKontrak, TahapPaket } from "./types";
 
 /* ---------- Tahap ---------- */
 export const TAHAP: { tahap: TahapPaket; nama: string; singkat: string; pelaku: "PPK" | "Pejabat Pengadaan"; dokumen: string }[] = [
@@ -91,6 +91,20 @@ export const totalNego = (p: Paket) => hitungTotal(p.item, "harga", p.ppn);
 /** Nilai kontrak terkini: hasil negosiasi (≥ tahap 4), penawaran (tahap 3), atau HPS */
 export function nilaiKontrak(p: Paket): number {
   return p.tahap >= 4 ? totalNego(p).total : p.tahap >= 3 ? totalTawar(p).total : totalHps(p).total;
+}
+
+/**
+ * Dokumen lain yang sudah memakai nomor ini (belanja, kwitansi, atau SPK) — hanya untuk peringatan, tidak memblokir.
+ * `kecuali`: dokumen belanja / paket yang sedang diisi.
+ */
+export function nomorKembar(nomor: string, kegiatan: Kegiatan[], paket: Paket[], kecuali: { kegiatan?: string; paket?: string }): string | null {
+  const rapi = (s?: string) => (s ?? "").trim().toLowerCase();
+  const n = rapi(nomor);
+  if (!n) return null;
+  const k = kegiatan.find((x) => x.id !== kecuali.kegiatan && (!kecuali.paket || x.paketId !== kecuali.paket) && rapi(x.noDokumen) === n);
+  if (k) return `${k.id} (${k.status.toLowerCase()})`;
+  const p = paket.find((x) => x.id !== kecuali.paket && (!kecuali.kegiatan || x.pengajuanId !== kecuali.kegiatan) && [x.kwitansi?.nomor, x.kontrak?.spk?.nomor].some((y) => rapi(y) === n));
+  return p ? `paket ${p.id}` : null;
 }
 
 /** Batas nilai bentuk kontrak kuitansi (Perpres 16/2018 jo. 12/2021 Pasal 28): di atasnya memakai SPK */

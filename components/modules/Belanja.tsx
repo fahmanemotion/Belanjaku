@@ -6,10 +6,11 @@ import Combobox, { type OpsiCombo } from "@/components/Combobox";
 import Icon, { type IconName } from "@/components/Icon";
 import { KepalaKegiatan, SelKegiatan, kolomKegiatan } from "@/components/KolomKegiatan";
 import { useStore } from "@/components/StoreProvider";
+import { CatatanMakTahun, useMakTahun } from "@/components/usePokTahun";
 import { DiTabelLain, EmptyRow, Field, InputRupiah, Modal, PageHead, Paginasi, PilihDana, Saring, SearchBox, Status, Tabs, useHalaman, type Tone } from "@/components/ui";
 import { JENIS_DOKUMEN, STATUS_BELANJA, akunSesuaiDana, cairOtomatis, infoJenisDokumen, type Dana } from "@/lib/data";
 import { hariIni, rupiah, rupiahSingkat, tanggal, terbilang } from "@/lib/format";
-import { BATAS_KWITANSI } from "@/lib/pengadaan";
+import { BATAS_KWITANSI, nomorKembar } from "@/lib/pengadaan";
 import { akunDariMak } from "@/lib/mak";
 import type { JenisDokumen, Kegiatan, StatusBelanja, SumberDana } from "@/lib/types";
 
@@ -350,7 +351,7 @@ function FormBelanja({
   /** dipanggil dengan sumber dana dokumen yang tersimpan */
   onSaved: (dana: SumberDana) => void;
 }) {
-  const { referensi, kegiatan, tambahKegiatan, editKegiatan, daftarMak, dataPok, toast } = useStore();
+  const { referensi, kegiatan, paket, tambahKegiatan, editKegiatan, toast } = useStore();
   const [uraian, setUraian] = useState(awal?.uraian ?? "");
   const [jenisDokumen, setJenisDokumen] = useState<JenisDokumen | "">(awal?.jenisDokumen ?? "Kwitansi");
   const [noDokumen, setNoDokumen] = useState(awal?.noDokumen ?? "");
@@ -373,7 +374,9 @@ function FormBelanja({
     .filter((d) => d.kode === "RM" || d.kode === "BLU")
     .map((d) => ({ value: d.kode, label: d.kode }));
 
-  // MAK dari DIPA (urutan sesuai DIPA), hanya yang akunnya sesuai sumber dana
+  // MAK dari DIPA tahun dokumen (urutan sesuai DIPA), hanya yang akunnya sesuai sumber dana
+  const makTahun = useMakTahun(tgl);
+  const { daftarMak } = makTahun;
   const opsiMak: OpsiCombo[] = useMemo(
     () => (dana ? daftarMak.filter((m) => akunSesuaiDana(m.akun, dana)).map((m) => ({ value: m.kode, label: m.kode, mono: true })) : []),
     [dana, daftarMak],
@@ -381,12 +384,8 @@ function FormBelanja({
   // Nilai tidak dibatasi sisa anggaran MAK (sisa anggaran baru berlaku saat pengesahan)
   const n = Number(nilai);
   const kalimatNilai = n > 0 ? terbilang(n) : "";
-  // Peringatan (tidak memblokir): nomor dokumen sudah dipakai, kuitansi di atas Rp50 juta, tanggal di luar tahun FA Detail aktif
-  const noKembar = noDokumen.trim()
-    ? kegiatan.find((k) => k.id !== awal?.id && k.noDokumen.trim().toLowerCase() === noDokumen.trim().toLowerCase())
-    : undefined;
-  const tahunFa = dataPok?.sumber.tahun;
-  const bedaTahun = tahunFa && tgl && Number(tgl.slice(0, 4)) !== tahunFa;
+  // Peringatan (tidak memblokir): nomor dokumen sudah dipakai, kuitansi di atas Rp50 juta
+  const noKembar = nomorKembar(noDokumen, kegiatan, paket, { kegiatan: awal?.id });
 
   const gantiDana = (d: string) => {
     setDana(d as SumberDana);
@@ -468,7 +467,7 @@ function FormBelanja({
         <input value={noDokumen} onChange={(e) => setNoDokumen(e.target.value)} placeholder={infoJenisDokumen(jenisDokumen || "Kwitansi").contohNo} />
         {noKembar && (
           <small className="isian-catatan teks-peringatan">
-            Nomor ini sudah dipakai {noKembar.id} ({noKembar.status.toLowerCase()}) — periksa agar tidak tercatat dua kali.
+            Nomor ini sudah dipakai {noKembar} — periksa agar tidak tercatat dua kali.
           </small>
         )}
       </Field>
@@ -490,6 +489,7 @@ function FormBelanja({
           placeholder={dana ? "Ketik kode MAK" : "Pilih sumber dana terlebih dahulu"}
           kosong={`Tidak ada MAK ${dana} yang cocok`}
         />
+        <CatatanMakTahun mak={mak} info={makTahun} />
       </Field>
       <Field label="Nilai (Rp)">
         <InputRupiah value={nilai} onChange={setNilai} />
@@ -500,11 +500,6 @@ function FormBelanja({
       </Field>
       <Field label="Tanggal dokumen">
         <input type="date" value={tgl} onChange={(e) => setTgl(e.target.value)} />
-        {bedaTahun && (
-          <small className="isian-catatan teks-peringatan">
-            Tanggal di luar TA {tahunFa} (FA Detail aktif); dokumen akan tampil di Dashboard tahun {tgl.slice(0, 4)}.
-          </small>
-        )}
       </Field>
       {awal && (
         <Field label="Catatan perubahan (opsional)" full>

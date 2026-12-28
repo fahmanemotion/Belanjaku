@@ -633,7 +633,10 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
   const izinUbah: StoreValue["izinUbah"] = (k) => {
     if (k.paketId) return { boleh: false, alasan: `${k.id} terbit dari paket pengadaan ${k.paketId}; ubah atau batalkan lewat ${paketKontrak(k.paketId) ? "modul Kontrak" : "modul Pengadaan"}` };
     if (!boleh("belanja.buat")) return { boleh: false, alasan: `Peran ${penggunaAktif.peran} tidak dapat mengubah atau menghapus dokumen belanja` };
-    if (k.dibuatOleh !== penggunaAktif.id)
+    // dokumen milik akun yang dihapus / nonaktif ditangani Administrator (sama dengan app.wajib_pemilik)
+    const pencatat = pengguna.find((u) => u.id === k.dibuatOleh);
+    const ambilAlih = penggunaAktif.peran === "Administrator" && !!pencatat && (!pencatat.aktif || !!pencatat.dihapus);
+    if (k.dibuatOleh !== penggunaAktif.id && !ambilAlih)
       return { boleh: false, alasan: `Hanya ${infoPengguna(k.dibuatOleh).nama} (pencatat dokumen) yang dapat mengubah atau menghapus ${k.id}` };
     if (k.pencairan) return { boleh: false, alasan: `${k.id} sudah dicairkan pada ${k.pencairan.nomor} sehingga tidak bisa diubah atau dihapus` };
     return { boleh: true };
@@ -750,10 +753,11 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
 
   const gantiMak: StoreValue["gantiMak"] = async (id, mak, alasan) => {
     if (!wajib("pengesahan.sahkan", "mengganti MAK kegiatan")) return null;
-    const r = await rpc<{ pengajuan: Kegiatan; aktivitas: Aktivitas[] }>("ganti_mak_pengajuan", { p_id: id, p_mak: mak, p_alasan: alasan ?? null });
+    const r = await rpc<{ pengajuan: Kegiatan; paket?: Paket | null; aktivitas: Aktivitas[] }>("ganti_mak_pengajuan", { p_id: id, p_mak: mak, p_alasan: alasan ?? null });
     if (!r) return null;
     const k = rapikanKegiatan(r.pengajuan);
     pasangKegiatan(k);
+    if (r.paket) pasangPaket(rapikanPaket(r.paket)); // MAK paketnya ikut berganti
     tambahLog(r.aktivitas);
     return k;
   };

@@ -6,6 +6,7 @@ import GrafikTargetRealisasi, { type JenisGrafik } from "@/components/charts/Gra
 import Icon, { type IconName } from "@/components/Icon";
 import { useStore } from "@/components/StoreProvider";
 import UnggahFaDetail from "@/components/UnggahFaDetail";
+import { usePokTahun, type PokTahun } from "@/components/usePokTahun";
 import { BadgeDana, EmptyRow, PageHead, Paginasi, Saring, SearchBox, useHalaman } from "@/components/ui";
 import {
   BULAN_12,
@@ -38,8 +39,7 @@ import {
 import type { JenisDokumen, StatusBelanja } from "@/lib/types";
 import { JUMLAH_KOLOM_KEGIATAN, KepalaKegiatan, SelKegiatan } from "@/components/KolomKegiatan";
 import { desimal, hariIni, rupiah, rupiahSingkat, tanggalJam, tanggalPanjang } from "@/lib/format";
-import { terapkanBlokir } from "@/lib/blokir";
-import { susunBarisPok, susunDaftarMak, type BarisPok, type DataPok, type InfoMak } from "@/lib/mak";
+import type { BarisPok, DataPok, InfoMak } from "@/lib/mak";
 
 const LABEL_FILTER: Record<FilterDana, string> = { Gabung: "RM + BLU", RM: "Rupiah Murni", BLU: "PNBP BLU" };
 
@@ -65,39 +65,6 @@ function hitungJenis(daftar: InfoMak[], filter: FilterDana) {
     const realisasi = jumlah(mak.map((m) => m.realisasi));
     return { ...j, pagu, lock, realisasi, sisa: pagu - lock - realisasi };
   });
-}
-
-/* =========================================================
-   Kertas Kerja POK (FA Detail) untuk tahun anggaran terpilih
-   ========================================================= */
-interface PokTahun {
-  memuat: boolean;
-  dataPok: DataPok | null;
-  daftarMak: InfoMak[];
-  barisPok: BarisPok[];
-}
-
-/** FA Detail tahun terpilih: FA aktif di store bila tahunnya sama, selain itu dimuat dari database (blokir manual ikut diterapkan) */
-function usePokTahun(tahun: number): PokTahun {
-  const { dataPok, dataPokFa, daftarMak, barisPok, blokir, muatPokTahun } = useStore();
-  const sama = dataPokFa?.sumber.tahun === tahun;
-  // dimuat ulang bila FA Detail baru diunggah (dataPokFa berganti)
-  const kunci = `${tahun}|${dataPokFa?.sumber.tahun ?? ""}|${dataPokFa?.sumber.file ?? ""}|${dataPokFa?.sumber.diunggah ?? ""}`;
-  const [hasil, setHasil] = useState<{ kunci: string; data: DataPok | null } | null>(null);
-  useEffect(() => {
-    if (sama) return;
-    let batal = false;
-    muatPokTahun(tahun).then((data) => !batal && setHasil({ kunci, data }));
-    return () => {
-      batal = true;
-    };
-  }, [sama, tahun, kunci, muatPokTahun]);
-  const mentah = !sama && hasil?.kunci === kunci ? hasil.data : null;
-  const dataLain = useMemo(() => (mentah ? terapkanBlokir(mentah, blokir) : null), [mentah, blokir]);
-  const makLain = useMemo(() => (dataLain ? susunDaftarMak(dataLain) : []), [dataLain]);
-  const barisLain = useMemo(() => (dataLain ? susunBarisPok(dataLain, makLain) : []), [dataLain, makLain]);
-  if (sama) return { memuat: false, dataPok, daftarMak, barisPok };
-  return { memuat: hasil?.kunci !== kunci, dataPok: dataLain, daftarMak: makLain, barisPok: barisLain };
 }
 
 /** Kegiatan pada tahun anggaran (menurut tanggal dokumen) */

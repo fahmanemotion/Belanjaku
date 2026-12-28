@@ -33,7 +33,8 @@ status: Belum dicairkan         status: Dicairkan (CAIR-2026-…)      status: D
    dokumen pembayaran, kontraknya **otomatis menjadi dokumen belanja** jenis Kontrak (nomor SPK) di Daftar Pencairan.
 1. **Belanja** — bagian pengadaan barang/jasa mencatat semua dokumen belanja kebutuhan unit kerja di satu tempat
    (boleh beberapa operator sekaligus, untuk unit kerja mana pun). Dokumen yang tersimpan **langsung masuk Daftar Pencairan**.
-   Dokumen hanya bisa diubah / dihapus oleh **pencatatnya** dan hanya **selama belum dicairkan**.
+   Dokumen hanya bisa diubah / dihapus oleh **pencatatnya** dan hanya **selama belum dicairkan**
+   (bila akun pencatatnya sudah dihapus / nonaktif: oleh Administrator).
    Kolom **Nilai** langsung berformat ribuan saat diketik (*5.000.000*) dan menampilkan terbilangnya. Pencatatan belanja
    **tidak dipengaruhi sisa anggaran** MAK di FA Detail — tanpa pembatasan maupun notifikasi.
 2. **Pencairan** — Operator Pencairan membuka **Daftar** Pencairan, **mencentang** kegiatan yang dibayarkan ke
@@ -196,13 +197,20 @@ tahap di kolom `kontrak`), tetapi tidak tampil di menu Pengadaan.
 - **Pengadaan (Kwitansi)**: total HPS / nilai kwitansi di atas **Rp50 juta** (bentuk kuitansi paling banyak Rp50 juta — gunakan menu Kontrak);
   HPS melebihi sisa anggaran MAK; nota pembelian melewati batas Surat Pesanan; kwitansi bertanggal sebelum BAP/BAST.
 - **Kontrak**: HPS di bawah Rp50 juta (cukup alur Kwitansi) atau di atas Rp200 juta (surat perjanjian); keterlambatan serah terima & dendanya.
-- **Belanja**: nomor dokumen yang sudah dipakai dokumen lain, Kwitansi di atas Rp50 juta, tanggal di luar tahun FA Detail aktif.
+- **Belanja**: nomor dokumen yang sudah dipakai dokumen lain, Kwitansi di atas Rp50 juta, FA Detail tahun dokumen belum diunggah.
+- **Nomor kembar** juga diperingatkan pada nomor Kwitansi (Pengadaan) dan nomor SPK (Kontrak).
 
 ### Sisa anggaran saat pengesahan
 
-- **Sisa anggaran MAK** = pagu − blokir − realisasi pada FA Detail aktif **dikurangi** kegiatan MAK itu yang sudah disahkan
-  sejak FA Detail tersebut diunggah (pengesahan sesudah unggahan belum tercatat sebagai realisasi di file itu).
-  Setelah FA Detail baru diunggah, perhitungan mulai lagi dari realisasi file baru — pengesahan lama tidak dihitung dua kali.
+- **Sisa anggaran MAK** = pagu − blokir − realisasi pada FA Detail **tahun dokumen** (menurut tanggal dokumennya) **dikurangi**
+  kegiatan MAK itu yang sudah disahkan tetapi belum termasuk realisasi file itu: disahkan setelah FA Detail diunggah, atau
+  bertanggal setelah periode FA Detail berakhir. Setelah FA Detail baru diunggah, perhitungan mulai lagi dari realisasi file
+  baru — pengesahan lama tidak dihitung dua kali.
+- **Pergantian tahun**: dokumen 2026 tetap memotong pagu 2026 walaupun FA Detail 2027 sudah diunggah. Dokumen 2027 sudah bisa
+  dicatat sebelum FA Detail 2027 ada, tetapi baru bisa **disahkan** setelah FA Detail 2027 diunggah.
+- Upload FA Detail memberi peringatan bila periode berkasnya lebih lama dari yang sedang dipakai, atau realisasinya tidak
+  bertambah padahal sudah ada pengesahan (berkas kemungkinan diunduh sebelum pengesahan itu).
+- Tanggal pengesahan tidak boleh sebelum tanggal pencairan; untuk belanja RM tidak boleh sebelum tanggal dokumennya.
 - Saat **Sahkan**, total kegiatan terpilih per MAK tidak boleh melebihi sisa tersebut; MAK yang tidak ada di FA Detail aktif
   juga ditolak. Database memeriksa ulang (`buat_rekap_pengesahan`) dan pengesahan berjalan bergiliran, sehingga dua operator
   tidak bisa memakai sisa yang sama bersamaan.
@@ -255,6 +263,10 @@ barunya di-push:
   `pengadaan.ppk` (PPK RM, PPK BLU, Administrator) & `pengadaan.pp` (Pejabat Pengadaan, Administrator), kolom data penanda tangan di `pengguna`
   (NIP, pangkat, SK) dan data pembayaran di `penyedia` (alamat, pimpinan, jabatan, NPWP, bank, rekening), RPC tiap tahap, serta
   memperbaiki pencatatan aktivitas *cetak lembar belanja*. Aman dijalankan ulang.
+- `20261228150000_perbaikan_keamanan.sql` (v62): sisa anggaran per tahun dokumen, pengesahan setelah periode FA Detail ikut dihitung,
+  akun login baru menjadi Administrator hanya bila tabel `pengguna` masih kosong, `simpan_nota_dinas` menolak paket Kontrak,
+  dokumen milik akun terhapus/nonaktif ditangani Administrator, ganti MAK ikut mengubah paketnya, batas tanggal pengesahan RM.
+  Aman dijalankan ulang; tidak mengubah data.
 
 ### Langkah pertama (sekali saja, di dashboard Supabase)
 
@@ -266,7 +278,7 @@ barunya di-push:
    Akun berikutnya dibuat dari modul **Pengguna** di aplikasi.
 3. **Salin secret key** — *Project Settings → API Keys → Secret keys* (`sb_secret_…`) untuk `SUPABASE_SECRET_KEY`.
 
-> Lakukan langkah 1–2 **sebelum** aplikasi di-deploy, karena akun pertama yang dibuat akan menjadi Administrator.
+> Lakukan langkah 1–2 **sebelum** aplikasi di-deploy: selama tabel `pengguna` masih kosong, akun pertama yang dibuat menjadi Administrator.
 
 ## Variabel lingkungan
 

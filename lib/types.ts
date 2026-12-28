@@ -77,11 +77,15 @@ export interface Rekap {
  */
 export interface AnggaranMak {
   mak: string;
-  /** MAK ada di FA Detail (Kertas Kerja POK) yang aktif */
+  /** tahun dokumen (tahun FA Detail yang diperiksa) */
+  tahun?: number;
+  /** false: FA Detail tahun dokumen belum diunggah */
+  faAda?: boolean;
+  /** MAK ada di FA Detail (Kertas Kerja POK) tahun dokumen */
   ada: boolean;
   /** pagu − lock − realisasi pada FA Detail aktif (kosong bila MAK tidak ada) */
   sisaFa?: number;
-  /** kegiatan MAK ini yang sudah disahkan sejak FA Detail itu diunggah */
+  /** kegiatan MAK ini yang sudah disahkan tetapi belum termasuk realisasi FA Detail itu */
   terpakai: number;
   /** total nilai kegiatan terpilih pada MAK ini */
   usul: number;

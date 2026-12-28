@@ -22,6 +22,7 @@ import Icon from "@/components/Icon";
 import { TONE_BELANJA } from "@/components/modules/Belanja";
 import { FormDataPejabat } from "@/components/modules/Pengadaan";
 import { useStore } from "@/components/StoreProvider";
+import { CatatanMakTahun, useMakTahun } from "@/components/usePokTahun";
 import { TabelBeli, TabelHps, TabelLampiran, barisDariItem, barisKosong, barisTerisi, itemDariBaris, pesanSalah, salahBarang, type BarisBarang } from "@/components/TabelBarang";
 import { BadgeDana, Dialog, DiTabelLain, EmptyRow, Field, InputRupiah, Modal, PageHead, PilihDana, Saring, SearchBox, Status, Tabs, type Tone } from "@/components/ui";
 import { PERAN_PPK, adalahPpk, akunSesuaiDana, danaPpk, sudahDicairkan, tujuanBelanja, type Dana } from "@/lib/data";
@@ -45,6 +46,7 @@ import {
   totalHps,
   totalNego,
   totalTawar,
+  nomorKembar,
 } from "@/lib/pengadaan";
 import type { DataPenyedia, Kegiatan, Paket, TahapKontrak } from "@/lib/types";
 
@@ -769,7 +771,7 @@ function urutanSalah(daftar: [string, string, string, string][]): string | null 
    Tahap 1 — Nota Dinas & HPS (PPK)
    ===================================================================== */
 function FormNdKontrak({ awal, danaAwal, onClose, onSaved }: { awal?: Paket; danaAwal?: Dana; onClose: () => void; onSaved: (p: Paket) => void }) {
-  const { referensi, daftarMak, pengguna, penggunaAktif, simpanNdKontrak, toast } = useStore();
+  const { referensi, pengguna, penggunaAktif, simpanNdKontrak, toast } = useStore();
   const admin = penggunaAktif.peran === "Administrator";
   const nd = awal?.kontrak?.nd;
   const [pekerjaan, setPekerjaan] = useState(awal?.pekerjaan ?? "");
@@ -781,6 +783,9 @@ function FormNdKontrak({ awal, danaAwal, onClose, onSaved }: { awal?: Paket; dan
   const [mak, setMak] = useState(awal?.mak ?? "");
   const [tgl, setTgl] = useState(awal?.nd.tanggal ?? hariIni());
   const [nomor, setNomor] = useState(awal?.nd.nomor ?? "");
+  /** MAK dari FA Detail tahun nota dinas */
+  const makTahun = useMakTahun(tgl);
+  const { daftarMak } = makTahun;
   const [pagu, setPagu] = useState(nd ? String(nd.pagu) : "");
   const [jangka, setJangka] = useState(nd ? String(nd.jangkaHari) : "8");
   const [syarat, setSyarat] = useState(nd?.syarat ?? "");
@@ -889,6 +894,7 @@ function FormNdKontrak({ awal, danaAwal, onClose, onSaved }: { awal?: Paket; dan
             {infoMak.akunUraian} · pagu MAK {rupiah(infoMak.pagu)} · sisa {rupiah(infoMak.sisa)}
           </small>
         )}
+        <CatatanMakTahun mak={mak} info={makTahun} />
       </Field>
       {admin && (
         <Field label={`${peranPpkDana} penanda tangan`} full>
@@ -1255,7 +1261,7 @@ function FormEvaluasi({ p, onClose }: { p: Paket; onClose: () => void }) {
    Tahap 5 — SPK & Surat Pesanan (PPK)
    ===================================================================== */
 function FormSpk({ p, onClose }: { p: Paket; onClose: () => void }) {
-  const { simpanTahapKontrak, toast } = useStore();
+  const { kegiatan, paket, simpanTahapKontrak, toast } = useStore();
   const baru = p.tahap === 4;
   const s = p.kontrak?.spk;
   const minimal = p.kontrak?.evaluasi?.tanggal ?? "";
@@ -1265,6 +1271,8 @@ function FormSpk({ p, onClose }: { p: Paket; onClose: () => void }) {
   const [spNomor, setSpNomor] = useState(s?.spNomor ?? "");
   const [spTgl, setSpTgl] = useState(s?.spTanggal ?? s?.tanggal ?? p.kontrak?.undangan?.spkTanggal ?? minimal);
   const selesai = tanggalSelesai(spTgl, jangka);
+  // nomor SPK menjadi nomor dokumen belanja
+  const spkKembar = nomorKembar(nomor, kegiatan, paket, { paket: p.id });
 
   const simpan = async () => {
     if (nomor.trim().length < 3) return toast("Isi nomor SPK");
@@ -1291,6 +1299,7 @@ function FormSpk({ p, onClose }: { p: Paket; onClose: () => void }) {
     >
       <Ringkas p={p} nilai={totalNego(p).total} label="Nilai SPK" />
       <Teks label="Nomor SPK" value={nomor} onChange={setNomor} placeholder="PL.102/PPK-RM/KO/100138/PIP.MKS-2026" full />
+      {spkKembar && <p className="full peringatan-isian">Nomor SPK ini sudah dipakai {spkKembar} — periksa agar tidak tercatat dua kali.</p>}
       <Tgl label="Tanggal SPK" value={tgl} onChange={setTgl} min={minimal} />
       <Tgl label="Tanggal surat pesanan (mulai kerja)" value={spTgl} onChange={setSpTgl} min={tgl} />
       <Teks label="Nomor surat pesanan" value={spNomor} onChange={setSpNomor} placeholder="PL.102/PPK-RM/KO/100139/PIP.MKS-2026" full />
