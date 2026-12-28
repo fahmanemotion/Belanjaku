@@ -1752,6 +1752,8 @@ button.doc-chip:hover { background: color-mix(in srgb, var(--accent) 10%, var(--
 .pilih-dana .blu.on .pd-kode { background: var(--on-accent); color: var(--accent); }
 .pilih-dana .on small { color: inherit; opacity: 0.8; }
 .pilih-dana .count { flex: none; }
+.pd-lihat { margin-left: 4px; font-size: 12.5px; font-weight: 600; opacity: 0.8; }
+.pd-lihat svg { width: 14px; height: 14px; vertical-align: -2px; }
 .pilih-dana .on .count { background: var(--panel); color: var(--ink); }
 .pilih-dana .blu.on .count { background: var(--on-accent); color: var(--accent); }
 
@@ -1773,6 +1775,7 @@ button.doc-chip:hover { background: color-mix(in srgb, var(--accent) 10%, var(--
   .pd-kode { min-width: 44px; height: 32px; font-size: 12.5px; border-radius: 10px; }
   .pd-teks b { font-size: 13px; }
   .pd-nama { display: none; }
+  .pd-lihat { display: block; margin-left: 0; font-size: 11.5px; }
   .pd-teks small { font-size: 11.5px; white-space: normal; }
 }
 @media print {

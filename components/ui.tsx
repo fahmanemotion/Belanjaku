@@ -60,6 +60,7 @@ export function PilihDana({
   onChange,
   info,
   tugas,
+  milik = null,
 }: {
   value: Dana;
   onChange: (d: Dana) => void;
@@ -67,6 +68,8 @@ export function PilihDana({
   info: Record<Dana, ReactNode>;
   /** jumlah yang menunggu tindakan pengguna di tiap tabel (tampil sebagai lencana bila > 0) */
   tugas?: Partial<Record<Dana, number>>;
+  /** sumber dana milik peran pengguna; tabel dana lainnya diberi tanda "Lihat saja". null = tidak dibatasi */
+  milik?: Dana | null;
 }) {
   return (
     <div className="pilih-dana" role="group" aria-label="Tabel sumber dana">
@@ -84,7 +87,14 @@ export function PilihDana({
             <span className="pd-kode">{d}</span>
             <span className="pd-teks">
               <b>
-                Tabel {d} <span className="pd-nama">· {NAMA_DANA[d]}</span>
+                Tabel {d}{" "}
+                {milik && d !== milik ? (
+                  <span className="pd-lihat">
+                    <Icon name="eye" /> Lihat saja
+                  </span>
+                ) : (
+                  <span className="pd-nama">· {NAMA_DANA[d]}</span>
+                )}
               </b>
               <small>{info[d]}</small>
             </span>
@@ -97,6 +107,21 @@ export function PilihDana({
         );
       })}
     </div>
+  );
+}
+
+/** Keterangan di tabel sumber dana yang bukan milik peran pengguna (PPK / Pejabat Pengadaan) */
+export function TabelLihatSaja({ dana, milik, peran, onBuka }: { dana: Dana; milik: Dana; peran: string; onBuka: (d: Dana) => void }) {
+  return (
+    <p className="di-tabel-lain" role="status">
+      <Icon name="eye" />
+      <span>
+        Tabel {dana} hanya untuk dilihat dan dicetak. Sebagai {peran}, Anda membuat, mengubah, dan menghapus dokumen di tabel {milik}.
+      </span>
+      <button type="button" className="btn soft sm" onClick={() => onBuka(milik)}>
+        Buka tabel {milik}
+      </button>
+    </p>
   );
 }
 

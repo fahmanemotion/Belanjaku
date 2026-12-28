@@ -32,8 +32,8 @@ import {
   salahBarang,
   type BarisBarang,
 } from "@/components/TabelBarang";
-import { BadgeDana, Dialog, DiTabelLain, EmptyRow, Field, Modal, PageHead, PilihDana, Saring, SearchBox, Status, Tabs, type Tone } from "@/components/ui";
-import { PERAN_PPK, adalahPp, adalahPpk, akunSesuaiDana, danaPpk, peranPp, sudahDicairkan, tujuanBelanja, type Dana } from "@/lib/data";
+import { BadgeDana, Dialog, DiTabelLain, EmptyRow, Field, Modal, PageHead, PilihDana, Saring, SearchBox, Status, TabelLihatSaja, Tabs, type Tone } from "@/components/ui";
+import { PERAN_PPK, adalahPp, adalahPpk, akunSesuaiDana, danaPeran, danaPpk, peranPp, sudahDicairkan, tujuanBelanja, type Dana } from "@/lib/data";
 import { hariIni, rupiah, rupiahSingkat, tanggal, tanggalBaru } from "@/lib/format";
 import { akunDariMak } from "@/lib/mak";
 import {
@@ -90,14 +90,18 @@ function useHakPaket() {
   const admin = penggunaAktif.peran === "Administrator";
   const bisaPpk = boleh("pengadaan.ppk");
   const bisaPp = boleh("pengadaan.pp");
-  const ppkPaket = (p: Paket) => bisaPpk && (admin || p.ppkId === penggunaAktif.id);
-  const ppPaket = (p: Paket) => bisaPp && (admin || p.ppId === penggunaAktif.id);
+  /** PPK & Pejabat Pengadaan hanya menulis di tabel sumber dananya; tabel dana lain hanya dilihat */
+  const danaSaya = danaPeran(penggunaAktif.peran);
+  const danaCocok = (p: Paket) => danaSaya === null || p.dana === danaSaya;
+  const ppkPaket = (p: Paket) => bisaPpk && danaCocok(p) && (admin || p.ppkId === penggunaAktif.id);
+  const ppPaket = (p: Paket) => bisaPp && danaCocok(p) && (admin || p.ppId === penggunaAktif.id);
   /** Pejabat Pengadaan hanya menangani paket sumber dananya */
   const terbitSp = (p: Paket) => p.tahap === 1 && bisaPp && (admin || penggunaAktif.peran === peranPp(p.dana));
   return {
     admin,
     bisaPpk,
     bisaPp,
+    danaSaya,
     ubahNd: (p: Paket) => p.tahap === 1 && ppkPaket(p),
     hapus: (p: Paket) => p.tahap === 1 && ppkPaket(p),
     terbitSp,
@@ -151,6 +155,8 @@ export default function Pengadaan() {
 
   // Tabel per sumber dana: kartu tahap, tab, dan tabel hanya berisi paket dana yang dipilih
   const lain: Dana = dana === "RM" ? "BLU" : "RM";
+  /** tabel sumber dana yang bukan milik peran ini: hanya melihat & mencetak */
+  const lihatSaja = hak.danaSaya !== null && hak.danaSaya !== dana;
   const paketDana = useMemo(() => paket.filter((p) => p.dana === dana), [paket, dana]);
   const cocok = useMemo(() => {
     const q = cari.trim().toLowerCase();
@@ -213,7 +219,7 @@ export default function Pengadaan() {
                 Data penanda tangan
               </button>
             )}
-            {hak.bisaPpk && (
+            {hak.bisaPpk && !lihatSaja && (
               <button type="button" className="btn acc" onClick={() => bukaForm("nd")}>
                 <Icon name="plus" />
                 Buat Nota Dinas
@@ -253,7 +259,9 @@ export default function Pengadaan() {
               }
             : undefined
         }
+        milik={hak.danaSaya}
       />
+      {lihatSaja && hak.danaSaya && <TabelLihatSaja dana={dana} milik={hak.danaSaya} peran={penggunaAktif.peran} onBuka={pilihDana} />}
 
       <ol className="alur-paket" aria-label={`Tahap kwitansi ${dana}`}>
         {TAHAP.map((t) => {
@@ -348,7 +356,7 @@ export default function Pengadaan() {
               {baris.length === 0 ? (
                 <EmptyRow cols={7}>
                   {paketDana.length === 0
-                    ? hak.bisaPpk
+                    ? hak.bisaPpk && !lihatSaja
                       ? `Belum ada paket kwitansi ${dana}. Klik Buat Nota Dinas untuk memulai.`
                       : `Belum ada paket kwitansi ${dana}. Paket dimulai dari Nota Dinas yang diterbitkan PPK.`
                     : `Tidak ada paket ${dana} yang cocok dengan filter.`}

@@ -59,8 +59,12 @@ perjadin ───────────────────────�
 - Bendahara Pengeluaran, Bendahara Pengeluaran Pembantu, dan Administrator boleh mencairkan maupun mengesahkan. Operator Pencairan dan Operator Pengesahan masing-masing **hanya satu akun aktif**.
 - **Tabel per sumber dana**: Kwitansi, Kontrak, Belanja, Pencairan, dan Pengesahan punya **tabel RM** dan **tabel BLU** sendiri.
   Tombol **RM | BLU** di bawah judul halaman memindah tabel (ringkasan jumlah & nilai tiap dana tampil di tombolnya); kartu
-  ringkasan, tab, dan tabel di bawahnya mengikuti dana yang dipilih. Pilihan ini sama di keempat modul dan diingat di
-  browser. Bila pencarian/saringan cocok dengan data di tabel dana lain, muncul ajakan **Buka tabel …**. Dashboard tetap gabungan.
+  ringkasan, tab, dan tabel di bawahnya mengikuti dana yang dipilih. Pilihan ini sama di semua modul itu dan diingat di
+  browser; PPK dan Pejabat Pengadaan selalu mulai dari tabel sumber dananya sendiri. Bila pencarian/saringan cocok dengan data di tabel dana lain, muncul ajakan **Buka tabel …**. Dashboard tetap gabungan.
+- **Hak tulis per sumber dana** (`danaPeran` di `lib/data.ts`): di menu Kwitansi & Kontrak, PPK RM dan Pejabat Pengadaan RM hanya membuat,
+  mengubah, membatalkan, dan menghapus dokumen di tabel RM; PPK BLU dan Pejabat Pengadaan BLU di tabel BLU. Tabel dana lain tetap bisa
+  dibuka dengan tanda **Lihat saja**: rincian dan cetak tersedia, tombol tulis tidak tampil (database juga menolak). Bendahara Pengeluaran,
+  Bendahara Pengeluaran Pembantu, dan Operator Pencairan tidak dibatasi sumber dana dalam tugasnya.
 - **Tahun anggaran: satu pilihan untuk semua menu** (`components/PilihTahun.tsx`, `tahunAktif` di StoreProvider). Tahun yang dipilih di
   Dashboard, Perencanaan, Kwitansi, Kontrak, Belanja, Pencairan, atau Pengesahan langsung berlaku di menu lainnya (juga KPA & DIPA di
   Referensi). Isi tabel, kartu, dan tab hanya tahun itu: belanja menurut tanggal dokumen, paket menurut tanggal nota dinas, rekap menurut tahun

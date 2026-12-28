@@ -6,12 +6,14 @@
  *
  * Alur dokumen & pelakunya (pengguna hanya dibedakan menurut peran, tidak terikat unit kerja):
  *   PPK RM / PPK BLU    : Pengadaan — Nota Dinas & HPS, lalu Kwitansi, BAP & BAST     (→ Belum dicairkan) — boleh banyak akun;
- *                         dibatasi per sumber dana (PPK RM hanya paket RM, PPK BLU hanya paket BLU)
+ *                         dibatasi per sumber dana (PPK RM hanya paket RM, PPK BLU hanya paket BLU): tabel dana lain bisa dibuka
+ *                         tetapi hanya untuk dilihat & dicetak (danaPeran di lib/data.ts; berlaku juga untuk Pejabat Pengadaan)
  *   Pejabat Pengadaan RM / BLU : Pengadaan — Surat Pesanan ke penyedia & Nota Pembelian, sesuai sumber dana — boleh banyak akun
  *                         Kontrak (SPK) — Undangan, Penawaran, Evaluasi & BAHPL; PPK: Nota Dinas, SPK, Serah Terima, Pembayaran
  *   Operator Pengadaan  : mencatat belanja Kwitansi & Kontrak, unit kerja mana pun   (→ Belum dicairkan) — boleh banyak akun
  *   Bendahara Pengeluaran & Bendahara Pengeluaran Pembantu : mencairkan dan mengesahkan                — boleh banyak akun
  *   Operator Pencairan  : (membantu bendahara) mencentang belanja di Daftar Pencairan → Cairkan    (→ Dicairkan)       — satu akun aktif
+ *                         Bendahara & Operator Pencairan tidak dibatasi sumber dana.
  *                         Ketiganya juga mencatat honorarium, gaji, remunerasi & perjadin langsung di menu Pencairan (tanpa pengadaan)
  *   Operator Pengesahan : (membantu bendahara) mencentang belanja yang sudah dicairkan → Sahkan    (→ Disahkan)        — satu akun aktif
  *   Manajemen           : memantau seluruh modul (mis. KPA & PPSPM bila ingin ikut melihat)

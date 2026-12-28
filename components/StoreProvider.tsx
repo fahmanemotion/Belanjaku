@@ -15,7 +15,7 @@
  */
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { bolehModul, type Izin, type Modul } from "@/lib/akses";
-import { adalahLangsung, tahunBerjalan, type Dana } from "@/lib/data";
+import { adalahLangsung, danaPeran, tahunBerjalan, type Dana } from "@/lib/data";
 import {
   kePengaturan,
   kePengguna,
@@ -463,6 +463,9 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
       setIzinSaya(new Set(izin));
       setWajibGanti(perluGantiSandi(user));
       setProfil(p);
+      // PPK & Pejabat Pengadaan mulai dari tabel sumber dananya sendiri (tabel lain tetap bisa dibuka untuk dilihat)
+      const danaSaya = danaPeran(p.peran);
+      if (danaSaya) setDanaAktif(danaSaya);
       setMemuat(true);
       if (catatMasuk) await sb.rpc("catat_aktivitas", { p_jenis: "Sesi", p_aksi: "masuk ke aplikasi" });
       await muatSemua();

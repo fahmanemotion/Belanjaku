@@ -25,8 +25,8 @@ import PilihTahun, { DiTahunLain } from "@/components/PilihTahun";
 import { useStore } from "@/components/StoreProvider";
 import { CatatanMakTahun, useMakTahun } from "@/components/usePokTahun";
 import { TabelBeli, TabelHps, TabelLampiran, barisDariItem, barisKosong, barisTerisi, itemDariBaris, pesanSalah, salahBarang, type BarisBarang } from "@/components/TabelBarang";
-import { BadgeDana, Dialog, DiTabelLain, EmptyRow, Field, InputRupiah, Modal, PageHead, PilihDana, Saring, SearchBox, Status, Tabs, type Tone } from "@/components/ui";
-import { PERAN_PPK, adalahPp, adalahPpk, akunSesuaiDana, danaPpk, peranPp, sudahDicairkan, tujuanBelanja, type Dana } from "@/lib/data";
+import { BadgeDana, Dialog, DiTabelLain, EmptyRow, Field, InputRupiah, Modal, PageHead, PilihDana, Saring, SearchBox, Status, TabelLihatSaja, Tabs, type Tone } from "@/components/ui";
+import { PERAN_PPK, adalahPp, adalahPpk, akunSesuaiDana, danaPeran, danaPpk, peranPp, sudahDicairkan, tujuanBelanja, type Dana } from "@/lib/data";
 import { hariIni, rupiah, rupiahSingkat, tanggal, tanggalBaru } from "@/lib/format";
 import { akunDariMak } from "@/lib/mak";
 import {
@@ -85,8 +85,11 @@ function useHakKontrak() {
   const admin = penggunaAktif.peran === "Administrator";
   const bisaPpk = boleh("pengadaan.ppk");
   const bisaPp = boleh("pengadaan.pp");
-  const ppkPaket = (p: Paket) => bisaPpk && (admin || p.ppkId === penggunaAktif.id);
-  const ppPaket = (p: Paket) => bisaPp && (admin || p.ppId === penggunaAktif.id);
+  /** PPK & Pejabat Pengadaan hanya menulis di tabel sumber dananya; tabel dana lain hanya dilihat */
+  const danaSaya = danaPeran(penggunaAktif.peran);
+  const danaCocok = (p: Paket) => danaSaya === null || p.dana === danaSaya;
+  const ppkPaket = (p: Paket) => bisaPpk && danaCocok(p) && (admin || p.ppkId === penggunaAktif.id);
+  const ppPaket = (p: Paket) => bisaPp && danaCocok(p) && (admin || p.ppId === penggunaAktif.id);
   /** terbitkan (tahap berikutnya) atau ubah (tahap terakhir yang sudah terbit) */
   const bisaIsi = (p: Paket, t: TahapKontrak, k?: Kegiatan) => {
     if (p.tahap !== t && p.tahap !== t - 1) return false;
@@ -100,6 +103,7 @@ function useHakKontrak() {
     admin,
     bisaPpk,
     bisaPp,
+    danaSaya,
     bisaIsi,
     hapus: (p: Paket) => p.tahap === 1 && ppkPaket(p),
     batal: (p: Paket, k?: Kegiatan) => (p.tahap >= 2 && p.tahap <= 4 ? ppPaket(p) : p.tahap >= 5 ? ppkPaket(p) && !(p.tahap === 7 && k?.pencairan) : false),
@@ -137,6 +141,8 @@ export default function Kontrak() {
   const namaPenyedia = (p: Paket) => p.arsip?.penyedia?.nama ?? referensi.penyedia.find((x) => x.id === p.penyediaId)?.nama;
 
   const lain: Dana = dana === "RM" ? "BLU" : "RM";
+  /** tabel sumber dana yang bukan milik peran ini: hanya melihat & mencetak */
+  const lihatSaja = hak.danaSaya !== null && hak.danaSaya !== dana;
   const paketDana = useMemo(() => paket.filter((p) => p.dana === dana), [paket, dana]);
   const cocok = useMemo(() => {
     const q = cari.trim().toLowerCase();
@@ -207,7 +213,7 @@ export default function Kontrak() {
                 KPA & DIPA
               </button>
             )}
-            {hak.bisaPpk && (
+            {hak.bisaPpk && !lihatSaja && (
               <button type="button" className="btn acc" onClick={() => setForm({ jenis: "nd" })}>
                 <Icon name="plus" />
                 Buat Nota Dinas
@@ -259,7 +265,9 @@ export default function Kontrak() {
               }
             : undefined
         }
+        milik={hak.danaSaya}
       />
+      {lihatSaja && hak.danaSaya && <TabelLihatSaja dana={dana} milik={hak.danaSaya} peran={penggunaAktif.peran} onBuka={pilihDana} />}
 
       <ol className="alur-paket alur-kontrak" aria-label={`Tahap kontrak ${dana}`}>
         {TAHAP_KONTRAK.map((t) => {
@@ -353,7 +361,7 @@ export default function Kontrak() {
               {baris.length === 0 ? (
                 <EmptyRow cols={7}>
                   {paketDana.length === 0
-                    ? hak.bisaPpk
+                    ? hak.bisaPpk && !lihatSaja
                       ? `Belum ada kontrak ${dana}. Klik Buat Nota Dinas untuk memulai pengadaan dengan SPK.`
                       : `Belum ada kontrak ${dana}. Kontrak dimulai dari Nota Dinas yang diterbitkan PPK.`
                     : `Tidak ada kontrak ${dana} yang cocok dengan filter.`}
