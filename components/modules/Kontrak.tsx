@@ -930,7 +930,7 @@ function FormNdKontrak({ awal, danaAwal, onClose, onSaved }: { awal?: Paket; dan
           </select>
         </Field>
       )}
-      <Teks label="Nomor Nota Dinas" value={nomor} onChange={setNomor} placeholder="PL.102/PPK/KO/092528/PIP-MKS.2026" full />
+      <Teks label="Nomor Nota Dinas" value={nomor} onChange={setNomor} placeholder="PL.102/PPK/SPK/092528/PIP-MKS.2026" full />
       <Tgl label="Tanggal Nota Dinas" value={tgl} onChange={setTgl} />
       <Field label="Nilai pagu anggaran (Rp)">
         <InputRupiah value={pagu} onChange={setPagu} />
@@ -1320,11 +1320,11 @@ function FormSpk({ p, onClose }: { p: Paket; onClose: () => void }) {
       onClose={onClose}
     >
       <Ringkas p={p} nilai={totalNego(p).total} label="Nilai SPK" />
-      <Teks label="Nomor SPK" value={nomor} onChange={setNomor} placeholder="PL.102/PPK-RM/KO/100138/PIP.MKS-2026" full />
+      <Teks label="Nomor SPK" value={nomor} onChange={setNomor} placeholder={`PL.102/PPK-${p.dana}/SPK/100138/PIP.MKS-2026`} full />
       {spkKembar && <p className="full peringatan-isian">Nomor SPK ini sudah dipakai {spkKembar} — periksa agar tidak tercatat dua kali.</p>}
       <Tgl label="Tanggal SPK" value={tgl} onChange={setTgl} min={minimal} />
       <Tgl label="Tanggal surat pesanan (mulai kerja)" value={spTgl} onChange={setSpTgl} min={tgl} />
-      <Teks label="Nomor surat pesanan" value={spNomor} onChange={setSpNomor} placeholder="PL.102/PPK-RM/KO/100139/PIP.MKS-2026" full />
+      <Teks label="Nomor surat pesanan" value={spNomor} onChange={setSpNomor} placeholder={`PL.102/PPK-${p.dana}/SPK/100139/PIP.MKS-2026`} full />
       <p className="full peringatan-isian netral">
         Pelaksanaan {jangka} hari kalender: {tanggal(spTgl)} s.d. <b>{tanggal(selesai)}</b>. Keterlambatan dikenakan denda 1‰ per hari dari nilai SPK tanpa PPN.
       </p>
