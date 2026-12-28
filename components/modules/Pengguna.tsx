@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Combobox, { type OpsiCombo } from "@/components/Combobox";
 import Icon from "@/components/Icon";
 import { useStore } from "@/components/StoreProvider";
 import { Badge, Field, Modal, PageHead, SearchBox, Status, type Tone } from "@/components/ui";
@@ -255,6 +256,15 @@ function FormPengguna({ onClose, awal }: { onClose: () => void; awal?: TPengguna
   // Peran satu-akun yang sudah dipegang akun aktif lain tidak bisa dipilih untuk akun aktif
   // (akun nonaktif boleh disiapkan lebih dulu sebagai pengganti)
   const terisi = pemegang(pengguna, peran, awal?.id);
+  const opsiPeran: OpsiCombo[] = PERAN.map((r) => {
+    const lain = pemegang(pengguna, r, awal?.id);
+    return {
+      value: r,
+      label: r,
+      info: lain ? `sudah dipakai ${lain.nama}` : satuAkun(r) ? "hanya 1 akun aktif" : undefined,
+      mati: Boolean(lain) && aktif && r !== awal?.peran,
+    };
+  });
   const [sandi, setSandi] = useState(() => (awal ? "" : buatSandiSementara()));
   // data penanda tangan dokumen pengadaan (PPK & Pejabat Pengadaan)
   const [nip, setNip] = useState(awal?.nip ?? "");
@@ -338,17 +348,7 @@ function FormPengguna({ onClose, awal }: { onClose: () => void; awal?: TPengguna
         <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="nama@pipmakassar.ac.id" required />
       </Field>
       <Field label="Peran" full>
-        <select value={peran} onChange={(e) => setPeran(e.target.value as Peran)} disabled={akunSendiri} title={akunSendiri ? "Peran akun Anda sendiri tidak bisa diubah" : undefined}>
-          {PERAN.map((r) => {
-            const lain = pemegang(pengguna, r, awal?.id);
-            return (
-              <option key={r} value={r} disabled={Boolean(lain) && aktif && r !== awal?.peran}>
-                {r}
-                {satuAkun(r) ? (lain ? ` — sudah dipakai ${lain.nama}` : " (hanya 1 akun aktif)") : ""}
-              </option>
-            );
-          })}
-        </select>
+        <Combobox value={peran} onChange={(v) => setPeran(v as Peran)} opsi={opsiPeran} disabled={akunSendiri} placeholder="Ketik atau pilih peran" kosong="Tidak ada peran yang cocok" />
         <small className="isian-catatan">
           {AKSES[peran]?.tugas}
           {satuAkun(peran) ? " · peran ini hanya boleh satu akun aktif" : ""}

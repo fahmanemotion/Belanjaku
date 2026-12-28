@@ -20,6 +20,8 @@ export interface OpsiCombo {
   keterangan?: string;
   /** tampilkan label dengan huruf monospace (untuk kode) */
   mono?: boolean;
+  /** tampil di daftar tetapi tidak bisa dipilih (alasannya ditulis di `info`) */
+  mati?: boolean;
 }
 
 interface Props {
@@ -85,6 +87,7 @@ export default function Combobox({ id, value, onChange, opsi, placeholder = "Pil
   };
 
   const pilih = (o: OpsiCombo) => {
+    if (o.mati) return;
     onChange(o.value);
     tutup();
   };
@@ -199,7 +202,8 @@ function ComboItem({
         id={id}
         role="option"
         aria-selected={dipilih}
-        className={`${aktif ? "aktif" : ""} ${dipilih ? "pilih" : ""}`}
+        aria-disabled={o.mati || undefined}
+        className={`${aktif ? "aktif" : ""} ${dipilih ? "pilih" : ""} ${o.mati ? "mati" : ""}`}
         onMouseDown={(e) => {
           e.preventDefault(); // fokus tetap di input
           onPilih();
