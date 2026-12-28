@@ -1835,10 +1835,11 @@ button.doc-chip:hover { background: color-mix(in srgb, var(--accent) 10%, var(--
 .grid-excel thead th.g-aksi { background: var(--sub); }
 .grid-excel .g-ib { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 8px; color: var(--muted); }
 .grid-excel .g-ib:hover { background: var(--sub); color: var(--ink); }
+.grid-excel .g-ib.bahaya { color: var(--bad); }
 .grid-excel .g-ib.bahaya:hover { background: var(--bad-bg); color: var(--bad); }
 @media (hover: hover) {
-  .grid-excel td.g-aksi .g-ib { opacity: 0.4; transition: opacity 0.12s; }
-  .grid-excel tr:hover td.g-aksi .g-ib, .grid-excel tr:focus-within td.g-aksi .g-ib, .grid-excel td.g-aksi .g-ib:focus-visible { opacity: 1; }
+  .grid-excel td.g-aksi .g-ib:not(.bahaya) { opacity: 0.4; transition: opacity 0.12s; }
+  .grid-excel tr:hover td.g-aksi .g-ib:not(.bahaya), .grid-excel tr:focus-within td.g-aksi .g-ib:not(.bahaya), .grid-excel td.g-aksi .g-ib:not(.bahaya):focus-visible { opacity: 1; }
 }
 /* JUMLAH · PPN 11% · TOTAL · Terbilang */
 .grid-excel tfoot td { height: 32px; padding: 0 8px; background: var(--sub); font-weight: 700; }

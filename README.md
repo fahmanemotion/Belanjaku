@@ -153,7 +153,7 @@ Mengikuti berkas `NODIN_KWITANSI.xlsx` (sheet pertama s.d. terakhir). Satu **pak
     kolom *Memenuhi* mengikuti centang tanda √ dan kolom *Ket* tampil bila ada keterangan.
 
 - **Nomor dokumen** mengikuti pola berkas Excel; cukup isi bagian tengahnya, bulan (Romawi) dan tahun mengikuti tanggal dokumen:
-  Nota Dinas & Kwitansi `PL.102/PPK/KO-RM/[100142]/X/PIP.MKS-2026`, Surat Pesanan `PL.102/PP/KO-RM/[100143]/X/PIP.MKS-2026`,
+  Nota Dinas & Kwitansi `PL.102/PPK/KW-RM/[100142]/X/PIP.MKS-2026`, Surat Pesanan `PL.102/PP/KW-RM/[100143]/X/PIP.MKS-2026` (nomor lama berpola `KO-` tetap apa adanya),
   BAP `PL.102/PPK-RM/BAP/[KODE-PAKET]/X/2026`, BAST `PL.102/PPK-RM/BAST/[KODE-PAKET]/X/PIP.MKS-2026`. Nomor yang polanya lain
   bisa ditulis lengkap (*Tulis nomor lengkap*). Nomor lengkap yang ditempel ke kolom tengah dikenali: bila polanya cocok
   hanya bagian tengahnya yang dipakai, bila tidak cocok isian beralih ke *Tulis nomor lengkap*.

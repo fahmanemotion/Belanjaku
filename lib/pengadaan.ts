@@ -204,9 +204,10 @@ export type JenisNomor = "nd" | "sp" | "kw" | "bap" | "bast";
 
 /**
  * Bagian tetap di depan & belakang nomor; bagian tengah diisi pengguna (nomor agenda atau kode paket):
- *   Nota Dinas : PL.102/PPK/KO-RM/[100142]/X/PIP.MKS-2026
- *   SP         : PL.102/PP/KO-RM/[100143]/X/PIP.MKS-2026
- *   Kwitansi   : PL.102/PPK/KO-RM/[100802]/X/PIP.MKS-2026
+ *   Nota Dinas : PL.102/PPK/KW-RM/[100142]/X/PIP.MKS-2026
+ *   SP         : PL.102/PP/KW-RM/[100143]/X/PIP.MKS-2026
+ *   Kwitansi   : PL.102/PPK/KW-RM/[100802]/X/PIP.MKS-2026
+ *   (KW = kwitansi; nomor yang terbit sebelum v73 memakai KO)
  *   BAP        : PL.102/PPK-RM/BAP/[CINDERAMATA-KERJASAMA]/X/2026
  *   BAST       : PL.102/PPK-RM/BAST/[CINDERAMATA-KERJASAMA]/X/PIP.MKS-2026
  */
@@ -216,11 +217,11 @@ export function polaNomor(jenis: JenisNomor, dana: string, tanggalIso: string): 
   const d = dana || "RM";
   switch (jenis) {
     case "nd":
-      return { awal: `PL.102/PPK/KO-${d}/`, akhir: `/${r}/PIP.MKS-${t}`, contoh: "100142" };
+      return { awal: `PL.102/PPK/KW-${d}/`, akhir: `/${r}/PIP.MKS-${t}`, contoh: "100142" };
     case "sp":
-      return { awal: `PL.102/PP/KO-${d}/`, akhir: `/${r}/PIP.MKS-${t}`, contoh: "100143" };
+      return { awal: `PL.102/PP/KW-${d}/`, akhir: `/${r}/PIP.MKS-${t}`, contoh: "100143" };
     case "kw":
-      return { awal: `PL.102/PPK/KO-${d}/`, akhir: `/${r}/PIP.MKS-${t}`, contoh: "100802" };
+      return { awal: `PL.102/PPK/KW-${d}/`, akhir: `/${r}/PIP.MKS-${t}`, contoh: "100802" };
     case "bap":
       return { awal: `PL.102/PPK-${d}/BAP/`, akhir: `/${r}/${t}`, contoh: "CINDERAMATA-KERJASAMA" };
     case "bast":
@@ -231,9 +232,9 @@ export function polaNomor(jenis: JenisNomor, dana: string, tanggalIso: string): 
 /** Ambil bagian tengah nomor bila nomor mengikuti pola (awal & akhir diabaikan bulan/tahunnya); null bila tidak */
 export function tengahNomor(jenis: JenisNomor, nomor: string): string | null {
   const pola: Record<JenisNomor, RegExp> = {
-    nd: /^PL\.102\/PPK\/KO-[A-Z]+\/(.+)\/[IVX]+\/PIP\.MKS-\d{4}$/,
-    sp: /^PL\.102\/PP\/KO-[A-Z]+\/(.+)\/[IVX]+\/PIP\.MKS-\d{4}$/,
-    kw: /^PL\.102\/PPK\/KO-[A-Z]+\/(.+)\/[IVX]+\/PIP\.MKS-\d{4}$/,
+    nd: /^PL\.102\/PPK\/K[OW]-[A-Z]+\/(.+)\/[IVX]+\/PIP\.MKS-\d{4}$/,
+    sp: /^PL\.102\/PP\/K[OW]-[A-Z]+\/(.+)\/[IVX]+\/PIP\.MKS-\d{4}$/,
+    kw: /^PL\.102\/PPK\/K[OW]-[A-Z]+\/(.+)\/[IVX]+\/PIP\.MKS-\d{4}$/,
     bap: /^PL\.102\/PPK-[A-Z]+\/BAP\/(.+)\/[IVX]+\/\d{4}$/,
     bast: /^PL\.102\/PPK-[A-Z]+\/BAST\/(.+)\/[IVX]+\/PIP\.MKS-\d{4}$/,
   };

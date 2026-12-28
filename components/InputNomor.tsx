@@ -2,7 +2,7 @@
 
 /**
  * Isian nomor dokumen pengadaan mengikuti pola nomor di berkas Excel, mis.
- *   PL.102/PPK/KO-RM/ [100142] /X/PIP.MKS-2026
+ *   PL.102/PPK/KW-RM/ [100142] /X/PIP.MKS-2026
  * Pengguna cukup mengetik bagian tengah (nomor agenda / kode paket); sumber dana, bulan Romawi, dan tahun
  * mengikuti isian lain di form. Bila nomornya berbeda pola, nomor bisa ditulis lengkap. Nomor lengkap yang
  * ditempel ke kolom tengah dikenali (lihat isiTengah), tidak lagi dipotong garis miringnya.
@@ -17,11 +17,11 @@ export interface NilaiNomor {
   manual: boolean;
 }
 
-/** Nilai awal isian dari nomor tersimpan; nomor yang tidak sesuai pola dibuka dalam mode tulis lengkap */
+/** Nilai awal isian dari nomor tersimpan; nomor yang tidak sesuai pola (termasuk pola lama KO-…) dibuka dalam mode tulis lengkap, jadi tidak ikut berubah */
 export function nomorAwal(jenis: JenisNomor, nomor?: string, tengahBawaan = ""): NilaiNomor {
   if (!nomor) return { tengah: tengahBawaan, bebas: "", manual: false };
   const t = tengahNomor(jenis, nomor);
-  return t !== null ? { tengah: t, bebas: nomor, manual: false } : { tengah: tengahBawaan, bebas: nomor, manual: true };
+  return t !== null ? { tengah: t, bebas: nomor, manual: /\/KO-[A-Z]+\//.test(nomor) } : { tengah: tengahBawaan, bebas: nomor, manual: true };
 }
 
 /**
@@ -40,7 +40,7 @@ export function isiTengah(jenis: JenisNomor, nilai: NilaiNomor, ketik: string): 
 
 /** Bagian tengah yang tampaknya berisi nomor lengkap (mis. hasil tempel sebelum perbaikan ini) */
 function tengahJanggal(tengah: string) {
-  return /PL\.\d|PIP\.MKS|KO-(RM|BLU)/i.test(tengah);
+  return /PL\.\d|PIP\.MKS|K[OW]-(RM|BLU)/i.test(tengah);
 }
 
 /** Nomor lengkap yang akan disimpan ("" bila belum diisi) */
