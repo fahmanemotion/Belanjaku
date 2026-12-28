@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
 import GrafikTargetRealisasi, { type JenisGrafik } from "@/components/charts/GrafikTargetRealisasi";
 import Icon, { type IconName } from "@/components/Icon";
+import PilihTahun from "@/components/PilihTahun";
 import { useStore } from "@/components/StoreProvider";
 import UnggahFaDetail from "@/components/UnggahFaDetail";
 import { usePokTahun, type PokTahun } from "@/components/usePokTahun";
@@ -13,8 +14,9 @@ import {
   FILTER_DANA,
   JENIS_BELANJA,
   KODE_DIPA,
-  bacaPeriode,
   bulanBerjalan,
+  diTahun,
+  faDetailUsang,
   tahunBerjalan,
   NAMA_BULAN,
   jumlah,
@@ -66,9 +68,6 @@ function hitungJenis(daftar: InfoMak[], filter: FilterDana) {
     return { ...j, pagu, lock, realisasi, sisa: pagu - lock - realisasi };
   });
 }
-
-/** Kegiatan pada tahun anggaran (menurut tanggal dokumen) */
-const diTahun = (tanggal: string, tahun: number) => tanggal.startsWith(`${tahun}-`);
 
 /* =========================================================
    Kartu sumber dana (BLU / RM)
@@ -641,6 +640,7 @@ function TabelPok({ judul, tahun, pok }: { judul: ReactNode; tahun: number; pok:
 
 /** FA Detail tahun anggaran terpilih belum diunggah */
 function PokKosong({ judul, tahun, bisaUnggah }: { judul: ReactNode; tahun: number; bisaUnggah: boolean }) {
+  const { pilihTahun } = useStore();
   const [unggah, setUnggah] = useState(false);
   return (
     <section className="panel span3">
@@ -663,12 +663,13 @@ function PokKosong({ judul, tahun, bisaUnggah }: { judul: ReactNode; tahun: numb
           <span className="note">Upload dilakukan oleh Perencanaan, Operator Pengadaan, atau Administrator.</span>
         )}
       </div>
-      {unggah && <UnggahFaDetail onClose={() => setUnggah(false)} />}
+      {unggah && <UnggahFaDetail onClose={() => setUnggah(false)} onTersimpan={pilihTahun} />}
     </section>
   );
 }
 
 function TabelPokIsi({ judul, barisPok, dataPok, bisaUnggah }: { judul: ReactNode; barisPok: BarisPok[]; dataPok: DataPok; bisaUnggah: boolean }) {
+  const { pilihTahun } = useStore();
   const [sumber, setSumber] = useState<FilterSumber>("Semua");
   const [jenisBel, setJenisBel] = useState<FilterJenisBelanja>("Semua");
   const [cari, setCari] = useState("");
@@ -846,7 +847,7 @@ function TabelPokIsi({ judul, barisPok, dataPok, bisaUnggah }: { judul: ReactNod
         onPindah={hal.pindah}
       />
 
-      {unggah && <UnggahFaDetail onClose={() => setUnggah(false)} />}
+      {unggah && <UnggahFaDetail onClose={() => setUnggah(false)} onTersimpan={pilihTahun} />}
     </section>
   );
 }
@@ -949,14 +950,11 @@ function BarisTarget({ b, bulan, dasar, tahun }: { b: TBarisTarget; bulan: numbe
    Halaman Dashboard
    ========================================================= */
 export default function Dashboard() {
-  const { penggunaAktif } = useStore();
+  const { penggunaAktif, tahunAktif: tahun } = useStore();
   const [salam, setSalam] = useState("Selamat datang");
   const [filter, setFilter] = useState<FilterDana>("Gabung");
   const tahunIni = tahunBerjalan();
   const bulanIni = bulanBerjalan();
-  /** Filter tahun anggaran: tahun lalu, tahun berjalan (bawaan), tahun depan */
-  const [tahun, setTahun] = useState(tahunBerjalan);
-  const pilihanTahun = [tahunIni - 1, tahunIni, tahunIni + 1];
   const pok = usePokTahun(tahun);
   const { daftarMak, dataPok } = pok;
   /** Filter bulan untuk kartu target — default bulan berjalan (hari ini) */
@@ -973,10 +971,7 @@ export default function Dashboard() {
   const persen = pagu ? (realisasi / pagu) * 100 : 0;
   const periodeFa = dataPok?.sumber.periode;
   // FA Detail lebih lama dari bulan berjalan → angka pagu/blokir/realisasi belum per hari ini
-  const pFa = bacaPeriode(periodeFa);
-  const faUsang =
-    pFa !== null &&
-    (tahun === tahunIni ? pFa.tahun < tahunIni || (pFa.tahun === tahunIni && pFa.bulan < bulanIni) : tahun < tahunIni ? pFa.bulan < 12 : false);
+  const faUsang = faDetailUsang(periodeFa, tahun);
   /** "(berjalan)" hanya untuk bulan ini di tahun berjalan */
   const berjalan = (b: number) => tahun === tahunIni && b === bulanIni;
 
@@ -987,18 +982,7 @@ export default function Dashboard() {
         subtitle={`Pantau pagu, realisasi, pencairan, dan pengesahan belanja tahun anggaran ${tahun}${tahun === tahunIni ? "" : ` (tahun berjalan ${tahunIni})`} · data per ${tanggalPanjang(hariIni())}.`}
         actions={
           <>
-            <label className={`sel sel-bulan sel-tahun ${tahun !== tahunIni ? "lain" : ""}`}>
-              <Icon name="calendar" />
-              <span className="sr">Tahun anggaran</span>
-              <select value={tahun} onChange={(e) => setTahun(Number(e.target.value))}>
-                {pilihanTahun.map((t) => (
-                  <option key={t} value={t}>
-                    TA {t}
-                    {t === tahunIni ? " (berjalan)" : ""}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <PilihTahun />
             <label className="sel sel-bulan sel-bulan-saja">
               <span className="sr">Bulan untuk kartu target</span>
               <select value={bulan} onChange={(e) => setBulan(Number(e.target.value))}>

@@ -21,12 +21,13 @@ import FormPengaturanDokumen from "@/components/FormPengaturanDokumen";
 import Icon from "@/components/Icon";
 import { TONE_BELANJA } from "@/components/modules/Belanja";
 import { FormDataPejabat } from "@/components/modules/Pengadaan";
+import PilihTahun, { DiTahunLain } from "@/components/PilihTahun";
 import { useStore } from "@/components/StoreProvider";
 import { CatatanMakTahun, useMakTahun } from "@/components/usePokTahun";
 import { TabelBeli, TabelHps, TabelLampiran, barisDariItem, barisKosong, barisTerisi, itemDariBaris, pesanSalah, salahBarang, type BarisBarang } from "@/components/TabelBarang";
 import { BadgeDana, Dialog, DiTabelLain, EmptyRow, Field, InputRupiah, Modal, PageHead, PilihDana, Saring, SearchBox, Status, Tabs, type Tone } from "@/components/ui";
 import { PERAN_PPK, adalahPp, adalahPpk, akunSesuaiDana, danaPpk, peranPp, sudahDicairkan, tujuanBelanja, type Dana } from "@/lib/data";
-import { hariIni, rupiah, rupiahSingkat, tanggal } from "@/lib/format";
+import { hariIni, rupiah, rupiahSingkat, tanggal, tanggalBaru } from "@/lib/format";
 import { akunDariMak } from "@/lib/mak";
 import {
   ADA_BAWAAN,
@@ -77,7 +78,6 @@ type FilterTahap = "Semua" | `${TahapKontrak}`;
 type FormAktif = { jenis: "nd" | "batal" | "hapus"; id?: string } | { jenis: "tahap"; id: string; tahap: TahapKontrak };
 
 const alurKontrak = (p: Paket) => p.alur === "Kontrak";
-const tahunIni = () => Number(hariIni().slice(0, 4));
 
 /** Siapa boleh menjalankan tahap apa (database memeriksa ulang aturan yang sama) */
 function useHakKontrak() {
@@ -112,9 +112,11 @@ function useHakKontrak() {
 }
 
 export default function Kontrak() {
-  const { paket: semuaPaket, kegiatan, pengguna, penggunaAktif, referensi, pengaturanDokumen, boleh, infoPengguna, namaUnit, namaAkun, danaAktif: dana, pilihDana } = useStore();
+  const { paket: semuaPaket, kegiatan, pengguna, penggunaAktif, referensi, pengaturanDokumen, boleh, infoPengguna, namaUnit, namaAkun, danaAktif: dana, pilihDana, tahunAktif: tahun, pilihTahun } = useStore();
   const hak = useHakKontrak();
-  const paket = useMemo(() => semuaPaket.filter(alurKontrak), [semuaPaket]);
+  const paketAlur = useMemo(() => semuaPaket.filter(alurKontrak), [semuaPaket]);
+  // Hanya paket tahun anggaran terpilih (tahun nota dinasnya)
+  const paket = useMemo(() => paketAlur.filter((p) => p.tahun === tahun), [paketAlur, tahun]);
   const [tab, setTab] = useState<FilterTahap>("Semua");
   const [saya, setSaya] = useState<"Semua" | "Saya">("Semua");
   const [cari, setCari] = useState("");
@@ -130,7 +132,7 @@ export default function Kontrak() {
     return () => window.clearTimeout(t);
   }, []);
 
-  const cariPaket = (id?: string) => paket.find((x) => x.id === id);
+  const cariPaket = (id?: string) => paketAlur.find((x) => x.id === id);
   const belanjaDari = (p: Paket) => (p.pengajuanId ? kegiatan.find((k) => k.id === p.pengajuanId) : undefined);
   const namaPenyedia = (p: Paket) => p.arsip?.penyedia?.nama ?? referensi.penyedia.find((x) => x.id === p.penyediaId)?.nama;
 
@@ -154,14 +156,21 @@ export default function Kontrak() {
   const tugasSaya = paketDana.filter((p) => hak.berikut(p) !== null).length;
   const adaFilter = saya !== "Semua" || cari !== "";
   const cocokLain = adaFilter ? paket.filter((p) => p.dana === lain && cocok(p)).length : 0;
+  // Tahun lain: hasil pencarian, paket yang menunggu tindakan saya, atau semua paket bila tahun ini masih kosong
+  const paketLain = paketAlur.filter((p) => p.tahun !== tahun);
+  const tugasLain = paketLain.filter((p) => hak.berikut(p) !== null);
+  const tahunLain = adaFilter
+    ? { xs: paketLain.filter(cocok), satuan: "kontrak yang cocok" }
+    : tugasLain.length
+      ? { xs: tugasLain, satuan: "kontrak yang perlu tindakan Anda" }
+      : { xs: paket.length === 0 ? paketLain : [], satuan: "kontrak" };
   const nilaiDana = (d: Dana) => paket.filter((p) => p.dana === d).reduce((s, p) => s + nilaiKontrak(p), 0);
   const jumlahDana = (d: Dana) => paket.filter((p) => p.dana === d).length;
 
-  // Data penanda tangan akun sendiri & data KPA/DIPA tahun berjalan
+  // Data penanda tangan akun sendiri & data KPA/DIPA tahun anggaran terpilih
   const profil = pengguna.find((u) => u.id === penggunaAktif.id) ?? penggunaAktif;
   const pejabatSaya = adalahPpk(penggunaAktif.peran) || adalahPp(penggunaAktif.peran);
   const kurangSaya = pejabatSaya ? kurangPejabat(dataPejabat(profil), adalahPpk(penggunaAktif.peran)) : [];
-  const tahun = tahunIni();
   const dipaAda = pengaturanDokumen.some((x) => x.tahun === tahun && x.dipaNomor && x.kpaNama);
   const bisaAturDipa = boleh("referensi.kelola");
 
@@ -185,6 +194,7 @@ export default function Kontrak() {
         subtitle="Pengadaan langsung dengan Surat Perintah Kerja untuk nilai di atas Rp50 juta: undangan, penawaran, evaluasi & negosiasi, SPK, serah terima, sampai dokumen pembayaran yang masuk Daftar Pencairan."
         actions={
           <>
+            <PilihTahun />
             {pejabatSaya && (
               <button type="button" className="btn soft" onClick={() => setDataSaya(true)}>
                 <Icon name="edit" />
@@ -325,6 +335,7 @@ export default function Kontrak() {
           </span>
         </p>
         <DiTabelLain jumlah={cocokLain} dana={lain} satuan="kontrak" onBuka={() => pilihDana(lain)} />
+        <DiTahunLain tahun={tahunLain.xs.map((p) => p.tahun)} satuan={tahunLain.satuan} />
         <div className="tw stack">
           <table className="tabel-paket tabel-kontrak">
             <thead>
@@ -442,6 +453,8 @@ export default function Kontrak() {
           onClose={() => setForm(null)}
           onSaved={(baru) => {
             setForm(null);
+            // kontrak tampil di tabel sumber dana & tahun anggarannya
+            if (baru.tahun !== tahun) pilihTahun(baru.tahun);
             if (baru.dana !== dana && (baru.dana === "RM" || baru.dana === "BLU")) pilihDana(baru.dana);
             if (!p) {
               setTab("Semua");
@@ -451,7 +464,15 @@ export default function Kontrak() {
         />
       )}
       {form?.jenis === "tahap" && p && form.tahap === 1 && (
-        <FormNdKontrak awal={p} danaAwal={dana} onClose={() => setForm(null)} onSaved={() => setForm(null)} />
+        <FormNdKontrak
+          awal={p}
+          danaAwal={dana}
+          onClose={() => setForm(null)}
+          onSaved={(baru) => {
+            setForm(null);
+            if (baru.tahun !== tahun) pilihTahun(baru.tahun);
+          }}
+        />
       )}
       {form?.jenis === "tahap" && p && form.tahap === 2 && <FormUndangan p={p} onClose={() => setForm(null)} />}
       {form?.jenis === "tahap" && p && form.tahap === 3 && <FormPenawaran p={p} onClose={() => setForm(null)} />}
@@ -772,7 +793,7 @@ function urutanSalah(daftar: [string, string, string, string][]): string | null 
    Tahap 1 — Nota Dinas & HPS (PPK)
    ===================================================================== */
 function FormNdKontrak({ awal, danaAwal, onClose, onSaved }: { awal?: Paket; danaAwal?: Dana; onClose: () => void; onSaved: (p: Paket) => void }) {
-  const { referensi, pengguna, penggunaAktif, simpanNdKontrak, toast } = useStore();
+  const { referensi, pengguna, penggunaAktif, simpanNdKontrak, tahunAktif, toast } = useStore();
   const admin = penggunaAktif.peran === "Administrator";
   const nd = awal?.kontrak?.nd;
   const [pekerjaan, setPekerjaan] = useState(awal?.pekerjaan ?? "");
@@ -782,7 +803,7 @@ function FormNdKontrak({ awal, danaAwal, onClose, onSaved }: { awal?: Paket; dan
   const danaSaya = danaPpk(penggunaAktif.peran);
   const [dana, setDana] = useState<string>(awal?.dana ?? danaSaya ?? danaAwal ?? "");
   const [mak, setMak] = useState(awal?.mak ?? "");
-  const [tgl, setTgl] = useState(awal?.nd.tanggal ?? hariIni());
+  const [tgl, setTgl] = useState(awal?.nd.tanggal ?? tanggalBaru(tahunAktif));
   const [nomor, setNomor] = useState(awal?.nd.nomor ?? "");
   /** MAK dari FA Detail tahun nota dinas */
   const makTahun = useMakTahun(tgl);

@@ -69,6 +69,10 @@ export const NAMA_BULAN = ["Januari", "Februari", "Maret", "April", "Mei", "Juni
 export function tahunBerjalan(): number {
   return new Date().getFullYear();
 }
+/** Tahun dari tanggal ISO: "2027-01-05" → 2027 */
+export const tahunTanggal = (tanggal: string) => Number(tanggal.slice(0, 4));
+/** Dokumen termasuk tahun anggaran `tahun` (menurut tanggal dokumennya) */
+export const diTahun = (tanggal: string, tahun: number) => tanggal.startsWith(`${tahun}-`);
 /** Bulan berjalan (1–12) = bulan hari ini. Bulan ini belum tutup buku, jadi tidak dihitung dalam deviasi. */
 export function bulanBerjalan(): number {
   return new Date().getMonth() + 1;
@@ -80,6 +84,14 @@ export function bacaPeriode(teks: string | undefined | null): { tahun: number; b
   if (!m) return null;
   const bulan = NAMA_BULAN.findIndex((b) => b.toLowerCase() === m[1].toLowerCase()) + 1;
   return bulan ? { tahun: Number(m[2]), bulan } : null;
+}
+
+/** FA Detail tahun anggaran `tahun` lebih lama dari bulan berjalan (tahun lalu: belum periode Desember) → angkanya belum per hari ini */
+export function faDetailUsang(periode: string | undefined | null, tahun: number): boolean {
+  const p = bacaPeriode(periode);
+  const tahunIni = tahunBerjalan();
+  if (!p || tahun > tahunIni) return false;
+  return tahun === tahunIni ? p.tahun < tahunIni || (p.tahun === tahunIni && p.bulan < bulanBerjalan()) : p.bulan < 12;
 }
 
 /** Pola penarikan dana tahunan (bobot per bulan) — khas satker: menumpuk di akhir tahun */

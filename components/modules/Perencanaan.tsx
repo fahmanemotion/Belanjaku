@@ -14,10 +14,12 @@ import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 import Icon from "@/components/Icon";
 import BlokirAnggaran from "@/components/BlokirAnggaran";
+import PilihTahun from "@/components/PilihTahun";
 import { useStore } from "@/components/StoreProvider";
 import UnggahFaDetail from "@/components/UnggahFaDetail";
 import { InputRupiah, PageHead } from "@/components/ui";
-import { BULAN_12, NAMA_BULAN, bacaPeriode, bulanBerjalan, jumlah, tahunBerjalan, type Dana } from "@/lib/data";
+import { usePokTahun } from "@/components/usePokTahun";
+import { BULAN_12, NAMA_BULAN, faDetailUsang, jumlah, type Dana } from "@/lib/data";
 import { desimal, rupiah, rupiahSingkat, tanggalJam } from "@/lib/format";
 import {
   BARIS_TARGET,
@@ -26,7 +28,6 @@ import {
   barisMelebihiPagu,
   buatDraftTarget,
   isianDariTarget,
-  tahunTersedia,
   totalIsian,
   type IsianTarget,
   type PaguTarget,
@@ -34,15 +35,12 @@ import {
 import type { TargetPenarikan } from "@/lib/types";
 
 export default function Perencanaan() {
-  const { target, kegiatan, daftarMak, dataPok, blokir, boleh, simpanTarget, muatPaguTarget, toast } = useStore();
+  const { target, blokir, boleh, simpanTarget, muatPaguTarget, dataPokFa, tahunAktif: tahun, pilihTahun, versiPok, toast } = useStore();
   const bisaIsi = boleh("target.kelola");
   const bisaUnggah = boleh("pok.unggah");
-  const tahunIni = tahunBerjalan();
-  const daftarTahun = useMemo(() => {
-    const s = new Set([...tahunTersedia(target, kegiatan, tahunIni), tahunIni - 1, tahunIni + 1]);
-    return [...s].sort((a, b) => b - a);
-  }, [target, kegiatan, tahunIni]);
-  const [tahun, setTahun] = useState(tahunIni);
+  /** FA Detail tahun anggaran terpilih (ringkasan di bawah & blokir anggaran) */
+  const pok = usePokTahun(tahun);
+  const { dataPok, daftarMak } = pok;
   const tersimpan = useMemo(() => isianDariTarget(target, tahun), [target, tahun]);
   const [isian, setIsian] = useState<IsianTarget>(tersimpan);
   const [diubah, setDiubah] = useState(false);
@@ -57,7 +55,7 @@ export default function Perencanaan() {
 
   // Pagu FA Detail aktif tahun terpilih: dimuat ulang saat ganti tahun atau FA Detail baru diunggah
   const [ulang, setUlang] = useState(0);
-  const kunciPagu = `${tahun}|${dataPok?.sumber.tahun ?? ""}|${dataPok?.sumber.file ?? ""}|${dataPok?.sumber.diunggah ?? ""}|${ulang}`;
+  const kunciPagu = `${tahun}|${dataPokFa?.sumber.tahun ?? ""}|${dataPokFa?.sumber.diunggah ?? ""}|${versiPok}|${ulang}`;
   const [hasilPagu, setHasilPagu] = useState<{ kunci: string; pagu: PaguTarget | null; galat?: string } | null>(null);
   useEffect(() => {
     let batal = false;
@@ -142,9 +140,8 @@ export default function Perencanaan() {
     realisasi: jumlah(daftarMak.map((m) => m.realisasi)),
     sisa: jumlah(daftarMak.map((m) => m.sisa)),
   };
-  const blokirManual = blokir.filter((b) => b.tahun === dataPok?.sumber.tahun).length;
-  const pFa = bacaPeriode(dataPok?.sumber.periode);
-  const faUsang = pFa !== null && (pFa.tahun < tahunIni || (pFa.tahun === tahunIni && pFa.bulan < bulanBerjalan()));
+  const blokirManual = blokir.filter((b) => b.tahun === tahun).length;
+  const faUsang = faDetailUsang(dataPok?.sumber.periode, tahun);
 
   const selPagu = (nilai: number) => <td className="r num">{adaFa ? rupiah(nilai) : "—"}</td>;
   const selSelisih = (selisih: number) => {
@@ -269,16 +266,7 @@ export default function Perencanaan() {
             </p>
           </div>
           <div className="tbar">
-            <label className="sel" title={diubah ? "Simpan atau batalkan perubahan sebelum ganti tahun" : undefined}>
-              <span className="sr">Tahun anggaran</span>
-              <select value={tahun} onChange={(e) => setTahun(Number(e.target.value))} disabled={diubah}>
-                {daftarTahun.map((t) => (
-                  <option key={t} value={t}>
-                    TA {t}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <PilihTahun terkunci={diubah ? "Simpan atau batalkan perubahan target sebelum ganti tahun" : undefined} />
             {bisaIsi && (
               <>
                 <button
@@ -442,8 +430,10 @@ export default function Perencanaan() {
             <h3>Kertas Kerja POK · FA Detail SAKTI</h3>
             <p className="sub">
               {dataPok
-                ? `TA ${dataPok.sumber.tahun ?? "-"} · periode ${dataPok.sumber.periode || "-"}${dataPok.sumber.diunggah ? ` · diunggah ${tanggalJam(dataPok.sumber.diunggah)}` : ""}`
-                : "Belum ada FA Detail yang diunggah."}
+                ? `TA ${tahun} · periode ${dataPok.sumber.periode || "-"}${dataPok.sumber.diunggah ? ` · diunggah ${tanggalJam(dataPok.sumber.diunggah)}` : ""}`
+                : pok.memuat
+                  ? `Memuat FA Detail TA ${tahun}…`
+                  : `Belum ada FA Detail TA ${tahun} yang diunggah.`}
             </p>
           </div>
           {bisaUnggah && (
@@ -491,9 +481,15 @@ export default function Perencanaan() {
         </p>
       </section>
 
-      <BlokirAnggaran />
+      <BlokirAnggaran tahun={tahun} pok={pok} />
 
-      {unggah && <UnggahFaDetail onClose={() => setUnggah(false)} />}
+      {unggah && (
+        <UnggahFaDetail
+          onClose={() => setUnggah(false)}
+          // tahun berkas langsung dibuka, kecuali masih ada target yang belum disimpan
+          onTersimpan={(t) => !diubah && pilihTahun(t)}
+        />
+      )}
     </>
   );
 }

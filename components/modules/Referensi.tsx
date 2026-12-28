@@ -6,7 +6,7 @@ import Icon from "@/components/Icon";
 import { useStore, type JenisReferensi } from "@/components/StoreProvider";
 import { Badge, EmptyRow, Field, Modal, PageHead, Paginasi, SearchBox, Status, Tabs, useHalaman } from "@/components/ui";
 import { labelJenisAkun } from "@/lib/data";
-import { hariIni, tanggal } from "@/lib/format";
+import { tanggal } from "@/lib/format";
 import {
   KOLOM_IMPOR,
   LABEL_IMPOR,
@@ -259,10 +259,13 @@ export default function Referensi() {
 
 /** Data KPA & DIPA per tahun anggaran (dicetak di SPK, Lembar Data Pengadaan, BA Serah Terima, Kwitansi Kontrak) */
 function TabelKpaDipa({ bisaKelola }: { bisaKelola: boolean }) {
-  const { pengaturanDokumen } = useStore();
+  const { pengaturanDokumen, tahunAktif: tahun } = useStore();
   const [ubah, setUbah] = useState<number | null>(null);
-  const tahunIni = Number(hariIni().slice(0, 4));
-  const adaTahunIni = pengaturanDokumen.some((x) => x.tahun === tahunIni);
+  const ada = (t: number) => pengaturanDokumen.some((x) => x.tahun === t);
+  const adaTahunIni = ada(tahun);
+  /** tahun berikutnya yang belum punya data */
+  let tahunBaru = tahun + 1;
+  while (ada(tahunBaru)) tahunBaru++;
   return (
     <>
       <p className="info-akses">
@@ -273,8 +276,8 @@ function TabelKpaDipa({ bisaKelola }: { bisaKelola: boolean }) {
           {bisaKelola && !adaTahunIni && (
             <>
               {" "}
-              <button type="button" className="tautan" onClick={() => setUbah(tahunIni)}>
-                Isi data TA {tahunIni}
+              <button type="button" className="tautan" onClick={() => setUbah(tahun)}>
+                Isi data TA {tahun}
               </button>
             </>
           )}
@@ -325,9 +328,9 @@ function TabelKpaDipa({ bisaKelola }: { bisaKelola: boolean }) {
       </div>
       {bisaKelola && adaTahunIni && (
         <div className="tbar kpa-tambah">
-          <button type="button" className="btn dark sm" onClick={() => setUbah(tahunIni + 1)}>
+          <button type="button" className="btn dark sm" onClick={() => setUbah(tahunBaru)}>
             <Icon name="plus" />
-            Tambah tahun anggaran
+            Tambah data TA {tahunBaru}
           </button>
         </div>
       )}

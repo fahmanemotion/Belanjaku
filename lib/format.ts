@@ -44,6 +44,13 @@ export function hariIni(): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
+/** Tanggal bawaan dokumen baru pada tahun anggaran terpilih: hari ini; tahun depan → 1 Januari, tahun lalu → 31 Desember tahun itu */
+export function tanggalBaru(tahun: number): string {
+  const h = hariIni();
+  const kini = Number(h.slice(0, 4));
+  return tahun === kini ? h : tahun > kini ? `${tahun}-01-01` : `${tahun}-12-31`;
+}
+
 export function inisial(nama: string): string {
   return nama
     .replace(/^(Capt\.|Ir\.|Dr\.|Muh\.|Hj?\.)\s*/i, "")

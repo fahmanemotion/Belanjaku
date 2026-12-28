@@ -61,6 +61,13 @@ perjadin ───────────────────────�
   Tombol **RM | BLU** di bawah judul halaman memindah tabel (ringkasan jumlah & nilai tiap dana tampil di tombolnya); kartu
   ringkasan, tab, dan tabel di bawahnya mengikuti dana yang dipilih. Pilihan ini sama di keempat modul dan diingat di
   browser. Bila pencarian/saringan cocok dengan data di tabel dana lain, muncul ajakan **Buka tabel …**. Dashboard tetap gabungan.
+- **Tahun anggaran: satu pilihan untuk semua menu** (`components/PilihTahun.tsx`, `tahunAktif` di StoreProvider). Tahun yang dipilih di
+  Dashboard, Perencanaan, Pengadaan, Kontrak, Belanja, Pencairan, atau Pengesahan langsung berlaku di menu lainnya (juga KPA & DIPA di
+  Referensi). Isi tabel, kartu, dan tab hanya tahun itu: belanja menurut tanggal dokumen, paket menurut tanggal nota dinas, rekap menurut tahun
+  dokumen di dalamnya. Pilihan diingat selama tab browser terbuka; setelah keluar kembali ke tahun berjalan. Dokumen tahun lain yang masih
+  menunggu diberitahukan dengan tombol **Buka TA …**. Dokumen baru bertanggal hari ini; bila tahun lain yang dibuka, 1 Januari (tahun depan)
+  atau 31 Desember (tahun lalu) — setelah disimpan, tahun mengikuti tanggal dokumennya. Di Perencanaan pilihan tahun terkunci selama ada
+  isian target yang belum disimpan. Riwayat Aktivitas dan Pengguna tidak dibagi per tahun.
 - Setiap Cairkan/Sahkan membentuk **rekap bernomor** (CAIR-… / SAH-…) berisi **satu sumber dana**: kegiatan yang dicentang
   di tabel RM menjadi rekap RM, di tabel BLU menjadi rekap BLU. Centang di tabel lain tetap tersimpan sampai diproses.
 - **Riwayat** menampilkan **tabel rekapan** per sumber dana: Uraian (mis. *Pencairan 01*, *Pengesahan 01*), tanggal, dan nominal.
@@ -414,8 +421,8 @@ rekap pencairan `CAIR-2026-0001`, rekap pengesahan `SAH-2026-0001` (tahun rekap 
 
 Di Dashboard, klik judul tabel **Kegiatan Belanja** lalu pilih **Kertas Kerja POK**.
 
-**Filter tahun Dashboard** (di sebelah pilihan bulan): TA tahun lalu · TA berjalan (bawaan) · TA tahun depan. Tahun terpilih berlaku
-untuk kartu Pagu Belanja & jenis belanja, kartu BLU/RM, grafik Target vs Realisasi (bulanan), Target per Jenis Belanja, tabel Kegiatan
+**Tahun anggaran** (di sebelah pilihan bulan; pilihan yang sama dengan menu lain): TA tahun lalu · TA berjalan (bawaan) · TA tahun depan,
+ditambah tahun lain yang punya data. Di Dashboard berlaku untuk kartu Pagu Belanja & jenis belanja, kartu BLU/RM, grafik Target vs Realisasi (bulanan), Target per Jenis Belanja, tabel Kegiatan
 Belanja (menurut tanggal dokumen), dan Kertas Kerja POK. Pagu diambil dari FA Detail aktif tahun itu (`pok_aktif(p_tahun)`); bila FA Detail
 tahun itu belum diunggah, kartu menampilkan "FA Detail TA … belum diunggah". Pilihan tahun selain tahun berjalan disorot oranye.
 
@@ -426,7 +433,7 @@ tahun itu belum diunggah, kartu menampilkan "FA Detail TA … belum diunggah". P
 - **Perencanaan — target penarikan dana (Halaman III DIPA)**: menu **Perencanaan** (Perencanaan & Administrator) berisi tabel
   12 bulan × Belanja Pegawai/Barang/Modal (RM) dan Barang/Modal (BLU) per tahun anggaran, dengan Total, Pagu POK, dan Selisih
   (✓ bila total target = pagu FA Detail). Bisa diisi langsung atau lewat **Draft Excel / Upload Excel**; disimpan lewat RPC
-  `simpan_target_penarikan` (tabel `target_penarikan`, tercatat di Riwayat Aktivitas). Halaman yang sama menampilkan FA Detail aktif
+  `simpan_target_penarikan` (tabel `target_penarikan`, tercatat di Riwayat Aktivitas). Halaman yang sama menampilkan FA Detail tahun terpilih
   dan tombol Upload FA Detail. Dashboard: grafik **Target vs Realisasi** & **Target per Jenis Belanja** memakai target ini;
   realisasi dihitung dari kegiatan Belanjaku per bulan menurut **tanggal pencairan** (bawaan) atau **tanggal pengesahan** (pilihan di grafik).
 - **Aturan RPD (rencana penarikan dana)**: target TA *n* baru bisa diisi (sel tabel, Draft/Upload Excel, Simpan) setelah **FA Detail TA *n*
@@ -526,6 +533,7 @@ belanjaku-pip/
 │   ├── StoreProvider.tsx   # sesi, data dari Supabase, realtime, aksi (RPC), hak akses, toast
 │   ├── RekapBelanja.tsx    # daftar berceklist + riwayat rekap (dipakai Pencairan & Pengesahan)
 │   ├── CetakPengadaan.tsx  # 10 dokumen pengadaan A4 (format berkas Excel NODIN_KWITANSI)
+│   ├── PilihTahun.tsx      # pilihan tahun anggaran bersama semua menu + pemberitahuan data di tahun lain
 │   ├── InputNomor.tsx      # isian nomor dokumen berpola (PL.102/…)
 │   ├── TabelBarang.tsx     # tabel barang/jasa bergaya Excel di form pengadaan (blok sel, keyboard, salin/tempel, urungkan)
 │   ├── TempelExcel.tsx     # bilah hasil tempel & dialog atur kolom/baris salinan Excel

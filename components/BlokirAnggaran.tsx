@@ -11,6 +11,7 @@ import Combobox, { type OpsiCombo } from "@/components/Combobox";
 import Icon from "@/components/Icon";
 import { useStore } from "@/components/StoreProvider";
 import { EmptyRow, InputRupiah, Modal } from "@/components/ui";
+import type { PokTahun } from "@/components/usePokTahun";
 import { TINGKAT, detailFa, opsiDetail, opsiTingkat, type Opsi } from "@/lib/blokir";
 import { jumlah } from "@/lib/data";
 import { rupiah, rupiahSingkat, tanggalJam } from "@/lib/format";
@@ -53,10 +54,10 @@ const keCombo = (o: Opsi): OpsiCombo => ({ value: o.kode, label: o.label, info: 
 const tempatTeks = (nama: string, n: number, induk?: string) =>
   n ? `Ketik / pilih ${nama} (${n} pilihan)` : induk ? `Pilih ${induk} dulu` : "Tidak ada pilihan";
 
-export default function BlokirAnggaran() {
-  const { dataPok, dataPokFa, blokir, boleh, simpanBlokir, infoPengguna, toast } = useStore();
+export default function BlokirAnggaran({ tahun, pok }: { /** tahun anggaran terpilih */ tahun: number; pok: PokTahun }) {
+  const { dataPok, dataFa: dataPokFa } = pok;
+  const { blokir, boleh, simpanBlokir, infoPengguna, toast } = useStore();
   const bisaIsi = boleh("target.kelola");
-  const tahun = dataPokFa?.sumber.tahun;
   const formRef = useRef<HTMLDivElement>(null);
 
   const [pilih, setPilih] = useState<Pilihan>(KOSONG);
@@ -67,7 +68,7 @@ export default function BlokirAnggaran() {
   const tersimpan = adaDetail ? blokir.find((b) => b.tahun === tahun && b.kodeMak === sel.mak && b.noItem === noItem) : undefined;
 
   // Isian nilai & keterangan mengikuti detail terpilih (terisi blokir tersimpan bila ada) sampai pengguna mengetik
-  const kunciDetail = `${sel.mak}|${sel.item}`;
+  const kunciDetail = `${tahun}|${sel.mak}|${sel.item}`;
   const [ketikan, setKetikan] = useState<{ kunci: string; nilai: string; ket: string } | null>(null);
   const isian =
     ketikan?.kunci === kunciDetail ? ketikan : { kunci: kunciDetail, nilai: tersimpan ? String(tersimpan.nilai) : "", ket: tersimpan?.keterangan ?? "" };
@@ -108,7 +109,7 @@ export default function BlokirAnggaran() {
   const sisaSetelah = fa ? fa.pagu - blokirHitung - fa.realisasi : 0;
 
   const simpan = async () => {
-    if (!tahun || !fa || galat) return;
+    if (!fa || galat) return;
     setMenyimpan(true);
     const r = await simpanBlokir({ tahun, kodeMak: sel.mak, noItem, nilai: angka, keterangan: isian.ket });
     setMenyimpan(false);
@@ -128,13 +129,15 @@ export default function BlokirAnggaran() {
   const totalManual = jumlah(daftar.filter((b) => b.fa).map((b) => b.nilai));
   const totalBlokir = jumlah((dataPok?.mak ?? []).map((m) => m[2]));
 
-  if (!dataPokFa || !tahun) {
+  if (!dataPokFa) {
     return (
       <section className="panel" aria-label="Blokir anggaran">
         <div className="ph">
           <div>
             <h3>Blokir Anggaran · input manual per detail</h3>
-            <p className="sub">Upload FA Detail terlebih dahulu; blokir dipilih dari KRO sampai detail item FA Detail.</p>
+            <p className="sub">
+              {pok.memuat ? `Memuat FA Detail TA ${tahun}…` : `Upload FA Detail TA ${tahun} terlebih dahulu; blokir dipilih dari KRO sampai detail item FA Detail.`}
+            </p>
           </div>
         </div>
       </section>

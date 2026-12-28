@@ -2,7 +2,7 @@
 
 /**
  * Kertas Kerja POK (FA Detail) menurut tahun anggaran.
- *  - usePokTahun  : FA Detail satu tahun tertentu (dipakai Dashboard)
+ *  - usePokTahun  : FA Detail satu tahun tertentu (Dashboard, Perencanaan, Blokir Anggaran)
  *  - useMakTahun  : daftar MAK untuk dokumen menurut tahun tanggalnya — sama dengan aturan database
  *                   (app.sisa_mak): FA Detail tahun dokumen; bila belum diunggah, FA Detail tahun terbaru
  *  - CatatanMakTahun : keterangan di bawah isian MAK bila tahun dokumen berbeda / MAK tidak ada di tahun itu
@@ -15,16 +15,18 @@ import { susunBarisPok, susunDaftarMak, type BarisPok, type DataPok, type InfoMa
 export interface PokTahun {
   memuat: boolean;
   dataPok: DataPok | null;
+  /** FA Detail apa adanya dari SAKTI (sebelum blokir manual diterapkan) */
+  dataFa: DataPok | null;
   daftarMak: InfoMak[];
   barisPok: BarisPok[];
 }
 
 /** FA Detail tahun terpilih: FA aktif di store bila tahunnya sama, selain itu dimuat dari database (blokir manual ikut diterapkan) */
 export function usePokTahun(tahun: number): PokTahun {
-  const { dataPok, dataPokFa, daftarMak, barisPok, blokir, muatPokTahun } = useStore();
+  const { dataPok, dataPokFa, daftarMak, barisPok, blokir, muatPokTahun, versiPok } = useStore();
   const sama = dataPokFa?.sumber.tahun === tahun;
-  // dimuat ulang bila FA Detail baru diunggah (dataPokFa berganti)
-  const kunci = `${tahun}|${dataPokFa?.sumber.tahun ?? ""}|${dataPokFa?.sumber.file ?? ""}|${dataPokFa?.sumber.diunggah ?? ""}`;
+  // dimuat ulang bila FA Detail baru diunggah, termasuk untuk tahun selain yang terbaru (versiPok)
+  const kunci = `${tahun}|${dataPokFa?.sumber.tahun ?? ""}|${dataPokFa?.sumber.file ?? ""}|${dataPokFa?.sumber.diunggah ?? ""}|${versiPok}`;
   const [hasil, setHasil] = useState<{ kunci: string; data: DataPok | null } | null>(null);
   useEffect(() => {
     if (sama) return;
@@ -38,8 +40,8 @@ export function usePokTahun(tahun: number): PokTahun {
   const dataLain = useMemo(() => (mentah ? terapkanBlokir(mentah, blokir) : null), [mentah, blokir]);
   const makLain = useMemo(() => (dataLain ? susunDaftarMak(dataLain) : []), [dataLain]);
   const barisLain = useMemo(() => (dataLain ? susunBarisPok(dataLain, makLain) : []), [dataLain, makLain]);
-  if (sama) return { memuat: false, dataPok, daftarMak, barisPok };
-  return { memuat: hasil?.kunci !== kunci, dataPok: dataLain, daftarMak: makLain, barisPok: barisLain };
+  if (sama) return { memuat: false, dataPok, dataFa: dataPokFa, daftarMak, barisPok };
+  return { memuat: hasil?.kunci !== kunci, dataPok: dataLain, dataFa: mentah, daftarMak: makLain, barisPok: barisLain };
 }
 
 export interface MakTahun {

@@ -5,9 +5,10 @@ import CetakKegiatan from "@/components/CetakKegiatan";
 import FormBelanja, { KonfirmasiHapus } from "@/components/FormBelanja";
 import Icon, { type IconName } from "@/components/Icon";
 import { KepalaKegiatan, SelKegiatan, kolomKegiatan } from "@/components/KolomKegiatan";
+import PilihTahun, { DiTahunLain } from "@/components/PilihTahun";
 import { useStore } from "@/components/StoreProvider";
 import { DiTabelLain, EmptyRow, PageHead, Paginasi, PilihDana, Saring, SearchBox, Status, Tabs, useHalaman, type Tone } from "@/components/ui";
-import { STATUS_BELANJA, adalahLangsung, type Dana } from "@/lib/data";
+import { STATUS_BELANJA, adalahLangsung, diTahun, tahunTanggal, type Dana } from "@/lib/data";
 import { rupiahSingkat, tanggal } from "@/lib/format";
 import type { Kegiatan, StatusBelanja } from "@/lib/types";
 
@@ -28,7 +29,7 @@ type FilterPencatat = "Semua" | "Saya";
  * Tabel dipisah per sumber dana: tombol RM | BLU memindah tabel, kartu ringkasan ikut sumber dana yang dipilih.
  */
 export default function Belanja() {
-  const { kegiatan, izinUbah, infoPengguna, penggunaAktif, boleh, namaUnit, toast, danaAktif: dana, pilihDana } = useStore();
+  const { kegiatan: kegiatanSemua, tahunAktif: tahun, izinUbah, infoPengguna, penggunaAktif, boleh, namaUnit, toast, danaAktif: dana, pilihDana } = useStore();
   const [filter, setFilter] = useState<Filter>("Semua");
   const [pencatat, setPencatat] = useState<FilterPencatat>("Semua");
   const [cari, setCari] = useState("");
@@ -41,6 +42,8 @@ export default function Belanja() {
   /** bendahara & Operator Pencairan: honorarium, gaji, remunerasi & perjadin dicatat dari menu Pencairan; di sini hanya ubah / hapus catatannya */
   const bisaLangsung = !bisaBuat && boleh("belanja.langsung");
   const lain: Dana = dana === "RM" ? "BLU" : "RM";
+  // Hanya dokumen tahun anggaran terpilih (menurut tanggal dokumen)
+  const kegiatan = useMemo(() => kegiatanSemua.filter((k) => diTahun(k.tanggal, tahun)), [kegiatanSemua, tahun]);
   // Semua peran melihat seluruh dokumen belanja (pengguna tidak terikat unit kerja); tabel per sumber dana
   const perDana = useMemo(() => ({ RM: kegiatan.filter((k) => k.dana === "RM"), BLU: kegiatan.filter((k) => k.dana === "BLU") }), [kegiatan]);
   const terlihat = perDana[dana];
@@ -72,6 +75,8 @@ export default function Belanja() {
   const adaFilter = pencatat !== "Semua" || cari !== "";
   // Hasil pencarian / saringan yang ada di tabel sumber dana lain
   const cocokLain = adaFilter ? perDana[lain].filter(cocok).length : 0;
+  // Tahun lain: hasil pencarian / saringan, atau seluruh dokumennya bila tahun ini masih kosong
+  const tahunLain = (adaFilter ? kegiatanSemua.filter(cocok) : kegiatan.length === 0 ? kegiatanSemua : []).filter((k) => !diTahun(k.tanggal, tahun)).map((k) => tahunTanggal(k.tanggal));
   const reset = () => {
     setPencatat("Semua");
     setCari("");
@@ -114,12 +119,15 @@ export default function Belanja() {
         title="Belanja"
         subtitle="Seluruh dokumen belanja: dari Pengadaan & Kontrak, catatan bagian pengadaan, serta honorarium, gaji, remunerasi & perjadin dari bendahara. Dokumen BLU langsung masuk Daftar Pencairan; dokumen RM dianggap sudah dicairkan dan langsung siap disahkan."
         actions={
-          bisaBuat ? (
-            <button type="button" className="btn acc" onClick={() => setFormBaru(true)}>
-              <Icon name="plus" />
-              Catat Belanja
-            </button>
-          ) : undefined
+          <>
+            <PilihTahun onGanti={hal.awal} />
+            {bisaBuat && (
+              <button type="button" className="btn acc" onClick={() => setFormBaru(true)}>
+                <Icon name="plus" />
+                Catat Belanja
+              </button>
+            )}
+          </>
         }
       />
 
@@ -134,7 +142,7 @@ export default function Belanja() {
 
       <div className="stats">
         <div className="stat hot">
-          <div className="lbl">Total tercatat · {dana}</div>
+          <div className="lbl">Total tercatat · {dana} · TA {tahun}</div>
           <div className="big num">{rupiahSingkat(nilai(terlihat))}</div>
           <div className="note">{terlihat.length} dokumen belanja</div>
         </div>
@@ -186,6 +194,7 @@ export default function Belanja() {
           </span>
         </p>
         <DiTabelLain jumlah={cocokLain} dana={lain} satuan="dokumen" onBuka={() => gantiDana(lain)} />
+        <DiTahunLain tahun={tahunLain} satuan={adaFilter ? "dokumen yang cocok" : "dokumen belanja"} onGanti={hal.awal} />
         <div className="tw stack">
           <table className="tabel-kegiatan">
             <thead>
@@ -200,8 +209,8 @@ export default function Belanja() {
                 <EmptyRow cols={kolomKegiatan(true) + 2}>
                   {terlihat.length === 0
                     ? bisaBuat
-                      ? `Belum ada dokumen belanja ${dana}. Klik Catat Belanja untuk mencatat dokumen.`
-                      : `Belum ada dokumen belanja ${dana} yang dicatat.`
+                      ? `Belum ada dokumen belanja ${dana} TA ${tahun}. Klik Catat Belanja untuk mencatat dokumen.`
+                      : `Belum ada dokumen belanja ${dana} TA ${tahun} yang dicatat.`
                     : `Tidak ada dokumen ${dana} yang cocok dengan filter.`}
                 </EmptyRow>
               ) : (

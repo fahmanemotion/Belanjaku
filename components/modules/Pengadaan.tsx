@@ -17,6 +17,7 @@ import Combobox, { type OpsiCombo } from "@/components/Combobox";
 import Icon from "@/components/Icon";
 import InputNomor, { nomorAwal, nomorLengkap, type NilaiNomor } from "@/components/InputNomor";
 import { TONE_BELANJA } from "@/components/modules/Belanja";
+import PilihTahun, { DiTahunLain } from "@/components/PilihTahun";
 import { useStore } from "@/components/StoreProvider";
 import { CatatanMakTahun, useMakTahun } from "@/components/usePokTahun";
 import {
@@ -33,7 +34,7 @@ import {
 } from "@/components/TabelBarang";
 import { BadgeDana, Dialog, DiTabelLain, EmptyRow, Field, Modal, PageHead, PilihDana, Saring, SearchBox, Status, Tabs, type Tone } from "@/components/ui";
 import { PERAN_PPK, adalahPp, adalahPpk, akunSesuaiDana, danaPpk, peranPp, sudahDicairkan, tujuanBelanja, type Dana } from "@/lib/data";
-import { hariIni, rupiah, rupiahSingkat, tanggal } from "@/lib/format";
+import { hariIni, rupiah, rupiahSingkat, tanggal, tanggalBaru } from "@/lib/format";
 import { akunDariMak } from "@/lib/mak";
 import {
   BATAS_KWITANSI,
@@ -125,8 +126,10 @@ function tanggalBawaan(min: string, tahun: number) {
 }
 
 export default function Pengadaan() {
-  const { paket: semuaPaket, kegiatan, pengguna, penggunaAktif, referensi, infoPengguna, namaUnit, namaAkun, danaAktif: dana, pilihDana } = useStore();
-  const paket = useMemo(() => semuaPaket.filter(alurKwitansi), [semuaPaket]);
+  const { paket: semuaPaket, kegiatan, pengguna, penggunaAktif, referensi, infoPengguna, namaUnit, namaAkun, danaAktif: dana, pilihDana, tahunAktif: tahun, pilihTahun } = useStore();
+  const paketAlur = useMemo(() => semuaPaket.filter(alurKwitansi), [semuaPaket]);
+  // Hanya paket tahun anggaran terpilih (tahun nota dinasnya)
+  const paket = useMemo(() => paketAlur.filter((p) => p.tahun === tahun), [paketAlur, tahun]);
   const hak = useHakPaket();
   const [tab, setTab] = useState<FilterTahap>("Semua");
   const [saya, setSaya] = useState<"Semua" | "Saya">("Semua");
@@ -142,7 +145,7 @@ export default function Pengadaan() {
     return () => window.clearTimeout(t);
   }, []);
 
-  const cariPaket = (id?: string) => paket.find((x) => x.id === id);
+  const cariPaket = (id?: string) => paketAlur.find((x) => x.id === id);
   const belanjaDari = (p: Paket) => (p.pengajuanId ? kegiatan.find((k) => k.id === p.pengajuanId) : undefined);
   const namaPenyedia = (p: Paket) => p.arsip?.penyedia?.nama ?? referensi.penyedia.find((x) => x.id === p.penyediaId)?.nama;
 
@@ -167,6 +170,14 @@ export default function Pengadaan() {
   const tugasSaya = paketDana.filter((p) => hak.berikut(p) !== null).length;
   const adaFilter = saya !== "Semua" || cari !== "";
   const cocokLain = adaFilter ? paket.filter((p) => p.dana === lain && cocok(p)).length : 0;
+  // Tahun lain: hasil pencarian, paket yang menunggu tindakan saya, atau semua paket bila tahun ini masih kosong
+  const paketLain = paketAlur.filter((p) => p.tahun !== tahun);
+  const tugasLain = paketLain.filter((p) => hak.berikut(p) !== null);
+  const tahunLain = adaFilter
+    ? { xs: paketLain.filter(cocok), satuan: "paket yang cocok" }
+    : tugasLain.length
+      ? { xs: tugasLain, satuan: "paket yang perlu tindakan Anda" }
+      : { xs: paket.length === 0 ? paketLain : [], satuan: "paket pengadaan" };
   const nilaiDana = (d: Dana) => paket.filter((p) => p.dana === d).reduce((s, p) => s + nilaiPaket(p), 0);
   const jumlahDana = (d: Dana) => paket.filter((p) => p.dana === d).length;
 
@@ -195,6 +206,7 @@ export default function Pengadaan() {
         subtitle="Alur dokumen Kwitansi: PPK menerbitkan Nota Dinas & HPS, Pejabat Pengadaan memesan dan membeli dari penyedia, lalu PPK menerbitkan Kwitansi, BAP & BAST untuk pencairan."
         actions={
           <>
+            <PilihTahun />
             {pejabatSaya && (
               <button type="button" className="btn soft" onClick={() => setDataSaya(true)}>
                 <Icon name="edit" />
@@ -318,6 +330,7 @@ export default function Pengadaan() {
           </span>
         </p>
         <DiTabelLain jumlah={cocokLain} dana={lain} satuan="paket" onBuka={() => pilihDana(lain)} />
+        <DiTahunLain tahun={tahunLain.xs.map((p) => p.tahun)} satuan={tahunLain.satuan} />
         <div className="tw stack">
           <table className="tabel-paket">
             <thead>
@@ -441,7 +454,8 @@ export default function Pengadaan() {
           onClose={() => setForm(null)}
           onSaved={(baru) => {
             setForm(null);
-            // paket tampil di tabel sumber dananya
+            // paket tampil di tabel sumber dana & tahun anggarannya
+            if (baru.tahun !== tahun) pilihTahun(baru.tahun);
             if (baru.dana !== dana && (baru.dana === "RM" || baru.dana === "BLU")) pilihDana(baru.dana);
             if (!p) {
               setTab("Semua");
@@ -702,7 +716,7 @@ function FormNotaDinas({
   onClose: () => void;
   onSaved: (p: Paket) => void;
 }) {
-  const { referensi, pengguna, penggunaAktif, simpanNotaDinas, toast } = useStore();
+  const { referensi, pengguna, penggunaAktif, simpanNotaDinas, tahunAktif, toast } = useStore();
   const admin = penggunaAktif.peran === "Administrator";
   const [pekerjaan, setPekerjaan] = useState(awal?.pekerjaan ?? "");
   const [unit, setUnit] = useState(awal?.unit ?? "");
@@ -710,7 +724,7 @@ function FormNotaDinas({
   const danaSaya = danaPpk(penggunaAktif.peran);
   const [dana, setDana] = useState<string>(awal?.dana ?? danaSaya ?? danaAwal ?? "");
   const [mak, setMak] = useState(awal?.mak ?? "");
-  const [tgl, setTgl] = useState(awal?.nd.tanggal ?? hariIni());
+  const [tgl, setTgl] = useState(awal?.nd.tanggal ?? tanggalBaru(tahunAktif));
   const [nomor, setNomor] = useState<NilaiNomor>(() => nomorAwal("nd", awal?.nd.nomor));
   /** MAK dari FA Detail tahun nota dinas */
   const makTahun = useMakTahun(tgl);

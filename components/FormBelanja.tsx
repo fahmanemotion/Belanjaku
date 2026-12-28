@@ -10,8 +10,8 @@ import Combobox, { type OpsiCombo } from "@/components/Combobox";
 import { useStore } from "@/components/StoreProvider";
 import { CatatanMakTahun, useMakTahun } from "@/components/usePokTahun";
 import { Field, InputRupiah, Modal } from "@/components/ui";
-import { JENIS_DOKUMEN, adalahLangsung, akunSesuaiDana, cairOtomatis, infoJenisDokumen, type Dana } from "@/lib/data";
-import { hariIni, rupiah, terbilang } from "@/lib/format";
+import { JENIS_DOKUMEN, adalahLangsung, akunSesuaiDana, cairOtomatis, infoJenisDokumen, tahunTanggal, type Dana } from "@/lib/data";
+import { rupiah, tanggalBaru, terbilang } from "@/lib/format";
 import { akunDariMak } from "@/lib/mak";
 import { BATAS_KWITANSI, nomorKembar } from "@/lib/pengadaan";
 import type { JenisDokumen, Kegiatan, SumberDana } from "@/lib/types";
@@ -73,7 +73,7 @@ export default function FormBelanja({
   /** dipanggil dengan sumber dana dokumen yang tersimpan */
   onSaved: (dana: SumberDana) => void;
 }) {
-  const { referensi, kegiatan, paket, tambahKegiatan, editKegiatan, boleh, toast } = useStore();
+  const { referensi, kegiatan, paket, tambahKegiatan, editKegiatan, boleh, tahunAktif, pilihTahun, toast } = useStore();
   const [uraian, setUraian] = useState(awal?.uraian ?? "");
   const [jenisDokumen, setJenisDokumen] = useState<JenisDokumen | "">(awal?.jenisDokumen ?? (langsung ? "Honorarium" : "Kwitansi"));
   const [noDokumen, setNoDokumen] = useState(awal?.noDokumen ?? "");
@@ -84,7 +84,7 @@ export default function FormBelanja({
   const [dana, setDana] = useState<SumberDana | "">(awal?.dana ?? danaAwal ?? "");
   const [mak, setMak] = useState(awal?.mak ?? "");
   const [nilai, setNilai] = useState(awal ? String(awal.nilai) : "");
-  const [tgl, setTgl] = useState(awal?.tanggal ?? hariIni());
+  const [tgl, setTgl] = useState(awal?.tanggal ?? tanggalBaru(tahunAktif));
   const [catatan, setCatatan] = useState("");
 
   /* ---------- pilihan combobox: cukup nama / kode, tanpa keterangan tambahan ---------- */
@@ -166,6 +166,8 @@ export default function FormBelanja({
           : `${baru.id} tersimpan di tabel ${data.dana} dan masuk Daftar Pencairan`,
       );
     }
+    // dokumen tersimpan langsung terlihat: tahun anggaran mengikuti tanggal dokumennya
+    if (tahunTanggal(data.tanggal) !== tahunAktif) pilihTahun(tahunTanggal(data.tanggal));
     onSaved(data.dana);
   };
 

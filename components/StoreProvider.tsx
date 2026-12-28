@@ -15,7 +15,7 @@
  */
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { bolehModul, type Izin, type Modul } from "@/lib/akses";
-import { adalahLangsung, type Dana } from "@/lib/data";
+import { adalahLangsung, tahunBerjalan, type Dana } from "@/lib/data";
 import {
   kePengaturan,
   kePengguna,
@@ -268,6 +268,13 @@ interface StoreValue {
   danaAktif: Dana;
   pilihDana: (d: Dana) => void;
 
+  /* Tahun anggaran: satu pilihan untuk semua menu (components/PilihTahun.tsx) */
+  /** tahun anggaran yang sedang dibuka; bawaan tahun berjalan, diingat selama tab browser terbuka */
+  tahunAktif: number;
+  pilihTahun: (tahun: number) => void;
+  /** bertambah setiap FA Detail diunggah (tahun mana pun) → FA Detail tahun lain dimuat ulang */
+  versiPok: number;
+
   toast: (pesan: string) => void;
 }
 
@@ -282,6 +289,8 @@ export function useStore(): StoreValue {
 const PROFIL_KOSONG: Pengguna = { id: "", nama: "", email: "", peran: "Operator Pengadaan", aktif: false };
 /** kunci penyimpanan browser untuk pilihan tabel RM / BLU */
 const KUNCI_DANA = "belanjaku:dana-tabel";
+/** kunci penyimpanan tab browser untuk tahun anggaran terpilih */
+const KUNCI_TAHUN = "belanjaku:tahun-anggaran";
 const REFERENSI_KOSONG: Referensi = { akun: [], unit: [], penyedia: [], dana: [] };
 
 /** Pesan galat login Supabase Auth dalam bahasa Indonesia */
@@ -346,6 +355,27 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  /* ---------- Tahun anggaran: satu pilihan untuk semua menu, diingat selama tab browser terbuka ---------- */
+  const [tahunAktif, setTahunAktif] = useState(tahunBerjalan);
+  useEffect(() => {
+    try {
+      const t = Number(window.sessionStorage.getItem(KUNCI_TAHUN));
+      if (t >= 2020 && t <= 2100) setTahunAktif(t);
+    } catch {
+      /* penyimpanan browser tidak tersedia: tetap tahun berjalan */
+    }
+  }, []);
+  const pilihTahun = useCallback((t: number) => {
+    if (!(t >= 2020 && t <= 2100)) return;
+    setTahunAktif(t);
+    try {
+      window.sessionStorage.setItem(KUNCI_TAHUN, String(t));
+    } catch {
+      /* abaikan: pilihan tetap berlaku sampai halaman dimuat ulang */
+    }
+  }, []);
+  const [versiPok, setVersiPok] = useState(0);
+
   /* ---------- Muat & segarkan data ---------- */
   const bersihkan = useCallback(() => {
     setProfil(null);
@@ -361,6 +391,13 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
     setDataPokFa(null);
     setBlokir([]);
     setPengaturanDokumen([]);
+    // pengguna berikutnya di tab ini mulai dari tahun berjalan
+    setTahunAktif(tahunBerjalan());
+    try {
+      window.sessionStorage.removeItem(KUNCI_TAHUN);
+    } catch {
+      /* abaikan */
+    }
   }, []);
 
   const segarkan = useMemo(() => {
@@ -501,7 +538,10 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
       .on("postgres_changes", { event: "*", schema: "public", table: "penyedia" }, () => jadwal("referensi"))
       .on("postgres_changes", { event: "*", schema: "public", table: "akun" }, () => jadwal("referensi"))
       .on("postgres_changes", { event: "*", schema: "public", table: "sumber_dana" }, () => jadwal("referensi"))
-      .on("postgres_changes", { event: "*", schema: "public", table: "pok_unggahan" }, () => jadwal("pok"))
+      .on("postgres_changes", { event: "*", schema: "public", table: "pok_unggahan" }, () => {
+        setVersiPok((v) => v + 1);
+        jadwal("pok");
+      })
       .on("postgres_changes", { event: "*", schema: "public", table: "paket_pengadaan" }, () => jadwal("paket"))
       .on("postgres_changes", { event: "*", schema: "public", table: "target_penarikan" }, () => jadwal("target"))
       .on("postgres_changes", { event: "*", schema: "public", table: "blokir_manual" }, () => jadwal("blokir"))
@@ -1034,6 +1074,7 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
       return false;
     }
     tambahLog(r.aktivitas);
+    setVersiPok((v) => v + 1);
     await Promise.allSettled([segarkan.pok(), segarkan.referensi()]);
     if (arsipGagal) toast("Data FA Detail tersimpan, tetapi file aslinya gagal diarsipkan di Storage");
     return true;
@@ -1108,6 +1149,9 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
     infoPengguna,
     danaAktif,
     pilihDana,
+    tahunAktif,
+    pilihTahun,
+    versiPok,
     toast,
   };
 

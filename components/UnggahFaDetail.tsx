@@ -13,7 +13,7 @@ import { bacaPeriode, jumlah } from "@/lib/data";
 import { bacaFaDetail, type HasilFa } from "@/lib/faDetail";
 import { desimal, rupiah } from "@/lib/format";
 
-export default function UnggahFaDetail({ onClose }: { onClose: () => void }) {
+export default function UnggahFaDetail({ onClose, onTersimpan }: { onClose: () => void; /** dipanggil dengan tahun anggaran berkas yang baru diterapkan */ onTersimpan?: (tahun: number) => void }) {
   const { terapkanPok, dataPokFa, muatPokTahun, kegiatan, rekap, toast } = useStore();
   const [membaca, setMembaca] = useState(false);
   const [hasil, setHasil] = useState<HasilFa | null>(null);
@@ -60,6 +60,8 @@ export default function UnggahFaDetail({ onClose }: { onClose: () => void }) {
     if (await terapkanPok(hasil.data, berkas ?? undefined)) {
       const r = hasil.ringkasan;
       toast(`Kertas Kerja POK diperbarui · ${desimal(r.jumlahMak, 0)} MAK${r.jumlahItem ? ` · ${desimal(r.jumlahItem, 0)} item` : ""}`);
+      const tahun = bacaPeriode(r.periode)?.tahun;
+      if (tahun) onTersimpan?.(tahun);
       onClose();
     }
   };

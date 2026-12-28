@@ -65,6 +65,11 @@ export function tahunTersedia(target: TargetPenarikan[], kegiatan: Kegiatan[], t
   return [...s].filter((t) => t >= 2020 && t <= 2100).sort((a, b) => a - b);
 }
 
+/** Pilihan tahun anggaran: tahun lalu, berjalan, depan, dan setiap tahun yang punya data (terbaru di atas) */
+export function pilihanTahun(tahunIni: number, adaData: number[]): number[] {
+  return [...new Set([tahunIni - 1, tahunIni, tahunIni + 1, ...adaData])].filter((t) => t >= 2020 && t <= 2100).sort((a, b) => b - a);
+}
+
 /** Isian lembar kerja: kode baris → 12 nilai */
 export type IsianTarget = Record<string, number[]>;
 export function isianDariTarget(target: TargetPenarikan[], tahun: number): IsianTarget {
