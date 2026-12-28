@@ -35,7 +35,7 @@ perjadin ───────────────────────�
    Saat PPK menerbitkan Kwitansi, BAP & BAST, kwitansinya **otomatis menjadi dokumen belanja** jenis Kwitansi di Daftar Pencairan.
 0. **Kontrak (SPK)** — pengadaan langsung dengan Surat Perintah Kerja (lihat *Kontrak: alur SPK* di bawah). Saat PPK menerbitkan
    dokumen pembayaran, kontraknya **otomatis menjadi dokumen belanja** jenis Kontrak (nomor SPK) di Daftar Pencairan.
-1. **Belanja** — bagian pengadaan barang/jasa mencatat semua dokumen belanja kebutuhan unit kerja di satu tempat
+1. **Belanja** — bagian pengadaan barang/jasa mencatat dokumen belanja (Kwitansi & Kontrak) kebutuhan unit kerja di satu tempat
    (boleh beberapa operator sekaligus, untuk unit kerja mana pun). Dokumen yang tersimpan **langsung masuk Daftar Pencairan**.
    Dokumen hanya bisa diubah / dihapus oleh **pencatatnya** dan hanya **selama belum dicairkan**
    (bila akun pencatatnya sudah dihapus / nonaktif: oleh Administrator).
@@ -44,7 +44,8 @@ perjadin ───────────────────────�
    **Honorarium, gaji, remunerasi & perjadin tidak lewat pengadaan**: Bendahara Pengeluaran, Bendahara Pengeluaran Pembantu, dan Operator
    Pencairan mencatatnya dari menu **Pencairan → Catat Honor, Gaji & Perjadin** (honor & gaji: nilai bruto; penerima bawaan *Daftar nominatif pegawai*).
    Dokumen BLU masuk Daftar Pencairan, dokumen RM langsung masuk Daftar Pengesahan. Pencatatnya bisa mengubah / menghapus dari
-   daftar itu selama belum diproses. Jenis lain (Kwitansi, Kontrak) ditolak database untuk ketiga peran ini.
+   daftar itu selama belum diproses. Jenis lain (Kwitansi, Kontrak) ditolak database untuk ketiga peran ini;
+   sebaliknya Operator Pengadaan hanya bisa mencatat Kwitansi & Kontrak. Administrator bisa keduanya.
 2. **Pencairan** — Operator Pencairan membuka **Daftar** Pencairan, **mencentang** kegiatan yang dibayarkan ke
    penyedia/pihak ketiga (kotak centang per baris, centang satu halaman, atau *Pilih semua*; jumlah & total tampil di
    bar ceklist bawah), lalu klik **Cairkan** (isi tanggal, jenis pembayaran LS/GU/TUP, No. SP2D/SPM bila ada).
@@ -285,6 +286,8 @@ barunya di-push:
   menerbitkan versinya. Aman dijalankan ulang; tidak mengubah data.
 - `20261228233000_catat_perjadin_langsung.sql` (v68): izin **belanja.langsung** mencakup juga **Perjadin** (perjalanan dinas). Jalankan sebelum
   menerbitkan versinya. Aman dijalankan ulang; tidak mengubah data.
+- `20261228234500_operator_pengadaan_kwitansi_kontrak.sql` (v69): **Operator Pengadaan** hanya mencatat **Kwitansi & Kontrak**; honorarium, gaji,
+  remunerasi & perjadin hanya oleh bendahara, Operator Pencairan, dan Administrator. Aman dijalankan ulang; tidak mengubah data.
 
 ### Langkah pertama (sekali saja, di dashboard Supabase)
 
@@ -347,7 +350,7 @@ Font (Bricolage Grotesque, Onest, JetBrains Mono) dimuat dari Google Fonts; tanp
 | Bendahara Pengeluaran | boleh banyak | Semua kecuali Pengguna | **Pencairan dan Pengesahan**: catat honorarium, gaji, remunerasi & perjadin; cairkan, sahkan, ganti MAK saat pengesahan, batalkan rekapnya |
 | Bendahara Pengeluaran Pembantu | boleh banyak | Semua kecuali Pengguna | Sama dengan Bendahara Pengeluaran |
 | Perencanaan | boleh banyak | Dashboard, Perencanaan, Belanja, Aktivitas, Pencairan, Pengesahan, Referensi | **Isi target penarikan dana** per jenis belanja per bulan (Halaman III DIPA) di menu Perencanaan; **upload FA Detail**; selebihnya memantau |
-| Operator Pengadaan | boleh banyak | Dashboard, Perencanaan (lihat target), Pengadaan, Belanja, Aktivitas, Referensi | Catat dokumen belanja untuk **unit kerja mana pun**; ubah & hapus dokumen catatannya sendiri selama belum dicairkan; **upload FA Detail**; melihat aktivitas semua dokumen belanja & pengadaan |
+| Operator Pengadaan | boleh banyak | Dashboard, Perencanaan (lihat target), Pengadaan, Belanja, Aktivitas, Referensi | Catat belanja **Kwitansi & Kontrak** untuk **unit kerja mana pun**; ubah & hapus dokumen catatannya sendiri selama belum dicairkan; **upload FA Detail**; melihat aktivitas semua dokumen belanja & pengadaan |
 | Operator Pencairan | **1 akun aktif** | Semua kecuali Pengguna | Membantu bendahara. **Pencairan**: catat honorarium, gaji, remunerasi & perjadin; centang kegiatan → Cairkan; batalkan rekap pencairan |
 | Operator Pengesahan | **1 akun aktif** | Semua kecuali Pengguna | Membantu bendahara. **Pengesahan**: centang kegiatan yang sudah dicairkan → Sahkan; batalkan rekap pengesahan |
 | Manajemen | boleh banyak | Semua kecuali Pengguna | Memantau & mencetak (hanya melihat); dipakai juga untuk KPA & PPSPM bila ingin ikut memantau |

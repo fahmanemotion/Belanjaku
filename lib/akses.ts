@@ -9,7 +9,7 @@
  *                         dibatasi per sumber dana (PPK RM hanya paket RM, PPK BLU hanya paket BLU)
  *   Pejabat Pengadaan RM / BLU : Pengadaan — Surat Pesanan ke penyedia & Nota Pembelian, sesuai sumber dana — boleh banyak akun
  *                         Kontrak (SPK) — Undangan, Penawaran, Evaluasi & BAHPL; PPK: Nota Dinas, SPK, Serah Terima, Pembayaran
- *   Operator Pengadaan  : mencatat dokumen belanja untuk unit kerja mana pun   (→ Belum dicairkan) — boleh banyak akun
+ *   Operator Pengadaan  : mencatat belanja Kwitansi & Kontrak, unit kerja mana pun   (→ Belum dicairkan) — boleh banyak akun
  *   Bendahara Pengeluaran & Bendahara Pengeluaran Pembantu : mencairkan dan mengesahkan                — boleh banyak akun
  *   Operator Pencairan  : (membantu bendahara) mencentang belanja di Daftar Pencairan → Cairkan    (→ Dicairkan)       — satu akun aktif
  *                         Ketiganya juga mencatat honorarium, gaji, remunerasi & perjadin langsung di menu Pencairan (tanpa pengadaan)
@@ -27,7 +27,7 @@ import type { Peran } from "./types";
 export type Modul = "dashboard" | "perencanaan" | "pengadaan" | "kontrak" | "belanja" | "aktivitas" | "pencairan" | "pengesahan" | "referensi" | "pengguna";
 
 export type Izin =
-  /** mencatat dokumen belanja baru; ubah & hapus dokumen catatan sendiri selama belum dicairkan */
+  /** mencatat dokumen belanja Kwitansi & Kontrak; ubah & hapus dokumen catatan sendiri selama belum dicairkan */
   | "belanja.buat"
   /** mencatat honorarium, gaji, remunerasi & perjadin langsung dari menu Pencairan, tanpa paket pengadaan (hanya keempat jenis itu) */
   | "belanja.langsung"
@@ -86,7 +86,7 @@ export const AKSES: Record<Peran, AturanPeran> = {
   "Operator Pengadaan": {
     modul: ["dashboard", "perencanaan", "pengadaan", "kontrak", "belanja", "aktivitas", "referensi"],
     izin: ["belanja.buat", "belanja.lihatSemua", "pok.unggah"],
-    tugas: "Catat dokumen belanja kebutuhan unit kerja; unggah FA Detail",
+    tugas: "Catat belanja Kwitansi & Kontrak kebutuhan unit kerja; unggah FA Detail",
   },
   "Operator Pencairan": {
     modul: ["dashboard", "pengadaan", "kontrak", "belanja", "aktivitas", "pencairan", "pengesahan", "referensi"],

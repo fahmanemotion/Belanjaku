@@ -21,7 +21,7 @@ type Filter = "Semua" | StatusBelanja;
 type FilterPencatat = "Semua" | "Saya";
 
 /**
- * Modul Belanja — dipakai bagian pengadaan barang/jasa untuk mencatat seluruh dokumen belanja
+ * Modul Belanja — dipakai bagian pengadaan barang/jasa untuk mencatat dokumen belanja (Kwitansi & Kontrak)
  * kebutuhan unit kerja secara terpusat (boleh oleh beberapa operator sekaligus).
  * Dokumen BLU yang tersimpan langsung masuk Daftar Pencairan; dokumen RM dianggap sudah dicairkan (Riwayat Pencairan RM)
  * dan langsung masuk Daftar Pengesahan. Honorarium, gaji, remunerasi & perjadin dicatat bendahara dari menu Pencairan. Status berikutnya mengikuti rekap pencairan dan pengesahan oleh bagian keuangan.
@@ -102,7 +102,7 @@ export default function Belanja() {
   // Keterangan hak akses di atas tabel
   const keterangan = [
     bisaBuat
-      ? "Catat dokumen belanja untuk unit kerja mana pun; edit & hapus hanya untuk dokumen catatan Anda yang belum dicairkan (RM: belum disahkan)."
+      ? `Catat dokumen belanja untuk unit kerja mana pun${boleh("belanja.langsung") ? "" : " (Kwitansi & Kontrak; honorarium, gaji, remunerasi & perjadin dicatat bendahara dari menu Pencairan)"}; edit & hapus hanya untuk dokumen catatan Anda yang belum dicairkan (RM: belum disahkan).`
       : bisaLangsung
         ? "Honorarium, gaji, remunerasi & perjadin Anda catat dari menu Pencairan (tombol Catat Honor, Gaji & Perjadin); catatan Anda bisa diubah atau dihapus di sini selama belum diproses."
         : "Anda dapat melihat dan mencetak seluruh dokumen belanja.",

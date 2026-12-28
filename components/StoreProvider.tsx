@@ -620,11 +620,11 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
     tanggal: d.tanggal,
   });
 
-  /** belanja.buat: semua jenis; belanja.langsung: hanya honorarium, gaji, remunerasi & perjadin (sama dengan app.wajib_catat) */
-  const bolehCatat = (jenis: Kegiatan["jenisDokumen"]) => boleh("belanja.buat") || (boleh("belanja.langsung") && adalahLangsung(jenis));
+  /** belanja.buat: Kwitansi & Kontrak; belanja.langsung: honorarium, gaji, remunerasi & perjadin (sama dengan app.wajib_catat) */
+  const bolehCatat = (jenis: Kegiatan["jenisDokumen"]) => boleh(adalahLangsung(jenis) ? "belanja.langsung" : "belanja.buat");
 
   const tambahKegiatan: StoreValue["tambahKegiatan"] = async (data) => {
-    if (!bolehCatat(data.jenisDokumen) && !wajib("belanja.buat", `mencatat dokumen ${data.jenisDokumen}`)) return null;
+    if (!wajib(adalahLangsung(data.jenisDokumen) ? "belanja.langsung" : "belanja.buat", `mencatat dokumen ${data.jenisDokumen}`)) return null;
     const r = await rpc<{ pengajuan: Kegiatan; aktivitas: Aktivitas[] }>("buat_pengajuan", { p_data: isiPengajuan(data) });
     if (!r) return null;
     const k = rapikanKegiatan(r.pengajuan);

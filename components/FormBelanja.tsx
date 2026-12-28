@@ -2,7 +2,7 @@
 
 /**
  * Formulir catat / ubah dokumen belanja dan konfirmasi hapusnya. Dipakai bersama oleh:
- *   Belanja   : semua jenis dokumen (izin belanja.buat)
+ *   Belanja   : Kwitansi & Kontrak (izin belanja.buat); Administrator juga honorarium, gaji, remunerasi & perjadin
  *   Pencairan : `langsung` — hanya honorarium, gaji, remunerasi & perjadin, tanpa paket pengadaan (izin belanja.langsung)
  */
 import { useMemo, useState } from "react";
@@ -73,7 +73,7 @@ export default function FormBelanja({
   /** dipanggil dengan sumber dana dokumen yang tersimpan */
   onSaved: (dana: SumberDana) => void;
 }) {
-  const { referensi, kegiatan, paket, tambahKegiatan, editKegiatan, toast } = useStore();
+  const { referensi, kegiatan, paket, tambahKegiatan, editKegiatan, boleh, toast } = useStore();
   const [uraian, setUraian] = useState(awal?.uraian ?? "");
   const [jenisDokumen, setJenisDokumen] = useState<JenisDokumen | "">(awal?.jenisDokumen ?? (langsung ? "Honorarium" : "Kwitansi"));
   const [noDokumen, setNoDokumen] = useState(awal?.noDokumen ?? "");
@@ -88,7 +88,7 @@ export default function FormBelanja({
   const [catatan, setCatatan] = useState("");
 
   /* ---------- pilihan combobox: cukup nama / kode, tanpa keterangan tambahan ---------- */
-  const opsiDokumen: OpsiCombo[] = JENIS_DOKUMEN.filter((j) => !langsung || adalahLangsung(j.value)).map((j) => ({ value: j.value, label: j.value }));
+  const opsiDokumen: OpsiCombo[] = JENIS_DOKUMEN.filter((j) => (adalahLangsung(j.value) ? boleh("belanja.langsung") : !langsung)).map((j) => ({ value: j.value, label: j.value }));
   // penyedia nonaktif tetap tampil bila sudah dipakai dokumen ini (agar namanya terbaca, lalu bisa diganti)
   const opsiPenyedia: OpsiCombo[] = referensi.penyedia
     .filter((p) => p.aktif || p.id === awal?.penyediaId)
