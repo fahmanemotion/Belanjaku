@@ -145,11 +145,10 @@ export const AKSES: Record<Peran, AturanPeran> = {
 };
 
 /**
- * Menu yang SEMENTARA disembunyikan dari semua peran. Data, izin, dan database tidak berubah: dokumen belanja tetap terbit
- * dari Kwitansi, Kontrak & Pencairan. Kosongkan daftar ini untuk menampilkan menunya lagi.
- * "belanja": disembunyikan sejak v76 selama simulasi, untuk menilai apakah menu ini masih diperlukan.
+ * Menu yang SEMENTARA disembunyikan dari semua peran; data, izin, dan database tidak berubah. Kosong = semua menu tampil.
+ * ("belanja" disembunyikan di v76–v81 selama simulasi, tampil lagi sejak v82.)
  */
-export const MODUL_DISEMBUNYIKAN: readonly Modul[] = ["belanja"];
+export const MODUL_DISEMBUNYIKAN: readonly Modul[] = [];
 export const modulTersembunyi = (modul: Modul) => MODUL_DISEMBUNYIKAN.includes(modul);
 
 export const bolehModul = (peran: Peran, modul: Modul) => !modulTersembunyi(modul) && (AKSES[peran]?.modul.includes(modul) ?? false);
