@@ -11,6 +11,7 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import Icon from "./Icon";
+import PilihDokumen from "./PilihDokumen";
 import { useStore } from "./StoreProvider";
 import { INSTANSI, KOSONG, LEBAR_A4, Kaki, Kop, Kv, Rp, RpSatuan, Ttd, TtdDua, barisItem, bawahPejabat, bawahPenyedia, browserChromium } from "./CetakPengadaan";
 import {
@@ -166,7 +167,6 @@ export default function CetakKontrak({ p, tahap, onClose }: { p: Paket; tahap?: 
     pilih.some((x) => PAKAI_DIPA.includes(x)) && !atur?.dipaNomor && `data KPA & DIPA TA ${p.tahun} belum diisi (Referensi → KPA & DIPA)`,
   ].filter(Boolean) as string[];
 
-  const ganti = (kd: KodeKontrak) => setPilih((xs) => (xs.includes(kd) ? xs.filter((x) => x !== kd) : [...xs, kd]));
   const cetak = async () => {
     if (!dicetak.length) return;
     catatCetakPaket(p, dicetak.map((x) => x.nama));
@@ -187,6 +187,9 @@ export default function CetakKontrak({ p, tahap, onClose }: { p: Paket; tahap?: 
           </span>
         </div>
         <div className="tbar">
+          <button type="button" className="btn soft sm" onClick={() => setPilih(pilih.length === tersedia.length ? [] : tersedia.map((x) => x.kode))}>
+            {pilih.length === tersedia.length ? "Kosongkan" : "Pilih semua"}
+          </button>
           <button type="button" className="btn soft sm" onClick={onClose}>
             Tutup
           </button>
@@ -195,35 +198,7 @@ export default function CetakKontrak({ p, tahap, onClose }: { p: Paket; tahap?: 
             Cetak
           </button>
         </div>
-        <div className="pilih-dok" role="group" aria-label="Dokumen yang dicetak">
-          {TAHAP_KONTRAK.filter((t) => t.tahap <= p.tahap).map((t) => (
-            <Fragment key={t.tahap}>
-              <button
-                type="button"
-                className="chip-dok grup"
-                title={`Pilih/lepas semua dokumen tahap ${t.tahap}`}
-                onClick={() => {
-                  const kode = tersedia.filter((x) => x.tahap === t.tahap).map((x) => x.kode);
-                  const semua = kode.every((x) => pilih.includes(x));
-                  setPilih((xs) => (semua ? xs.filter((x) => !kode.includes(x)) : [...new Set([...xs, ...kode])]));
-                }}
-              >
-                {t.tahap}. {t.singkat}
-              </button>
-              {tersedia
-                .filter((x) => x.tahap === t.tahap)
-                .map((x) => (
-                  <button key={x.kode} type="button" className={`chip-dok ${pilih.includes(x.kode) ? "on" : ""}`} aria-pressed={pilih.includes(x.kode)} onClick={() => ganti(x.kode)}>
-                    {pilih.includes(x.kode) && <Icon name="check" />}
-                    {x.nama}
-                  </button>
-                ))}
-            </Fragment>
-          ))}
-          <button type="button" className="chip-dok semua" onClick={() => setPilih(pilih.length === tersedia.length ? [] : tersedia.map((x) => x.kode))}>
-            {pilih.length === tersedia.length ? "Kosongkan" : "Pilih semua"}
-          </button>
-        </div>
+        <PilihDokumen tahap={TAHAP_KONTRAK} dokumen={tersedia} pilih={pilih} onPilih={setPilih} />
         {catatan.length > 0 && (
           <p className="pratinjau-catatan">
             <Icon name="info" />

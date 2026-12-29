@@ -765,8 +765,8 @@ button.me:hover, button.me.buka { box-shadow: 0 0 0 2px color-mix(in srgb, var(-
   padding-top: max(12px, env(safe-area-inset-top, 0px));
   background: var(--panel); color: var(--ink); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
 }
-.pratinjau-bar b { display: block; font-family: var(--f-display); font-size: 16px; }
-.pratinjau-bar span { font-size: 12px; color: var(--muted); }
+.pratinjau-bar > div:first-child > b { display: block; font-family: var(--f-display); font-size: 16px; }
+.pratinjau-bar > div:first-child > span, .pilih-ppk span { font-size: 12px; color: var(--muted); }
 /* PPK penanda tangan (bila ada lebih dari satu PPK) */
 .pilih-ppk { display: inline-flex; align-items: center; gap: 8px; }
 .pilih-ppk select { border: 1px solid var(--line); background: var(--sub); color: var(--ink); border-radius: 10px; padding: 7px 10px; font-size: 13px; font-weight: 600; max-width: 220px; }
@@ -906,7 +906,11 @@ button.doc-chip:hover { background: color-mix(in srgb, var(--accent) 10%, var(--
 .combo-list li[role="option"] small { flex-shrink: 0; font-size: 11.5px; color: var(--muted); }
 .combo-list li[role="option"] svg { flex-shrink: 0; width: 16px; height: 16px; color: var(--accent); }
 .combo-list li.aktif { background: var(--sub); }
+.combo-kotak { flex: none; display: grid; place-items: center; width: 18px; height: 18px; border: 1.5px solid color-mix(in srgb, var(--ink) 35%, var(--line)); border-radius: 6px; }
+.combo-list li.pilih .combo-kotak { border-color: var(--accent); background: var(--accent); }
+.combo-list li[role="option"] .combo-kotak svg { width: 14px; height: 14px; color: var(--on-accent); }
 .combo-list li.pilih { color: var(--accent); font-weight: 600; }
+.combo-list.centang li.pilih { color: var(--ink); }
 .combo-list li.mati { color: var(--muted); cursor: not-allowed; }
 .combo-list li.mati .combo-teks { opacity: 0.6; }
 .combo-grup { padding: 10px 10px 4px; font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
@@ -1608,11 +1612,21 @@ button.doc-chip:hover { background: color-mix(in srgb, var(--accent) 10%, var(--
 
 /* Pratinjau dokumen: pilihan dokumen & catatan */
 .pratinjau-dok .pratinjau-bar { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
-.pilih-dok { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; }
-.chip-dok { display: inline-flex; align-items: center; gap: 5px; padding: 6px 11px; border-radius: 999px; border: 1px solid var(--line); background: var(--sub); font-size: 12.5px; font-weight: 600; color: var(--muted); }
-.chip-dok svg { width: 13px; height: 13px; }
-.chip-dok.on { background: var(--ink); border-color: var(--ink); color: var(--panel); }
-.chip-dok.semua { border-style: dashed; background: none; }
+/* satu combobox per tahap: tahapnya di atas, dokumen yang dicetak di bawahnya */
+.pilih-dok { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(var(--jumlah), minmax(0, 260px)); gap: 8px; }
+.dok-combo { display: flex; flex-direction: column; min-width: 0; padding: 7px 10px 4px; border: 1.5px solid var(--line); border-radius: 12px; background: var(--panel); }
+.dok-combo.ada { border-color: var(--ink); }
+.dok-combo:focus-within { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 6%, var(--panel)); }
+.dok-combo:focus-within .bi-label { color: var(--accent); }
+.dok-combo .combo-input input { width: 100%; min-width: 0; height: 28px; padding: 0 20px 0 0; border: 0; outline: none; background: transparent; font-size: 13.5px; font-weight: 500; color: var(--muted); }
+.dok-combo.ada .combo-input input { font-weight: 600; color: var(--ink); }
+.dok-combo .combo.buka .combo-input input { background: transparent; box-shadow: none; }
+.dok-combo .combo-input svg { right: 0; width: 14px; height: 14px; }
+.dok-combo .combo-list { right: auto; left: -11px; width: max-content; min-width: calc(100% + 22px); max-width: min(320px, calc(100vw - 32px)); }
+.dok-combo .combo.kanan .combo-list { left: auto; right: -11px; }
+@media (max-width: 1100px) {
+  .pilih-dok.banyak { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
 .pratinjau-catatan { grid-column: 1 / -1; display: flex; align-items: flex-start; gap: 8px; margin: 0; padding: 8px 12px; border-radius: 12px; background: var(--warn-bg); color: color-mix(in srgb, var(--warn) 65%, var(--ink)); font-size: 12.5px; font-weight: 600; }
 .pratinjau-catatan svg { width: 15px; height: 15px; flex: none; margin-top: 1px; }
 .pratinjau-kosong { margin: 40px auto; text-align: center; color: #fff; font-weight: 600; }
@@ -1745,9 +1759,10 @@ button.doc-chip:hover { background: color-mix(in srgb, var(--accent) 10%, var(--
   .rinci > div { grid-template-columns: minmax(0, 1fr); gap: 0; }
   .dialog-aksi .btn { padding: 8px 10px; }
   .dialog-aksi .teks-lebar { display: none; }
-  .pilih-dok { flex-wrap: nowrap; overflow-x: auto; margin: 0 -4px; padding: 0 4px 2px; scrollbar-width: none; }
-  .pilih-dok::-webkit-scrollbar { display: none; }
-  .chip-dok { flex: none; }
+  .pilih-dok, .pilih-dok.banyak { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+  .dok-combo { padding: 5px 10px 1px; }
+  .dok-combo:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  .dok-combo .combo-input input { font-size: 16px; }
   .pratinjau-dok .pratinjau-bar { grid-template-columns: minmax(0, 1fr); }
   .pratinjau-dok .pratinjau-bar .tbar { width: 100%; }
   .pratinjau-dok .pratinjau-bar .tbar .btn { flex: 1; }
@@ -2035,7 +2050,6 @@ button.doc-chip:hover { background: color-mix(in srgb, var(--accent) 10%, var(--
 .form fieldset.cek-grup legend { padding: 0 6px; font-size: 12.5px; font-weight: 600; color: var(--muted); }
 .form .peringatan-isian.netral { background: var(--sub); color: var(--ink); font-weight: 500; }
 .teks-peringatan, .form .isian-catatan.teks-peringatan { color: var(--warn); font-weight: 600; }
-.chip-dok.grup { background: none; border-color: transparent; color: var(--ink); font-weight: 800; padding-left: 4px; padding-right: 2px; }
 @media (max-width: 767px) { .form fieldset.cek-grup { grid-template-columns: minmax(0, 1fr); } }
 
 .dok-hal .tebal { font-weight: 700; }

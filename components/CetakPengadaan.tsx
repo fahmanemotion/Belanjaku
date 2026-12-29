@@ -15,9 +15,11 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import Icon from "./Icon";
+import PilihDokumen from "./PilihDokumen";
 import { useStore } from "./StoreProvider";
 import {
   DOKUMEN,
+  TAHAP,
   angka,
   angkaHarga,
   angkaVolume,
@@ -121,7 +123,6 @@ export default function CetakPengadaan({ p, awal, onClose }: { p: Paket; awal: K
     pakaiPenyedia && p.tahap >= 2 && kurangPenyedia(d.penyedia).length > 0 && `data penyedia belum lengkap (${kurangPenyedia(d.penyedia).join(", ")})`,
   ].filter(Boolean) as string[];
 
-  const ganti = (k: KodeDokumen) => setPilih((xs) => (xs.includes(k) ? xs.filter((x) => x !== k) : [...xs, k]));
   const cetak = async () => {
     if (!dicetak.length) return;
     catatCetakPaket(p, dicetak.map((x) => x.nama));
@@ -149,6 +150,9 @@ export default function CetakPengadaan({ p, awal, onClose }: { p: Paket; awal: K
           </span>
         </div>
         <div className="tbar">
+          <button type="button" className="btn soft sm" onClick={() => setPilih(pilih.length === tersedia.length ? [] : tersedia.map((x) => x.kode))}>
+            {pilih.length === tersedia.length ? "Kosongkan" : "Pilih semua"}
+          </button>
           <button type="button" className="btn soft sm" onClick={onClose}>
             Tutup
           </button>
@@ -157,17 +161,7 @@ export default function CetakPengadaan({ p, awal, onClose }: { p: Paket; awal: K
             Cetak
           </button>
         </div>
-        <div className="pilih-dok" role="group" aria-label="Dokumen yang dicetak">
-          {tersedia.map((x) => (
-            <button key={x.kode} type="button" className={`chip-dok ${pilih.includes(x.kode) ? "on" : ""}`} aria-pressed={pilih.includes(x.kode)} onClick={() => ganti(x.kode)}>
-              {pilih.includes(x.kode) && <Icon name="check" />}
-              {x.nama}
-            </button>
-          ))}
-          <button type="button" className="chip-dok semua" onClick={() => setPilih(pilih.length === tersedia.length ? [] : tersedia.map((x) => x.kode))}>
-            {pilih.length === tersedia.length ? "Kosongkan" : "Pilih semua"}
-          </button>
-        </div>
+        <PilihDokumen tahap={TAHAP} dokumen={tersedia} pilih={pilih} onPilih={setPilih} />
         {catatan.length > 0 && (
           <p className="pratinjau-catatan">
             <Icon name="info" />
