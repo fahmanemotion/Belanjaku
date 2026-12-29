@@ -11,6 +11,7 @@
  * kolom Sumber Dana tidak ditampilkan karena isinya sama untuk seluruh baris.
  */
 import { Fragment } from "react";
+import { TandaMakBelumAda } from "@/components/TandaMak";
 import Icon from "./Icon";
 import { useStore } from "./StoreProvider";
 import { Badge, BadgeDana } from "./ui";
@@ -36,7 +37,7 @@ export function KepalaKegiatan({ tanpaDana = false }: { tanpaDana?: boolean }) {
   );
 }
 
-export function SelKegiatan({ k, tanpaDana = false }: { k: Kegiatan; tanpaDana?: boolean }) {
+export function SelKegiatan({ k, tanpaDana = false, makBelumAda = false }: { k: Kegiatan; tanpaDana?: boolean; /** MAK belum ada di FA Detail → diberi tanda */ makBelumAda?: boolean }) {
   const { namaUnit, namaAkun, cariMak } = useStore();
   const dok = infoJenisDokumen(k.jenisDokumen);
   const mak = cariMak(k.mak);
@@ -63,6 +64,7 @@ export function SelKegiatan({ k, tanpaDana = false }: { k: Kegiatan; tanpaDana?:
                 </Fragment>
               ))}
             </span>
+            {makBelumAda && <TandaMakBelumAda />}
             <small>{namaUnit(k.unit)}</small>
           </div>
         </div>

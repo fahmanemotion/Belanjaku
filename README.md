@@ -92,7 +92,7 @@ Mengikuti berkas `NODIN_KWITANSI.xlsx` (sheet pertama s.d. terakhir). Satu **pak
 
 | Tahap | Pelaku | Isian | Dokumen tercetak |
 |---|---|---|---|
-| 1. Nota Dinas & HPS | **PPK** | Pekerjaan, unit kerja, sumber dana, MAK, nomor & tanggal Nota Dinas, **tabel HPS bergaya Excel** (uraian, jumlah, satuan, harga satuan, keterangan — satu baris satu barang/jasa), PPN 11% | Nota Dinas *Perintah Pengadaan Barang/Jasa*, HPS (*Daftar Paket Pekerjaan*) |
+| 1. Nota Dinas & HPS | **PPK** | Pekerjaan, unit kerja, sumber dana, MAK (dari FA Detail atau **ditulis manual**), nomor & tanggal Nota Dinas, **tabel HPS bergaya Excel** (uraian, jumlah, satuan, harga satuan, keterangan — satu baris satu barang/jasa), PPN 11% | Nota Dinas *Perintah Pengadaan Barang/Jasa*, HPS (*Daftar Paket Pekerjaan*) |
 | 2. Surat Pesanan | **Pejabat Pengadaan** | Penyedia (pilih dari Referensi atau tambah baru) + data pembayarannya, nomor & tanggal SP, batas waktu (hari); tabel barang yang dipesan tampil di bawahnya | Surat Pesanan |
 | 3. Nota Pembelian | **Pejabat Pengadaan** | Tanggal nota, **tabel harga** satuan pembelian per barang (bawaan = HPS; total tidak boleh melebihi HPS), PPN 11% | Nota / Bukti Pembelian |
 | 4. Kwitansi, BAP & BAST | **PPK** | Nomor & tanggal Kwitansi, BAP, BAST; tanda √ kolom *MEMENUHI* di Lampiran BAP; tabel lampiran tampil di bawahnya | Kwitansi + Lampiran, BAP + Lampiran, BAST + Lampiran, Tanda Terima (unit pengguna), Daftar Kelengkapan *DOKUMEN KW* |
@@ -237,6 +237,18 @@ tahap di kolom `kontrak`), tetapi tidak tampil di menu Kwitansi.
   tidak bisa memakai sisa yang sama bersamaan.
 - Mencatat, mengubah, dan mencairkan belanja **tidak** dibatasi sisa anggaran.
 
+### MAK ditulis manual (kegiatan belum ada di kertas kerja)
+
+- Pada Nota Dinas **Kwitansi** dan **Kontrak**, PPK bisa memakai **Tulis MAK manual** bila kegiatannya belum ada di FA Detail. Kodenya tetap
+  harus lengkap (`Kegiatan.KRO.RO.Komponen.Subkomponen.Akun`), akunnya akun belanja (51/52/53), dan cocok dengan sumber dana. Akun yang belum
+  ada di Referensi diberi nama di form itu dan ikut ditambahkan ke Referensi (tercatat di Riwayat Aktivitas).
+- Paketnya berjalan seperti biasa sampai menjadi dokumen belanja dan **bisa dicairkan**. Di tabel Kwitansi, Kontrak, Pencairan, dan Pengesahan
+  dokumennya bertanda **Belum ada di FA Detail**.
+- **Pengesahan menolaknya** sampai Perencanaan mengunggah revisi FA Detail yang memuat MAK itu; setelah itu tandanya hilang dan dokumennya bisa
+  disahkan selama sisa anggarannya cukup. Bila kode di revisi berbeda, bagian pengesahan memakai **Ganti MAK**.
+- Menu **Perencanaan** menampilkan daftar **MAK menunggu revisi FA Detail** beserta dokumen dan nilainya.
+- Honorarium, gaji, remunerasi, perjadin, dan Catat Belanja tidak berubah: MAK-nya harus ada di FA Detail.
+
 ## Cara kerja singkat
 
 | Bagian | Cara kerja |
@@ -300,6 +312,9 @@ barunya di-push:
   menerbitkan versinya. Aman dijalankan ulang; tidak mengubah data.
 - `20261228234500_operator_pengadaan_kwitansi_kontrak.sql` (v69): **Operator Pengadaan** hanya mencatat **Kwitansi & Kontrak**; honorarium, gaji,
   remunerasi & perjadin hanya oleh bendahara, Operator Pencairan, dan Administrator. Aman dijalankan ulang; tidak mengubah data.
+- `20261229150000_mak_manual_kwitansi_kontrak.sql` (v77): Nota Dinas Kwitansi & Kontrak menerima **MAK yang ditulis manual** (belum ada di FA
+  Detail); pengesahan tetap menolaknya sampai revisi FA Detail diunggah. Jalankan sebelum menerbitkan versinya. Aman dijalankan ulang;
+  tidak mengubah data.
 
 ### Langkah pertama (sekali saja, di dashboard Supabase)
 

@@ -15,11 +15,12 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import dynamic from "next/dynamic";
 import Combobox, { type OpsiCombo } from "@/components/Combobox";
 import Icon from "@/components/Icon";
+import IsianMak, { useIsianMak } from "@/components/IsianMak";
 import InputNomor, { nomorAwal, nomorLengkap, type NilaiNomor } from "@/components/InputNomor";
 import { TONE_BELANJA } from "@/components/modules/Belanja";
 import PilihTahun, { DiTahunLain } from "@/components/PilihTahun";
 import { useStore } from "@/components/StoreProvider";
-import { CatatanMakTahun, useMakTahun } from "@/components/usePokTahun";
+import { useMakBelumAda, useMakTahun } from "@/components/usePokTahun";
 import {
   TabelBeli,
   TabelHps,
@@ -32,6 +33,7 @@ import {
   salahBarang,
   type BarisBarang,
 } from "@/components/TabelBarang";
+import { CatatanMakBelumAda, TandaMakBelumAda } from "@/components/TandaMak";
 import { BadgeDana, Dialog, DiTabelLain, EmptyRow, Field, Modal, PageHead, PilihDana, Saring, SearchBox, Status, TabelLihatSaja, Tabs, type Tone } from "@/components/ui";
 import { PERAN_PPK, adalahPp, adalahPpk, akunSesuaiDana, danaPeran, danaPpk, peranPp, sudahDicairkan, tujuanBelanja, type Dana } from "@/lib/data";
 import { hariIni, rupiah, rupiahSingkat, tanggal, tanggalBaru } from "@/lib/format";
@@ -135,6 +137,7 @@ export default function Pengadaan() {
   // Hanya paket tahun anggaran terpilih (tahun nota dinasnya)
   const paket = useMemo(() => paketAlur.filter((p) => p.tahun === tahun), [paketAlur, tahun]);
   const hak = useHakPaket();
+  const makBelumAda = useMakBelumAda(tahun);
   const [tab, setTab] = useState<FilterTahap>("Semua");
   const [saya, setSaya] = useState<"Semua" | "Saya">("Semua");
   const [cari, setCari] = useState("");
@@ -389,6 +392,7 @@ export default function Pengadaan() {
                       <td data-label="Akun" title={namaAkun(x.mak.split(".").pop() ?? "")}>
                         <span className="mono">{x.mak.split(".").pop()}</span>
                         <div className="note akun-ur">{namaAkun(x.mak.split(".").pop() ?? "")}</div>
+                        {!k?.pengesahan && makBelumAda(x.mak) && <TandaMakBelumAda />}
                       </td>
                       <td data-label="Pejabat" className="sel-pejabat">
                         <span>
@@ -508,6 +512,7 @@ function DetailPaket({
 }) {
   const { kegiatan, referensi, infoPengguna, namaUnit } = useStore();
   const hak = useHakPaket();
+  const makBelumAda = useMakBelumAda(p.tahun);
   const k = p.pengajuanId ? kegiatan.find((x) => x.id === p.pengajuanId) : undefined;
   const hps = totalHps(p);
   const beli = p.tahap >= 3 ? totalBeli(p) : null;
@@ -545,6 +550,7 @@ function DetailPaket({
         </button>
       }
     >
+      {!k?.pengesahan && makBelumAda(p.mak) && <CatatanMakBelumAda />}
       <ol className="tahap-paket">
         <LangkahPaket no={1} p={p} pelaku={`PPK · ${infoPengguna(p.ppkId).nama}`}>
           <dl className="rinci">
@@ -731,12 +737,12 @@ function FormNotaDinas({
   /** PPK RM / PPK BLU hanya menangani paket sumber dananya sendiri */
   const danaSaya = danaPpk(penggunaAktif.peran);
   const [dana, setDana] = useState<string>(awal?.dana ?? danaSaya ?? danaAwal ?? "");
-  const [mak, setMak] = useState(awal?.mak ?? "");
   const [tgl, setTgl] = useState(awal?.nd.tanggal ?? tanggalBaru(tahunAktif));
   const [nomor, setNomor] = useState<NilaiNomor>(() => nomorAwal("nd", awal?.nd.nomor));
   /** MAK dari FA Detail tahun nota dinas */
   const makTahun = useMakTahun(tgl);
-  const { daftarMak } = makTahun;
+  const isianMak = useIsianMak(awal?.mak, dana, makTahun);
+  const { mak, diFa: infoMak } = isianMak;
   const [ppn, setPpn] = useState(awal?.ppn ?? true);
   /** PPK penanda tangan = PPK sumber dana paket (PPK RM untuk RM, PPK BLU untuk BLU) */
   const ppkUntuk = (d: string) =>
@@ -758,13 +764,9 @@ function FormNotaDinas({
   const opsiDana: OpsiCombo[] = referensi.dana
     .filter((d) => (d.kode === "RM" || d.kode === "BLU") && (!danaSaya || d.kode === danaSaya))
     .map((d) => ({ value: d.kode, label: d.kode }));
-  const opsiMak: OpsiCombo[] = useMemo(
-    () => (dana ? daftarMak.filter((m) => akunSesuaiDana(m.akun, dana)).map((m) => ({ value: m.kode, label: m.kode, mono: true })) : []),
-    [dana, daftarMak],
-  );
   const gantiDana = (d: string) => {
     setDana(d);
-    if (mak && !akunSesuaiDana(akunDariMak(mak), d)) setMak("");
+    if (mak && !akunSesuaiDana(akunDariMak(mak), d)) isianMak.setMak("");
     // PPK terpilih harus PPK sumber dana yang baru
     const calon = ppkUntuk(d);
     if (!calon.some((u) => u.id === ppkId)) setPpkId(calon.length === 1 ? calon[0].id : "");
@@ -780,19 +782,19 @@ function FormNotaDinas({
   // total HPS dari baris yang sudah lengkap — untuk peringatan batas kuitansi & sisa anggaran
   const terisi = barang.filter(barisTerisi);
   const hpsIsian = terisi.length && terisi.every((b) => salahBarang(b).length === 0) ? hitungTotal(itemDariBaris(barang), "hargaHps", ppn).total : 0;
-  const infoMak = daftarMak.find((m) => m.kode === mak);
 
   const simpan = async () => {
     const kurang = [
       !pekerjaan.trim() && "nama pekerjaan",
       !unit && "unit kerja",
       !dana && "sumber dana",
-      !mak && "MAK",
+      ...isianMak.kurang,
       !nomorLengkap(nomor, polaNomor("nd", dana, tgl)) && "nomor nota dinas",
       !tgl && "tanggal",
       admin && !ppkId && `${peranPpkDana} penanda tangan`,
     ].filter(Boolean);
     if (kurang.length) return toast(`Lengkapi ${kurang.join(", ")}`);
+    if (isianMak.salah) return toast(isianMak.salah);
     const isi = barang.filter(barisTerisi);
     if (!isi.length) {
       setCoba((c) => c + 1);
@@ -807,7 +809,7 @@ function FormNotaDinas({
       pekerjaan: pekerjaan.trim(),
       unit,
       dana,
-      mak,
+      ...isianMak.kirim,
       ndNomor: nomorLengkap(nomor, polaNomor("nd", dana, tgl)),
       ndTanggal: tgl,
       ppn,
@@ -839,17 +841,7 @@ function FormNotaDinas({
       <Field label="Sumber dana">
         <Combobox value={dana} onChange={gantiDana} opsi={opsiDana} placeholder="Pilih RM atau BLU" />
       </Field>
-      <Field label="Mata Anggaran Kegiatan (MAK)" full>
-        <Combobox
-          value={mak}
-          onChange={setMak}
-          opsi={opsiMak}
-          disabled={!dana}
-          placeholder={dana ? "Ketik kode MAK" : "Pilih sumber dana terlebih dahulu"}
-          kosong={`Tidak ada MAK ${dana} yang cocok`}
-        />
-        <CatatanMakTahun mak={mak} info={makTahun} />
-      </Field>
+      <IsianMak isian={isianMak} dana={dana} info={makTahun} />
       {admin && (
         <Field label={`${peranPpkDana} penanda tangan`} full>
           <select value={ppkId} onChange={(e) => setPpkId(e.target.value)} disabled={!dana}>

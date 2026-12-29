@@ -699,6 +699,8 @@ button.me:hover, button.me.buka { box-shadow: 0 0 0 2px color-mix(in srgb, var(-
 /* Kode MAK di bawah uraian kegiatan */
 .mak-keg { display: block; margin-top: 2px; font-family: var(--f-mono); font-size: 10.5px; font-weight: 500; color: color-mix(in srgb, var(--ink) 78%, var(--muted)); line-height: 1.4; }
 .mak-keg b { margin-right: 4px; font-family: var(--f-sans); font-size: 9.5px; font-weight: 700; letter-spacing: 0.04em; color: var(--muted); }
+.tanda-mak { display: inline-block; margin-top: 4px; padding: 2px 8px; border-radius: 999px; background: var(--warn-bg); color: color-mix(in srgb, var(--warn) 70%, var(--ink)); font-size: 10.5px; font-weight: 700; line-height: 1.4; }
+.tabel-mak-revisi .mono { word-break: break-word; }
 
 .mak-cetak { display: block; margin-top: 3px; font-size: 11px; color: #52525b; line-height: 1.45; }
 .mak-cetak > span { display: block; }
@@ -1485,6 +1487,8 @@ button.doc-chip:hover { background: color-mix(in srgb, var(--accent) 10%, var(--
 .dialog-aksi { display: flex; align-items: center; gap: 8px; flex: none; }
 
 /* Isian nomor dokumen berpola */
+/* Isian MAK: pilih dari FA Detail atau tulis manual */
+.form .isian-mak { display: flex; flex-direction: column; gap: 6px; }
 .form .isian-grup { display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; font-weight: 600; color: var(--muted); }
 .isian-nomor { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 6px; padding: 6px 10px; border: 1px solid var(--line); background: var(--sub); border-radius: 12px; }
 .isian-nomor:focus-within { outline: 2px solid var(--accent); outline-offset: 1px; }
@@ -1977,7 +1981,7 @@ button.doc-chip:hover { background: color-mix(in srgb, var(--accent) 10%, var(--
 .form fieldset.cek-grup { margin: 0; padding: 10px 12px 12px; border: 1px solid var(--line); border-radius: 12px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 14px; }
 .form fieldset.cek-grup legend { padding: 0 6px; font-size: 12.5px; font-weight: 600; color: var(--muted); }
 .form .peringatan-isian.netral { background: var(--sub); color: var(--ink); font-weight: 500; }
-.teks-peringatan { color: var(--warn); font-weight: 600; }
+.teks-peringatan, .form .isian-catatan.teks-peringatan { color: var(--warn); font-weight: 600; }
 .chip-dok.grup { background: none; border-color: transparent; color: var(--ink); font-weight: 800; padding-left: 4px; padding-right: 2px; }
 @media (max-width: 767px) { .form fieldset.cek-grup { grid-template-columns: minmax(0, 1fr); } }
 

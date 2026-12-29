@@ -84,6 +84,10 @@ export interface IsianNotaDinas {
   unit: string;
   dana: string;
   mak: string;
+  /** MAK ditulis manual karena belum ada di FA Detail (baru bisa disahkan setelah revisi FA Detail diunggah) */
+  makManual?: boolean;
+  /** nama akun, bila akun MAK manual belum ada di Referensi */
+  akunUraian?: string;
   ndNomor: string;
   ndTanggal: string;
   ppn: boolean;
@@ -846,9 +850,14 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
     return { paket: p, berubah: r.berubah ?? 1 };
   };
 
+  /** Nota dinas dengan MAK manual bisa menambah akun baru di Referensi → daftar akun dimuat ulang */
+  const terimaNota = async (data: IsianNotaDinas, r: BalasanPaket | null) => {
+    if (r && data.akunUraian) await segarkan.referensi().catch(() => {});
+    return terimaPaket(r);
+  };
   const simpanNotaDinas: StoreValue["simpanNotaDinas"] = async (id, data) => {
     if (!wajib("pengadaan.ppk", "menerbitkan nota dinas pengadaan")) return null;
-    return terimaPaket(await rpc<BalasanPaket>("simpan_nota_dinas", { p_id: id, p_data: data }));
+    return terimaNota(data, await rpc<BalasanPaket>("simpan_nota_dinas", { p_id: id, p_data: data }));
   };
   const simpanPesanan: StoreValue["simpanPesanan"] = async (id, data) => {
     if (!wajib("pengadaan.pp", "menerbitkan surat pesanan")) return null;
@@ -864,7 +873,7 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
   };
   const simpanNdKontrak: StoreValue["simpanNdKontrak"] = async (id, data) => {
     if (!wajib("pengadaan.ppk", "menerbitkan nota dinas pengadaan")) return null;
-    return terimaPaket(await rpc<BalasanPaket>("simpan_nota_dinas_kontrak", { p_id: id, p_data: data }));
+    return terimaNota(data, await rpc<BalasanPaket>("simpan_nota_dinas_kontrak", { p_id: id, p_data: data }));
   };
   const simpanTahapKontrak: StoreValue["simpanTahapKontrak"] = async (id, tahap, data) => {
     if (!wajib(tahap >= 5 ? "pengadaan.ppk" : "pengadaan.pp", "menjalankan tahap ini")) return null;

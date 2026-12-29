@@ -19,12 +19,14 @@ import dynamic from "next/dynamic";
 import Combobox, { type OpsiCombo } from "@/components/Combobox";
 import FormPengaturanDokumen from "@/components/FormPengaturanDokumen";
 import Icon from "@/components/Icon";
+import IsianMak, { useIsianMak } from "@/components/IsianMak";
 import { TONE_BELANJA } from "@/components/modules/Belanja";
 import { FormDataPejabat } from "@/components/modules/Pengadaan";
 import PilihTahun, { DiTahunLain } from "@/components/PilihTahun";
 import { useStore } from "@/components/StoreProvider";
-import { CatatanMakTahun, useMakTahun } from "@/components/usePokTahun";
+import { useMakBelumAda, useMakTahun } from "@/components/usePokTahun";
 import { TabelBeli, TabelHps, TabelLampiran, barisDariItem, barisKosong, barisTerisi, itemDariBaris, pesanSalah, salahBarang, type BarisBarang } from "@/components/TabelBarang";
+import { CatatanMakBelumAda, TandaMakBelumAda } from "@/components/TandaMak";
 import { BadgeDana, Dialog, DiTabelLain, EmptyRow, Field, InputRupiah, Modal, PageHead, PilihDana, Saring, SearchBox, Status, TabelLihatSaja, Tabs, type Tone } from "@/components/ui";
 import { PERAN_PPK, adalahPp, adalahPpk, akunSesuaiDana, danaPeran, danaPpk, peranPp, sudahDicairkan, tujuanBelanja, type Dana } from "@/lib/data";
 import { hariIni, rupiah, rupiahSingkat, tanggal, tanggalBaru } from "@/lib/format";
@@ -118,6 +120,7 @@ function useHakKontrak() {
 export default function Kontrak() {
   const { paket: semuaPaket, kegiatan, pengguna, penggunaAktif, referensi, pengaturanDokumen, boleh, infoPengguna, namaUnit, namaAkun, danaAktif: dana, pilihDana, tahunAktif: tahun, pilihTahun } = useStore();
   const hak = useHakKontrak();
+  const makBelumAda = useMakBelumAda(tahun);
   const paketAlur = useMemo(() => semuaPaket.filter(alurKontrak), [semuaPaket]);
   // Hanya paket tahun anggaran terpilih (tahun nota dinasnya)
   const paket = useMemo(() => paketAlur.filter((p) => p.tahun === tahun), [paketAlur, tahun]);
@@ -394,6 +397,7 @@ export default function Kontrak() {
                       <td data-label="Akun" title={namaAkun(akun)}>
                         <span className="mono">{akun}</span>
                         <div className="note akun-ur">{namaAkun(akun)}</div>
+                        {!k?.pengesahan && makBelumAda(x.mak) && <TandaMakBelumAda />}
                       </td>
                       <td data-label="Pejabat" className="sel-pejabat">
                         <span>
@@ -514,6 +518,7 @@ type FormDariDetail = { jenis: "batal" | "hapus" } | { jenis: "tahap"; tahap: Ta
 function DetailKontrak({ p, onClose, onForm, onCetak }: { p: Paket; onClose: () => void; onForm: (f: FormDariDetail) => void; onCetak: (t?: TahapKontrak) => void }) {
   const { kegiatan, referensi, infoPengguna, namaUnit } = useStore();
   const hak = useHakKontrak();
+  const makBelumAda = useMakBelumAda(p.tahun);
   const k = p.pengajuanId ? kegiatan.find((x) => x.id === p.pengajuanId) : undefined;
   const ko = p.kontrak ?? {};
   const hps = totalHps(p);
@@ -567,6 +572,7 @@ function DetailKontrak({ p, onClose, onForm, onCetak }: { p: Paket; onClose: () 
         </button>
       }
     >
+      {!k?.pengesahan && makBelumAda(p.mak) && <CatatanMakBelumAda />}
       <ol className="tahap-paket">
         <Langkah no={1} p={p} pelaku={`PPK · ${infoPengguna(p.ppkId).nama}`}>
           <dl className="rinci">
@@ -810,12 +816,12 @@ function FormNdKontrak({ awal, danaAwal, onClose, onSaved }: { awal?: Paket; dan
   const [unit, setUnit] = useState(awal?.unit ?? "");
   const danaSaya = danaPpk(penggunaAktif.peran);
   const [dana, setDana] = useState<string>(awal?.dana ?? danaSaya ?? danaAwal ?? "");
-  const [mak, setMak] = useState(awal?.mak ?? "");
   const [tgl, setTgl] = useState(awal?.nd.tanggal ?? tanggalBaru(tahunAktif));
   const [nomor, setNomor] = useState(awal?.nd.nomor ?? "");
   /** MAK dari FA Detail tahun nota dinas */
   const makTahun = useMakTahun(tgl);
-  const { daftarMak } = makTahun;
+  const isianMak = useIsianMak(awal?.mak, dana, makTahun);
+  const { mak, diFa: infoMak } = isianMak;
   const [pagu, setPagu] = useState(nd ? String(nd.pagu) : "");
   const [jangka, setJangka] = useState(nd ? String(nd.jangkaHari) : "8");
   const [syarat, setSyarat] = useState(nd?.syarat ?? "");
@@ -830,14 +836,9 @@ function FormNdKontrak({ awal, danaAwal, onClose, onSaved }: { awal?: Paket; dan
 
   const opsiUnit: OpsiCombo[] = referensi.unit.map((u) => ({ value: u.kode, label: u.nama }));
   const opsiDana: OpsiCombo[] = referensi.dana.filter((d) => (d.kode === "RM" || d.kode === "BLU") && (!danaSaya || d.kode === danaSaya)).map((d) => ({ value: d.kode, label: d.kode }));
-  const opsiMak: OpsiCombo[] = useMemo(
-    () => (dana ? daftarMak.filter((m) => akunSesuaiDana(m.akun, dana)).map((m) => ({ value: m.kode, label: m.kode, mono: true })) : []),
-    [dana, daftarMak],
-  );
-  const infoMak = daftarMak.find((m) => m.kode === mak);
   const gantiDana = (d: string) => {
     setDana(d);
-    if (mak && !akunSesuaiDana(akunDariMak(mak), d)) setMak("");
+    if (mak && !akunSesuaiDana(akunDariMak(mak), d)) isianMak.setMak("");
     const calon = ppkUntuk(d);
     if (!calon.some((u) => u.id === ppkId)) setPpkId(calon.length === 1 ? calon[0].id : "");
   };
@@ -854,7 +855,7 @@ function FormNdKontrak({ awal, danaAwal, onClose, onSaved }: { awal?: Paket; dan
       !jenis.trim() && "jenis pengadaan",
       !unit && "unit kerja",
       !dana && "sumber dana",
-      !mak && "MAK",
+      ...isianMak.kurang,
       nomor.trim().length < 3 && "nomor nota dinas",
       !tgl && "tanggal",
       !(nPagu > 0) && "pagu anggaran",
@@ -863,6 +864,7 @@ function FormNdKontrak({ awal, danaAwal, onClose, onSaved }: { awal?: Paket; dan
       admin && !ppkId && `${peranPpkDana} penanda tangan`,
     ].filter(Boolean);
     if (kurang.length) return toast(`Lengkapi ${kurang.join(", ")}`);
+    if (isianMak.salah) return toast(isianMak.salah);
     const isi = barang.filter(barisTerisi);
     if (!isi.length) {
       setCoba((c) => c + 1);
@@ -878,7 +880,7 @@ function FormNdKontrak({ awal, danaAwal, onClose, onSaved }: { awal?: Paket; dan
       pekerjaan: pekerjaan.trim(),
       unit,
       dana,
-      mak,
+      ...isianMak.kirim,
       ndNomor: nomor.trim(),
       ndTanggal: tgl,
       ppn,
@@ -917,15 +919,18 @@ function FormNdKontrak({ awal, danaAwal, onClose, onSaved }: { awal?: Paket; dan
       <Field label="Sumber dana">
         <Combobox value={dana} onChange={gantiDana} opsi={opsiDana} placeholder="Pilih RM atau BLU" />
       </Field>
-      <Field label="Mata Anggaran Kegiatan (MAK)" full>
-        <Combobox value={mak} onChange={setMak} opsi={opsiMak} disabled={!dana} placeholder={dana ? "Ketik kode MAK" : "Pilih sumber dana terlebih dahulu"} kosong={`Tidak ada MAK ${dana} yang cocok`} />
-        {infoMak && (
-          <small className="isian-catatan">
-            {infoMak.akunUraian} · pagu MAK {rupiah(infoMak.pagu)} · sisa {rupiah(infoMak.sisa)}
-          </small>
-        )}
-        <CatatanMakTahun mak={mak} info={makTahun} />
-      </Field>
+      <IsianMak
+        isian={isianMak}
+        dana={dana}
+        info={makTahun}
+        rinci={
+          infoMak && (
+            <small className="isian-catatan">
+              {infoMak.akunUraian} · pagu MAK {rupiah(infoMak.pagu)} · sisa {rupiah(infoMak.sisa)}
+            </small>
+          )
+        }
+      />
       {admin && (
         <Field label={`${peranPpkDana} penanda tangan`} full>
           <select value={ppkId} onChange={(e) => setPpkId(e.target.value)} disabled={!dana}>

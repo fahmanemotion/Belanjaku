@@ -17,6 +17,7 @@ import BlokirAnggaran from "@/components/BlokirAnggaran";
 import PilihTahun from "@/components/PilihTahun";
 import { useStore } from "@/components/StoreProvider";
 import UnggahFaDetail from "@/components/UnggahFaDetail";
+import MakMenungguRevisi from "@/components/MakMenungguRevisi";
 import { InputRupiah, PageHead } from "@/components/ui";
 import { usePokTahun } from "@/components/usePokTahun";
 import { BULAN_12, NAMA_BULAN, faDetailUsang, jumlah, type Dana } from "@/lib/data";
@@ -423,6 +424,8 @@ export default function Perencanaan() {
           </div>
         )}
       </section>
+
+      <MakMenungguRevisi tahun={tahun} />
 
       <section className="panel" aria-label="Kertas Kerja POK">
         <div className="ph">

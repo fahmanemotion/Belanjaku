@@ -36,7 +36,7 @@ import { KepalaKegiatan, SelKegiatan, kolomKegiatan } from "@/components/KolomKe
 import Combobox, { type OpsiCombo } from "@/components/Combobox";
 import PilihTahun, { DiTahunLain } from "@/components/PilihTahun";
 import { useStore } from "@/components/StoreProvider";
-import { useMakTahun } from "@/components/usePokTahun";
+import { useMakBelumAda, useMakTahun } from "@/components/usePokTahun";
 import { Badge, BadgeDana, DiTabelLain, EmptyRow, Field, Modal, PageHead, Paginasi, PilihDana, Saring, SearchBox, Status, useHalaman, type Tone } from "@/components/ui";
 import type { Izin } from "@/lib/akses";
 import {
@@ -417,6 +417,7 @@ function DaftarRekap({
   const K = KONFIG[jenis];
   const cair = jenis === "pencairan";
   const { namaUnit, infoPengguna, penggunaAktif, izinUbah, tahunAktif: tahun } = useStore();
+  const makBelumAda = useMakBelumAda(tahun);
   const [diedit, setDiedit] = useState<Kegiatan | null>(null);
   const [dihapus, setDihapus] = useState<Kegiatan | null>(null);
   const [dok, setDok] = useState<FilterDok>("Semua");
@@ -472,6 +473,7 @@ function DaftarRekap({
     setDipilih(semuaHal ? dipilih.filter((x) => !halIni.some((k) => k.id === x)) : [...new Set([...dipilih, ...halIni.map((k) => k.id)])]);
 
   const total = totalNilai(baris);
+  const jmlBelumAda = menunggu.filter((k) => makBelumAda(k.mak)).length;
   const kolom = kolomKegiatan(true) + 1 + (bisa ? 1 : 0);
   const labelKolom = cair ? "Tgl. Dokumen" : "Pencairan";
 
@@ -514,6 +516,17 @@ function DaftarRekap({
         </span>
       </p>
       <DiTabelLain jumlah={cocokLain} dana={lawan(dana)} satuan="kegiatan" onBuka={() => onPindahDana(lawan(dana))} />
+      {jmlBelumAda > 0 && (
+        <p className="grafik-kosong">
+          <Icon name="info" />
+          <span>
+            {jml(jmlBelumAda)} kegiatan bertanda <b>Belum ada di FA Detail</b>.{" "}
+            {cair
+              ? "Tetap bisa dicairkan; pengesahannya menunggu revisi FA Detail dari Perencanaan."
+              : "Belum bisa disahkan sampai Perencanaan mengunggah revisi FA Detail yang memuat MAK-nya."}
+          </span>
+        </p>
+      )}
 
       <div className="tw stack">
         <table className={`tabel-kegiatan ${bisa ? "tabel-pilih" : ""}`}>
@@ -562,7 +575,7 @@ function DaftarRekap({
                         />
                       </td>
                     )}
-                    <SelKegiatan k={k} tanpaDana />
+                    <SelKegiatan k={k} tanpaDana makBelumAda={makBelumAda(k.mak)} />
                     <td data-label={labelKolom}>
                       {cair ? (
                         <>
@@ -718,8 +731,8 @@ function FormRekap({
     };
   }, [cair, isi, cekAnggaran, versi]);
   /** Ganti MAK satu kegiatan dari modal rincian, lalu periksa ulang sisa anggaran */
-  const gantiMakKegiatan = async (id: string, mak: string, kurangLama: boolean) => {
-    const k = await gantiMak(id, mak, kurangLama ? "Sisa anggaran MAK lama tidak mencukupi saat pengesahan" : undefined);
+  const gantiMakKegiatan = async (id: string, mak: string, alasan?: string) => {
+    const k = await gantiMak(id, mak, alasan);
     if (!k) return false;
     setAnggaran({ status: "memuat" });
     setVersi((v) => v + 1);
@@ -762,7 +775,8 @@ function FormRekap({
       return;
     }
     if (kurang.length > 0) {
-      toast(`Sisa anggaran tidak mencukupi untuk ${jml(kurang.length)} MAK`);
+      const tanpaFa = kurang.filter((a) => !a.ada).length;
+      toast(tanpaFa > 0 ? `${jml(tanpaFa)} MAK belum ada di FA Detail, jadi belum bisa disahkan` : `Sisa anggaran tidak mencukupi untuk ${jml(kurang.length)} MAK`);
       return;
     }
     const hasil: Rekap[] = [];
@@ -962,7 +976,7 @@ function RincianKegiatan({
   /** hasil cek sisa anggaran per MAK (hanya pengesahan) */
   anggaran?: StatusAnggaran;
   /** ganti MAK satu kegiatan; true bila berhasil (hanya pemegang izin pengesahan.sahkan) */
-  onGantiMak?: (id: string, mak: string, kurangLama: boolean) => Promise<boolean>;
+  onGantiMak?: (id: string, mak: string, alasan?: string) => Promise<boolean>;
   onClose: () => void;
 }) {
   const { namaUnit, namaAkun } = useStore();
@@ -1001,6 +1015,7 @@ function RincianKegiatan({
     return a ? !cukup(a) : false;
   };
   const makKurang = anggaran?.status === "siap" ? anggaran.data.filter((a) => !cukup(a)) : [];
+  const makTanpaFa = makKurang.filter((a) => !a.ada).length;
   const opsiMak = (k: Kegiatan): OpsiCombo[] =>
     daftarMak
       .filter((m) => m.dana === k.dana && m.kode !== k.mak)
@@ -1008,7 +1023,9 @@ function RincianKegiatan({
   const simpanMak = async (k: Kegiatan) => {
     if (!onGantiMak || !makBaru) return;
     setMenyimpan(true);
-    const ok = await onGantiMak(k.id, makBaru, kurangKegiatan(k));
+    const a = statusMak(k);
+    const alasan = !a || cukup(a) ? undefined : a.ada ? "Sisa anggaran MAK lama tidak mencukupi saat pengesahan" : "MAK lama belum ada di FA Detail saat pengesahan";
+    const ok = await onGantiMak(k.id, makBaru, alasan);
     setMenyimpan(false);
     if (ok) setUbahId(null);
   };
@@ -1082,8 +1099,9 @@ function RincianKegiatan({
             <div className="rincian-peringatan" role="alert">
               <Icon name="info" />
               <span>
-                <b>{jml(semua.filter(kurangKegiatan).length)} kegiatan</b> memakai {jml(makKurang.length)} MAK yang sisa anggarannya tidak mencukupi
-                (ditandai merah), sehingga belum bisa disahkan.{" "}
+                <b>{jml(semua.filter(kurangKegiatan).length)} kegiatan</b> memakai {jml(makKurang.length)} MAK yang{" "}
+                {makTanpaFa === 0 ? "sisa anggarannya tidak mencukupi" : makTanpaFa === makKurang.length ? "belum ada di FA Detail" : "belum ada di FA Detail atau sisa anggarannya tidak mencukupi"}{" "}
+                (ditandai merah), sehingga belum bisa disahkan. {makTanpaFa > 0 && "Minta Perencanaan mengunggah revisi FA Detail yang memuat MAK itu. "}
                 {onGantiMak ? "Ganti MAK-nya lewat tombol Ganti MAK, atau lepas centangnya dari Daftar Pengesahan." : "Lepas centangnya dari Daftar Pengesahan."}
               </span>
             </div>
@@ -1156,7 +1174,7 @@ function RincianKegiatan({
                                 <small className="mak-kurang">
                                   {a.ada
                                     ? `Sisa ${rupiah(Math.max(0, sisaMak(a)))} · diusulkan ${rupiah(a.usul)} · kurang ${rupiah(a.usul - sisaMak(a))}`
-                                    : "MAK tidak ada di FA Detail aktif"}
+                                    : "Belum ada di FA Detail"}
                                 </small>
                               )}
                               {onGantiMak && ubahId !== k.id && (
@@ -1176,7 +1194,7 @@ function RincianKegiatan({
                             <td>{k.penyedia || "-"}</td>
                             <td className={`r num ${kurang ? "nilai-kurang" : ""}`}>
                               <b>{rupiah(k.nilai)}</b>
-                              {kurang && <small className="sub-ref">pagu kurang</small>}
+                              {kurang && <small className="sub-ref">{a?.ada ? "pagu kurang" : "tanpa pagu"}</small>}
                             </td>
                           </tr>
                           {onGantiMak && ubahId === k.id && (
@@ -1247,6 +1265,9 @@ function CekAnggaran({ anggaran }: { anggaran: StatusAnggaran }) {
   const data = anggaran.status === "siap" ? [...anggaran.data].sort((a, b) => Number(cukup(a)) - Number(cukup(b)) || a.mak.localeCompare(b.mak)) : [];
   const kurang = data.filter((a) => !cukup(a));
   const tanpaFa = [...new Set(data.filter((a) => a.faAda === false).map((a) => a.tahun))];
+  /** FA Detail tahunnya ada, tetapi MAK ini belum tercantum (mis. ditulis manual di Kwitansi/Kontrak) */
+  const belumAda = data.filter((a) => a.faAda !== false && !a.ada);
+  const paguKurang = kurang.filter((a) => a.ada);
   return (
     <div className="full cek-anggaran" aria-live="polite">
       <div className="cek-anggaran-kepala">
@@ -1272,7 +1293,7 @@ function CekAnggaran({ anggaran }: { anggaran: StatusAnggaran }) {
                   {a.faAda === false ? (
                     <Status tone="b">FA Detail TA {a.tahun} belum diunggah</Status>
                   ) : !a.ada ? (
-                    <Status tone="b">Tidak ada di FA Detail</Status>
+                    <Status tone="b">Belum ada di FA Detail</Status>
                   ) : ok ? (
                     <Status tone="g">Cukup</Status>
                   ) : (
@@ -1306,9 +1327,11 @@ function CekAnggaran({ anggaran }: { anggaran: StatusAnggaran }) {
             {tanpaFa.length > 0
               ? `FA Detail TA ${tanpaFa.join(", ")} belum diunggah, sehingga dokumen tahun itu belum bisa disahkan. Minta bagian Perencanaan mengunggahnya, atau hapus centang dokumennya. `
               : ""}
-            {kurang.length > data.filter((a) => a.faAda === false).length && (
+            {belumAda.length > 0 &&
+              `${jml(belumAda.length)} MAK belum ada di FA Detail, sehingga belum bisa disahkan. Minta bagian Perencanaan merevisi kertas kerja dan mengunggah FA Detail terbaru, atau hapus centang kegiatannya. `}
+            {paguKurang.length > 0 && (
               <>
-                Sisa anggaran tidak mencukupi untuk {jml(kurang.length - data.filter((a) => a.faAda === false).length)} MAK, sehingga belum bisa disahkan. Buka{" "}
+                Sisa anggaran tidak mencukupi untuk {jml(paguKurang.length)} MAK, sehingga belum bisa disahkan. Buka{" "}
                 <b>Intip rincian</b> untuk melihat kegiatannya dan mengganti MAK, hapus centang kegiatan pada MAK tersebut, atau unggah FA Detail terbaru.
               </>
             )}

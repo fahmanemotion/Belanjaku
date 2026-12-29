@@ -6,8 +6,9 @@
  *  - useMakTahun  : daftar MAK untuk dokumen menurut tahun tanggalnya — sama dengan aturan database
  *                   (app.sisa_mak): FA Detail tahun dokumen; bila belum diunggah, FA Detail tahun terbaru
  *  - CatatanMakTahun : keterangan di bawah isian MAK bila tahun dokumen berbeda / MAK tidak ada di tahun itu
+ *  - useMakBelumAda : penanda MAK yang belum ada di FA Detail (belum bisa disahkan sebelum revisinya diunggah)
  */
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useStore } from "@/components/StoreProvider";
 import { terapkanBlokir } from "@/lib/blokir";
 import { susunBarisPok, susunDaftarMak, type BarisPok, type DataPok, type InfoMak } from "@/lib/mak";
@@ -65,6 +66,16 @@ export function useMakTahun(tanggal: string | undefined): MakTahun {
   const pok = usePokTahun(tahun ?? 0);
   if (pok.memuat || pok.dataPok) return { memuat: pok.memuat, daftarMak: pok.daftarMak, tahun, tahunFa: tahun, tahunTerbaru };
   return { memuat: false, daftarMak, tahun, tahunFa: tahunTerbaru, tahunTerbaru };
+}
+
+/**
+ * Pemeriksa "MAK ini belum ada di FA Detail tahun …" — sama dengan syarat pengesahan di database.
+ * Selama FA Detail tahun itu dimuat atau belum diunggah sama sekali, jawabannya false (ada keterangan tersendiri untuk itu).
+ */
+export function useMakBelumAda(tahun: number): (mak: string) => boolean {
+  const { dataPok, daftarMak } = usePokTahun(tahun);
+  const ada = useMemo(() => (dataPok ? new Set(daftarMak.map((m) => m.kode)) : null), [dataPok, daftarMak]);
+  return useCallback((mak: string) => !!ada && !ada.has(mak), [ada]);
 }
 
 /** Peringatan (tidak memblokir) di bawah isian MAK */

@@ -71,6 +71,25 @@ export const akunDariMak = (kode: string) => kode.split(".").pop() ?? "";
 /** Validasi sumber dana dari kode akun: 525xxx & 537xxx = BLU, selain itu RM */
 export const danaDariAkun = (akun: string): "RM" | "BLU" => (akun.startsWith("525") || akun.startsWith("537") ? "BLU" : "RM");
 
+/** Susunan kode MAK; sama dengan pemeriksaan di database */
+const POLA_MAK = /^\d{4}\.[A-Z]{3}\.\d{3}\.\d{3}\.[0-9A-Z]{1,3}\.\d{6}$/;
+
+/** MAK yang diketik/ditempel: huruf besar, tanpa spasi; kode SAKTI yang lebih panjang (022.12.DL.1975.…) diambil bagian MAK-nya */
+export function rapikanMak(teks: string): string {
+  const v = teks.toUpperCase().replace(/\s+/g, "");
+  const ekor = v.split(".").slice(-6).join(".");
+  return POLA_MAK.test(ekor) ? ekor : v;
+}
+
+/** Alasan MAK yang ditulis manual belum benar; null = sudah benar */
+export function salahMak(mak: string, dana: string): string | null {
+  if (!POLA_MAK.test(mak)) return "Kode MAK belum lengkap atau susunannya salah. Contoh yang benar: 1975.DAB.002.051.A.521211";
+  const akun = akunDariMak(mak);
+  if (!/^5[123]/.test(akun)) return `Akun ${akun} bukan akun belanja (harus diawali 51, 52, atau 53)`;
+  if (danaDariAkun(akun) !== dana) return `Akun ${akun} termasuk sumber dana ${danaDariAkun(akun)}, bukan ${dana}`;
+  return null;
+}
+
 export function susunDaftarMak(d: DataPok): InfoMak[] {
   return d.mak.map(([kode, pagu, lock, realisasi]) => {
     const s = kode.split(".");
