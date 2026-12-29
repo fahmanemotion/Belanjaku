@@ -2193,10 +2193,20 @@ button.doc-chip:hover { background: color-mix(in srgb, var(--accent) 10%, var(--
 .bi-hps-isi small { font-size: 11px; color: var(--muted); }
 .bi-hps-isi:hover b { text-decoration: underline; }
 .bi-simpan { justify-content: center; }
-.bi-spk .bi-simpan { display: none; }
+.bi-spk .bi-simpan, .bi-baris.bi-manual .bi-simpan { display: none; }
+.bi-spk .bi-memenuhi { border-right: 0; border-radius: 0 13px 13px 0; }
 .bi-spk { margin-top: 8px; grid-template-columns: minmax(180px, 1.4fr) minmax(150px, 1fr) 110px minmax(150px, 1fr) minmax(150px, 1fr) minmax(190px, auto); }
 .bi-sel.bi-memenuhi { flex-direction: row; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; cursor: pointer; }
 .bi-memenuhi input { width: 18px; height: 18px; flex: none; accent-color: var(--accent); }
+/* Nomor "Tulis manual": satu kotak per dokumen, garis pemisahnya dari sela 1px */
+.bi-baris.bi-manual { margin-top: 8px; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1px; background: var(--line); overflow: hidden; }
+.bi-baris.bi-manual-spk { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.bi-baris.bi-manual .bi-sel { grid-column: auto; border: 0; border-radius: 0; background: var(--panel); }
+.bi-baris.bi-manual .bi-sel:focus-within { background: color-mix(in srgb, var(--accent) 6%, var(--panel)); }
+.bi-baris.bi-manual .bi-sel.salah { background: var(--bad-bg); }
+.bi-baris.bi-manual .bi-no:nth-last-child(2):nth-child(odd) { grid-column: span 2; }
+.bi-cara { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; }
+.bi-cara .seg.seg-sm button { padding: 5px 12px; font-size: 12.5px; }
 .bi-ket { display: grid; gap: 4px; margin-top: 10px; font-size: 12.5px; color: var(--muted); }
 .bi-ket p { margin: 0; line-height: 1.55; }
 .bi-ket p:empty { display: none; }
@@ -2258,26 +2268,35 @@ button.doc-chip:hover { background: color-mix(in srgb, var(--accent) 10%, var(--
   .bi-spk .bi-jangka { border-top-right-radius: 13px; }
   .bi-spk .bi-penawaran, .bi-spk .bi-mohon { grid-column: span 4; }
   .bi-spk .bi-memenuhi { grid-column: span 4; }
-  .baris-isian.spk .bi-baris:not(.bi-spk) .bi-simpan { display: none; }
-  .baris-isian.spk .bi-baris:not(.bi-spk) .bi-hps { grid-column: 1 / -1; border-radius: 0 0 13px 13px; }
+  .baris-isian.spk .bi-baris:not(.bi-spk) .bi-simpan, .baris-isian.manual .bi-baris .bi-simpan { display: none; }
+  .baris-isian.spk .bi-baris:not(.bi-spk) .bi-hps, .baris-isian.manual .bi-baris .bi-hps { grid-column: 1 / -1; border-radius: 0 0 13px 13px; }
   .bi-spk .bi-simpan { display: flex; }
   .bi-baris.bi-spk .bi-simpan { grid-column: 1 / -1; border-radius: 0 0 13px 13px; }
+  .bi-baris.bi-manual-spk { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .baris-isian.manual .bi-baris.bi-manual .bi-simpan { display: flex; grid-column: 1 / -1; }
+  .baris-isian.manual .bi-spk .bi-memenuhi { border-bottom-right-radius: 13px; }
+  .baris-isian.manual .bi-spk .bi-penawaran { border-bottom-left-radius: 13px; }
 }
 @media (max-width: 767px) {
   .bi-baris .bi-sel.bi-sel { grid-column: 1 / -1; }
+  .bi-baris.bi-manual { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .bi-baris.bi-manual .bi-sel.bi-no { grid-column: auto; }
+  .bi-baris.bi-manual .bi-sel.bi-no:nth-last-child(2):nth-child(odd) { grid-column: span 2; }
   .bi-baris .bi-sel.bi-jenis { grid-column: span 5; }
   .bi-baris .bi-sel.bi-unit { grid-column: span 7; border-radius: 0 13px 0 0; }
   .bi-baris .bi-sel.bi-pekerjaan { order: 1; }
   .bi-baris .bi-sel:not(.bi-jenis):not(.bi-unit):not(.bi-pekerjaan) { order: 2; }
   .bi-baris .bi-sel.bi-tanggal { grid-column: span 7; }
   .bi-baris .bi-sel.bi-nomor { grid-column: span 5; }
-  .baris-isian:not(.spk) .bi-sel.bi-hps { border-radius: 0; }
+  .baris-isian:not(.spk):not(.manual) .bi-sel.bi-hps { border-radius: 0; }
   .bi-baris .bi-sel.bi-simpan { border-radius: 0 0 13px 13px; }
   .bi-baris .bi-sel > input:not([type="checkbox"]), .bi-baris .bi-sel > select, .bi-baris .bi-sel .combo-input input { font-size: 16px; }
   .bi-spk .bi-sel.bi-syarat { border-radius: 13px 13px 0 0; }
   .bi-spk .bi-sel.bi-pagu { grid-column: span 8; }
   .bi-spk .bi-sel.bi-jangka { grid-column: span 4; border-radius: 0; }
   .bi-spk .bi-sel.bi-penawaran { border-radius: 0; }
+  .baris-isian.manual .bi-spk .bi-penawaran { border-bottom-left-radius: 0; }
+  .baris-isian.manual .bi-spk .bi-memenuhi { border-radius: 0 0 13px 13px; }
   .tabel-nomor td:nth-child(2), .tabel-nomor td:nth-child(3) { width: auto; grid-column: 1 / -1; }
   .sel-nomor { grid-template-columns: minmax(0, 1fr); }
   .posisi-paket { max-width: none; width: 100%; }

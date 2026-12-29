@@ -3,6 +3,7 @@
 /**
  * Baris isian menu Belanja: satu baris untuk satu kegiatan (Kwitansi atau SPK).
  *  - Dokumen lain (nomor, tanggal, penanda tangan) terisi dari baris ini dan bisa diubah di "Nomor & tanggal".
+ *  - Nomor dokumen : Otomatis (melanjutkan No. surat) atau Tulis manual (satu kotak per dokumen). Pilihannya diingat di perangkat ini.
  *  - Dengan HPS    : semua tahap terbit sekaligus, lalu menunggu validasi Pejabat Pengadaan & PPK.
  *  - Tanpa HPS     : baris disimpan dulu; HPS diunggah kemudian dari daftar Menunggu HPS di menu Belanja, Kwitansi, atau Kontrak.
  *  - HPS > Rp50 juta: barisnya pindah ke SPK.
@@ -41,6 +42,15 @@ import {
 import type { DataPenyedia, Paket, Pengguna, RefPenyedia } from "@/lib/types";
 
 type Alur = Paket["alur"];
+/** pilihan terakhir Otomatis / Tulis manual, supaya tidak dipilih ulang di tiap baris */
+const KUNCI_NOMOR = "belanjaku:nomor-manual";
+const nomorManualTerakhir = () => {
+  try {
+    return window.localStorage.getItem(KUNCI_NOMOR) === "1";
+  } catch {
+    return false;
+  }
+};
 const NAMA_ALUR: Record<Alur, string> = { Kwitansi: "Kwitansi", Kontrak: "SPK" };
 
 /** Yang diketik di baris; null = memakai bawaan */
@@ -142,7 +152,9 @@ export default function BarisIsian({
   const { referensi, pengguna, kegiatan, paket, tahunAktif, simpanBarisBelanja, toast } = useStore();
   const { siapkan, terbitkan } = useTerbitkan();
   const awal = baris?.isian;
-  const [k, setK] = useState<Ketikan>(() => (awal ? { ...ketikanKosong(), ...awal } : ketikanKosong(unitAwal)));
+  const [k, setK] = useState<Ketikan>(() => (awal ? { ...ketikanKosong(), ...awal } : { ...ketikanKosong(unitAwal), nomorManual: nomorManualTerakhir() }));
+  /** nomor yang diketik pada cara penomoran yang satunya, dikembalikan bila pengguna berganti lagi */
+  const [nomorDisimpan, setNomorDisimpan] = useState<Record<string, string> | null>(null);
   const ubah = (x: Partial<Ketikan>) => setK((v) => ({ ...v, ...x }));
   const [hps, setHps] = useState<IsiHps | null>(null);
   const [jendela, setJendela] = useState<{ berkas?: File } | null>(null);
@@ -192,6 +204,26 @@ export default function BarisIsian({
     (mak.akunBaru && mak.akunUraian.trim().length < 3 && { pesan: `Isi nama akun ${mak.akun}`, di: ["mak"] }) ||
     salahBaris;
 
+  /** nomor & tanggal dokumen lain tidak dibawa: susunan dokumen Kwitansi dan SPK berbeda */
+  const gantiAlur = (alur: Alur) => {
+    ubah({ alur, nomorLain: {}, tanggalLain: {} });
+    setNomorDisimpan(null);
+    setDitandai(false);
+  };
+  const gantiCaraNomor = (manual: boolean) => {
+    if (manual === !!k.nomorManual) return;
+    // nomor surat penyedia selalu diketik sendiri, jadi ikut di kedua cara
+    const penyediaSaja = Object.fromEntries(Object.entries(k.nomorLain).filter(([kunci]) => dokumen.some((d) => d.kunci === kunci && typeof d.pola !== "function")));
+    ubah({ nomorManual: manual, nomorLain: { ...(nomorDisimpan ?? (manual ? k.nomorLain : {})), ...penyediaSaja } });
+    setNomorDisimpan(k.nomorLain);
+    setDitandai(false);
+    try {
+      window.localStorage.setItem(KUNCI_NOMOR, manual ? "1" : "0");
+    } catch {
+      /* penyimpanan peramban dimatikan: pilihannya hanya berlaku di halaman ini */
+    }
+  };
+
   const kirim = async (h: HargaBaris | null) => {
     if (proses) return false;
     if (salah) {
@@ -221,7 +253,7 @@ export default function BarisIsian({
   const pakaiHps = async (isi: IsiHps, h: HargaBaris) => {
     setHps(isi);
     if (perluSpk(x.alur, h)) {
-      ubah({ alur: "Kontrak" });
+      gantiAlur("Kontrak");
       setJendela(null);
       return toast("Total HPS di atas Rp50 juta: barisnya dipindah ke SPK. Lengkapi isian SPK, lalu Simpan.");
     }
@@ -263,7 +295,7 @@ export default function BarisIsian({
     </Field>
   );
 
-  /** di layar sempit SPK, tombolnya pindah ke bawah isian SPK (lihat .bi-simpan di globals.css) */
+  /** di layar sempit, tombolnya pindah ke bawah isian SPK / nomor manual (lihat .bi-simpan di globals.css) */
   const tombolSimpan = (
     <div className="bi-sel bi-simpan">
       <button type="submit" className="btn acc" disabled={proses}>
@@ -275,7 +307,7 @@ export default function BarisIsian({
   return (
     <>
       <form
-        className={`panel baris-isian${spk ? " spk" : ""}`}
+        className={`panel baris-isian${spk ? " spk" : ""}${k.nomorManual ? " manual" : ""}`}
         aria-label={baris ? "Ubah baris belanja" : "Baris belanja baru"}
         aria-busy={proses}
         onSubmit={(e) => {
@@ -297,7 +329,7 @@ export default function BarisIsian({
 
         <div className="bi-baris">
           <Sel nama="jenis" label="Dokumen">
-            <select value={k.alur} onChange={(e) => ubah({ alur: e.target.value as Alur, nomorLain: {}, tanggalLain: {} })}>
+            <select value={k.alur} onChange={(e) => gantiAlur(e.target.value as Alur)}>
               <option value="Kwitansi">Kwitansi</option>
               <option value="Kontrak">SPK</option>
             </select>
@@ -329,8 +361,15 @@ export default function BarisIsian({
           <Sel nama="tanggal" label="Tanggal" salah={merah("tanggal")}>
             <input type="date" value={tanggal} onChange={(e) => ubah({ tanggal: e.target.value })} />
           </Sel>
-          <Sel nama="nomor" label="No. surat" salah={merah("nomor")}>
-            <input className="mono" value={k.nomor} onChange={isi("nomor")} placeholder="100142" title="Nomor agenda Nota Dinas; dokumen berikutnya melanjutkan" spellCheck={false} />
+          <Sel nama="nomor" label={k.nomorManual ? "No. ND" : "No. surat"} salah={merah("nomor")}>
+            <input
+              className="mono"
+              value={k.nomor}
+              onChange={isi("nomor")}
+              placeholder="100142"
+              title={k.nomorManual ? "Nomor agenda Nota Dinas" : "Nomor agenda Nota Dinas; dokumen berikutnya melanjutkan"}
+              spellCheck={false}
+            />
           </Sel>
           <div className="bi-sel bi-hps">
             <span className="bi-label">HPS</span>
@@ -371,9 +410,44 @@ export default function BarisIsian({
           </div>
         )}
 
+        {k.nomorManual && (
+          <div className={`bi-baris bi-manual${spk ? " bi-manual-spk" : ""}`} role="group" aria-label="Nomor dokumen lain">
+            {bernomor
+              .filter((d) => d.kunci !== "nd" && d.tahap <= sampai)
+              .map((d) => (
+                <Sel key={d.kunci} nama="no" label={`No. ${d.nama}`} salah={merah(`no-${d.kunci}`)}>
+                  <input
+                    className="mono"
+                    value={nomor[d.kunci].ketik}
+                    onChange={(e) => isiNomor(d.kunci, e.target.value)}
+                    placeholder="ketik nomor"
+                    title={nomor[d.kunci].lengkap || undefined}
+                    aria-invalid={merah(`no-${d.kunci}`) || undefined}
+                    spellCheck={false}
+                    autoComplete="off"
+                  />
+                </Sel>
+              ))}
+            {tombolSimpan}
+          </div>
+        )}
+
         <div className="bi-ket">
+          <div className="bi-cara">
+            <span id="cara-nomor">Nomor dokumen</span>
+            <div className="seg seg-sm" role="group" aria-labelledby="cara-nomor">
+              <button type="button" className={k.nomorManual ? "" : "on"} aria-pressed={!k.nomorManual} onClick={() => gantiCaraNomor(false)}>
+                Otomatis
+              </button>
+              <button type="button" className={k.nomorManual ? "on" : ""} aria-pressed={!!k.nomorManual} onClick={() => gantiCaraNomor(true)}>
+                Tulis manual
+              </button>
+            </div>
+          </div>
           <p className="bi-nomor">
-            {nomor.nd.ketik ? (
+            {k.nomorManual ? (
+              "Ketik nomor agendanya saja (mis. 100143), atau nomor lengkap bila polanya berbeda."
+            ) : nomor.nd.ketik ? (
               <>
                 Nomor otomatis:{" "}
                 {bernomor.map((d) => (
@@ -444,7 +518,8 @@ export default function BarisIsian({
           <div className="form bi-tambahan">
             <p className="full bi-judul">Nomor &amp; tanggal dokumen</p>
             <p className="full isian-catatan">
-              Ketik nomor agendanya saja, atau nomor lengkap bila polanya berbeda. Dokumen sesudahnya melanjutkan nomor yang diubah.
+              Ketik nomor agendanya saja, atau nomor lengkap bila polanya berbeda.
+              {!k.nomorManual && " Dokumen sesudahnya melanjutkan nomor yang diubah."}
             </p>
             <div className="full tw stack">
               <table className="tabel-nomor">

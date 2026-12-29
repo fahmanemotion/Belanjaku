@@ -4,6 +4,7 @@
  * Pengguna mengisi satu baris; dari baris itu disusun isian semua tahap Kwitansi (4) atau SPK (7):
  *  - Nomor : satu nomor agenda untuk Nota Dinas, dokumen berikutnya melanjutkan (+1). Nomor yang diubah menjadi awal baru
  *            bagi dokumen sesudahnya, mis. ND 100142 · SP 100143 · KW diubah 100802 → BAP 100803 · BAST 100804.
+ *            Bila pengguna memilih "Tulis manual" (nomorManual), tiap nomor diketik sendiri dan tidak ada yang melanjutkan.
  *  - Tanggal: mengikuti dokumen sebelumnya sampai diubah.
  *  - Harga : sama dengan HPS kecuali diubah di jendela HPS.
  * Bentuk isian tiap tahap sama dengan form per tahap di menu Kwitansi & Kontrak; database memeriksa ulang semuanya
@@ -32,7 +33,9 @@ export interface IsianBaris {
   /** tanggal & nomor Nota Dinas: awal bagi dokumen lain */
   tanggal: string;
   nomor: string;
-  /** nomor & tanggal dokumen lain yang diubah pengguna */
+  /** true = semua nomor diketik sendiri; kosong/false = nomor dokumen lain melanjutkan nomor Nota Dinas */
+  nomorManual?: boolean;
+  /** nomor & tanggal dokumen lain yang diketik pengguna */
   nomorLain: Record<string, string>;
   tanggalLain: Record<string, string>;
   ppkId: string;
@@ -175,7 +178,7 @@ export interface NomorBaris {
   diubah: boolean;
 }
 
-/** Nomor semua dokumen dari satu nomor agenda */
+/** Nomor semua dokumen: melanjutkan satu nomor agenda, atau persis yang diketik bila nomorManual */
 export function nomorBaris(x: IsianBaris): Record<string, NomorBaris> {
   const hasil: Record<string, NomorBaris> = {};
   let dasar = "";
@@ -191,7 +194,7 @@ export function nomorBaris(x: IsianBaris): Record<string, NomorBaris> {
       dasar = tengah(d, isi);
       langkah = 0;
     } else if (dasar) langkah++;
-    const ketik = isi || (dasar ? nomorUrut(dasar, langkah) : "");
+    const ketik = isi || (dasar && !x.nomorManual ? nomorUrut(dasar, langkah) : "");
     const [awal, akhir] = d.pola(x.dana, tanggalDokumen(x, d.kunci));
     hasil[d.kunci] = { ketik, lengkap: !ketik ? "" : ketik.includes("/") ? ketik : awal + ketik + akhir, diubah: !!isi && d.kunci !== "nd" };
   }
@@ -203,7 +206,7 @@ export const sampaiTahap = (alur: Paket["alur"], dipaAda: boolean) => (alur === 
 
 export interface Salah {
   pesan: string;
-  /** kunci isian yang ditandai merah; "rincian" = ada di bagian Nomor & tanggal */
+  /** kunci isian yang ditandai merah; "rincian" = ada di bagian Nomor & tanggal; "no-<kunci>" = kotak nomor manual */
   di: string[];
 }
 
@@ -245,8 +248,13 @@ export function periksaBaris(x: IsianBaris, penyedia: DataPenyedia | undefined, 
   const semua = dokumenBaris(x.alur, sampai);
   const nomor = nomorBaris(x);
   const tahun = x.tanggal.slice(0, 4);
+  if (x.nomorManual) {
+    // semua yang masih kosong disebut sekaligus
+    const kosong = semua.filter((d) => typeof d.pola === "function" && !nomor[d.kunci].ketik);
+    if (kosong.length) return { pesan: `Isi nomor ${kosong.map((d) => d.nama).join(", ")}`, di: kosong.map((d) => `no-${d.kunci}`) };
+  }
   for (const d of semua) {
-    const di = d.kunci === "nd" ? "nomor" : "rincian";
+    const di = d.kunci === "nd" ? "nomor" : x.nomorManual && typeof d.pola === "function" ? `no-${d.kunci}` : "rincian";
     const n = nomor[d.kunci];
     if (n && d.pola !== "opsional" && n.lengkap.length < 3) return satu(`Isi nomor ${d.nama}`, di);
     if (n && n.lengkap.length > (d.pola === "opsional" ? 60 : 100)) return satu(`Nomor ${d.nama} terlalu panjang`, di);

@@ -40,8 +40,9 @@ perjadin ───────────────────────�
    di Daftar Pencairan.
 1. **Belanja** — **jalan pintas: satu baris untuk satu kegiatan** (sejak v85; Operator Pengadaan & Administrator). Isi Dokumen (Kwitansi / SPK),
    Kegiatan, Unit, MAK, Penyedia, Tanggal, dan No. surat, lalu **Upload HPS**: semua tahapnya terbit sekaligus dan menunggu validasi
-   Pejabat Pengadaan & PPK. Nomor dokumen lain melanjutkan nomor surat itu (+1) dan tanggalnya mengikuti; keduanya bisa diubah di **Ubah nomor
-   & tanggal**. SPK menambah satu baris isian (bidang penyedia, pagu, jangka waktu, nomor surat penyedia). HPS di atas Rp50 juta memindahkan
+   Pejabat Pengadaan & PPK. **Nomor dokumen** punya dua cara (sejak v86): **Otomatis** (dokumen lain melanjutkan nomor surat itu, +1) atau
+   **Tulis manual** (satu kotak per dokumen); pilihan terakhir diingat di perangkat itu. Tanggal mengikuti barisnya dan bisa diubah di **Ubah
+   nomor & tanggal**. SPK menambah satu baris isian (bidang penyedia, pagu, jangka waktu, nomor surat penyedia). HPS di atas Rp50 juta memindahkan
    barisnya ke SPK. HPS boleh menyusul: barisnya disimpan di daftar **Menunggu HPS**, yang juga tampil di menu Kwitansi & Kontrak; dokumennya
    terbit begitu HPS diunggah dari salah satu menu itu. Di bawahnya tabel semua Kwitansi & SPK per sumber dana beserta posisinya sampai
    pengesahan dan tombol tahap berikutnya. Berkas: `lib/satuBaris.ts` (susunan isian tiap tahap), `components/BarisBelanja.tsx`,
