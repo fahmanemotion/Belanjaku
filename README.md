@@ -15,13 +15,14 @@ Aplikasi pengelolaan belanja Politeknik Ilmu Pelayaran Makassar (Satker 287494).
 
 ```
 Kontrak (SPK, di atas Rp50 juta)
-PPK: Nota Dinas & HPS ─▶ PP: Undangan ─▶ Penawaran ─▶ Evaluasi & BAHPL ─▶ PPK: SPK & SP ─▶ Serah Terima ─▶ Pembayaran ─┐
-                                                                                                    dokumen belanja Kontrak ▼
+PPK: Nota Dinas & HPS ─▶ PP: Undangan ─▶ Penawaran ─▶ Evaluasi & BAHPL ─▶ PPK: SPK & SP ─▶ Serah Terima ─▶ Pembayaran ─▶ Validasi ─┐
+                                                                                                           dokumen belanja Kontrak ▼
 Kwitansi (sampai Rp50 juta)
-PPK: Nota Dinas & HPS ─▶ Pejabat Pengadaan: Surat Pesanan ─▶ Nota Pembelian ─▶ PPK: Kwitansi, BAP & BAST ─┐
-                                                                                                          │ otomatis
-Belanja                         Pencairan                            Pengesahan                           ▼
-(Operator Pengadaan)            (Operator Pencairan)                 (Operator Pengesahan)        dokumen belanja Kwitansi
+PPK: Nota Dinas & HPS ─▶ Pejabat Pengadaan: Surat Pesanan ─▶ Nota Pembelian ─▶ PPK: Kwitansi, BAP & BAST ─▶ Validasi ─┐
+  (semua dokumen Kontrak & Kwitansi boleh dikerjakan Operator Pengadaan;                                              │ otomatis setelah
+   validasinya oleh Pejabat Pengadaan & PPK paket itu)                                                                │ keduanya memvalidasi
+Belanja                         Pencairan                            Pengesahan                                       ▼
+(Operator Pengadaan)            (Operator Pencairan)                 (Operator Pengesahan)                dokumen belanja Kwitansi
 catat kegiatan          ──▶     Daftar: centang → Cairkan     ──▶    Daftar: centang → Sahkan
                                 Riwayat Pencairan                    Riwayat Pengesahan
 status: Belum dicairkan         status: Dicairkan (CAIR-2026-…)      status: Disahkan (SAH-2026-…)
@@ -32,9 +33,11 @@ perjadin ───────────────────────�
 ```
 
 0. **Kwitansi** (dulu bernama *Pengadaan*; alamatnya tetap `/pengadaan`) — alur dokumen dari Nota Dinas sampai BAST (lihat *Menu Kwitansi: alur dokumen* di bawah).
-   Saat PPK menerbitkan Kwitansi, BAP & BAST, kwitansinya **otomatis menjadi dokumen belanja** jenis Kwitansi di Daftar Pencairan.
-0. **Kontrak (SPK)** — pengadaan langsung dengan Surat Perintah Kerja (lihat *Kontrak: alur SPK* di bawah). Saat PPK menerbitkan
-   dokumen pembayaran, kontraknya **otomatis menjadi dokumen belanja** jenis Kontrak (nomor SPK) di Daftar Pencairan.
+   Setelah Kwitansi, BAP & BAST terbit dan **divalidasi** Pejabat Pengadaan serta PPK, kwitansinya **otomatis menjadi dokumen belanja**
+   jenis Kwitansi di Daftar Pencairan (lihat *Operator Pengadaan & validasi*).
+0. **Kontrak (SPK)** — pengadaan langsung dengan Surat Perintah Kerja (lihat *Kontrak: alur SPK* di bawah). Setelah dokumen
+   pembayaran terbit dan **divalidasi** Pejabat Pengadaan serta PPK, kontraknya **otomatis menjadi dokumen belanja** jenis Kontrak (nomor SPK)
+   di Daftar Pencairan.
 1. **Belanja** (menunya **sementara disembunyikan** sejak v76 selama simulasi; tampilkan lagi dengan mengosongkan `MODUL_DISEMBUNYIKAN`
    di `lib/akses.ts`, datanya tidak berubah) — bagian pengadaan barang/jasa mencatat dokumen belanja (Kwitansi & Kontrak) kebutuhan unit kerja di satu tempat
    (boleh beberapa operator sekaligus, untuk unit kerja mana pun). Dokumen yang tersimpan **langsung masuk Daftar Pencairan**.
@@ -65,7 +68,8 @@ perjadin ───────────────────────�
 - **Hak tulis per sumber dana** (`danaPeran` di `lib/data.ts`): di menu Kwitansi & Kontrak, PPK RM dan Pejabat Pengadaan RM hanya membuat,
   mengubah, membatalkan, dan menghapus dokumen di tabel RM; PPK BLU dan Pejabat Pengadaan BLU di tabel BLU. Tabel dana lain tetap bisa
   dibuka dengan tanda **Lihat saja**: rincian dan cetak tersedia, tombol tulis tidak tampil (database juga menolak). Bendahara Pengeluaran,
-  Bendahara Pengeluaran Pembantu, dan Operator Pencairan tidak dibatasi sumber dana dalam tugasnya.
+  Bendahara Pengeluaran Pembantu, dan Operator Pencairan tidak dibatasi sumber dana dalam tugasnya. **Operator Pengadaan** juga tidak dibatasi:
+  paket yang dibuatnya mengikuti tabel yang sedang dibuka.
 - **Tahun anggaran: satu pilihan untuk semua menu** (`components/PilihTahun.tsx`, `tahunAktif` di StoreProvider). Tahun yang dipilih di
   Dashboard, Perencanaan, Kwitansi, Kontrak, Belanja, Pencairan, atau Pengesahan langsung berlaku di menu lainnya (juga KPA & DIPA di
   Referensi). Isi tabel, kartu, dan tab hanya tahun itu: belanja menurut tanggal dokumen, paket menurut tanggal nota dinas, rekap menurut tahun
@@ -174,7 +178,7 @@ Mengikuti berkas `NODIN_KWITANSI.xlsx` (sheet pertama s.d. terakhir). Satu **pak
   belanjanya dari Daftar Pencairan. Kwitansi yang **sudah dicairkan** tidak bisa diubah atau dibatalkan. Paket hanya bisa **dihapus**
   selama masih di tahap Nota Dinas.
 - Dokumen belanja hasil paket hanya diubah lewat menu Kwitansi (di modul Belanja tombol ubah/hapusnya terkunci dan diberi label *dari paket PKT-…*).
-- Administrator boleh menjalankan semua tahap (memilih PPK / Pejabat Pengadaan penanda tangan). Peran lain hanya melihat dan mencetak.
+- Operator Pengadaan dan Administrator boleh menjalankan semua tahap (memilih PPK / Pejabat Pengadaan penanda tangan). Peran lain hanya melihat dan mencetak.
 - **PPK per sumber dana**: paket RM ditangani **PPK RM**, paket BLU ditangani **PPK BLU**. Pilihan PPK di Nota Dinas mengikuti sumber dana,
   PPK hanya bisa membuat Nota Dinas untuk sumber dananya, dan cetak dokumen belanja menawarkan PPK sesuai sumber dana dokumen.
   (Sejak 20 Des 2026 menggantikan peran tunggal "PPK"; akun PPK lama dipindah ke PPK BLU — migrasi `20261220180000_ppk_rm_blu.sql`.)
@@ -236,6 +240,22 @@ tahap di kolom `kontrak`), tetapi tidak tampil di menu Kwitansi.
   juga ditolak. Database memeriksa ulang (`buat_rekap_pengesahan`) dan pengesahan berjalan bergiliran, sehingga dua operator
   tidak bisa memakai sisa yang sama bersamaan.
 - Mencatat, mengubah, dan mencairkan belanja **tidak** dibatasi sisa anggaran.
+
+### Operator Pengadaan & validasi (Kwitansi dan Kontrak)
+
+- **Operator Pengadaan** membuat, mengubah, dan membatalkan dokumen semua tahap, bagian PPK maupun Pejabat Pengadaan, di tabel **RM dan BLU**.
+  Penanda tangannya tetap PPK dan Pejabat Pengadaan yang dipilih. Kedua pejabat itu tetap bisa mengerjakan dokumennya sendiri.
+- Setelah tahap akhir terbit (Kwitansi tahap 4, Kontrak tahap 7), paket berstatus **Menunggu validasi** dan **belum masuk Pencairan**.
+  Pejabat Pengadaan dan PPK paket itu memeriksa lalu memvalidasi, urutannya bebas: centang satu per satu atau **Pilih semua** di tabel lalu
+  **Validasi**, atau lewat rincian paket. Setelah keduanya, dokumen belanjanya terbit di Daftar Pencairan (RM: Daftar Pengesahan).
+  Beberapa paket yang divalidasi sekaligus berhasil semua atau batal semua. Administrator memvalidasi semua bagian yang tersisa.
+- Yang keliru **dikembalikan** dengan catatan; validasi yang sudah ada gugur. Setelah diperbaiki dan disimpan ulang, paket kembali menunggu validasi.
+  Perubahan oleh Operator Pengadaan atau Administrator juga menggugurkan validasi yang sudah ada; perubahan PPK atas paketnya sendiri tidak.
+- Setelah masuk Pencairan, Operator Pengadaan tidak bisa mengubah atau membatalkannya. PPK masih bisa **membatalkan** tahap akhir selama belum
+  dicairkan; alasannya menjadi catatan perbaikan.
+- **Lonceng** di kanan atas (`components/Pengingat.tsx`) mengingatkan PPK & Pejabat Pengadaan tentang paket yang menunggu validasinya dan yang sedang
+  dikerjakan, serta Operator Pengadaan tentang paket yang dikembalikan. Isinya dihitung dari data paket dan hilang sendiri setelah dikerjakan.
+- Paket yang sudah menjadi dokumen belanja sebelum v79 tidak perlu divalidasi.
 
 ### MAK ditulis manual (kegiatan belum ada di kertas kerja)
 
@@ -315,6 +335,9 @@ barunya di-push:
 - `20261229150000_mak_manual_kwitansi_kontrak.sql` (v77): Nota Dinas Kwitansi & Kontrak menerima **MAK yang ditulis manual** (belum ada di FA
   Detail); pengesahan tetap menolaknya sampai revisi FA Detail diunggah. Jalankan sebelum menerbitkan versinya. Aman dijalankan ulang;
   tidak mengubah data.
+- `20261229180000_operator_pengadaan_validasi.sql` (v79): **Operator Pengadaan** mengerjakan semua tahap Kwitansi & Kontrak; **validasi**
+  Pejabat Pengadaan & PPK (`validasi_paket`, `kembalikan_paket`) sebelum masuk Pencairan. Jalankan sebelum menerbitkan versinya. Aman
+  dijalankan ulang; paket yang sudah ada tidak berubah.
 
 ### Langkah pertama (sekali saja, di dashboard Supabase)
 
@@ -372,12 +395,12 @@ Font (Bricolage Grotesque, Onest, JetBrains Mono) dimuat dari Google Fonts; tanp
 
 | Peran | Jumlah akun | Modul yang terbuka | Yang bisa dilakukan |
 |---|---|---|---|
-| PPK RM / PPK BLU | boleh banyak | Semua kecuali Pengguna | **Kwitansi**: terbitkan Nota Dinas & HPS, lalu Kwitansi, BAP & BAST untuk paketnya (ubah, batalkan, hapus sesuai tahap); selebihnya memantau. **Dibatasi per sumber dana**: PPK RM hanya paket RM, PPK BLU hanya paket BLU (database juga menolak) |
-| Pejabat Pengadaan RM / BLU | boleh banyak | Semua kecuali Pengguna | **Kwitansi**: terbitkan Surat Pesanan (memilih / menambah penyedia) dan catat Nota Pembelian; **Kontrak**: undangan s.d. BAHPL. **Dibatasi per sumber dana** paket; selebihnya memantau |
+| PPK RM / PPK BLU | boleh banyak | Semua kecuali Pengguna | **Validasi** dokumen Kwitansi & Kontrak paketnya sebelum masuk Pencairan (atau kembalikan dengan catatan); bisa juga mengerjakan sendiri Nota Dinas & HPS, lalu Kwitansi, BAP & BAST (ubah, batalkan, hapus sesuai tahap); selebihnya memantau. **Dibatasi per sumber dana**: PPK RM hanya paket RM, PPK BLU hanya paket BLU (database juga menolak) |
+| Pejabat Pengadaan RM / BLU | boleh banyak | Semua kecuali Pengguna | **Validasi** dokumen Kwitansi & Kontrak paketnya sebelum masuk Pencairan (atau kembalikan dengan catatan); bisa juga mengerjakan sendiri Surat Pesanan & Nota Pembelian, serta undangan s.d. BAHPL di Kontrak. **Dibatasi per sumber dana** paket; selebihnya memantau |
 | Bendahara Pengeluaran | boleh banyak | Semua kecuali Pengguna | **Pencairan dan Pengesahan**: catat honorarium, gaji, remunerasi & perjadin; cairkan, sahkan, ganti MAK saat pengesahan, batalkan rekapnya |
 | Bendahara Pengeluaran Pembantu | boleh banyak | Semua kecuali Pengguna | Sama dengan Bendahara Pengeluaran |
 | Perencanaan | boleh banyak | Dashboard, Perencanaan, Belanja, Aktivitas, Pencairan, Pengesahan, Referensi | **Isi target penarikan dana** per jenis belanja per bulan (Halaman III DIPA) di menu Perencanaan; **upload FA Detail**; selebihnya memantau |
-| Operator Pengadaan | boleh banyak | Dashboard, Perencanaan (lihat target), Kwitansi, Belanja, Aktivitas, Referensi | Catat belanja **Kwitansi & Kontrak** untuk **unit kerja mana pun**; ubah & hapus dokumen catatannya sendiri selama belum dicairkan; **upload FA Detail**; melihat aktivitas semua dokumen belanja & pengadaan |
+| Operator Pengadaan | boleh banyak | Dashboard, Perencanaan (lihat target), Kwitansi, Kontrak, Belanja, Aktivitas, Referensi | Kerjakan **semua dokumen Kwitansi & Kontrak**, RM maupun BLU menurut tabel yang dibuka, untuk **unit kerja mana pun**; perbaiki yang dikembalikan; tidak bisa memvalidasi; **upload FA Detail**; melihat aktivitas semua dokumen belanja & pengadaan |
 | Operator Pencairan | **1 akun aktif** | Semua kecuali Pengguna | Membantu bendahara. **Pencairan**: catat honorarium, gaji, remunerasi & perjadin; centang kegiatan → Cairkan; batalkan rekap pencairan |
 | Operator Pengesahan | **1 akun aktif** | Semua kecuali Pengguna | Membantu bendahara. **Pengesahan**: centang kegiatan yang sudah dicairkan → Sahkan; batalkan rekap pengesahan |
 | Manajemen | boleh banyak | Semua kecuali Pengguna | Memantau & mencetak (hanya melihat); dipakai juga untuk KPA & PPSPM bila ingin ikut memantau |
@@ -597,7 +620,8 @@ belanjaku-pip/
 | Kotak centang / tombol **Cairkan** tidak muncul | Peran Anda hanya melihat. Pencairan: Bendahara Pengeluaran (& Pembantu), Operator Pencairan, Administrator. |
 | Kotak centang / tombol **Sahkan** tidak muncul | Pengesahan: Bendahara Pengeluaran (& Pembantu), Operator Pengesahan, Administrator. |
 | *"Peran … hanya boleh satu akun aktif"* | Operator Pencairan / Operator Pengesahan sudah dipegang akun lain. Nonaktifkan atau ubah peran akun itu dulu. |
-| Tombol **Terbitkan / Catat** di Pengadaan tidak muncul | Tahap paket bukan giliran peran Anda, atau paket milik PPK / Pejabat Pengadaan lain. Nota Dinas & Kwitansi: PPK paket itu; Surat Pesanan & Nota Pembelian: Pejabat Pengadaan (Administrator boleh semua). |
+| Tombol **Terbitkan / Catat** di Pengadaan tidak muncul | Tahap paket bukan giliran peran Anda, atau paket milik PPK / Pejabat Pengadaan lain. Nota Dinas & Kwitansi: PPK paket itu; Surat Pesanan & Nota Pembelian: Pejabat Pengadaan (Operator Pengadaan & Administrator boleh semua). |
+| Kwitansi / Kontrak sudah lengkap tetapi **tidak ada di Pencairan** | Belum divalidasi. Lihat kolom Tahap: *Menunggu validasi …* (pejabat itu mencentang lalu **Validasi**) atau *Dikembalikan …* (perbaiki lalu simpan ulang). |
 | *"Nota dinas … tidak bisa diubah karena Surat Pesanan sudah terbit"* | Minta Pejabat Pengadaan **membatalkan** Surat Pesanan (isiannya tetap tersimpan), perbaiki Nota Dinas, lalu SP diterbitkan ulang. |
 | Hasil cetak dokumen mengecil, terpotong, atau ada tanggal/alamat web di tepi kertas | Di jendela cetak: kertas **A4**, skala **100% / Default**, margin **Default** (bukan *Minimum*/*Kustom*). Chrome & Edge tidak mencetak tanggal/URL bila margin Default; di Safari / Firefox matikan **Header dan footer**. |
 | NIP / SK tercetak titik-titik | Data penanda tangan belum diisi: modul Pengguna (Administrator) atau tombol **Data penanda tangan** di menu Kwitansi. |

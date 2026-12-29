@@ -4,7 +4,7 @@
  * (app.jumlah_item, app.total_ppn di supabase/migrations/20261020090000_pengadaan_kwitansi.sql).
  */
 import { terbilang } from "./format";
-import type { DataPejabat, DataPenyedia, ItemPaket, Kegiatan, Paket, Pengguna, RefPenyedia, TahapKontrak, TahapPaket } from "./types";
+import type { BagianValidasi, DataPejabat, DataPenyedia, ItemPaket, Kegiatan, Paket, Pengguna, RefPenyedia, TahapKontrak, TahapPaket } from "./types";
 
 /* ---------- Tahap ---------- */
 export const TAHAP: { tahap: TahapPaket; nama: string; singkat: string; pelaku: "PPK" | "Pejabat Pengadaan"; dokumen: string }[] = [
@@ -61,18 +61,35 @@ export const nilaiPaket = (p: Paket) => (p.alur === "Kontrak" ? nilaiKontrak(p) 
 
 /* ---------- Alur Kontrak (SPK) — sama dengan public.simpan_tahap_kontrak di database ---------- */
 export const TAHAP_KONTRAK: { tahap: TahapKontrak; nama: string; singkat: string; pelaku: "PPK" | "Pejabat Pengadaan"; menunggu: string }[] = [
-  { tahap: 1, nama: "Nota Dinas & HPS", singkat: "Nota Dinas", pelaku: "PPK", menunggu: "Menunggu undangan dari Pejabat Pengadaan" },
+  { tahap: 1, nama: "Nota Dinas & HPS", singkat: "Nota Dinas", pelaku: "PPK", menunggu: "Menunggu undangan" },
   { tahap: 2, nama: "Dokumen Pengadaan & Undangan", singkat: "Undangan", pelaku: "Pejabat Pengadaan", menunggu: "Menunggu penawaran penyedia" },
   { tahap: 3, nama: "Penawaran Penyedia", singkat: "Penawaran", pelaku: "Pejabat Pengadaan", menunggu: "Menunggu evaluasi & negosiasi" },
-  { tahap: 4, nama: "Evaluasi, Negosiasi & BAHPL", singkat: "BAHPL", pelaku: "Pejabat Pengadaan", menunggu: "Menunggu SPK dari PPK" },
+  { tahap: 4, nama: "Evaluasi, Negosiasi & BAHPL", singkat: "BAHPL", pelaku: "Pejabat Pengadaan", menunggu: "Menunggu SPK" },
   { tahap: 5, nama: "SPK & Surat Pesanan", singkat: "SPK", pelaku: "PPK", menunggu: "Pekerjaan berjalan · menunggu serah terima" },
   { tahap: 6, nama: "Pemeriksaan & Serah Terima", singkat: "Serah terima", pelaku: "PPK", menunggu: "Menunggu dokumen pembayaran" },
-  { tahap: 7, nama: "Dokumen Pembayaran", singkat: "Pembayaran", pelaku: "PPK", menunggu: "Masuk Daftar Pencairan" },
+  { tahap: 7, nama: "Dokumen Pembayaran", singkat: "Pembayaran", pelaku: "PPK", menunggu: "Menunggu validasi" },
 ];
 
 /** Nama tahap paket sesuai alurnya */
 export const namaTahap = (p: Pick<Paket, "alur" | "tahap">) =>
   (p.alur === "Kontrak" ? TAHAP_KONTRAK[p.tahap - 1]?.nama : TAHAP[p.tahap - 1]?.nama) ?? `Tahap ${p.tahap}`;
+
+/* ---------- Validasi tahap akhir (sama dengan public.validasi_paket di database) ----------
+   Kwitansi (tahap 4) dan dokumen pembayaran Kontrak (tahap 7) baru menjadi dokumen belanja di Pencairan setelah
+   Pejabat Pengadaan dan PPK paket itu memvalidasinya (urutannya bebas), siapa pun yang mengerjakan dokumennya. */
+export const NAMA_BAGIAN: Record<BagianValidasi, string> = { pp: "Pejabat Pengadaan", ppk: "PPK" };
+const BAGIAN: BagianValidasi[] = ["pp", "ppk"];
+/** Dokumennya lengkap tetapi belum masuk Pencairan: menunggu validasi atau dikembalikan */
+export const belumTervalidasi = (p: Paket) => p.tahap === (p.alur === "Kontrak" ? 7 : 4) && !p.pengajuanId;
+/** Dikembalikan validator dan belum disimpan ulang */
+export const dikembalikan = (p: Paket) => belumTervalidasi(p) && Boolean(p.validasi?.kembali);
+/** Validasi yang masih ditunggu; kosong bila paket belum lengkap, dikembalikan, atau sudah masuk Pencairan */
+export const sisaValidasi = (p: Paket): BagianValidasi[] => (belumTervalidasi(p) && !p.validasi?.kembali ? BAGIAN.filter((b) => !p.validasi?.[b]) : []);
+/** Bagian yang bisa divalidasi pengguna ini: pejabat paket itu sendiri, atau Administrator (semua yang tersisa) */
+export const validasiSaya = (p: Paket, u: Pick<Pengguna, "id" | "peran">): BagianValidasi[] =>
+  sisaValidasi(p).filter((b) => u.peran === "Administrator" || (b === "ppk" ? p.ppkId : p.ppId) === u.id);
+/** "Pejabat Pengadaan & PPK" */
+export const sebutBagian = (xs: BagianValidasi[]) => xs.map((b) => NAMA_BAGIAN[b]).join(" & ");
 
 /** Kelengkapan dokumen penawaran yang dicentang di BA Pembukaan Penawaran (urutan = isian ada[] di database) */
 export const KELENGKAPAN_PENAWARAN = [

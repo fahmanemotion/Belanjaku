@@ -307,6 +307,16 @@ export interface PengaturanDokumen {
   pembuatNama: string;
 }
 
+/** Bagian yang divalidasi: dokumen Pejabat Pengadaan (pp) dan dokumen PPK (ppk) */
+export type BagianValidasi = "pp" | "ppk";
+export interface ValidasiPaket {
+  /** id pengguna & waktu lokal Makassar */
+  pp?: { oleh: string; pada: string };
+  ppk?: { oleh: string; pada: string };
+  /** dikembalikan untuk diperbaiki; hilang setelah tahap akhirnya disimpan ulang */
+  kembali?: { peran: string; oleh: string; pada: string; catatan: string };
+}
+
 export interface Paket {
   /** PKT-2026-0001 */
   id: string;
@@ -333,11 +343,13 @@ export interface Paket {
   kwitansi?: { nomor: string; tanggal: string };
   bap?: { nomor: string; tanggal: string; centang: boolean };
   bast?: { nomor: string; tanggal: string };
-  /** dokumen belanja (BLJ-…) hasil kwitansi */
+  /** dokumen belanja (BLJ-…): terbit setelah tahap akhir divalidasi PPK & Pejabat Pengadaan */
   pengajuanId?: string;
   /** salinan data penyedia & pejabat saat kwitansi terbit */
   /** alur Kontrak: juga salinan data KPA & DIPA tahun anggaran paket (pengaturan) saat dokumen pembayaran terbit */
   arsip?: { penyedia?: DataPenyedia; ppk?: DataPejabat; pp?: DataPejabat; pengaturan?: PengaturanDokumen };
+  /** tahap akhir: validasi PPK & Pejabat Pengadaan sebelum masuk Pencairan, atau catatan pengembalian (lib/pengadaan.ts) */
+  validasi?: ValidasiPaket;
   dibuatOleh: string;
   dibuatPada: string;
   diubahPada: string;

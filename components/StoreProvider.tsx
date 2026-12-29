@@ -219,6 +219,10 @@ interface StoreValue {
   /** mundur satu tahap (isian tetap tersimpan); tahap 4 menghapus dokumen belanjanya */
   batalTahapPaket: (id: string, alasan: string) => Promise<Paket | null>;
   hapusPaket: (id: string, alasan: string) => Promise<boolean>;
+  /** PPK / Pejabat Pengadaan memvalidasi paket yang dokumennya lengkap; yang validasinya lengkap masuk Pencairan */
+  validasiPaket: (ids: string[]) => Promise<{ paket: Paket[]; masuk: number } | null>;
+  /** kembalikan dokumen untuk diperbaiki, dengan catatan */
+  kembalikanPaket: (id: string, catatan: string) => Promise<boolean>;
   catatCetakPaket: (p: Paket, dokumen: string[]) => void;
   /** NIP, pangkat, SK — oleh Administrator atau pemilik akun sendiri */
   simpanDataPejabat: (id: string, data: IsianPejabat) => Promise<{ berubah: number } | null>;
@@ -907,6 +911,24 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
     tambahLog(r.aktivitas);
     return true;
   };
+  const validasiPaket: StoreValue["validasiPaket"] = async (ids) => {
+    if (!wajib("pengadaan.validasi", "memvalidasi dokumen")) return null;
+    const r = await rpc<{ paket: Paket[]; pengajuan: Kegiatan[]; aktivitas: Aktivitas[] }>("validasi_paket", { p_ids: ids });
+    if (!r) return null;
+    const xs = r.paket.map(rapikanPaket);
+    xs.forEach(pasangPaket);
+    r.pengajuan.forEach((k) => pasangKegiatan(rapikanKegiatan(k)));
+    tambahLog(r.aktivitas);
+    return { paket: xs, masuk: r.pengajuan.length };
+  };
+  const kembalikanPaket: StoreValue["kembalikanPaket"] = async (id, catatan) => {
+    if (!wajib("pengadaan.validasi", "mengembalikan dokumen")) return false;
+    const r = await rpc<{ paket: Paket; aktivitas: Aktivitas[] }>("kembalikan_paket", { p_id: id, p_catatan: catatan.trim() });
+    if (!r) return false;
+    pasangPaket(rapikanPaket(r.paket));
+    tambahLog(r.aktivitas);
+    return true;
+  };
   const catatCetakPaket: StoreValue["catatCetakPaket"] = (p, dokumen) => {
     void rpc<Aktivitas>("catat_aktivitas", {
       p_jenis: "Cetak",
@@ -1134,6 +1156,8 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
     simpanKwitansi,
     batalTahapPaket,
     hapusPaket,
+    validasiPaket,
+    kembalikanPaket,
     catatCetakPaket,
     simpanDataPejabat,
     tambahPengguna,

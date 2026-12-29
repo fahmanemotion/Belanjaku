@@ -325,6 +325,7 @@ export function rapikanPaket(r: Mentah<Paket> & { id: string }): Paket {
     bast: r.bast ?? undefined,
     pengajuanId: r.pengajuanId ?? undefined,
     arsip: r.arsip ?? undefined,
+    validasi: r.validasi ?? undefined,
     dibuatOleh: r.dibuatOleh ?? "",
     dibuatPada: r.dibuatPada ?? "",
     diubahPada: r.diubahPada ?? "",

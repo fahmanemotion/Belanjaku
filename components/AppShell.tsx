@@ -7,6 +7,7 @@ import GantiSandi from "./GantiSandi";
 import Icon, { type IconName } from "./Icon";
 import Login from "./Login";
 import Logo, { Wordmark } from "./Logo";
+import Pengingat from "./Pengingat";
 import { useStore } from "./StoreProvider";
 import { AKSES, modulDariPath, modulTersembunyi, type Modul } from "@/lib/akses";
 import { inisial } from "@/lib/format";
@@ -157,10 +158,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
           </div>
 
           <div className="tools">
-            <button type="button" className="ibtn" title="Notifikasi" aria-label="Notifikasi">
-              <Icon name="bell" />
-              <span className="dot" />
-            </button>
+            <Pengingat />
             <button
               type="button"
               className="ibtn theme-mobile"

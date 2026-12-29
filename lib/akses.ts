@@ -5,12 +5,15 @@
  * Ubah tabel AKSES di bawah bila pembagian tugas di PIP Makassar berbeda.
  *
  * Alur dokumen & pelakunya (pengguna hanya dibedakan menurut peran, tidak terikat unit kerja):
- *   PPK RM / PPK BLU    : Pengadaan — Nota Dinas & HPS, lalu Kwitansi, BAP & BAST     (→ Belum dicairkan) — boleh banyak akun;
+ *   PPK RM / PPK BLU    : Pengadaan — Nota Dinas & HPS, lalu Kwitansi, BAP & BAST     (→ validasi) — boleh banyak akun;
  *                         dibatasi per sumber dana (PPK RM hanya paket RM, PPK BLU hanya paket BLU): tabel dana lain bisa dibuka
  *                         tetapi hanya untuk dilihat & dicetak (danaPeran di lib/data.ts; berlaku juga untuk Pejabat Pengadaan)
  *   Pejabat Pengadaan RM / BLU : Pengadaan — Surat Pesanan ke penyedia & Nota Pembelian, sesuai sumber dana — boleh banyak akun
  *                         Kontrak (SPK) — Undangan, Penawaran, Evaluasi & BAHPL; PPK: Nota Dinas, SPK, Serah Terima, Pembayaran
- *   Operator Pengadaan  : mencatat belanja Kwitansi & Kontrak, unit kerja mana pun   (→ Belum dicairkan) — boleh banyak akun
+ *   Operator Pengadaan  : mengerjakan SEMUA dokumen Kwitansi & Kontrak (bagian PPK maupun Pejabat Pengadaan), RM maupun BLU menurut
+ *                         tabel yang dibuka, unit kerja mana pun — boleh banyak akun. PPK & Pejabat Pengadaan tetap bisa mengerjakannya sendiri
+ *   Validasi            : setelah tahap akhir, Pejabat Pengadaan dan PPK paket itu mencentang & memvalidasi (atau mengembalikan dengan
+ *                         catatan); setelah keduanya, dokumen belanjanya masuk Pencairan (→ Belum dicairkan)
  *   Bendahara Pengeluaran & Bendahara Pengeluaran Pembantu : mencairkan dan mengesahkan                — boleh banyak akun
  *   Operator Pencairan  : (membantu bendahara) mencentang belanja di Daftar Pencairan → Cairkan    (→ Dicairkan)       — satu akun aktif
  *                         Bendahara & Operator Pencairan tidak dibatasi sumber dana.
@@ -49,10 +52,12 @@ export type Izin =
   | "pok.unggah"
   /** mengisi target penarikan dana per jenis belanja per bulan (Halaman III DIPA) */
   | "target.kelola"
-  /** Pengadaan sebagai PPK: Nota Dinas & HPS, lalu Kwitansi, BAP & BAST (masuk Daftar Pencairan) */
+  /** Mengerjakan dokumen PPK: Nota Dinas & HPS, lalu Kwitansi, BAP & BAST (Kontrak: SPK s.d. dokumen pembayaran) */
   | "pengadaan.ppk"
-  /** Pengadaan sebagai Pejabat Pengadaan: Surat Pesanan ke penyedia & Nota Pembelian */
-  | "pengadaan.pp";
+  /** Mengerjakan dokumen Pejabat Pengadaan: Surat Pesanan ke penyedia & Nota Pembelian (Kontrak: undangan s.d. BAHPL) */
+  | "pengadaan.pp"
+  /** memvalidasi atau mengembalikan dokumen yang sudah lengkap sebelum masuk Pencairan (hanya paket yang ditandatanganinya) */
+  | "pengadaan.validasi";
 
 interface AturanPeran {
   modul: Modul[];
@@ -77,6 +82,7 @@ export const AKSES: Record<Peran, AturanPeran> = {
       "target.kelola",
       "pengadaan.ppk",
       "pengadaan.pp",
+      "pengadaan.validasi",
     ],
     tugas: "Kelola pengguna & referensi; boleh menjalankan pengadaan, mencatat, mencairkan, dan mengesahkan",
   },
@@ -87,8 +93,8 @@ export const AKSES: Record<Peran, AturanPeran> = {
   },
   "Operator Pengadaan": {
     modul: ["dashboard", "perencanaan", "pengadaan", "kontrak", "belanja", "aktivitas", "referensi"],
-    izin: ["belanja.buat", "belanja.lihatSemua", "pok.unggah"],
-    tugas: "Catat belanja Kwitansi & Kontrak kebutuhan unit kerja; unggah FA Detail",
+    izin: ["belanja.buat", "belanja.lihatSemua", "pok.unggah", "pengadaan.ppk", "pengadaan.pp"],
+    tugas: "Kerjakan semua dokumen Kwitansi & Kontrak, RM maupun BLU, untuk divalidasi PPK & Pejabat Pengadaan; unggah FA Detail",
   },
   "Operator Pencairan": {
     modul: ["dashboard", "pengadaan", "kontrak", "belanja", "aktivitas", "pencairan", "pengesahan", "referensi"],
@@ -112,23 +118,23 @@ export const AKSES: Record<Peran, AturanPeran> = {
   },
   "Pejabat Pengadaan RM": {
     modul: ["dashboard", "pengadaan", "kontrak", "belanja", "aktivitas", "pencairan", "pengesahan", "referensi"],
-    izin: ["belanja.lihatSemua", "aktivitas.semua", "pengadaan.pp"],
-    tugas: "Terbitkan Surat Pesanan ke penyedia dan catat Nota Pembelian untuk paket sumber dana RM",
+    izin: ["belanja.lihatSemua", "aktivitas.semua", "pengadaan.pp", "pengadaan.validasi"],
+    tugas: "Validasi dokumen Kwitansi & Kontrak RM sebelum masuk Pencairan; bisa juga mengerjakan Surat Pesanan & Nota Pembelian sendiri",
   },
   "Pejabat Pengadaan BLU": {
     modul: ["dashboard", "pengadaan", "kontrak", "belanja", "aktivitas", "pencairan", "pengesahan", "referensi"],
-    izin: ["belanja.lihatSemua", "aktivitas.semua", "pengadaan.pp"],
-    tugas: "Terbitkan Surat Pesanan ke penyedia dan catat Nota Pembelian untuk paket sumber dana BLU",
+    izin: ["belanja.lihatSemua", "aktivitas.semua", "pengadaan.pp", "pengadaan.validasi"],
+    tugas: "Validasi dokumen Kwitansi & Kontrak BLU sebelum masuk Pencairan; bisa juga mengerjakan Surat Pesanan & Nota Pembelian sendiri",
   },
   "PPK RM": {
     modul: ["dashboard", "pengadaan", "kontrak", "belanja", "aktivitas", "pencairan", "pengesahan", "referensi"],
-    izin: ["belanja.lihatSemua", "aktivitas.semua", "pengadaan.ppk"],
-    tugas: "Terbitkan Nota Dinas & HPS, lalu Kwitansi, BAP & BAST untuk paket sumber dana RM",
+    izin: ["belanja.lihatSemua", "aktivitas.semua", "pengadaan.ppk", "pengadaan.validasi"],
+    tugas: "Validasi dokumen Kwitansi & Kontrak RM sebelum masuk Pencairan; bisa juga mengerjakan Nota Dinas s.d. Kwitansi sendiri",
   },
   "PPK BLU": {
     modul: ["dashboard", "pengadaan", "kontrak", "belanja", "aktivitas", "pencairan", "pengesahan", "referensi"],
-    izin: ["belanja.lihatSemua", "aktivitas.semua", "pengadaan.ppk"],
-    tugas: "Terbitkan Nota Dinas & HPS, lalu Kwitansi, BAP & BAST untuk paket sumber dana BLU",
+    izin: ["belanja.lihatSemua", "aktivitas.semua", "pengadaan.ppk", "pengadaan.validasi"],
+    tugas: "Validasi dokumen Kwitansi & Kontrak BLU sebelum masuk Pencairan; bisa juga mengerjakan Nota Dinas s.d. Kwitansi sendiri",
   },
   Manajemen: {
     modul: ["dashboard", "pengadaan", "kontrak", "belanja", "aktivitas", "pencairan", "pengesahan", "referensi"],

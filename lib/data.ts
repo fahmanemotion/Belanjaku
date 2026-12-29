@@ -152,6 +152,8 @@ export const peranPp = (dana: string): Peran => (dana === "BLU" ? "Pejabat Penga
 export const adalahPp = (p: string | null | undefined): boolean => p === "Pejabat Pengadaan RM" || p === "Pejabat Pengadaan BLU";
 /** Sumber dana yang boleh ditulis PPK / Pejabat Pengadaan (tabel dana lain hanya dilihat); null = tidak dibatasi sumber dana */
 export const danaPeran = (p: string | null | undefined): Dana | null => danaPpk(p) ?? (adalahPp(p) ? (p === peranPp("BLU") ? "BLU" : "RM") : null);
+/** Operator Pengadaan mengerjakan dokumen PPK maupun Pejabat Pengadaan, RM maupun BLU; sumber dana paketnya mengikuti tabel yang dibuka */
+export const adalahOperator = (p: string | null | undefined): boolean => p === "Operator Pengadaan";
 /** Bendahara: datanya memuat NIP & pangkat (tidak menandatangani dokumen pengadaan) */
 export const adalahPengelola = (p: string | null | undefined): boolean =>
   p === "Bendahara Pengeluaran" || p === "Bendahara Pengeluaran Pembantu";

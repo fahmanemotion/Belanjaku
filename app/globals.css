@@ -158,7 +158,9 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
 .nav a:hover { color: var(--ink); }
 .nav a.on { background: var(--ink); color: var(--panel); }
 .tools { display: flex; gap: 4px; background: var(--panel); border-radius: 999px; padding: 6px; box-shadow: var(--shadow); flex: none; }
-.dot { position: absolute; top: 9px; right: 10px; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); border: 2px solid var(--panel); }
+/* Lonceng pengingat (components/Pengingat.tsx) */
+.lonceng { position: relative; }
+.lonceng-angka { position: absolute; top: 0; right: -2px; min-width: 8px; height: 16px; padding: 0 4px; border-radius: 999px; display: grid; place-items: center; background: var(--bad); color: #fff; border: 2px solid var(--panel); box-sizing: content-box; font-size: 10px; font-weight: 700; line-height: 1; }
 .me { display: flex; align-items: center; gap: 8px; background: var(--panel); border-radius: 999px; padding: 6px 12px 6px 6px; box-shadow: var(--shadow); flex: none; min-width: 0; }
 .av { width: 36px; height: 36px; border-radius: 50%; background: var(--ink); color: var(--panel); display: grid; place-items: center; font-weight: 700; font-size: 13px; flex: none; }
 .me-nama { display: block; font-size: 13px; font-weight: 700; max-width: 170px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -568,6 +570,15 @@ button.me:hover, button.me.buka { box-shadow: 0 0 0 2px color-mix(in srgb, var(-
 .menu-info dd { margin: 0; color: var(--ink); font-weight: 500; line-height: 1.4; }
 .menu-keluar { color: var(--bad); font-weight: 600; font-size: 13px; }
 .menu-akun .menu-keluar:hover { background: var(--bad-bg); }
+.menu-pengingat { max-height: min(420px, 70dvh); overflow: auto; }
+.pengingat-judul { padding: 6px 10px 4px; font-size: 13px; }
+.pengingat-kosong { margin: 0; padding: 4px 10px 10px; font-size: 13px; color: var(--muted); }
+.pengingat-butir { display: flex; align-items: flex-start; gap: 10px; padding: 10px; border-radius: 12px; font-size: 13px; line-height: 1.4; color: var(--ink); }
+.pengingat-butir:hover { background: var(--sub); }
+.pengingat-butir svg { width: 17px; height: 17px; flex: none; color: var(--accent); }
+.pengingat-butir.perbaiki svg { color: var(--bad); }
+.pengingat-butir.jalan { color: var(--muted); }
+.pengingat-butir.jalan svg { color: var(--muted); }
 
 /* ---------- Layar pembuka & halaman masuk ---------- */
 .pembuka { min-height: 100dvh; display: grid; place-items: center; background: var(--bg); }
@@ -1099,6 +1110,8 @@ button.doc-chip:hover { background: color-mix(in srgb, var(--accent) 10%, var(--
   .kertas { min-height: 0; font-size: 12px; }
   .ttd { gap: 12px; }
   .menu-akun { right: -4px; }
+  .lonceng { position: static; }
+  .menu-pengingat { right: 12px; top: 66px; }
 }
 @media (max-width: 480px) {
   .bottomnav { padding-left: 2px; padding-right: 2px; }
@@ -1519,6 +1532,16 @@ button.doc-chip:hover { background: color-mix(in srgb, var(--accent) 10%, var(--
 .peringatan-data { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: -4px 0 var(--gap); padding: 12px 14px; border-radius: 16px; background: var(--warn-bg); color: color-mix(in srgb, var(--warn) 65%, var(--ink)); font-size: 13px; font-weight: 600; }
 .peringatan-data svg { width: 17px; height: 17px; flex: none; }
 .peringatan-data span { flex: 1 1 260px; }
+.peringatan-data small { font-weight: 500; }
+
+/* Validasi sebelum masuk Pencairan (components/ValidasiPaket.tsx) */
+.status-rekap.validasi-tunggu, .status-rekap.validasi-kembali { white-space: normal; max-width: 210px; line-height: 1.35; }
+.status-rekap.validasi-tunggu { color: color-mix(in srgb, var(--warn) 65%, var(--ink)); }
+.status-rekap.validasi-kembali { color: var(--bad); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.validasi-ya { color: var(--good); }
+.daftar-validasi > div > span { min-width: 0; }
+.daftar-validasi > div > span > b { display: block; color: var(--ink); overflow-wrap: anywhere; }
+.daftar-validasi small { font-size: 12px; }
 
 /* Tabel paket */
 .tabel-paket { min-width: 1040px; }
