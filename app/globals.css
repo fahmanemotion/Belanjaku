@@ -1663,6 +1663,12 @@ button.doc-chip:hover { background: color-mix(in srgb, var(--accent) 10%, var(--
 .dok-tabel th, .dok-tabel td { border: 0.8pt solid #000; padding: 0.7mm 1.5mm; vertical-align: middle; overflow-wrap: anywhere; }
 .dok-tabel th { text-align: center; line-height: 1.15; }
 .dok-tabel th.kecil { font-size: 10pt; }
+.dok-tabel .baris-judul td, .dok-hal tr.baris-judul > td { font-weight: 700; }
+/* volume & harga satuan berpecahan panjang: tetap satu baris (143,255 · 9.034.088,40) */
+.dok-tabel td.angka-rapat { white-space: nowrap; padding-left: 0.3mm; padding-right: 0.6mm; }
+.dok-tabel td.angka-rapat.kecil { font-size: 0.78em; }
+.dok-tabel .rp.angka-rapat { font-size: 0.84em; gap: 0.5mm; margin: 0 -0.8mm; }
+.dok-tabel .rp.angka-rapat.kecil { font-size: 0.72em; }
 .dok-tabel .baris-item td:first-child, .dok-tabel .baris-item td:nth-child(3), .dok-tabel .baris-item td:nth-child(4) { text-align: center; }
 .tabel-hps .baris-item td:nth-child(5), .tabel-hps .baris-item td:nth-child(6) { text-align: right; }
 .dok-tabel .baris-kosong td { height: 5mm; }
@@ -1819,19 +1825,20 @@ button.doc-chip:hover { background: color-mix(in srgb, var(--accent) 10%, var(--
 .tabel-isian-kepala small { color: var(--muted); font-size: 12px; font-weight: 500; }
 .tabel-isian-kepala small b { color: var(--ink); font-weight: 700; }
 .tik-alat { display: flex; flex-wrap: wrap; gap: 6px; }
+.tabel-isian-petunjuk svg { display: inline; vertical-align: -1px; }
 .tik-alat .btn.sm { padding: 6px 12px; font-size: 12.5px; gap: 6px; }
 .tik-alat .btn svg { width: 15px; height: 15px; }
 .tik-alat .btn.sm.ikon { padding: 6px 8px; }
 .grid-excel-wrap { max-height: min(60vh, 600px); overflow: auto; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); scroll-padding-top: 34px; }
-.grid-excel { width: 100%; min-width: 760px; border-collapse: separate; border-spacing: 0; table-layout: fixed; font-size: 13px; color: var(--ink); }
+.grid-excel { width: 100%; min-width: 800px; border-collapse: separate; border-spacing: 0; table-layout: fixed; font-size: 13px; color: var(--ink); }
 .grid-excel.g-baca { min-width: 620px; }
 .grid-excel col.k-no { width: 44px; }
-.grid-excel col.k-jumlah { width: 82px; }
+.grid-excel col.k-jumlah { width: 92px; }
 .grid-excel col.k-satuan { width: 104px; }
 .grid-excel col.k-harga { width: 140px; }
 .grid-excel col.k-total { width: 150px; }
 .grid-excel col.k-ket { width: 128px; }
-.grid-excel col.k-aksi { width: 62px; }
+.grid-excel col.k-aksi { width: 90px; }
 .grid-excel col.k-periksa { width: 96px; }
 .grid-excel th, .grid-excel td { height: 34px; padding: 0; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); vertical-align: middle; }
 .grid-excel tr > :last-child { border-right: 0; }
@@ -1855,6 +1862,10 @@ button.doc-chip:hover { background: color-mix(in srgb, var(--accent) 10%, var(--
 .grid-excel td.g-mati { background: color-mix(in srgb, var(--sub) 45%, var(--panel)); }
 /* baris spesifikasi paket lama di bawah uraiannya (tabel nota & lampiran) */
 .grid-excel tr.g-spek td { height: 30px; }
+/* baris judul kelompok: tebal, sel jumlah & harga redup (mengisinya menjadikan barang/jasa lagi) */
+.grid-excel tr.g-judul td { background-color: color-mix(in srgb, var(--accent) 6%, var(--panel)); font-weight: 700; }
+.form .grid-excel tr.g-judul td:nth-child(2) input { font-weight: 700; }
+.grid-excel .g-ib.aktif { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); }
 .grid-excel td.g-teks-spek { padding: 5px 8px 5px 14px; color: var(--muted); font-size: 12.5px; }
 /* sel wajib yang belum benar (setelah simpan gagal) dan harga di atas HPS */
 .grid-excel td.g-salah { background: var(--bad-bg); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--bad) 55%, transparent); }
@@ -1868,7 +1879,7 @@ button.doc-chip:hover { background: color-mix(in srgb, var(--accent) 10%, var(--
 .grid-excel .g-ib.bahaya { color: var(--bad); }
 .grid-excel .g-ib.bahaya:hover { background: var(--bad-bg); color: var(--bad); }
 @media (hover: hover) {
-  .grid-excel td.g-aksi .g-ib:not(.bahaya) { opacity: 0.4; transition: opacity 0.12s; }
+  .grid-excel td.g-aksi .g-ib:not(.bahaya, .aktif) { opacity: 0.4; transition: opacity 0.12s; }
   .grid-excel tr:hover td.g-aksi .g-ib:not(.bahaya), .grid-excel tr:focus-within td.g-aksi .g-ib:not(.bahaya), .grid-excel td.g-aksi .g-ib:not(.bahaya):focus-visible { opacity: 1; }
 }
 /* JUMLAH · PPN 11% · TOTAL · Terbilang */
@@ -1894,15 +1905,15 @@ button.doc-chip:hover { background: color-mix(in srgb, var(--accent) 10%, var(--
   .modal.tabel { width: 100%; }
   .grid-excel-wrap { max-height: 64vh; }
   /* kolom angka lebih ramping agar tidak banyak menggeser; huruf isian 16px agar iPhone tidak memperbesar layar saat sel dipilih */
-  .grid-excel { min-width: 680px; }
+  .grid-excel { min-width: 770px; }
   .grid-excel.g-baca { min-width: 560px; }
   .grid-excel col.k-no { width: 34px; }
-  .grid-excel col.k-jumlah { width: 64px; }
+  .grid-excel col.k-jumlah { width: 88px; }
   .grid-excel col.k-satuan { width: 82px; }
   .grid-excel col.k-harga { width: 112px; }
   .grid-excel col.k-total { width: 118px; }
   .grid-excel col.k-ket { width: 100px; }
-  .grid-excel col.k-aksi { width: 58px; }
+  .grid-excel col.k-aksi { width: 86px; }
   .grid-excel col.k-periksa { width: 82px; }
   .form .grid-excel input:not([type="checkbox"]) { font-size: 16px; }
   .grid-excel thead th { padding: 4px 6px; white-space: normal; line-height: 1.2; }
@@ -1958,6 +1969,12 @@ button.doc-chip:hover { background: color-mix(in srgb, var(--accent) 10%, var(--
 .modal.tempel-dialog > p { margin: 0; }
 .tempel-ringkas { display: flex; flex-wrap: wrap; gap: 4px 16px; padding: 8px 12px; border-radius: 12px; background: var(--sub); color: var(--muted); font-size: 12.5px; }
 .tempel-ringkas b { color: var(--ink); }
+.tempel-berkas { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: 13px; }
+.tempel-berkas svg { flex: none; color: var(--accent); }
+.tempel-berkas b { overflow-wrap: anywhere; }
+.tempel-berkas label { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-weight: 600; }
+.tempel-berkas select { max-width: 240px; padding: 5px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: var(--ink); font: inherit; }
+.tempel-berkas small { color: var(--muted); }
 .tempel-ringkas .tr-ingat { color: color-mix(in srgb, var(--warn) 72%, var(--ink)); font-weight: 600; }
 .tempel-ringkas .tr-salah { color: var(--bad); font-weight: 600; }
 .grid-excel-wrap.tempel-wrap { max-height: min(50vh, 520px); }
@@ -1975,6 +1992,8 @@ button.doc-chip:hover { background: color-mix(in srgb, var(--accent) 10%, var(--
 .tempel-tabel tr.tt-barang td.tt-jenis select { border-color: color-mix(in srgb, var(--good) 55%, var(--line)); }
 .tempel-tabel tr.tt-spek td.tt-jenis select { border-color: color-mix(in srgb, var(--info) 55%, var(--line)); }
 .tempel-tabel tr.tt-spek td:not(.tt-jenis) { color: var(--muted); }
+.tempel-tabel tr.tt-judul td { font-weight: 700; }
+.tempel-tabel tr.tt-judul td.tt-jenis select { border-color: color-mix(in srgb, var(--accent) 60%, var(--line)); }
 .tempel-tabel tr.tt-lewati td:not(.tt-jenis) { color: var(--muted); text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--muted) 55%, transparent); }
 .tempel-tabel .tt-lagi { color: var(--muted); }
 .tempel-tempat { display: flex; flex-wrap: wrap; gap: 6px 20px; margin: 0; padding: 8px 12px 10px; border: 1px solid var(--line); border-radius: 12px; font-size: 13px; }

@@ -130,6 +130,31 @@ export async function bacaXlsxBernomor(file: Blob): Promise<BarisBernomor[]> {
   return bacaLembar(xml, teksBersama);
 }
 
+/** Semua lembar yang tidak disembunyikan beserta namanya (urutan di berkas) — dipakai Upload HPS */
+export async function bacaSemuaLembar(file: Blob): Promise<{ nama: string; baris: Baris[] }[]> {
+  const b = new Uint8Array(await file.arrayBuffer());
+  const isi = daftarIsiZip(b);
+  const wb = (await bacaTeks(b, isi, "xl/workbook.xml")) ?? "";
+  const rels = (await bacaTeks(b, isi, "xl/_rels/workbook.xml.rels")) ?? "";
+  const tujuan = new Map<string, string>();
+  for (const m of rels.matchAll(/<Relationship\b[^>]*>/g)) {
+    const id = /\bId="([^"]+)"/.exec(m[0])?.[1];
+    const t = /\bTarget="([^"]+)"/.exec(m[0])?.[1];
+    if (id && t) tujuan.set(id, t.startsWith("/") ? t.slice(1) : `xl/${t.replace(/^\.\//, "")}`);
+  }
+  const ss = await bacaTeks(b, isi, "xl/sharedStrings.xml");
+  const teksBersama = ss ? Array.from(ss.matchAll(/<si\b[^>]*>([\s\S]*?)<\/si>/g), (m) => gabungTeks(m[1])) : [];
+  const hasil: { nama: string; baris: Baris[] }[] = [];
+  for (const m of wb.matchAll(/<sheet\b[^>]*>/g)) {
+    if (/\bstate="(hidden|veryHidden)"/.test(m[0])) continue;
+    const jalur = tujuan.get(/\br:id="([^"]+)"/.exec(m[0])?.[1] ?? "");
+    const xml = jalur?.startsWith("xl/worksheets/") ? await bacaTeks(b, isi, jalur) : null; // lembar grafik dilewati
+    if (xml) hasil.push({ nama: dekode(/\bname="([^"]*)"/.exec(m[0])?.[1] ?? `Lembar ${hasil.length + 1}`), baris: bacaLembar(xml, teksBersama).map((x) => x.sel) });
+  }
+  if (!hasil.length) throw new Error("Lembar kerja tidak ditemukan di dalam berkas");
+  return hasil;
+}
+
 /** Lembar pertama sebagai baris sel (urutan baris di berkas) */
 export async function bacaXlsx(file: Blob): Promise<Baris[]> {
   return (await bacaXlsxBernomor(file)).map((b) => b.sel);

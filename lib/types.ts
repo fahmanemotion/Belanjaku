@@ -226,14 +226,17 @@ export type TahapKontrak = 1 | 2 | 3 | 4 | 5 | 6 | 7;
 /** Kwitansi: pembelian langsung dengan bukti kwitansi · Kontrak: pengadaan langsung dengan SPK */
 export type AlurPaket = "Kwitansi" | "Kontrak";
 
-/** Satu barang/jasa pada HPS */
+/** Satu baris HPS: barang/jasa, atau judul kelompok (`judul`) yang tercetak tanpa jumlah & harga dan tidak ikut dihitung */
 export interface ItemPaket {
   uraian: string;
+  /** baris judul kelompok, mis. "B. PEKERJAAN SIPIL" (jumlah & harga selalu 0) */
+  judul?: boolean;
   /** baris spesifikasi, dicetak "- …" di bawah uraian */
   spesifikasi: string[];
+  /** volume, boleh pecahan (maksimal 4 angka di belakang koma) */
   jumlah: number;
   satuan: string;
-  /** harga satuan HPS */
+  /** harga satuan HPS, boleh pecahan (maksimal 2 angka di belakang koma) */
   hargaHps: number;
   /** harga satuan pembelian (Nota Pembelian, tahap 3) · alur Kontrak: harga satuan hasil negosiasi (tahap 4) */
   harga?: number;

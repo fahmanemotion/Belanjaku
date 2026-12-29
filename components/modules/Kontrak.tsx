@@ -27,7 +27,7 @@ import { FormDataPejabat } from "@/components/modules/Pengadaan";
 import PilihTahun, { DiTahunLain } from "@/components/PilihTahun";
 import { useStore } from "@/components/StoreProvider";
 import { useMakBelumAda, useMakTahun } from "@/components/usePokTahun";
-import { TabelBeli, TabelHps, TabelLampiran, barisDariItem, barisKosong, barisTerisi, itemDariBaris, pesanSalah, salahBarang, type BarisBarang } from "@/components/TabelBarang";
+import { TabelBeli, TabelHps, TabelLampiran, barisDariItem, barisKosong, barisTerisi, itemDariBaris, pesanBarang, salahBarang, type BarisBarang } from "@/components/TabelBarang";
 import { CatatanMakBelumAda, TandaMakBelumAda } from "@/components/TandaMak";
 import { BarValidasi, CatatanKembali, KepalaCentang, LangkahValidasi, SelCentang, StatusValidasi, useCentangValidasi } from "@/components/ValidasiPaket";
 import { BadgeDana, Dialog, DiTabelLain, EmptyRow, Field, InputRupiah, Modal, PageHead, PilihDana, Saring, SearchBox, Status, TabelLihatSaja, Tabs, type Tone } from "@/components/ui";
@@ -40,6 +40,7 @@ import {
   BATAS_SPK,
   KELENGKAPAN_PENAWARAN,
   TAHAP_KONTRAK,
+  angkaVolume,
   belumTervalidasi,
   dataPejabat,
   dataPenyedia,
@@ -49,6 +50,10 @@ import {
   kurangPejabat,
   kurangPenyedia,
   nilaiKontrak,
+  nomorItem,
+  nomorKembar,
+  pisahJudul,
+  rupiahHarga,
   sebutBagian,
   sisaValidasi,
   tanggalSelesai,
@@ -56,7 +61,6 @@ import {
   totalHps,
   totalNego,
   totalTawar,
-  nomorKembar,
   validasiSaya,
 } from "@/lib/pengadaan";
 import type { DataPenyedia, Kegiatan, Paket, TahapKontrak } from "@/lib/types";
@@ -561,6 +565,7 @@ function DetailKontrak({ p, onClose, onForm, onCetak }: { p: Paket; onClose: () 
   const k = p.pengajuanId ? kegiatan.find((x) => x.id === p.pengajuanId) : undefined;
   const ko = p.kontrak ?? {};
   const hps = totalHps(p);
+  const nomor = nomorItem(p.item);
   const penyedia = p.arsip?.penyedia ?? dataPenyedia(referensi.penyedia.find((x) => x.id === p.penyediaId));
   const terlambat = ko.terima ? dendaTerlambat(p, ko.terima.bastTanggal) : null;
 
@@ -737,10 +742,10 @@ function DetailKontrak({ p, onClose, onForm, onCetak }: { p: Paket; onClose: () 
           </thead>
           <tbody>
             {p.item.map((x, i) => (
-              <tr key={i}>
-                <td>{i + 1}</td>
+              <tr key={i} className={x.judul ? "baris-judul" : undefined}>
+                <td>{nomor[i]}</td>
                 <td>
-                  <b>{x.uraian}</b>
+                  <b>{x.judul ? pisahJudul(x.uraian).teks : x.uraian}</b>
                   {x.spesifikasi.map((s, j) => (
                     <small key={j} className="spek">
                       {s}
@@ -748,11 +753,11 @@ function DetailKontrak({ p, onClose, onForm, onCetak }: { p: Paket; onClose: () 
                   ))}
                 </td>
                 <td className="r num">
-                  {x.jumlah} {x.satuan}
+                  {!x.judul && `${angkaVolume(x.jumlah)} ${x.satuan}`}
                 </td>
-                <td className="r num">{rupiah(x.hargaHps)}</td>
-                {p.tahap >= 3 && <td className="r num">{rupiah(x.hargaTawar ?? 0)}</td>}
-                {p.tahap >= 4 && <td className="r num">{rupiah(x.harga ?? 0)}</td>}
+                <td className="r num">{!x.judul && rupiahHarga(x.hargaHps)}</td>
+                {p.tahap >= 3 && <td className="r num">{!x.judul && rupiahHarga(x.hargaTawar ?? 0)}</td>}
+                {p.tahap >= 4 && <td className="r num">{!x.judul && rupiahHarga(x.harga ?? 0)}</td>}
               </tr>
             ))}
           </tbody>
@@ -890,7 +895,7 @@ function FormNdKontrak({ awal, danaAwal, onClose, onSaved }: { awal?: Paket; dan
 
   // total HPS dari isian tabel (baris yang lengkap)
   const terisi = barang.filter(barisTerisi);
-  const hps = terisi.length && terisi.every((b) => salahBarang(b).length === 0) ? hitungTotal(itemDariBaris(barang), "hargaHps", ppn).total : 0;
+  const hps = terisi.some((b) => !b.judul) && terisi.every((b) => salahBarang(b).length === 0) ? hitungTotal(itemDariBaris(barang), "hargaHps", ppn).total : 0;
   const nPagu = Number(pagu) || 0;
 
   const simpan = async () => {
@@ -910,15 +915,10 @@ function FormNdKontrak({ awal, danaAwal, onClose, onSaved }: { awal?: Paket; dan
     ].filter(Boolean);
     if (kurang.length) return toast(`Lengkapi ${kurang.join(", ")}`);
     if (isianMak.salah) return toast(isianMak.salah);
-    const isi = barang.filter(barisTerisi);
-    if (!isi.length) {
+    const salahTabel = pesanBarang(barang);
+    if (salahTabel) {
       setCoba((c) => c + 1);
-      return toast("Isi minimal satu barang/jasa pada tabel HPS");
-    }
-    const k = isi.findIndex((b) => salahBarang(b).length > 0);
-    if (k >= 0) {
-      setCoba((c) => c + 1);
-      return toast(`Lengkapi ${pesanSalah(isi[k])} barang/jasa nomor ${k + 1} (sel bertanda merah)`);
+      return toast(salahTabel);
     }
     if (hps > nPagu) return toast(`Total HPS ${rupiah(hps)} melebihi pagu anggaran ${rupiah(nPagu)}`);
     const r = await simpanNdKontrak(awal?.id ?? null, {
@@ -1194,8 +1194,8 @@ function FormPenawaran({ p, onClose }: { p: Paket; onClose: () => void }) {
     if (salah) return toast(salah);
     if (u?.masukTanggal && tgl > u.masukTanggal) return toast(`Tanggal surat penawaran melewati batas pemasukan (${tanggal(u.masukTanggal)})`);
     if (!(Number(hari) >= 1) || Number(hari) > jangka) return toast(`Waktu pelaksanaan yang ditawarkan 1–${jangka} hari kalender`);
-    const i = harga.findIndex((h) => !(Number(h) > 0));
-    if (i >= 0) return toast(`Isi harga satuan penawaran barang/jasa nomor ${i + 1}`);
+    const i = p.item.findIndex((x, k) => !x.judul && !(Number(harga[k]) > 0));
+    if (i >= 0) return toast(`Isi harga satuan penawaran barang/jasa ${p.item[i].uraian}`);
     if (lebih) return toast("Total penawaran melebihi HPS");
     const r = await simpanTahapKontrak(p.id, 3, { nomor: nomor.trim(), tanggal: tgl, hari: Number(hari), harga: harga.map(Number) });
     if (!r) return;
@@ -1265,8 +1265,8 @@ function FormEvaluasi({ p, onClose }: { p: Paket; onClose: () => void }) {
     const salah = urutanSalah([["Tanggal evaluasi", tgl, minimal, "tanggal surat penawaran"]]);
     if (salah) return toast(salah);
     if (!memenuhi) return toast("Centang pernyataan bahwa penawaran memenuhi persyaratan (bila tidak, batalkan penawaran dan undang penyedia lain)");
-    const i = harga.findIndex((h) => !(Number(h) > 0));
-    if (i >= 0) return toast(`Isi harga satuan negosiasi barang/jasa nomor ${i + 1}`);
+    const i = p.item.findIndex((x, k) => !x.judul && !(Number(harga[k]) > 0));
+    if (i >= 0) return toast(`Isi harga satuan negosiasi barang/jasa ${p.item[i].uraian}`);
     if (lebih) return toast("Total hasil negosiasi melebihi penawaran");
     const r = await simpanTahapKontrak(p.id, 4, {
       tanggal: tgl,

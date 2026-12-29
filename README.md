@@ -127,6 +127,17 @@ Mengikuti berkas `NODIN_KWITANSI.xlsx` (sheet pertama s.d. terakhir). Satu **pak
       otomatis.
     - Klik sekali memilih sel (ketikan mengganti isinya), klik dua kali atau `F2` menyunting isinya; mengetik saat ada blok mengisi sel
       aktif dan blok kembali satu sel. Di HP/tablet sel cukup diketuk seperti biasa.
+  - **Upload HPS** (`lib/bacaHps.ts`, `lib/pdfTabel.ts`) untuk pekerjaan yang rinciannya banyak: pilih berkas **Excel (.xlsx)** atau
+    **PDF** cetakan Excel (bukan hasil pindai). Berkas dibaca di browser dan tidak disimpan di server; isinya diperiksa dulu di jendela
+    yang sama dengan *Atur kolom & baris…*, lalu **Masukkan**. Kolom dikenali dari judulnya (No, Uraian, Volume, Satuan, Harga
+    Satuan); **Jumlah, PPN, dan total di berkas tidak dipakai** — dihitung aplikasi — tetapi jumlahnya dibandingkan agar selisihnya
+    terlihat. Berkas Excel dengan beberapa lembar: lembar yang paling mirip HPS dipilih, bisa diganti. PDF yang tabelnya terpotong ke
+    halaman kanan disatukan lagi. Excel lebih persis daripada PDF karena angka di PDF sudah dibulatkan.
+  - **Angka pecahan**: volume sampai 4 dan harga satuan sampai 2 angka di belakang koma (ketik koma, mis. `143,255`), tampil dan
+    tercetak apa adanya. Nilai tiap baris dibulatkan ke rupiah, sehingga JUMLAH, PPN, dan TOTAL selalu bulat dan sama di layar,
+    cetakan, dan database.
+  - **Baris judul kelompok** (mis. *B. PEKERJAAN SIPIL*, *1. Pekerjaan Dinding*): tebal, tanpa jumlah & harga, nomor barang di bawahnya
+    mulai lagi dari 1. Dikenali saat upload / tempel; bisa juga dijadikan judul lewat tombol **T** di ujung baris.
   - **Tempel dari catatan Excel / draft RAB / Google Sheets.** Blok baris-baris barang di Excel — boleh ikut judul dokumen, judul
     kolom, baris kelompok, subtotal, PPN, total, terbilang, dan tanda tangan — salin, lalu tempel (`Ctrl/⌘+V`) di sel mana pun di
     tabel atau klik **Tempel dari Excel** (`lib/tempelExcel.ts`):
@@ -135,8 +146,8 @@ Mengikuti berkas `NODIN_KWITANSI.xlsx` (sheet pertama s.d. terakhir). Satu **pak
       dua baris, baris nomor kolom (1, 2, 3 …), dan sel gabungan seperti sheet *HPS NODIN*. Tanpa judul, arti kolom ditebak dari isinya
       (jumlah × harga = total, satuan umum, kolom teks paling kiri = uraian); salinan yang susunannya sama dengan tabel aplikasi
       ditempel berurutan mulai dari kolom yang dipilih seperti di Excel;
-    - baris judul dokumen, kelompok (A, B, I, II, "1" yang punya anak "1.1", kode akun 521211 …), subtotal, JUMLAH / PPN / TOTAL /
-      TERBILANG, dan judul kolom yang berulang dilewati; baris "- …" dan baris tanpa angka masuk sebagai baris uraian tersendiri
+    - baris judul dokumen, subtotal, JUMLAH / PPN / TOTAL / TERBILANG, dan judul kolom yang berulang dilewati; baris kelompok (A, B, I,
+      II, "1" yang punya anak "1.1", kode akun 521211 …) menjadi **baris judul**; baris "- …" dan baris tanpa angka masuk sebagai baris uraian tersendiri
       (tanda "-" dibuang) yang jumlah, satuan, dan harganya bisa diisi; isi kolom Spesifikasi dan baris kedua dst. sel berbaris
       banyak digabung ke Uraian barisnya (dipisah koma);
     - angka "Rp1.500.000,-", "1,500,000.00", dan volume bersatuan "10 pcs" / "5 org x 2 hr" terbaca; harga satuan dihitung dari
@@ -144,7 +155,7 @@ Mengikuti berkas `NODIN_KWITANSI.xlsx` (sheet pertama s.d. terakhir). Satu **pak
     - hasilnya langsung masuk mulai sel kiri-atas blok yang dipilih, baris per baris (seperti tempel di Excel; isian yang tidak dimuat
       salinan tetap); bila kursor tidak di sel mana pun, ditambahkan di bawah barang yang ada. Salinan yang susunan kolomnya sama
       cukup ditandai blok hasil tempel; bila kolom dikenali dari judul/isinya, ada baris yang dilewati, atau ada catatan, **bilah
-      hasil** di atas tabel menyebutnya, dengan tombol **Atur kolom & baris…** (ubah arti tiap kolom, jenis tiap baris — barang / lewati —
+      hasil** di atas tabel menyebutnya, dengan tombol **Atur kolom & baris…** (ubah arti tiap kolom, jenis tiap baris — barang / judul / lewati —
       dan cara memasukkan: tambahkan di bawah, timpa mulai baris tertentu, atau ganti semua) dan **Urungkan**. Salinan yang belum
       meyakinkan (mis. tanpa kolom angka) langsung membuka dialog itu; barang hasil tempel yang belum lengkap ditandai merah;
     - satu kolom saja (mis. kolom Jumlah atau Harga) bisa ditempel ke beberapa baris sekaligus.
@@ -155,7 +166,7 @@ Mengikuti berkas `NODIN_KWITANSI.xlsx` (sheet pertama s.d. terakhir). Satu **pak
     **menurut nama** (urutan boleh berbeda), bila tidak bisa menurut urutan; baris yang tidak cocok dan jumlah yang berbeda dengan
     HPS disebutkan di bilah hasil.
   - Baris kosong tidak ikut disimpan. Bila simpan gagal, sel yang belum benar ditandai merah dan kursor pindah ke sel pertama.
-    Batas sama dengan database: **50 barang/jasa**; harga di atas harga satuan HPS di Nota
+    Batas sama dengan database: **300 baris**; harga di atas harga satuan HPS di Nota
     Pembelian ditandai kuning (boleh selama total tidak melebihi HPS).
   - Begitu ada yang diketik, `Esc` atau klik di luar form **tidak menutup form** agar isian tidak hilang — tutup lewat **Batal** / **×**.
   - Form Surat Pesanan dan Kwitansi, BAP & BAST menampilkan lampiran barangnya dengan tabel yang sama (tanpa isian);
@@ -338,6 +349,8 @@ barunya di-push:
 - `20261229180000_operator_pengadaan_validasi.sql` (v79): **Operator Pengadaan** mengerjakan semua tahap Kwitansi & Kontrak; **validasi**
   Pejabat Pengadaan & PPK (`validasi_paket`, `kembalikan_paket`) sebelum masuk Pencairan. Jalankan sebelum menerbitkan versinya. Aman
   dijalankan ulang; paket yang sudah ada tidak berubah.
+- `20261229210000_hps_desimal_judul.sql` (v80): volume & harga satuan HPS boleh **pecahan**, **baris judul** kelompok, dan sampai **300**
+  baris per paket. Jalankan sebelum menerbitkan versinya. Aman dijalankan ulang; paket yang sudah ada dan nilainya tidak berubah.
 
 ### Langkah pertama (sekali saja, di dashboard Supabase)
 

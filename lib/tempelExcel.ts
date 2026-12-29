@@ -5,17 +5,20 @@
  *  - mengenali judul kolom dalam urutan apa pun (Uraian/Nama Barang, Spesifikasi, Volume/Qty/Jumlah, Satuan,
  *    Harga Satuan, Jumlah (Rp)/Total, Keterangan, No), termasuk judul dua baris dan baris nomor kolom (1, 2, 3 …);
  *  - menebak arti kolom dari isinya bila salinan tanpa judul (jumlah × harga = total, satuan umum, teks terpanjang = uraian);
- *  - melewati judul dokumen, baris kelompok/kode akun, subtotal, JUMLAH/PPN/TOTAL/TERBILANG, dan judul kolom yang berulang;
+ *  - melewati judul dokumen, baris kelompok/kode akun, subtotal, JUMLAH/PPN/TOTAL/TERBILANG, dan judul kolom yang berulang
+ *    (opsi `judul`: baris kelompok menjadi baris judul di tabel HPS, mis. "B. PEKERJAAN SIPIL");
  *  - menjadikan baris "- …" (atau baris tanpa angka tepat di bawah barang) spesifikasi barang di atasnya, termasuk
  *    isi kolom Spesifikasi dan sel berbaris banyak — atau, untuk tabel tanpa baris spesifikasi (opsi `tanpaSpek` dan
  *    `gabungSpek`), menjadikan baris seperti itu barang tersendiri dan menggabungkan spesifikasi sebaris ke uraiannya;
- *  - membaca angka gaya Indonesia maupun Inggris ("Rp1.500.000,-", "1,500,000.00"), volume bersatuan ("10 pcs",
+ *  - membaca angka gaya Indonesia maupun Inggris ("Rp1.500.000,-", "1,500,000.00", pecahan "56.43"), volume bersatuan ("10 pcs",
  *    "5 org x 2 hr"), dan menghitung harga satuan dari total ÷ jumlah bila kolom harga satuan tidak ada.
  * Murni (tanpa React) agar mudah diuji.
  */
 
+import { DESIMAL_HARGA, DESIMAL_VOLUME, bulatkan, hitungPpn, nilaiBaris, nomorItem, pisahJudul } from "./pengadaan";
+
 export type Peran = "lewati" | "no" | "uraian" | "spek" | "jumlah" | "satuan" | "harga" | "total" | "ket";
-export type JenisBaris = "barang" | "spek" | "lewati";
+export type JenisBaris = "barang" | "judul" | "spek" | "lewati";
 
 /** Pilihan arti kolom (urutan di menu) */
 export const DAFTAR_PERAN: Peran[] = ["uraian", "spek", "jumlah", "satuan", "harga", "total", "ket", "no", "lewati"];
@@ -128,6 +131,51 @@ export function angkaDari(teks: string): number | null {
   return negatif ? -n : n;
 }
 
+/** Angka → teks yang selalu terbaca sebagai angka yang sama (tiga angka di belakang koma ditambah 0 agar tidak dikira ribuan) */
+export function teksAngka(n: number, digit = 6): string {
+  const [b, p = ""] = String(bulatkan(n, digit)).split(".");
+  return p ? `${b}.${p.length === 3 ? p + "0" : p}` : b;
+}
+
+const SATU_PEMISAH = /^((?:rp\.?\s*)?-?\d{1,3})([.,])(\d{3})(\s*[^\d\s.,].*)?$/i;
+/**
+ * "143.255" bisa berarti 143,255 atau 143 ribu lebih. Gaya angka ditentukan dari sel lain: "12,132,972" / "1,500.25" = gaya
+ * Inggris (titik = koma desimal), "1.500.000" / "1.500,25" = gaya Indonesia; bila tidak ada, dari pecahan lain di kolom yang
+ * sama (mis. "56.43"). Sel yang ternyata pecahan ditulis ulang menjadi "143.2550" agar terbaca sebagai pecahan.
+ */
+export function seragamkanAngka(data: string[][]): string[][] {
+  const bersih = (c: string) => c.trim().replace(/^rp\.?\s*/i, "").replace(/[\s\u00a0]+/g, "").replace(/^[-(]|[)]$/g, "");
+  let en = 0;
+  let id = 0;
+  const kolom = new Map<number, Set<string>>();
+  for (const r of data)
+    r.forEach((c, k) => {
+      const t = bersih(c ?? "");
+      if (!/^\d[\d.,]*$/.test(t)) return;
+      const titik = (t.match(/\./g) ?? []).length;
+      const koma = (t.match(/,/g) ?? []).length;
+      if (titik && koma) {
+        if (t.lastIndexOf(".") > t.lastIndexOf(",")) en++;
+        else id++;
+      } else if (/^\d{1,3}(,\d{3}){2,}$/.test(t)) en++;
+      else if (/^\d{1,3}(\.\d{3}){2,}$/.test(t)) id++;
+      else {
+        const m = /^\d+([.,])(\d+)$/.exec(t);
+        if (m && (m[2].length !== 3 || t.startsWith("0"))) kolom.set(k, (kolom.get(k) ?? new Set()).add(m[1]));
+      }
+    });
+  const umum = en > 0 && id === 0 ? "." : id > 0 && en === 0 ? "," : null;
+  return data.map((r) =>
+    r.map((c, k) => {
+      const m = SATU_PEMISAH.exec((c ?? "").trim());
+      if (!m) return c;
+      const lokal = kolom.get(k);
+      const desimal = umum ?? (lokal?.size === 1 ? [...lokal][0] : null);
+      return m[2] === desimal ? `${m[1]}${m[2]}${m[3]}0${m[4] ?? ""}` : c;
+    }),
+  );
+}
+
 /** "10 pcs" → 10 · pcs; "5 org x 2 hr" → 10 · org x hr; "2x3" → 6; "12" → 12; teks tanpa angka di depan → null */
 export function volumeDari(teks: string): { n: number; satuan: string } | null {
   const t = (teks ?? "").trim().replace(/(\d)\s*[x×*]\s*(?=\d)/gi, "$1 x ");
@@ -150,6 +198,9 @@ const nilaiVolume = (teks: string | undefined) => {
   if (!t) return null;
   return angkaDari(t) ?? volumeDari(t)?.n ?? null;
 };
+
+/** sel tanpa isi berarti: kosong, "-", "Rp -", atau 0 (Excel menampilkan 0 sebagai "-") */
+const hampa = (teks: string) => /^(rp\.?)?\s*[-–—]*$/i.test(teks.trim()) || angkaDari(teks) === 0;
 
 /* =====================================================================
    Judul kolom
@@ -423,7 +474,9 @@ export function tafsirTabel(data: string[][], opsi: { posisi?: number } = {}): T
     const bawah = data[awalJudul + 1];
     if (bawah && !barisNomorKolom(bawah)) {
       const isi = bawah.map((c) => c.trim()).filter(Boolean);
-      if (isi.length && isi.every((c) => angkaDari(c) === null) && isi.some((c) => peranJudul(c) !== null)) akhirJudul = awalJudul + 1;
+      // judul baris kedua mengisi kolom yang belum berjudul (mis. "Harga" → "Satuan | Jumlah"); baris kelompok "B | PEKERJAAN …" bukan judul
+      const mengisi = bawah.some((c, k) => peranJudul(c) !== null && peranJudul(data[awalJudul][k] ?? "") === null);
+      if (isi.length && isi.every((c) => angkaDari(c) === null) && mengisi) akhirJudul = awalJudul + 1;
     }
     for (let i = awalJudul; i <= akhirJudul; i++)
       data[i].forEach((c, k) => {
@@ -509,6 +562,7 @@ function cocokPosisi(stat: Statistik[], posisi: number): boolean {
 const RINGKASAN = /^(sub\s*-?\s*total|total|jumlah|grand\s*total|ppn|pph|pajak|terbilang|dibulatkan|pembulatan)\b/i;
 const KODE_AKUN = /^(\d{6}|\d{3,4}(\.[A-Z0-9]{2,4}){1,6})\b/;
 const NOMOR_KELOMPOK = /^([A-Za-z]|[IVXLC]{1,6})$/;
+const HURUF_BESAR = (s: string) => adaHuruf(s) && s === s.toUpperCase();
 /** Teks pertama di baris (bukan angka) — label baris ringkasan sering ada di kolom mana saja */
 function teksPertama(r: string[]): string {
   for (const c of r) {
@@ -530,12 +584,13 @@ export interface Golongan {
  * Golongkan tiap baris: barang, spesifikasi (milik barang di atasnya), atau dilewati. `paksa` = pilihan pengguna per baris.
  * `opsi.tanpaSpek`: tabel tujuan tanpa baris spesifikasi — baris yang biasanya menjadi spesifikasi ("- …", baris tanpa angka
  * tepat di bawah barang) menjadi barang tersendiri.
+ * `opsi.judul`: tabel tujuan punya baris judul — baris kelompok (tanpa volume, satuan, dan harga) menjadi judul, bukan dilewati.
  */
 export function golongkan(
   data: string[][],
   t: Pick<Tafsir, "peran" | "awalJudul" | "akhirJudul">,
   paksa: Record<number, JenisBaris> = {},
-  opsi: { tanpaSpek?: boolean } = {},
+  opsi: { tanpaSpek?: boolean; judul?: boolean } = {},
 ): Golongan {
   const kolom = (p: Peran) => t.peran.flatMap((x, k) => (x === p ? [k] : []));
   const K = { no: kolom("no"), uraian: kolom("uraian"), spek: kolom("spek"), jumlah: kolom("jumlah"), satuan: kolom("satuan"), harga: kolom("harga"), total: kolom("total") };
@@ -544,8 +599,25 @@ export function golongkan(
   const semuaNo = data.map((r) => (nilai(r, K.no)[0] ?? "").replace(/[.)]$/, ""));
   const jenis: JenisBaris[] = [];
   const alasan: string[] = [];
+  /** baris yang memuat volume, satuan, atau harga (sel "-" dan 0 dianggap kosong) */
+  const berangka = data.map(
+    (r, i) =>
+      i > t.akhirJudul &&
+      (nilai(r, K.jumlah).some((v) => (nilaiVolume(v) ?? 0) !== 0) || nilai(r, K.satuan).some((v) => !hampa(v)) || nilai(r, K.harga).some((v) => (angkaDari(v) ?? 0) !== 0)),
+  );
+  const adaBerangka = berangka.some((x, i) => x && !barisJudul(data[i]));
   let adaPpn = false;
   let sebelum: JenisBaris | null = null;
+
+  /** baris tanpa nomor tepat di bawah barang: judul bila berhuruf besar semua (barangnya tidak) atau nomor barang sesudahnya mulai lagi */
+  const judulTanpaNomor = (i: number, ur: string) => {
+    const barang = data.filter((_, m) => berangka[m]).map((r) => nilai(r, K.uraian).join(" "));
+    if (HURUF_BESAR(ur) && barang.filter(HURUF_BESAR).length * 2 < barang.length) return true;
+    const n = data.findIndex((_, m) => m > i && berangka[m]);
+    const atas = data.slice(0, i).findLastIndex((_, m) => berangka[m]);
+    const [a, b] = [atas, n].map((m) => (m >= 0 && /^\d+$/.test(semuaNo[m]) ? Number(semuaNo[m]) : null));
+    return a !== null && b !== null && b > 0 && b <= a;
+  };
 
   data.forEach((r, i) => {
     let j: JenisBaris = "lewati";
@@ -561,9 +633,9 @@ export function golongkan(
       const sp = nilai(r, K.spek).join("\n");
       const jv = nilai(r, K.jumlah);
       const hv = nilai(r, K.harga);
-      const adaJ = jv.some((v) => nilaiVolume(v) !== null);
-      const adaS = nilai(r, K.satuan).length > 0;
-      const adaH = hv.some((v) => angkaDari(v) !== null);
+      const adaJ = jv.some((v) => (nilaiVolume(v) ?? 0) !== 0);
+      const adaS = nilai(r, K.satuan).some((v) => !hampa(v));
+      const adaH = hv.some((v) => (angkaDari(v) ?? 0) !== 0);
       const no = nilai(r, K.no)[0]?.replace(/[.)]$/, "") ?? "";
       const label = ur || teksPertama(r);
       if (RINGKASAN.test(label) && !adaS && !adaJ) {
@@ -578,6 +650,7 @@ export function golongkan(
         else a = "kosong";
       } else if (!ur) {
         if (sp && (sebelum === "barang" || sebelum === "spek")) j = "spek";
+        else if (opsi.judul && adaBerangka && !berangka[i] && adaHuruf(no) && no.length > 3) j = "judul"; // judul ditulis di kolom No.
         else a = "tanpa uraian";
       } else if (adaJ || adaS || adaH) j = "barang";
       else if (POIN.test(ur)) j = "spek";
@@ -585,6 +658,8 @@ export function golongkan(
       else if (!adaKolomAngka) {
         if (no && NOMOR_KELOMPOK.test(no)) a = "kelompok";
         else j = "barang";
+      } else if (opsi.judul && adaBerangka && (no || (sebelum !== "barang" && sebelum !== "spek" ? t.awalJudul >= 0 : judulTanpaNomor(i, ur)))) {
+        j = "judul";
       } else if (no) {
         // baris bernomor tanpa angka: kelompok (A, B, I, II, atau "1" yang punya anak "1.1"), selain itu barang yang belum berharga
         const punyaAnak = semuaNo.some((x, m) => m > i && x.startsWith(no + "."));
@@ -600,19 +675,41 @@ export function golongkan(
     if (!kosong) sebelum = j;
   });
   if (opsi.tanpaSpek) jenis.forEach((j, i) => j === "spek" && (jenis[i] = "barang"));
+  // judul tanpa barang sesudahnya (mis. tempat & tanda tangan di bawah tabel) bukan judul kelompok
+  const akhir = jenis.lastIndexOf("barang");
+  jenis.forEach((j, i) => {
+    if (j !== "judul" || i < akhir || paksa[i] === "judul") return;
+    jenis[i] = "lewati";
+    alasan[i] = "di luar tabel";
+  });
   return { jenis, alasan, adaPpn };
+}
+
+/** Jumlah (sebelum PPN) yang tertulis di bawah tabel berkas, untuk dibandingkan dengan hitungan aplikasi; null bila tidak ada */
+export function jumlahTertulis(data: string[][], peran: Peran[], jenis: JenisBaris[]): number | null {
+  const akhir = jenis.lastIndexOf("barang");
+  const kolom = peran.flatMap((p, k) => (p === "total" ? [k] : []));
+  for (let i = akhir + 1; i < data.length; i++) {
+    if (!/^(total|jumlah|grand)/i.test(teksPertama(data[i]))) continue;
+    const sel = kolom.length ? kolom.map((k) => data[i][k] ?? "") : data[i];
+    const n = sel.map(angkaDari).find((x) => x !== null && x > 0);
+    if (n) return n;
+  }
+  return null;
 }
 
 /* =====================================================================
    Susun barang
    ===================================================================== */
-export type KodeCatatan = "hargaDariTotal" | "jumlahBulat" | "hargaBulat" | "totalBeda";
+export type KodeCatatan = "hargaDariTotal" | "jumlahBulat" | "jumlahLengkap" | "hargaBulat" | "totalBeda";
 export interface BarangTempel {
   /** indeks baris salinan */
   baris: number;
   uraian: string;
+  /** baris judul kelompok (tanpa jumlah & harga) */
+  judul?: boolean;
   spek: string[];
-  /** angka bulat sebagai teks digit ("" bila tidak ada) */
+  /** angka sebagai teks, pecahan memakai titik: "3", "143.255" ("" bila tidak ada) */
   jumlah: string;
   satuan: string;
   harga: string;
@@ -629,7 +726,22 @@ export interface Susunan {
   cakup: Cakupan;
 }
 
-const formatAngka = (n: number) => String(Math.round(n * 100) / 100).replace(".", ",");
+const formatAngka = (n: number) => String(bulatkan(n, 6)).replace(".", ",");
+/**
+ * Volume di berkas sering tampil dibulatkan ("143.26") padahal jumlahnya dihitung dari angka lengkap (143,255).
+ * Bila jumlah di berkas hanya cocok dengan angka lengkap yang membulat ke angka tampilan itu, angka lengkapnya dipakai.
+ */
+function volumeLengkap(teks: string, n: number, harga: number, total: number): number | null {
+  const p = /[.,](\d{1,3})\D*$/.exec(teks.trim().replace(/^(.*[.,]\d{3})0$/, "$1"))?.[1].length ?? 0;
+  if (!p || harga <= 0) return null;
+  const cocok = (v: number) => Math.abs(v * harga - total) <= 1 + v / 2; // harga pun bisa tampil dibulatkan ke rupiah
+  if (cocok(n) || Math.abs(total / harga - n) > 0.5 * 10 ** -p + 1e-9) return null;
+  for (let d = p + 1; d <= DESIMAL_VOLUME; d++) {
+    const v = bulatkan(total / harga, d);
+    if (cocok(v)) return v;
+  }
+  return bulatkan(total / harga, DESIMAL_VOLUME);
+}
 const formatRp = (n: number) => "Rp" + Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ".");
 
 /**
@@ -639,7 +751,7 @@ const formatRp = (n: number) => "Rp" + Math.round(n).toString().replace(/\B(?=(\
  */
 export function susunBarang(data: string[][], peran: Peran[], jenis: JenisBaris[], opsi: { gabungSpek?: boolean } = {}): Susunan {
   const kolom = (p: Peran) => peran.flatMap((x, k) => (x === p ? [k] : []));
-  const K = { uraian: kolom("uraian"), spek: kolom("spek"), jumlah: kolom("jumlah"), satuan: kolom("satuan"), harga: kolom("harga"), total: kolom("total"), ket: kolom("ket") };
+  const K = { no: kolom("no"), uraian: kolom("uraian"), spek: kolom("spek"), jumlah: kolom("jumlah"), satuan: kolom("satuan"), harga: kolom("harga"), total: kolom("total"), ket: kolom("ket") };
   const nilai = (r: string[], ks: number[]) => ks.map((k) => (r[k] ?? "").trim()).filter(Boolean);
   const barang: BarangTempel[] = [];
   const spekAwal: string[] = [];
@@ -652,7 +764,13 @@ export function susunBarang(data: string[][], peran: Peran[], jenis: JenisBaris[
   };
 
   data.forEach((r, i) => {
-    if (jenis[i] === "barang") {
+    if (jenis[i] === "judul") {
+      const no = nilai(r, K.no)[0] ?? "";
+      const teks = satuBaris(barisTeks(nilai(r, K.uraian).join("\n")).map(tanpaPoin).join(" "));
+      // nomor asli ditulis di depan judul ("B. PEKERJAAN …"); 0 dan "-" bukan nomor
+      const nomor = teks && !hampa(no) && NOMOR.test(no) && !/^\S{1,8}[.)]\s/.test(teks) ? `${no.replace(/[.)]$/, "")}. ` : "";
+      barang.push({ baris: i, uraian: nomor + (teks || no || teksPertama(r)), judul: true, spek: [], jumlah: "", satuan: "", harga: "", ket: satuBaris(nilai(r, K.ket).join("; ")), catatan: [] });
+    } else if (jenis[i] === "barang") {
       const ur = barisTeks(nilai(r, K.uraian).join("\n")).map(tanpaPoin).filter(Boolean);
       const b: BarangTempel = { baris: i, uraian: ur[0] ?? "", spek: [], jumlah: "", satuan: "", harga: "", ket: "", catatan: [] };
       b.spek = [...ur.slice(1), ...barisTeks(nilai(r, K.spek).join("\n")).map(tanpaPoin)].filter(Boolean);
@@ -661,28 +779,36 @@ export function susunBarang(data: string[][], peran: Peran[], jenis: JenisBaris[
         .map((v) => volumeDari(v))
         .filter((v): v is { n: number; satuan: string } => v !== null);
       let n: number | null = vol.length ? vol.reduce((s, v) => s * v.n, 1) : null;
-      if (n !== null && !Number.isInteger(n)) {
-        const bulat = Math.round(n);
-        b.catatan.push({ kode: "jumlahBulat", teks: `jumlah ${formatAngka(n)} dibulatkan menjadi ${bulat}` });
-        n = bulat;
-      }
-      if (n !== null && n > 0) b.jumlah = String(n);
-      b.satuan = satuBaris(nilai(r, K.satuan).join(" x ")) || vol.map((v) => v.satuan).filter(Boolean).join(" x ");
       // harga satuan; bila tidak ada, dari total ÷ jumlah
       let h = angkaPertama(nilai(r, K.harga));
       const t = angkaPertama(nilai(r, K.total));
-      if (h === null && t !== null && n) {
+      const lengkap = n && h && t && vol.length === 1 ? volumeLengkap(nilai(r, K.jumlah).find((v) => volumeDari(v)) ?? "", n, h, t) : null;
+      if (n !== null && lengkap !== null) {
+        b.catatan.push({ kode: "jumlahLengkap", teks: `volume ${formatAngka(n)} adalah pembulatan dari ${formatAngka(lengkap)}` });
+        n = lengkap;
+      } else if (n !== null && Math.abs(bulatkan(n, DESIMAL_VOLUME) - n) > 1e-9) {
+        b.catatan.push({ kode: "jumlahBulat", teks: `volume ${formatAngka(n)} dibulatkan ke ${DESIMAL_VOLUME} angka di belakang koma` });
+        n = bulatkan(n, DESIMAL_VOLUME);
+      }
+      if (n !== null && n > 0) b.jumlah = String(n);
+      b.satuan =
+        satuBaris(
+          nilai(r, K.satuan)
+            .filter((v) => !hampa(v))
+            .join(" x "),
+        ) || vol.map((v) => v.satuan).filter(Boolean).join(" x ");
+      if (!h && t && n) {
         h = t / n;
         b.catatan.push({ kode: "hargaDariTotal", teks: "harga satuan dihitung dari total ÷ jumlah" });
       }
       if (h !== null) {
-        const bulat = Math.round(h);
-        if (Math.abs(bulat - h) > 0.001 && !b.catatan.some((c) => c.kode === "hargaDariTotal"))
-          b.catatan.push({ kode: "hargaBulat", teks: `harga ${formatAngka(h)} dibulatkan menjadi ${bulat}` });
+        const bulat = bulatkan(h, DESIMAL_HARGA);
+        if (Math.abs(bulat - h) > 1e-6 && !b.catatan.some((c) => c.kode === "hargaDariTotal"))
+          b.catatan.push({ kode: "hargaBulat", teks: `harga ${formatAngka(h)} dibulatkan ke ${DESIMAL_HARGA} angka di belakang koma` });
         if (bulat > 0) b.harga = String(bulat);
+        if (t && n && K.harga.length && Math.abs(nilaiBaris(n, bulat) - t) > Math.max(1, Math.abs(t) * 0.005))
+          b.catatan.push({ kode: "totalBeda", teks: `total di salinan ${formatRp(t)} tidak sama dengan jumlah × harga` });
       }
-      if (h !== null && t !== null && n && K.harga.length && Math.abs(n * Math.round(h) - t) > Math.max(1, Math.abs(t) * 0.005))
-        b.catatan.push({ kode: "totalBeda", teks: `total di salinan ${formatRp(t)} tidak sama dengan jumlah × harga` });
       b.ket = satuBaris(nilai(r, K.ket).join("; "));
       barang.push(b);
     } else if (jenis[i] === "spek") {
@@ -744,7 +870,7 @@ export function cocokkanNama(namaBarang: string[], namaSalinan: string[]): (numb
 
 /** Baris barang → teks bertab untuk ditempel di Excel (angka tanpa titik ribuan agar terbaca sebagai angka) */
 export function tsvBarang(
-  rows: { uraian: string; spek: string[]; jumlah: number; satuan: string; harga: number; ket?: string }[],
+  rows: { uraian: string; judul?: boolean; spek: string[]; jumlah: number; satuan: string; harga: number; ket?: string }[],
   opsi: { ppn?: boolean; judulHarga?: string; ket?: boolean } = {},
 ): string {
   const sel = (s: string | number) => {
@@ -756,12 +882,15 @@ export function tsvBarang(
   const kosong = (n: number) => Array(n).fill("");
   const baris: (string | number)[][] = [kepala];
   let jumlah = 0;
+  const nomor = nomorItem(rows);
   rows.forEach((x, i) => {
-    jumlah += x.jumlah * x.harga;
-    baris.push([i + 1, x.uraian, x.jumlah, x.satuan, x.harga, x.jumlah * x.harga, ...(ket ? [x.ket ?? ""] : [])]);
+    if (x.judul) return void baris.push([nomor[i], pisahJudul(x.uraian).teks, "", "", "", "", ...(ket ? [x.ket ?? ""] : [])]);
+    const nilai = nilaiBaris(x.jumlah, x.harga);
+    jumlah += nilai;
+    baris.push([nomor[i], x.uraian, teksAngka(x.jumlah), x.satuan, teksAngka(x.harga), nilai, ...(ket ? [x.ket ?? ""] : [])]);
     x.spek.forEach((s) => baris.push(["", `- ${s}`, ...kosong(kepala.length - 2)]));
   });
-  const ppn = opsi.ppn ? Math.floor((jumlah * 11 + 50) / 100) : 0;
+  const ppn = opsi.ppn ? hitungPpn(jumlah) : 0;
   const ringkas = (label: string, n: number) => ["", label, "", "", "", n, ...(ket ? [""] : [])];
   baris.push(ringkas("JUMLAH", jumlah));
   if (opsi.ppn) baris.push(ringkas("PPN 11%", ppn));

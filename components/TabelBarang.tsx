@@ -39,9 +39,23 @@ import {
 } from "react";
 import Icon from "./Icon";
 import { BilahTempel, DialogTempel, bacaClipboard, salinTeks, uraianKolom, type IsiBilah, type ModeTempel } from "./TempelExcel";
-import { InputRupiah } from "./ui";
+import { InputDesimal } from "./ui";
+import { TERIMA_HPS, bacaBerkasHps, type BerkasHps } from "@/lib/bacaHps";
 import { rupiah } from "@/lib/format";
-import { angka, hitungPpn, terbilangRupiah } from "@/lib/pengadaan";
+import {
+  DESIMAL_HARGA,
+  DESIMAL_VOLUME,
+  angka,
+  angkaHarga,
+  angkaVolume,
+  banyakBarang,
+  bulatkan,
+  hitungPpn,
+  nilaiBaris,
+  nomorItem,
+  pisahJudul,
+  terbilangRupiah,
+} from "@/lib/pengadaan";
 import {
   URUTAN_TABEL,
   angkaDari,
@@ -51,7 +65,9 @@ import {
   golongkan,
   peranJudul,
   susunBarang,
+  seragamkanAngka,
   tafsirTabel,
+  teksAngka,
   tsvBarang,
   type Golongan,
   type JenisBaris,
@@ -61,7 +77,8 @@ import {
 } from "@/lib/tempelExcel";
 import type { ItemPaket } from "@/lib/types";
 
-export const MAKS_BARANG = 50;
+/** baris (barang/jasa + judul kelompok) per paket — sama dengan batas di database */
+export const MAKS_BARANG = 300;
 const MAKS_JUMLAH = 100_000;
 const MAKS_HARGA = 10_000_000_000;
 const SATUAN = ["pcs", "buah", "unit", "paket", "set", "rim", "lusin", "box", "dus", "kg", "liter", "lembar", "eksemplar", "orang", "kegiatan", "bulan"];
@@ -72,10 +89,12 @@ const SATUAN = ["pcs", "buah", "unit", "paket", "set", "rim", "lusin", "box", "d
 export interface BarisBarang {
   kunci: number;
   uraian: string;
-  /** digit */
+  /** baris judul kelompok (mis. "B. PEKERJAAN SIPIL"): tanpa jumlah, satuan, dan harga */
+  judul?: boolean;
+  /** angka, pecahan memakai titik: "3", "143.255" */
   jumlah: string;
   satuan: string;
-  /** harga satuan HPS (digit) */
+  /** harga satuan HPS, pecahan memakai titik */
   harga: string;
   ket: string;
 }
@@ -93,20 +112,23 @@ export const barisKosong = (): BarisBarang => ({ kunci: ++kunciBaris, uraian: ""
  * tersendiri di bawahnya — jumlah, satuan, dan harga satuannya bisa diisi (atau barisnya dihapus).
  */
 export const barisDariItem = (x: ItemPaket): BarisBarang[] => [
-  { kunci: ++kunciBaris, uraian: x.uraian, jumlah: String(x.jumlah), satuan: x.satuan, harga: String(x.hargaHps), ket: x.ket },
+  x.judul
+    ? { ...barisKosong(), uraian: x.uraian, ket: x.ket, judul: true }
+    : { kunci: ++kunciBaris, uraian: x.uraian, jumlah: String(x.jumlah), satuan: x.satuan, harga: String(x.hargaHps), ket: x.ket },
   ...x.spesifikasi.map((s) => ({ ...barisKosong(), uraian: s })),
 ];
 /** Baris yang sama sekali kosong tidak ikut disimpan */
 export const barisTerisi = (b: BarisBarang) => Boolean(b.uraian.trim() || b.jumlah || b.satuan.trim() || b.harga || b.ket.trim());
 const samaBaris = (x: BarisBarang, y: BarisBarang) =>
-  x.uraian === y.uraian && x.jumlah === y.jumlah && x.satuan === y.satuan && x.harga === y.harga && x.ket === y.ket;
+  x.uraian === y.uraian && !x.judul === !y.judul && x.jumlah === y.jumlah && x.satuan === y.satuan && x.harga === y.harga && x.ket === y.ket;
 
 /** Kolom wajib yang belum benar (aturan sama dengan database) */
 export function salahBarang(b: BarisBarang): KolomBarang[] {
   const salah: KolomBarang[] = [];
   if (b.uraian.trim().length < 2) salah.push("uraian");
+  if (b.judul) return salah;
   const j = Number(b.jumlah);
-  if (!(j >= 1 && j <= MAKS_JUMLAH)) salah.push("jumlah");
+  if (!(j > 0 && j <= MAKS_JUMLAH)) salah.push("jumlah");
   if (!b.satuan.trim()) salah.push("satuan");
   const h = Number(b.harga);
   if (!(h >= 1 && h <= MAKS_HARGA)) salah.push("harga");
@@ -117,20 +139,29 @@ export const pesanSalah = (b: BarisBarang) =>
   salahBarang(b)
     .map((k) => {
       if (k === "uraian") return b.uraian.trim() ? "uraian (minimal 2 huruf)" : "uraian";
-      if (k === "jumlah") return b.jumlah ? `jumlah (maksimal ${angka(MAKS_JUMLAH)})` : "jumlah";
-      if (k === "harga") return b.harga ? "harga satuan (maksimal Rp10 miliar)" : "harga satuan";
+      if (k === "jumlah") return Number(b.jumlah) > 0 ? `jumlah (maksimal ${angka(MAKS_JUMLAH)})` : "jumlah";
+      if (k === "harga") return Number(b.harga) > 0 ? "harga satuan (Rp1 sampai Rp10 miliar)" : "harga satuan";
       return k;
     })
     .join(", ");
+/** Pesan simpan gagal untuk daftar HPS; null bila semua baris sudah benar */
+export function pesanBarang(xs: BarisBarang[]): string | null {
+  if (!xs.some((b) => barisTerisi(b) && !b.judul)) return "Isi minimal satu barang/jasa pada tabel HPS";
+  const i = xs.findIndex((b) => barisTerisi(b) && salahBarang(b).length > 0);
+  if (i < 0) return null;
+  const nama = xs[i].uraian.trim();
+  return `Lengkapi ${pesanSalah(xs[i])} pada baris ${i + 1}${nama ? ` (${nama.length > 40 ? nama.slice(0, 40) + "…" : nama})` : ""} — sel bertanda merah`;
+}
 
 /** Baris tabel → item untuk database (baris kosong dibuang; tanpa baris spesifikasi) */
 export const itemDariBaris = (xs: BarisBarang[]) =>
-  xs.filter(barisTerisi).map((b) => ({
+  xs.filter(barisTerisi).map((b): ItemPaket => ({
     uraian: b.uraian.trim(),
-    spesifikasi: [] as string[],
-    jumlah: Number(b.jumlah),
-    satuan: b.satuan.trim(),
-    hargaHps: Number(b.harga),
+    ...(b.judul ? { judul: true } : {}),
+    spesifikasi: [],
+    jumlah: b.judul ? 0 : Number(b.jumlah),
+    satuan: b.judul ? "" : b.satuan.trim(),
+    hargaHps: b.judul ? 0 : Number(b.harga),
     ket: b.ket.trim(),
   }));
 
@@ -152,11 +183,13 @@ const tombolUlang = (e: KeyboardEvent) =>
 const tombolSemua = (e: KeyboardEvent) => (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "a";
 /** tanda poin + spasi di awal teks salinan ("- ", "• ", "* ") dibuang — uraian tanpa garis datar */
 const tanpaTanda = (s: string) => s.replace(/^\s*[-–—•*·▪►]\s+/, "").trim();
-/** angka dari teks salinan sebagai digit ("" bila bukan angka positif) */
-const digitDari = (teks: string) => {
+/** angka dari teks salinan sebagai nilai isian ("143.255"; "" bila bukan angka positif) */
+const nilaiDari = (teks: string, desimal: number) => {
   const n = angkaDari(teks);
-  return n !== null && n > 0 ? String(Math.round(n)) : "";
+  return n !== null && bulatkan(n, desimal) > 0 ? String(bulatkan(n, desimal)) : "";
 };
+/** nilai isian → teks salinan yang terbaca sebagai angka yang sama di Excel */
+const salinAngka = (nilai: string) => (nilai ? teksAngka(Number(nilai) || 0) : "");
 
 function useFokusSel(ref: RefObject<HTMLTableElement | null>) {
   const tunda = useRef<{ r: number; c: string; pilih: boolean } | null>(null);
@@ -680,8 +713,8 @@ function tafsirSatuKolom(data: string[][], posisi: number): Tafsir {
   };
 }
 
-/** Tabel HPS tanpa baris spesifikasi: baris "- …" / tanpa angka menjadi baris sendiri, spesifikasi sebaris digabung ke uraian */
-const golongkanHps = (data: string[][], t: Tafsir, paksa: Record<number, JenisBaris> = {}) => golongkan(data, t, paksa, { tanpaSpek: true });
+/** Baris kelompok menjadi baris judul. Tabel HPS tanpa baris spesifikasi: baris "- …" / tanpa angka menjadi baris sendiri, spesifikasi sebaris digabung ke uraian */
+const golongkanHps = (data: string[][], t: Tafsir, paksa: Record<number, JenisBaris> = {}) => golongkan(data, t, paksa, { tanpaSpek: true, judul: true });
 const susunHps = (data: string[][], t: Tafsir, g: Golongan) => susunBarang(data, t.peran, g.jenis, { gabungSpek: true });
 
 interface HasilPasang {
@@ -717,6 +750,8 @@ function pasangTempel(nilai: BarisBarang[], s: Susunan, mode: ModeTempel, mulai:
     if (s.cakup.satuan) x.satuan = m.satuan.slice(0, 30);
     if (s.cakup.harga) x.harga = m.harga;
     if (s.cakup.ket) x.ket = m.ket.slice(0, 100);
+    if (m.judul || s.cakup.uraian || x.jumlah || x.satuan.trim() || x.harga) x.judul = m.judul;
+    if (x.judul) x.jumlah = x.satuan = x.harga = "";
     kunci.push(x.kunci);
     masuk++;
   });
@@ -727,8 +762,9 @@ function pasangTempel(nilai: BarisBarang[], s: Susunan, mode: ModeTempel, mulai:
 
 const CATATAN: Record<KodeCatatan, (n: number) => string> = {
   hargaDariTotal: (n) => `harga satuan ${n} barang dihitung dari total ÷ jumlah`,
-  jumlahBulat: (n) => `jumlah ${n} barang dibulatkan`,
-  hargaBulat: (n) => `harga ${n} barang dibulatkan ke rupiah`,
+  jumlahBulat: (n) => `volume ${n} barang dibulatkan ke ${DESIMAL_VOLUME} angka di belakang koma`,
+  jumlahLengkap: (n) => `volume ${n} barang di berkas tampil dibulatkan, dipakai angka lengkapnya (dari jumlah ÷ harga satuan)`,
+  hargaBulat: (n) => `harga ${n} barang dibulatkan ke ${DESIMAL_HARGA} angka di belakang koma`,
   totalBeda: (n) => `total di salinan untuk ${n} barang tidak sama dengan jumlah × harga — periksa kolomnya`,
 };
 
@@ -736,7 +772,7 @@ const CATATAN: Record<KodeCatatan, (n: number) => string> = {
  * Ringkasan untuk bilah hasil tempel. null bila tempel blok biasa (susunan kolom sama, tanpa baris dilewati/catatan):
  * cukup ditandai blok hasil tempel seperti Excel. `selalu` = tetap tampil (dari dialog atau daftar diganti).
  */
-function isiBilahHps(data: string[][], t: Tafsir, g: Golongan, s: Susunan, h: HasilPasang, ppnDicentang: boolean, selalu: boolean, ganti: boolean): IsiBilah | null {
+function isiBilahHps(data: string[][], t: Tafsir, g: Golongan, s: Susunan, h: HasilPasang, ppnDicentang: boolean, selalu: boolean, ganti: boolean, berkas?: string): IsiBilah | null {
   const alasan = g.jenis.flatMap((j, i) => (j === "lewati" && data[i].some((c) => c.trim()) ? [g.alasan[i]] : []));
   const catatan: string[] = [];
   const hitung = new Map<KodeCatatan, number>();
@@ -745,13 +781,15 @@ function isiBilahHps(data: string[][], t: Tafsir, g: Golongan, s: Susunan, h: Ha
   const panjang = s.barang.filter((b) => b.uraian.length > 200).length;
   if (panjang) catatan.push(`uraian ${panjang} barang dipotong menjadi 200 huruf`);
   if (ppnDicentang) catatan.push("PPN 11% dicentang karena salinan memuat baris PPN");
-  if (h.lewat) catatan.push(`${h.lewat} barang tidak masuk (maksimal ${MAKS_BARANG} barang/jasa per paket)`);
+  if (h.lewat) catatan.push(`${h.lewat} baris tidak masuk (maksimal ${MAKS_BARANG} baris per paket)`);
   if (!selalu && t.sumber === "posisi" && !alasan.length && !catatan.length) return null;
   const belum = h.xs.filter((x) => h.kunci.includes(x.kunci) && salahBarang(x).length > 0).length;
   if (belum) catatan.unshift(`${belum} barang belum lengkap — lengkapi sel merah`);
+  const nJudul = h.xs.filter((x) => x.judul && h.kunci.includes(x.kunci)).length;
   const judul =
     (ganti ? "Daftar diganti: " : "") +
-    `${h.masuk} barang/jasa ditempel` +
+    `${h.masuk - nJudul} barang/jasa ${berkas ? `dari ${berkas}` : "ditempel"}` +
+    (nJudul ? ` · ${nJudul} baris judul` : "") +
     (alasan.length ? ` · ${alasan.length} baris dilewati (${[...new Set(alasan)].join(", ")})` : "");
   return { jenis: "hasil", judul, kolom: uraianKolom(t), catatan };
 }
@@ -773,6 +811,8 @@ interface TempelAktif {
   tafsir: Tafsir;
   paksa: Record<number, JenisBaris>;
   asal: AsalTempel;
+  /** berasal dari Upload HPS: berkas & lembar yang dipilih */
+  berkas?: { isi: BerkasHps; ke: number };
   /** isi tabel sebelum tempel (null = tempel belum dipasang) */
   sebelum: { nilai: BarisBarang[]; ppn: boolean } | null;
 }
@@ -816,6 +856,8 @@ export function TabelHps({
       : null,
   );
   const [dialog, setDialog] = useState<TempelAktif | null>(null);
+  const pilihBerkas = useRef<HTMLInputElement>(null);
+  const [membaca, setMembaca] = useState(false);
   /** baris hasil tempel (dan baris bekas spesifikasi paket lama): sel wajibnya yang kosong langsung ditandai merah */
   const [sorot, setSorot] = useState<Set<number>>(() => new Set(awalBelum));
   // satu baris tabel = satu barang/jasa: nomor baris tampilan sama dengan indeks barang
@@ -831,9 +873,13 @@ export function TabelHps({
   const tandai = coba > 0;
 
   // Nomor urut hanya untuk baris yang terisi (sama dengan nomor yang tercetak)
-  let n = 0;
-  const nomor = nilai.map((b) => (barisTerisi(b) ? ++n : 0));
-  const jumlahRp = nilai.reduce((s, b) => s + (Number(b.jumlah) || 0) * (Number(b.harga) || 0), 0);
+  const terisi = nilai.filter(barisTerisi);
+  const n = banyakBarang(terisi);
+  const nomorTerisi = nomorItem(terisi);
+  let ke = 0;
+  // nomor judul sudah terlihat di uraiannya ("B. PEKERJAAN …"); di cetakan pindah ke kolom No.
+  const nomor = nilai.map((b) => (!barisTerisi(b) ? "" : b.judul ? (ke++, "") : nomorTerisi[ke++]));
+  const jumlahRp = nilai.reduce((s, b) => s + nilaiBaris(Number(b.jumlah) || 0, Number(b.harga) || 0), 0);
   const totalRp = jumlahRp + (ppn ? hitungPpn(jumlahRp) : 0);
   let akhirIsi = nilai.length;
   while (akhirIsi > 0 && !barisTerisi(nilai[akhirIsi - 1])) akhirIsi--;
@@ -843,7 +889,7 @@ export function TabelHps({
     if (coba <= 0) return;
     const i = nilai.findIndex((b) => barisTerisi(b) && salahBarang(b).length > 0);
     if (i >= 0) fokus(i, salahBarang(nilai[i])[0]);
-    else if (!nilai.some(barisTerisi)) fokus(0, "uraian");
+    else if (!nilai.some((b) => barisTerisi(b) && !b.judul)) fokus(0, "uraian");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [coba]);
 
@@ -866,14 +912,15 @@ export function TabelHps({
   };
   const ubah = (i: number, kolom: KolomBarang, v: string) =>
     ganti(
-      nilai.map((x, k) => (k === i ? { ...x, [kolom]: v } : x)),
+      // mengisi jumlah, satuan, atau harga pada baris judul menjadikannya barang/jasa lagi
+      nilai.map((x, k) => (k === i ? { ...x, [kolom]: v, judul: x.judul && !(v && ["jumlah", "satuan", "harga"].includes(kolom)) } : x)),
       `ketik:${nilai[i].kunci}:${kolom}`,
       { r: i, c: INDEKS_KOLOM[kolom] },
     );
 
   /** baris kosong baru sesudah baris ke-`setelah`, lalu kursor ke sana */
   const tambahBaris = (setelah: number, kolom: KolomBarang = "uraian") => {
-    if (nilai.length >= MAKS_BARANG) return onInfo?.(`Maksimal ${MAKS_BARANG} barang/jasa dalam satu paket`);
+    if (nilai.length >= MAKS_BARANG) return onInfo?.(`Maksimal ${MAKS_BARANG} baris dalam satu paket`);
     const xs = [...nilai.slice(0, setelah + 1), barisKosong(), ...nilai.slice(setelah + 1)];
     nanti(setelah + 1, kolom);
     ganti(xs, "baris+");
@@ -885,6 +932,15 @@ export function TabelHps({
     ganti(xs, "baris-");
   };
 
+  /** barang/jasa ↔ judul kelompok (tanpa jumlah, satuan, dan harga) */
+  const alihJudul = (i: number) => {
+    nanti(i, "uraian");
+    ganti(
+      nilai.map((x, k) => (k !== i ? x : x.judul ? { ...x, judul: false } : { ...x, judul: true, jumlah: "", satuan: "", harga: "" })),
+      "judul",
+    );
+  };
+
   /* ---------- Blok sel ---------- */
   const titikIsian = (el: HTMLElement): Titik | null =>
     el.tagName === "INPUT" && el.dataset.r !== undefined ? { r: Number(el.dataset.r), c: INDEKS_KOLOM[el.dataset.c as KolomBarang] ?? 1 } : null;
@@ -892,13 +948,13 @@ export function TabelHps({
   const nilaiSel = (r: number, c: number): string => {
     const x = nilai[r];
     if (!x) return "";
-    if (c === 0) return nomor[r] ? String(nomor[r]) : "";
+    if (c === 0) return nomor[r];
     if (c === 5) {
-      const t = (Number(x.jumlah) || 0) * (Number(x.harga) || 0);
+      const t = nilaiBaris(Number(x.jumlah) || 0, Number(x.harga) || 0);
       return t ? String(t) : "";
     }
     const k = KOLOM_DI[c];
-    return k ? x[k] : "";
+    return k === "jumlah" || k === "harga" ? salinAngka(x[k]) : k ? x[k] : "";
   };
   const adaIsian = (g: Rentang) => KOLOM_DI.slice(g.c1, g.c2 + 1).some(Boolean);
   /** isi satu sel dengan teks (angka untuk kolom Jumlah & Harga); kolom No. & Total dilewati */
@@ -906,9 +962,11 @@ export function TabelHps({
     const k = KOLOM_DI[c];
     if (!k) return;
     const v = teks.replace(/\s*\n\s*/g, " ").trim();
-    if (k === "jumlah" || k === "harga") x[k] = digitDari(v);
+    if (k === "jumlah") x[k] = nilaiDari(v, DESIMAL_VOLUME);
+    else if (k === "harga") x[k] = nilaiDari(v, DESIMAL_HARGA);
     else if (k === "uraian") x.uraian = tanpaTanda(v).slice(0, 200);
     else x[k] = v.slice(0, k === "satuan" ? 30 : 100);
+    if (x.jumlah || x.satuan || x.harga) x.judul = false;
   };
   /** ubah semua sel blok; false bila tidak ada yang berubah */
   const ubahRentang = (g: Rentang, aksi: string, isi: (x: BarisBarang, c: number) => void) => {
@@ -958,7 +1016,7 @@ export function TabelHps({
     onChange(h.xs);
     setSorot(new Set(h.kunci));
     const diganti = tp.asal.mode === "ganti" && dasar.nilai.some(barisTerisi);
-    const isi = isiBilahHps(tp.data, tp.tafsir, g, s, h, ppnDicentang, dariDialog || diganti, diganti);
+    const isi = isiBilahHps(tp.data, tp.tafsir, g, s, h, ppnDicentang, dariDialog || diganti, diganti, tp.berkas?.isi.nama);
     setBilah(isi ? { isi, tempel: { ...tp, sebelum: dasar } } : null);
     // sel hasil tempel menjadi blok terpilih, seperti sesudah tempel di Excel (kolom Spesifikasi masuk ke Uraian)
     const idx = h.kunci.map((k) => h.xs.findIndex((x) => x.kunci === k)).filter((i) => i >= 0);
@@ -967,8 +1025,27 @@ export function TabelHps({
     else blok.tetapkan(null);
   };
 
+  /** Upload HPS: berkas dibaca di browser, lalu diperiksa di dialog yang sama dengan tempel dari Excel */
+  const bukaLembar = (isi: BerkasHps, lembar: number) => {
+    const data = isi.lembar[lembar].data;
+    setDialog({ data, tafsir: tafsirTabel(data), paksa: {}, asal: { mode: "ganti", mulai: akhirIsi }, berkas: { isi, ke: lembar }, sebelum: null });
+  };
+  const unggah = async (file: File | undefined) => {
+    if (!file) return;
+    setMembaca(true);
+    setBilah(null);
+    try {
+      const isi = await bacaBerkasHps(file);
+      bukaLembar(isi, isi.pilih);
+    } catch (e) {
+      setBilah({ isi: { jenis: "info", judul: `${file.name} belum bisa dibaca`, catatan: [e instanceof Error && e.message ? e.message : "Berkas rusak atau bukan Excel/PDF"] } });
+    } finally {
+      setMembaca(false);
+    }
+  };
+
   const prosesTempel = (teks: string, asal: AsalTempel) => {
-    const data = bacaSalinan(teks);
+    const data = seragamkanAngka(bacaSalinan(teks));
     if (!data.length) return;
     const satuKolom = Math.max(...data.map((r) => r.length)) <= 1;
     const tafsir = satuKolom && asal.posisi !== undefined ? tafsirSatuKolom(data, asal.posisi) : tafsirTabel(data, { posisi: asal.posisi });
@@ -980,7 +1057,7 @@ export function TabelHps({
 
   /** salinan beberapa sel → mulai sel kiri-atas blok, seperti Excel; susunan kolom lain dikenali dari judul/isinya */
   const tempelBlok = (mentah: string, g: Rentang) => {
-    const data = bacaSalinan(mentah);
+    const data = seragamkanAngka(bacaSalinan(mentah));
     if (!data.length) return;
     const lebarData = Math.max(...data.map((d) => d.length));
     const lebarBlok = g.c2 - g.c1 + 1;
@@ -1079,11 +1156,11 @@ export function TabelHps({
     if (!isi.length) return onInfo?.("Tabel masih kosong");
     const ok = await salinTeks(
       tsvBarang(
-        isi.map((b) => ({ uraian: b.uraian.trim(), spek: [], jumlah: Number(b.jumlah) || 0, satuan: b.satuan.trim(), harga: Number(b.harga) || 0, ket: b.ket.trim() })),
+        isi.map((b) => ({ uraian: b.uraian.trim(), judul: b.judul, spek: [], jumlah: Number(b.jumlah) || 0, satuan: b.satuan.trim(), harga: Number(b.harga) || 0, ket: b.ket.trim() })),
         { ppn },
       ),
     );
-    onInfo?.(ok ? `${isi.length} barang/jasa disalin — tempel di Excel dengan ⌘V / Ctrl+V` : "Browser menolak menyalin ke clipboard");
+    onInfo?.(ok ? `${n} barang/jasa disalin — tempel di Excel dengan ⌘V / Ctrl+V` : "Browser menolak menyalin ke clipboard");
   };
 
   const urungkan = () => {
@@ -1241,6 +1318,27 @@ export function TabelHps({
           </small>
         </div>
         <div className="tik-alat">
+          <input
+            ref={pilihBerkas}
+            type="file"
+            accept={TERIMA_HPS}
+            hidden
+            aria-label="Berkas HPS"
+            onChange={(e) => {
+              void unggah(e.target.files?.[0]);
+              e.target.value = ""; // berkas yang sama bisa dipilih lagi
+            }}
+          />
+          <button
+            type="button"
+            className="btn soft sm"
+            onClick={() => pilihBerkas.current?.click()}
+            disabled={membaca}
+            title="Isi tabel dari berkas HPS: Excel (.xlsx) atau PDF cetakan Excel. Jumlah, PPN, dan total dihitung aplikasi."
+          >
+            <Icon name="upload" />
+            <span>{membaca ? "Membaca…" : "Upload HPS"}</span>
+          </button>
           <button type="button" className="btn soft sm" onClick={tempelTombol} title="Tempel daftar barang yang sudah disalin dari Excel / Google Sheets">
             <Icon name="clipboard" />
             <span>
@@ -1330,12 +1428,12 @@ export function TabelHps({
           </thead>
           <tbody>
             {nilai.map((x, r) => {
-              const total = (Number(x.jumlah) || 0) * (Number(x.harga) || 0);
+              const total = nilaiBaris(Number(x.jumlah) || 0, Number(x.harga) || 0);
               const label = `baris ${r + 1}`;
               return (
-                <tr key={x.kunci} className="g-barang">
+                <tr key={x.kunci} className={x.judul ? "g-barang g-judul" : "g-barang"}>
                   <td className={"g-no num" + blok.kelas(r, 0) + blok.kelasBaris(r)} {...atributSel(r, 0)} data-penuh="1" title="Pilih seluruh baris">
-                    {nomor[r] || ""}
+                    {nomor[r]}
                   </td>
                   <td className={kelasSel(x, "uraian") + blok.kelas(r, 1)} {...atributSel(r, 1)}>
                     <input
@@ -1350,12 +1448,13 @@ export function TabelHps({
                     />
                   </td>
                   <td className={kelasSel(x, "jumlah", " r") + blok.kelas(r, 2)} {...atributSel(r, 2)}>
-                    <InputRupiah
+                    <InputDesimal
                       data-r={r}
                       data-c="jumlah"
                       value={x.jumlah}
                       onChange={(v) => ubah(r, "jumlah", v)}
                       maks={6}
+                      desimal={DESIMAL_VOLUME}
                       placeholder=""
                       aria-label={`Jumlah ${label}`}
                     />
@@ -1373,12 +1472,13 @@ export function TabelHps({
                     />
                   </td>
                   <td className={kelasSel(x, "harga", " r") + blok.kelas(r, 4)} {...atributSel(r, 4)}>
-                    <InputRupiah
+                    <InputDesimal
                       data-r={r}
                       data-c="harga"
                       value={x.harga}
                       onChange={(v) => ubah(r, "harga", v)}
                       maks={11}
+                      desimal={DESIMAL_HARGA}
                       placeholder=""
                       aria-label={`Harga satuan ${label}`}
                     />
@@ -1398,6 +1498,17 @@ export function TabelHps({
                     />
                   </td>
                   <td className="g-aksi">
+                    <button
+                      type="button"
+                      tabIndex={-1}
+                      className={x.judul ? "g-ib aktif" : "g-ib"}
+                      title={x.judul ? "Jadikan barang/jasa lagi" : "Jadikan judul kelompok (tanpa jumlah & harga)"}
+                      aria-label={`${x.judul ? "Jadikan barang/jasa" : "Jadikan judul kelompok"} ${label}`}
+                      aria-pressed={!!x.judul}
+                      onClick={() => alihJudul(r)}
+                    >
+                      <Icon name="judul" size={14} />
+                    </button>
                     <button
                       type="button"
                       tabIndex={-1}
@@ -1430,18 +1541,22 @@ export function TabelHps({
           Tambah baris
         </button>
         <p className="tabel-isian-petunjuk">
-          Satu baris = satu barang/jasa; keterangan barang ditulis langsung di <b>Uraian</b> (mis. <i>Solar non subsidi</i>).{" "}
+          Satu baris = satu barang/jasa; keterangan barang ditulis langsung di <b>Uraian</b> (mis. <i>Solar non subsidi</i>). Pekerjaan yang
+          rinciannya banyak: <b>Upload HPS</b> (Excel atau PDF); tombol <Icon name="judul" size={12} /> menjadikan baris judul kelompok (mis.{" "}
+          <i>B. PEKERJAAN SIPIL</i>). Jumlah dan harga satuan boleh berkoma.{" "}
           <span className="tip-mouse">
             <b>Seperti Excel:</b> blok sel dengan seret mouse, <kbd>Shift</kbd>+klik, atau <kbd>Shift</kbd>+panah (klik nomor baris / judul kolom
             untuk baris / kolom penuh) · <kbd>Ctrl/⌘</kbd>+<kbd>C</kbd> salin · <kbd>Ctrl/⌘</kbd>+<kbd>V</kbd> tempel mulai sel kiri-atas blok ·{" "}
             <kbd>Delete</kbd> kosongkan · <kbd>Ctrl/⌘</kbd>+<kbd>Z</kbd> urungkan · klik dua kali / <kbd>F2</kbd> sunting sel ·{" "}
             <kbd>Alt/⌥</kbd>+<kbd>Enter</kbd> sisipkan baris.{" "}
           </span>
-          Baris kosong tidak ikut disimpan · maksimal {MAKS_BARANG} barang/jasa.
+          Baris kosong tidak ikut disimpan · maksimal {MAKS_BARANG} baris.
         </p>
       </div>
       {dialog && (
         <DialogTempel
+          key={dialog.berkas ? `${dialog.berkas.isi.nama}/${dialog.berkas.ke}` : "tempel"}
+          berkas={dialog.berkas && { nama: dialog.berkas.isi.nama, pdf: dialog.berkas.isi.jenis === "pdf", lembar: dialog.berkas.isi.lembar.map((l) => l.nama), ke: dialog.berkas.ke, onGanti: (k) => bukaLembar(dialog.berkas!.isi, k) }}
           data={dialog.data}
           tafsir={dialog.tafsir}
           paksaAwal={dialog.paksa}
@@ -1463,6 +1578,23 @@ export function TabelHps({
         />
       )}
     </div>
+  );
+}
+
+/** Baris judul kelompok pada tabel nota & lampiran: hanya nomor dan teksnya */
+function BarisJudul({ r, no, uraian, kolom, blok }: { r: number; no: string; uraian: string; kolom: number; blok: ReturnType<typeof useBlok> }) {
+  return (
+    <tr className="g-barang g-judul">
+      <td className={"g-no" + blok.kelas(r, 0) + blok.kelasBaris(r)} {...atributSel(r, 0)} data-penuh="1" title="Pilih seluruh baris">
+        {no}
+      </td>
+      <td className={"g-teks" + blok.kelas(r, 1)} {...atributSel(r, 1)}>
+        {pisahJudul(uraian).teks}
+      </td>
+      {Array.from({ length: kolom - 2 }, (_, k) => k + 2).map((c) => (
+        <td key={c} className={"g-mati" + blok.kelas(r, c)} {...atributSel(r, c)} />
+      ))}
+    </tr>
   );
 }
 
@@ -1517,7 +1649,10 @@ export function TabelBeli({
     blok.hapusSalinan();
     blok.segarkan();
   });
-  const jumlahRp = item.reduce((s, x, i) => s + x.jumlah * (Number(harga[i]) || 0), 0);
+  const jumlahRp = item.reduce((s, x, i) => s + nilaiBaris(x.jumlah, Number(harga[i]) || 0), 0);
+  const nomor = nomorItem(item);
+  /** indeks barang/jasa (tanpa baris judul) */
+  const urutBarang = item.flatMap((x, i) => (x.judul ? [] : [i]));
   const total = jumlahRp + (ppn ? hitungPpn(jumlahRp) : 0);
 
   const gantiHarga = (h: string[], aksi: string, sel?: Titik) => {
@@ -1547,8 +1682,8 @@ export function TabelBeli({
     if (!riwayat.ulangi()) onInfo?.("Tidak ada yang bisa diulangi");
   };
   const pindah = (i: number, arah: 1 | -1) => {
-    const k = i + arah;
-    if (k >= 0 && k < item.length) fokus(indeksBaris(nSpek, k), "beli");
+    const k = urutBarang[urutBarang.indexOf(i) + arah];
+    if (k !== undefined) fokus(indeksBaris(nSpek, k), "beli");
   };
 
   /* ---------- Blok sel ---------- */
@@ -1558,8 +1693,9 @@ export function TabelBeli({
     if (!b) return "";
     const x = item[b.i];
     if (b.jenis === "spek") return c === 1 ? x.spesifikasi[b.j] : "";
+    if (x.judul) return [nomor[b.i], pisahJudul(x.uraian).teks][c] ?? "";
     const h = Number(harga[b.i]) || 0;
-    return [String(b.i + 1), x.uraian, String(x.jumlah), x.satuan, String(hargaAcuan(b.i)), harga[b.i] ?? "", h ? String(x.jumlah * h) : ""][c] ?? "";
+    return [nomor[b.i], x.uraian, teksAngka(x.jumlah), x.satuan, teksAngka(hargaAcuan(b.i)), salinAngka(harga[b.i] ?? ""), h ? String(nilaiBaris(x.jumlah, h)) : ""][c] ?? "";
   };
   /** ubah harga barang yang kolom Harga Satuan-nya tercakup blok; false bila tidak ada yang berubah */
   const ubahRentang = (g: Rentang, aksi: string, nilaiBaru: (i: number) => string) => {
@@ -1567,7 +1703,7 @@ export function TabelBeli({
     const h = [...harga];
     for (let r = g.r1; r <= g.r2; r++) {
       const b = baris[r];
-      if (b?.jenis === "barang") h[b.i] = nilaiBaru(b.i);
+      if (b?.jenis === "barang" && !item[b.i].judul) h[b.i] = nilaiBaru(b.i);
     }
     if (h.every((v, i) => v === harga[i])) return false;
     gantiHarga(h, aksi);
@@ -1591,8 +1727,10 @@ export function TabelBeli({
    * susunan kolom apa pun — barisnya dicocokkan dengan barang paket menurut nama, bila tidak bisa menurut urutan.
    */
   const prosesTempel = (teks: string, mulai: number) => {
-    const data = bacaSalinan(teks);
+    const data = seragamkanAngka(bacaSalinan(teks));
     if (!data.length) return;
+    // baris tujuan ke-k mulai dari barang yang dipilih (baris judul dilewati)
+    const tujuanMulai = urutBarang.filter((i) => i >= mulai);
     const pasang: { i: number; harga: string; jumlah?: string }[] = [];
     const lepas: string[] = [];
     let cara = "menurut urutan";
@@ -1603,8 +1741,8 @@ export function TabelBeli({
         .map((r) => (r[0] ?? "").trim())
         .filter((v) => v && angkaDari(v) !== null)
         .forEach((v, k) => {
-          const h = Math.round(angkaDari(v)!);
-          if (mulai + k < item.length && h > 0) pasang.push({ i: mulai + k, harga: String(h) });
+          const h = nilaiDari(v, DESIMAL_HARGA);
+          if (k < tujuanMulai.length && h) pasang.push({ i: tujuanMulai[k], harga: h });
         });
     } else {
       const t = tafsirTabel(data, { posisi: URUTAN_TABEL.indexOf("harga") });
@@ -1612,11 +1750,11 @@ export function TabelBeli({
       const s = susunBarang(data, t.peran, g.jenis);
       const berharga = s.barang.filter((b) => b.harga);
       const nama = berharga.map((b) => b.uraian);
-      let tujuan: (number | null)[] = berharga.map((_, k) => (mulai + k < item.length ? mulai + k : null));
+      let tujuan: (number | null)[] = berharga.map((_, k) => tujuanMulai[k] ?? null);
       berurutan = t.sumber === "posisi";
       if (s.cakup.uraian && nama.some(Boolean)) {
         const cocok = cocokkanNama(
-          item.map((x) => x.uraian),
+          item.map((x) => (x.judul ? "" : x.uraian)),
           nama,
         );
         if (cocok.filter((x) => x !== null).length * 2 >= nama.length) {
@@ -1637,7 +1775,7 @@ export function TabelBeli({
     gantiHarga(h, "tempel");
     const catatan: string[] = [];
     const beda = pasang.filter((p) => p.jumlah && Number(p.jumlah) !== item[p.i].jumlah);
-    if (beda.length) catatan.push(`jumlah berbeda dengan HPS: ${beda.map((p) => `${item[p.i].uraian} ${p.jumlah} (HPS ${item[p.i].jumlah})`).join(", ")}`);
+    if (beda.length) catatan.push(`jumlah berbeda dengan HPS: ${beda.map((p) => `${item[p.i].uraian} ${angkaVolume(Number(p.jumlah))} (HPS ${angkaVolume(item[p.i].jumlah)})`).join(", ")}`);
     if (lepas.length) catatan.push(`${lepas.length} baris tidak cocok dengan barang paket: ${lepas.slice(0, 3).join(", ")}${lepas.length > 3 ? ", …" : ""}`);
     // sel harga yang terisi menjadi blok terpilih
     const idx = pasang.map((p) => p.i);
@@ -1653,8 +1791,8 @@ export function TabelBeli({
     if (!banyakSel(mentah)) {
       if (!keBlok || !g) return false;
       if (g.c1 > 5 || g.c2 < 5) onInfo?.("Hanya kolom Harga Satuan yang bisa diisi");
-      else if (!digitDari(nilaiTunggal(mentah))) onInfo?.("Salinan bukan angka harga");
-      else ubahRentang(g, "isi", () => digitDari(nilaiTunggal(mentah)));
+      else if (!nilaiDari(nilaiTunggal(mentah), DESIMAL_HARGA)) onInfo?.("Salinan bukan angka harga");
+      else ubahRentang(g, "isi", () => nilaiDari(nilaiTunggal(mentah), DESIMAL_HARGA));
       return true;
     }
     const r = keBlok && g ? g.r1 : isian?.r;
@@ -1787,7 +1925,7 @@ export function TabelBeli({
         <div className="tik-judul">
           <b>{judul}</b>
           <small>
-            {item.length} barang/jasa · total <b className="num">{rupiah(total)}</b>
+            {urutBarang.length} barang/jasa · total <b className="num">{rupiah(total)}</b>
           </small>
         </div>
         <div className="tik-alat">
@@ -1873,27 +2011,29 @@ export function TabelBeli({
                     ))}
                   </tr>
                 );
+              if (x.judul) return <BarisJudul key={b.i} r={r} no={nomor[b.i]} uraian={x.uraian} kolom={7} blok={blok} />;
               const h = Number(harga[b.i]) || 0;
               const diAtas = h > hargaAcuan(b.i);
               return (
                 <tr key={b.i} className="g-barang">
                   <td className={"g-no num" + blok.kelas(r, 0) + blok.kelasBaris(r)} {...atributSel(r, 0)} data-penuh="1" title="Pilih seluruh baris">
-                    {b.i + 1}
+                    {nomor[b.i]}
                   </td>
                   <td className={"g-teks" + blok.kelas(r, 1)} {...atributSel(r, 1)}>
                     {x.uraian}
                   </td>
                   <td className={"g-teks r num" + blok.kelas(r, 2)} {...atributSel(r, 2)}>
-                    {angka(x.jumlah)}
+                    {angkaVolume(x.jumlah)}
                   </td>
                   <td className={"g-teks" + blok.kelas(r, 3)} {...atributSel(r, 3)}>
                     {x.satuan}
                   </td>
                   <td className={"g-teks r num g-redup" + blok.kelas(r, 4)} {...atributSel(r, 4)}>
-                    {angka(hargaAcuan(b.i))}
+                    {angkaHarga(hargaAcuan(b.i))}
                   </td>
                   <td className={`g-sel r${diAtas ? " g-ingat" : ""}${!h ? " g-salah" : ""}` + blok.kelas(r, 5)} {...atributSel(r, 5)}>
-                    <InputRupiah
+                    <InputDesimal
+                      desimal={DESIMAL_HARGA}
                       data-r={r}
                       data-c="beli"
                       data-i={b.i}
@@ -1901,12 +2041,12 @@ export function TabelBeli({
                       onChange={(v) => ubahHarga(b.i, v)}
                       maks={11}
                       placeholder=""
-                      aria-label={`Harga satuan pembelian barang/jasa ${b.i + 1}`}
+                      aria-label={`Harga satuan pembelian baris ${b.i + 1}`}
                       title={diAtas ? `Di atas harga satuan ${namaAcuan} (boleh selama total tidak melebihi total ${namaAcuan})` : undefined}
                     />
                   </td>
                   <td className={"g-hasil num" + blok.kelas(r, 6)} {...atributSel(r, 6)}>
-                    {h > 0 ? angka(x.jumlah * h) : ""}
+                    {h > 0 ? angka(nilaiBaris(x.jumlah, h)) : ""}
                   </td>
                 </tr>
               );
@@ -1961,7 +2101,9 @@ export function TabelLampiran({
   const nSpek = item.map((x) => x.spesifikasi.length);
   const baris = susunBaris(nSpek);
   const satuan = (x: ItemPaket) => (harga === "beli" ? (x.harga ?? x.hargaHps) : x.hargaHps);
-  const jumlahRp = harga ? item.reduce((s, x) => s + x.jumlah * satuan(x), 0) : 0;
+  const jumlahRp = harga ? item.reduce((s, x) => s + nilaiBaris(x.jumlah, satuan(x)), 0) : 0;
+  const nomor = nomorItem(item);
+  const nBarang = banyakBarang(item);
   const periksa = centang !== undefined;
   const adaKet = item.some((x) => x.ket.trim());
   const kolomSisa = (periksa ? 1 : 0) + (adaKet ? 1 : 0);
@@ -1977,19 +2119,20 @@ export function TabelLampiran({
     if (!b) return "";
     const x = item[b.i];
     if (b.jenis === "spek") return c === 1 ? x.spesifikasi[b.j] : "";
+    if (x.judul) return c === 0 ? nomor[b.i] : c === 1 ? pisahJudul(x.uraian).teks : "";
     switch (jenisKolom[c]) {
       case "no":
-        return String(b.i + 1);
+        return nomor[b.i];
       case "uraian":
         return x.uraian;
       case "jumlah":
-        return String(x.jumlah);
+        return teksAngka(x.jumlah);
       case "satuan":
         return x.satuan;
       case "harga":
-        return String(satuan(x));
+        return teksAngka(satuan(x));
       case "total":
-        return String(x.jumlah * satuan(x));
+        return String(nilaiBaris(x.jumlah, satuan(x)));
       case "periksa":
         return centang ? "√" : "";
       case "ket":
@@ -2000,11 +2143,11 @@ export function TabelLampiran({
   const salinExcel = async () => {
     const ok = await salinTeks(
       tsvBarang(
-        item.map((x) => ({ uraian: x.uraian, spek: x.spesifikasi, jumlah: x.jumlah, satuan: x.satuan, harga: satuan(x), ket: x.ket })),
+        item.map((x) => ({ uraian: x.uraian, judul: x.judul, spek: x.spesifikasi, jumlah: x.jumlah, satuan: x.satuan, harga: satuan(x), ket: x.ket })),
         { ppn, judulHarga: harga === "beli" ? "Harga Satuan Pembelian (Rp)" : "Harga Satuan (Rp)", ket: adaKet },
       ),
     );
-    onInfo?.(ok ? `${item.length} barang/jasa disalin — tempel di Excel dengan ⌘V / Ctrl+V` : "Browser menolak menyalin ke clipboard");
+    onInfo?.(ok ? `${nBarang} barang/jasa disalin — tempel di Excel dengan ⌘V / Ctrl+V` : "Browser menolak menyalin ke clipboard");
   };
   const salinKe = (data: DataTransfer) => {
     const { rentang: g } = blok.terkini();
@@ -2046,7 +2189,7 @@ export function TabelLampiran({
         <div className="tik-judul">
           <b>{judul}</b>
           <small>
-            {item.length} barang/jasa
+            {nBarang} barang/jasa
             {harga && (
               <>
                 {" "}
@@ -2137,28 +2280,29 @@ export function TabelLampiran({
                     ))}
                   </tr>
                 );
+              if (x.judul) return <BarisJudul key={b.i} r={r} no={nomor[b.i]} uraian={x.uraian} kolom={kolom} blok={blok} />;
               return (
                 <tr key={b.i} className="g-barang">
                   <td className={"g-no num" + blok.kelas(r, 0) + blok.kelasBaris(r)} {...atributSel(r, 0)} data-penuh="1" title="Pilih seluruh baris">
-                    {b.i + 1}
+                    {nomor[b.i]}
                   </td>
                   <td className={"g-teks" + blok.kelas(r, 1)} {...atributSel(r, 1)}>
                     {x.uraian}
                   </td>
                   <td className={"g-teks r num" + blok.kelas(r, 2)} {...atributSel(r, 2)}>
-                    {angka(x.jumlah)}
+                    {angkaVolume(x.jumlah)}
                   </td>
                   <td className={"g-teks" + blok.kelas(r, 3)} {...atributSel(r, 3)}>
                     {x.satuan}
                   </td>
                   {harga && (
                     <td className={"g-teks r num" + blok.kelas(r, kHarga)} {...atributSel(r, kHarga)}>
-                      {angka(satuan(x))}
+                      {angkaHarga(satuan(x))}
                     </td>
                   )}
                   {harga && (
                     <td className={"g-hasil num" + blok.kelas(r, kTotal)} {...atributSel(r, kTotal)}>
-                      {angka(x.jumlah * satuan(x))}
+                      {angka(nilaiBaris(x.jumlah, satuan(x)))}
                     </td>
                   )}
                   {periksa && (

@@ -4,7 +4,7 @@
  * Bagian antarmuka "tempel dari Excel" untuk tabel barang/jasa:
  *  - BilahTempel  : ringkasan hasil tempel di atas tabel (kolom yang dikenali, baris yang dilewati, catatan)
  *                   dengan tombol Atur kolom & baris… dan Urungkan — mirip tombol "Opsi Tempel" di Excel.
- *  - DialogTempel : pratinjau salinan; arti tiap kolom dan jenis tiap baris (barang / lewati) bisa diubah, lalu pilih
+ *  - DialogTempel : pratinjau salinan atau berkas Upload HPS; arti tiap kolom dan jenis tiap baris (barang / judul / lewati) bisa diubah, lalu pilih
  *                   ditambahkan di bawah, menimpa mulai baris tertentu, atau mengganti semua barang. Tabel HPS tanpa baris
  *                   spesifikasi: baris "- …" menjadi baris uraian tersendiri, kolom Spesifikasi digabung ke uraian.
  */
@@ -12,10 +12,13 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react"
 import { createPortal } from "react-dom";
 import Icon from "./Icon";
 import { rupiah } from "@/lib/format";
+import { angkaHarga, angkaVolume, nilaiBaris } from "@/lib/pengadaan";
 import {
   DAFTAR_PERAN,
   NAMA_PERAN,
+  angkaDari,
   golongkan,
+  jumlahTertulis,
   susunBarang,
   type JenisBaris,
   type Peran,
@@ -117,7 +120,7 @@ export function BilahTempel({ isi, onAtur, onUrungkan, onTutup }: { isi: IsiBila
    Dialog atur kolom & baris
    ===================================================================== */
 const PERAN_TUNGGAL: Peran[] = ["uraian", "spek", "harga", "total", "no"];
-const NAMA_JENIS: Record<JenisBaris, string> = { barang: "Barang", spek: "Barang", lewati: "Lewati" };
+const NAMA_JENIS: Record<JenisBaris, string> = { barang: "Barang", judul: "Judul", spek: "Barang", lewati: "Lewati" };
 const MAKS_PRATINJAU = 300;
 
 export function DialogTempel({
@@ -128,6 +131,7 @@ export function DialogTempel({
   mulai,
   akhirIsi,
   maksBarang,
+  berkas,
   onBatal,
   onMasukkan,
 }: {
@@ -140,6 +144,8 @@ export function DialogTempel({
   /** indeks sesudah baris terisi terakhir di tabel (0 = tabel kosong) */
   akhirIsi: number;
   maksBarang: number;
+  /** data berasal dari berkas Upload HPS: nama berkas dan lembar kerja yang bisa dipilih */
+  berkas?: { nama: string; pdf: boolean; lembar: string[]; ke: number; onGanti: (ke: number) => void };
   onBatal: () => void;
   onMasukkan: (pilihan: { tafsir: Tafsir; paksa: Record<number, JenisBaris>; mode: ModeTempel; susunan: Susunan }) => void;
 }) {
@@ -150,7 +156,7 @@ export function DialogTempel({
   const tombol = useRef<HTMLButtonElement>(null);
   const t: Tafsir = useMemo(() => ({ ...tafsir, peran }), [tafsir, peran]);
   // tabel HPS tanpa baris spesifikasi: tiap baris barang menjadi satu baris uraian
-  const gol = useMemo(() => golongkan(data, t, paksa, { tanpaSpek: true }), [data, t, paksa]);
+  const gol = useMemo(() => golongkan(data, t, paksa, { tanpaSpek: true, judul: true }), [data, t, paksa]);
   const sus = useMemo(() => susunBarang(data, peran, gol.jenis, { gabungSpek: true }), [data, peran, gol]);
 
   useEffect(() => {
@@ -167,10 +173,15 @@ export function DialogTempel({
     setPeran((xs) => xs.map((x, m) => (m === k ? p : PERAN_TUNGGAL.includes(p) && x === p ? "lewati" : x)));
   const gantiJenis = (i: number, j: JenisBaris) => setPaksa((x) => ({ ...x, [i]: j }));
 
-  const nBarang = sus.barang.length;
+  const nBaris = sus.barang.length;
+  const barang = sus.barang.filter((b) => !b.judul);
+  const nBarang = barang.length;
   const nLewat = gol.jenis.filter((j, i) => j === "lewati" && data[i].some((c) => c.trim())).length;
-  const belumLengkap = sus.barang.filter((b) => b.uraian.trim().length < 2 || !b.jumlah || !b.satuan || !b.harga).length;
-  const total = sus.barang.reduce((s, b) => s + (Number(b.jumlah) || 0) * (Number(b.harga) || 0), 0);
+  const belumLengkap = barang.filter((b) => b.uraian.trim().length < 2 || !b.jumlah || !b.satuan || !b.harga).length;
+  const total = barang.reduce((s, b) => s + nilaiBaris(Number(b.jumlah) || 0, Number(b.harga) || 0), 0);
+  const tertulis = useMemo(() => jumlahTertulis(data, peran, gol.jenis), [data, peran, gol]);
+  const selisih = tertulis === null ? 0 : Math.round(tertulis) - total;
+  const nLengkap = barang.filter((b) => b.catatan.some((c) => c.kode === "jumlahLengkap")).length;
   // kolom Uraian wajib kecuali menimpa kolom tertentu pada baris yang sudah ada (mis. hanya kolom Jumlah)
   const tanpaUraian = !peran.includes("uraian") && mode !== "timpa";
   const terpotong = data.length > MAKS_PRATINJAU;
@@ -186,31 +197,62 @@ export function DialogTempel({
 
   return createPortal(
     <div className="scrim scrim-tempel" onMouseDown={(e) => e.target === e.currentTarget && onBatal()}>
-      <div className="modal tempel-dialog" role="dialog" aria-modal="true" aria-label="Atur hasil tempel dari Excel" onKeyDown={onKeyDown}>
+      <div className="modal tempel-dialog" role="dialog" aria-modal="true" aria-label={berkas ? "Upload HPS" : "Atur hasil tempel dari Excel"} onKeyDown={onKeyDown}>
         <div className="mhead">
-          <h3>Tempel dari Excel</h3>
+          <h3>{berkas ? "Upload HPS" : "Tempel dari Excel"}</h3>
           <button type="button" className="more" onClick={onBatal} aria-label="Tutup">
             <Icon name="close" size={16} />
           </button>
         </div>
         <p>
-          Periksa arti tiap kolom (baris paling atas) dan jenis tiap baris. Baris judul, kelompok, subtotal, PPN, total, dan terbilang sudah
-          dilewati otomatis; setiap baris lain menjadi satu baris uraian (tanda &ldquo;-&rdquo; di depannya dibuang).
+          Periksa arti tiap kolom (baris paling atas) dan jenis tiap baris. Judul dokumen, subtotal, PPN, total, dan terbilang
+          dilewati otomatis (dihitung aplikasi); baris kelompok menjadi baris <b>Judul</b>; setiap baris lain menjadi satu baris uraian (tanda &ldquo;-&rdquo; di depannya dibuang).
         </p>
+        {berkas && (
+          <div className="tempel-berkas">
+            <Icon name="upload" size={15} />
+            <b>{berkas.nama}</b>
+            {berkas.lembar.length > 1 && (
+              <label>
+                Lembar
+                <select value={berkas.ke} onChange={(e) => berkas.onGanti(Number(e.target.value))} aria-label="Lembar kerja">
+                  {berkas.lembar.map((x, k) => (
+                    <option key={k} value={k}>
+                      {x}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            {berkas.pdf && <small>Angka di PDF sudah dibulatkan. Bila ada, upload berkas Excel-nya agar volume dan harga persis.</small>}
+          </div>
+        )}
         <div className="tempel-ringkas">
           <span>
             <b>{nBarang}</b> barang/jasa
           </span>
+          {nBaris > nBarang && (
+            <span>
+              <b>{nBaris - nBarang}</b> baris judul
+            </span>
+          )}
           <span>
             <b>{nLewat}</b> baris dilewati
           </span>
           <span>
-            total <b className="num">{rupiah(total)}</b>
+            jumlah <b className="num">{rupiah(total)}</b> (sebelum PPN)
           </span>
+          {tertulis !== null && nBarang > 0 && (
+            <span className={Math.abs(selisih) > Math.max(1000, total * 0.0001) ? "tr-ingat" : undefined}>
+              di {berkas ? "berkas" : "salinan"} <b className="num">{rupiah(tertulis)}</b>
+              {selisih === 0 ? " · sama" : ` · selisih ${rupiah(Math.abs(selisih))}`}
+            </span>
+          )}
+          {nLengkap > 0 && <span>{nLengkap} volume tampil dibulatkan di berkas, dipakai angka lengkapnya</span>}
           {belumLengkap > 0 && <span className="tr-ingat">{belumLengkap} barang belum lengkap — lengkapi di tabel</span>}
-          {nBarang > ruang && (
+          {nBaris > ruang && (
             <span className="tr-salah">
-              hanya {ruang} barang pertama yang masuk (maksimal {maksBarang} barang/jasa per paket)
+              hanya {ruang} baris pertama yang masuk (maksimal {maksBarang} baris per paket)
             </span>
           )}
         </div>
@@ -244,7 +286,7 @@ export function DialogTempel({
                   <tr key={i} className={`tt-${j}`}>
                     <td className="tt-jenis">
                       <select value={j} onChange={(e) => gantiJenis(i, e.target.value as JenisBaris)} aria-label={`Jenis baris ${i + 1}`}>
-                        {(["barang", "lewati"] as JenisBaris[]).map((x) => (
+                        {(["barang", "judul", "lewati"] as JenisBaris[]).map((x) => (
                           <option key={x} value={x}>
                             {NAMA_JENIS[x]}
                           </option>
@@ -253,7 +295,9 @@ export function DialogTempel({
                       {j === "lewati" && gol.alasan[i] && <small>{gol.alasan[i]}</small>}
                     </td>
                     {kolomTampil.map((k) => {
-                      const c = (r[k] ?? "").trim();
+                      // angka ditampilkan seperti yang dibaca aplikasi (143,255 · 1.250.000)
+                      const n = ["jumlah", "harga", "total"].includes(peran[k]) ? angkaDari(r[k] ?? "") : null;
+                      const c = n === null ? (r[k] ?? "").trim() : peran[k] === "jumlah" ? angkaVolume(n) : angkaHarga(n);
                       const pendek = c.split("\n")[0];
                       return (
                         <td key={k} className={peran[k] === "lewati" ? "tt-abai" : undefined} title={c.length > pendek.length || c.length > 40 ? c : undefined}>
@@ -302,7 +346,7 @@ export function DialogTempel({
             disabled={!nBarang || !ruang || tanpaUraian}
             onClick={() => onMasukkan({ tafsir: t, paksa, mode, susunan: sus })}
           >
-            Masukkan {Math.min(nBarang, ruang)} barang/jasa
+            Masukkan {nBaris > ruang ? `${ruang} baris` : `${nBarang} barang/jasa`}
           </button>
         </div>
       </div>

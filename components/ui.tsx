@@ -15,6 +15,8 @@ import {
 import Icon from "./Icon";
 import { DAFTAR_DANA, NAMA_DANA, type Dana } from "@/lib/data";
 import { desimal } from "@/lib/format";
+import { bulatkan } from "@/lib/pengadaan";
+import { angkaDari } from "@/lib/tempelExcel";
 
 /* ---------- Judul halaman ---------- */
 export function PageHead({ title, subtitle, actions }: { title: ReactNode; subtitle: string; actions?: ReactNode }) {
@@ -441,6 +443,125 @@ export function InputRupiah({
       value={tampil}
       placeholder={placeholder}
       onChange={(e) => terapkan(e.target.value, e.target.selectionStart ?? e.target.value.length)}
+      onKeyDown={onKeyDown}
+      onPaste={onPaste}
+    />
+  );
+}
+
+/* ---------- Isian angka pecahan (volume, harga satuan): tampil 143,255 · 1.250,5 ---------- */
+/** nilai tersimpan ("143.255", boleh "143." saat diketik) → tampilan "143,255" */
+const tampilDesimal = (nilai: string) => {
+  const [b, p] = nilai.split(".");
+  return titikRibuan(b) + (p === undefined ? "" : `,${p}`);
+};
+/** tampilan → nilai tersimpan: koma pertama = koma desimal, titik ribuan & karakter lain dibuang */
+const nilaiDesimal = (teks: string, maks: number, desimal: number) => {
+  const [b, ...sisa] = teks.replace(/[^\d,]/g, "").split(",");
+  const bulat = b.replace(/^0+(?=\d)/, "").slice(0, maks);
+  return sisa.length ? `${bulat || "0"}.${sisa.join("").slice(0, desimal)}` : bulat;
+};
+const berarti = (teks: string) => teks.replace(/[^\d,]/g, "").length;
+
+/**
+ * Isian angka yang boleh pecahan. Nilai disimpan dengan titik ("143.255"), ditampilkan gaya Indonesia ("143,255").
+ * Koma maupun titik di papan ketik angka menjadi koma desimal; titik ribuan muncul sendiri.
+ */
+export function InputDesimal({
+  value,
+  onChange,
+  desimal,
+  maks = MAKS_DIGIT_RUPIAH,
+  placeholder = "0",
+  ...atribut
+}: {
+  value: string;
+  onChange: (nilai: string) => void;
+  /** angka di belakang koma paling banyak */
+  desimal: number;
+  /** angka di depan koma paling banyak */
+  maks?: number;
+  placeholder?: string;
+} & Pick<InputHTMLAttributes<HTMLInputElement>, "aria-label" | "aria-invalid" | "id" | "title">) {
+  const ref = useRef<HTMLInputElement>(null);
+  const kursor = useRef<number | null>(null);
+  const [fokus, setFokus] = useState(false);
+  // di luar pengetikan "143," dan "143,50" dirapikan menjadi 143 dan 143,5
+  const tampil = tampilDesimal(!fokus && value.includes(".") ? value.replace(/\.?0*$/, "") || "0" : value);
+
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (el && kursor.current !== null && document.activeElement === el) el.setSelectionRange(kursor.current, kursor.current);
+    kursor.current = null;
+  }, [tampil]);
+
+  /** kursor diletakkan sesudah `kiri` karakter berarti (angka & koma) */
+  const letak = (teks: string, kiri: number) => {
+    let n = 0;
+    if (kiri <= 0) return 0;
+    for (let i = 0; i < teks.length; i++) if (teks[i] !== "." && ++n === kiri) return i + 1;
+    return teks.length;
+  };
+  const terapkan = (teks: string, posisi: number) => {
+    const nilai = nilaiDesimal(teks, maks, desimal);
+    const baru = tampilDesimal(nilai);
+    // nol di depan yang dibuang / ditambahkan ("007" → 7, ",5" → 0,5) menggeser kursor
+    const depan = (s: string) => s.replace(/[^\d,]/g, "").split(",")[0].length;
+    const buang = Math.max(0, depan(teks) - depan(baru) - Math.max(0, depan(teks) - maks));
+    const tambah = depan(teks) === 0 && nilai.includes(".") ? 1 : 0;
+    const p = letak(baru, berarti(teks.slice(0, posisi)) - buang + tambah);
+    if (nilai === value) {
+      kursor.current = null;
+      requestAnimationFrame(() => {
+        const el = ref.current;
+        if (el && document.activeElement === el) el.setSelectionRange(p, p);
+      });
+    } else kursor.current = p;
+    onChange(nilai);
+  };
+  const onKeyDown = (e: KeyboardReact<HTMLInputElement>) => {
+    const el = e.currentTarget;
+    const s = el.selectionStart ?? 0;
+    if (s !== el.selectionEnd) return;
+    if (e.key === "Backspace" && s >= 2 && el.value[s - 1] === ".") {
+      e.preventDefault();
+      terapkan(el.value.slice(0, s - 2) + el.value.slice(s - 1), s - 2);
+    } else if (e.key === "Delete" && el.value[s] === "." && s + 1 < el.value.length) {
+      e.preventDefault();
+      terapkan(el.value.slice(0, s + 1) + el.value.slice(s + 2), s);
+    }
+  };
+  const onPaste = (e: ClipboardReact<HTMLInputElement>) => {
+    e.preventDefault();
+    const el = e.currentTarget;
+    const s = el.selectionStart ?? el.value.length;
+    const akhir = el.selectionEnd ?? s;
+    const teks = e.clipboardData.getData("text").trim();
+    const n = angkaDari(teks);
+    // seluruh isi diganti: "1,250.50" / "1.250,50" dibaca utuh; selain itu angkanya disisipkan di kursor
+    if (n !== null && n >= 0 && s === 0 && akhir === el.value.length) return terapkan(tampilDesimal(String(bulatkan(n, desimal))), Infinity);
+    const tempel = digitTempel(teks);
+    terapkan(el.value.slice(0, s) + tempel + el.value.slice(akhir), s + tempel.length);
+  };
+
+  return (
+    <input
+      {...atribut}
+      ref={ref}
+      type="text"
+      inputMode="decimal"
+      autoComplete="off"
+      className="isian-rupiah num"
+      value={tampil}
+      placeholder={placeholder}
+      onFocus={() => setFokus(true)}
+      onBlur={() => setFokus(false)}
+      onChange={(e) => {
+        const p = e.target.selectionStart ?? e.target.value.length;
+        // titik yang diketik = koma desimal (titik ribuan muncul sendiri)
+        const titik = (e.nativeEvent as InputEvent | undefined)?.data === "." && p > 0;
+        terapkan(titik ? `${e.target.value.slice(0, p - 1)},${e.target.value.slice(p)}` : e.target.value, p);
+      }}
       onKeyDown={onKeyDown}
       onPaste={onPaste}
     />

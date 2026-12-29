@@ -294,6 +294,7 @@ type Mentah<T> = { [K in keyof T]?: T[K] | null };
 export function rapikanPaket(r: Mentah<Paket> & { id: string }): Paket {
   const item = ((r.item ?? []) as Mentah<ItemPaket>[]).map((x) => ({
     uraian: x.uraian ?? "",
+    ...(x.judul ? { judul: true } : {}),
     spesifikasi: x.spesifikasi ?? [],
     jumlah: Number(x.jumlah ?? 0),
     satuan: x.satuan ?? "",

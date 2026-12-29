@@ -192,6 +192,13 @@ const PATHS = {
       <path d="M21 16H7" />
     </>
   ),
+  judul: (
+    <>
+      <path d="M5 6h14" />
+      <path d="M12 6v13" />
+      <path d="M9 19h6" />
+    </>
+  ),
   upload: (
     <>
       <path d="M12 16V4" />

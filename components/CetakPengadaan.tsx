@@ -19,13 +19,18 @@ import { useStore } from "./StoreProvider";
 import {
   DOKUMEN,
   angka,
+  angkaHarga,
+  angkaVolume,
   barisSpesifikasi,
   dataPejabat,
   dataPenyedia,
   hariTanggalKata,
   kurangPejabat,
   kurangPenyedia,
+  nilaiBaris,
   nipCetak,
+  nomorItem,
+  pisahJudul,
   tanggalSk,
   tanggalSurat,
   terbilangRupiah,
@@ -259,6 +264,23 @@ export function Rp({ n }: { n: number }) {
   );
 }
 
+/** Harga satuan dengan "Rp": pecahan ditampilkan (208.449,70); jumlah & total memakai <Rp> yang selalu bulat */
+export function RpSatuan({ n }: { n: number }) {
+  const teks = angkaHarga(n);
+  return (
+    <span className={`rp ${kelasAngka(teks, 10, 12) ?? ""}`}>
+      <span>Rp</span>
+      <span>{teks}</span>
+    </span>
+  );
+}
+
+/** Angka panjang (pecahan) dicetak rapat / lebih kecil supaya tetap satu baris di kolomnya */
+function kelasAngka(teks: ReactNode, rapat: number, kecil: number): string | undefined {
+  if (typeof teks !== "string" || !/^[\d.,]+$/.test(teks) || teks.length <= rapat) return undefined;
+  return teks.length > kecil ? "angka-rapat kecil" : "angka-rapat";
+}
+
 /** Tabel kunci : nilai */
 export function Kv({ baris, className = "" }: { baris: [ReactNode, ReactNode][]; className?: string }) {
   return (
@@ -277,14 +299,27 @@ export function Kv({ baris, className = "" }: { baris: [ReactNode, ReactNode][];
 }
 
 /** Baris uraian barang + baris spesifikasi "- …" */
-export function barisItem(item: ItemPaket[], sel: (x: ItemPaket, i: number) => ReactNode[], kosong: number) {
+export function barisItem(item: ItemPaket[], sel: (x: ItemPaket, no: string) => ReactNode[], kosong: number) {
+  const nomor = nomorItem(item);
   return item.map((x, i) => (
     <Fragment key={i}>
-      <tr className="baris-item">
-        {sel(x, i).map((s, j) => (
-          <td key={j}>{s}</td>
-        ))}
-      </tr>
+      {x.judul ? (
+        <tr className="baris-item baris-judul">
+          <td>{nomor[i]}</td>
+          <td>{pisahJudul(x.uraian).teks}</td>
+          {Array.from({ length: kosong }, (_, k) => (
+            <td key={k} />
+          ))}
+        </tr>
+      ) : (
+        <tr className="baris-item">
+          {sel(x, nomor[i]).map((s, j) => (
+            <td key={j} className={j === 2 ? kelasAngka(s, 6, 8) : j === 4 ? kelasAngka(s, 11, 12) : undefined}>
+              {s}
+            </td>
+          ))}
+        </tr>
+      )}
       {x.spesifikasi.map((s, j) => (
         <tr key={j} className="baris-spek">
           <td />
@@ -417,7 +452,7 @@ function Hps({ p, ppk }: Data) {
         </thead>
         <tbody>
           <tr className="baris-kosong">{Array.from({ length: 7 }, (_, i) => <td key={i} />)}</tr>
-          {barisItem(p.item, (x, i) => [i + 1, x.uraian, angka(x.jumlah), x.satuan, angka(x.hargaHps), angka(x.jumlah * x.hargaHps), x.ket], 5)}
+          {barisItem(p.item, (x, no) => [no, x.uraian, angkaVolume(x.jumlah), x.satuan, angkaHarga(x.hargaHps), angka(nilaiBaris(x.jumlah, x.hargaHps)), x.ket], 5)}
           <tr className="baris-tipis">{Array.from({ length: 7 }, (_, i) => <td key={i} />)}</tr>
           {barisTotal(t, p.ppn, {
             ppn: "PPN 11%",
@@ -474,7 +509,7 @@ function SuratPesanan({ p, pp, penyedia }: Data) {
         </thead>
         <tbody>
           <tr className="blok-jarak">{Array.from({ length: 4 }, (_, i) => <td key={i} />)}</tr>
-          {barisItem(p.item, (x, i) => [i + 1, x.uraian, angka(x.jumlah), x.satuan], 2)}
+          {barisItem(p.item, (x, no) => [no, x.uraian, angkaVolume(x.jumlah), x.satuan], 2)}
           <tr className="blok-jarak blok-akhir">{Array.from({ length: 4 }, (_, i) => <td key={i} />)}</tr>
         </tbody>
       </table>
@@ -526,7 +561,7 @@ function NotaPembelian({ p, ppk, pp, penyedia }: Data) {
         </thead>
         <tbody>
           <tr className="blok-jarak">{Array.from({ length: 6 }, (_, i) => <td key={i} />)}</tr>
-          {barisItem(p.item, (x, i) => [i + 1, x.uraian, angka(x.jumlah), x.satuan, <Rp key="h" n={x.harga ?? 0} />, <Rp key="j" n={x.jumlah * (x.harga ?? 0)} />], 4)}
+          {barisItem(p.item, (x, no) => [no, x.uraian, angkaVolume(x.jumlah), x.satuan, <RpSatuan key="h" n={x.harga ?? 0} />, <Rp key="j" n={nilaiBaris(x.jumlah, x.harga ?? 0)} />], 4)}
           <tr className="blok-jarak blok-akhir">{Array.from({ length: 6 }, (_, i) => <td key={i} />)}</tr>
           {barisTotal(t, p.nota?.ppn ?? false, {
             ppn: "PPN 11%",
@@ -644,7 +679,7 @@ function LampiranKwitansi({ p, ppk, penyedia }: Data) {
         <tbody>
           <tr className="baris-kosong">{Array.from({ length: 6 }, (_, i) => <td key={i} />)}</tr>
           <tr className="baris-kosong">{Array.from({ length: 6 }, (_, i) => <td key={i} />)}</tr>
-          {barisItem(p.item, (x, i) => [i + 1, x.uraian, angka(x.jumlah), x.satuan, <Rp key="h" n={x.harga ?? 0} />, <Rp key="j" n={x.jumlah * (x.harga ?? 0)} />], 4)}
+          {barisItem(p.item, (x, no) => [no, x.uraian, angkaVolume(x.jumlah), x.satuan, <RpSatuan key="h" n={x.harga ?? 0} />, <Rp key="j" n={nilaiBaris(x.jumlah, x.harga ?? 0)} />], 4)}
           <tr className="baris-kosong">{Array.from({ length: 6 }, (_, i) => <td key={i} />)}</tr>
           {barisTotal(t, p.nota?.ppn ?? false, {
             ppn: "PPN 11 %",
@@ -746,7 +781,7 @@ function LampiranBap({ p, ppk, penyedia }: Data) {
         </thead>
         <tbody>
           <tr className="blok-jarak">{Array.from({ length: 6 }, (_, i) => <td key={i} />)}</tr>
-          {barisItem(p.item, (x, i) => [i + 1, x.uraian, angka(x.jumlah), x.satuan, centang ? "√" : "", ""], 4)}
+          {barisItem(p.item, (x, no) => [no, x.uraian, angkaVolume(x.jumlah), x.satuan, centang ? "√" : "", ""], 4)}
           <tr className="blok-jarak blok-akhir">{Array.from({ length: 6 }, (_, i) => <td key={i} />)}</tr>
         </tbody>
       </table>
@@ -892,7 +927,7 @@ function LampiranBast({ p, ppk, penyedia }: Data) {
         </thead>
         <tbody>
           <tr className="blok-jarak">{Array.from({ length: 5 }, (_, i) => <td key={i} />)}</tr>
-          {barisItem(p.item, (x, i) => [i + 1, x.uraian, angka(x.jumlah), x.satuan, x.ket], 3)}
+          {barisItem(p.item, (x, no) => [no, x.uraian, angkaVolume(x.jumlah), x.satuan, x.ket], 3)}
           <tr className="blok-jarak blok-akhir">{Array.from({ length: 5 }, (_, i) => <td key={i} />)}</tr>
         </tbody>
       </table>
@@ -931,7 +966,7 @@ function TandaTerima({ p, ppk, penyedia }: Data) {
         </thead>
         <tbody>
           <tr className="blok-jarak">{Array.from({ length: 5 }, (_, i) => <td key={i} />)}</tr>
-          {barisItem(p.item, (x, i) => [i + 1, x.uraian, angka(x.jumlah), x.satuan, x.ket], 3)}
+          {barisItem(p.item, (x, no) => [no, x.uraian, angkaVolume(x.jumlah), x.satuan, x.ket], 3)}
           <tr className="blok-jarak blok-akhir">{Array.from({ length: 5 }, (_, i) => <td key={i} />)}</tr>
         </tbody>
       </table>

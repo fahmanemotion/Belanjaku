@@ -31,7 +31,7 @@ import {
   barisKosong,
   barisTerisi,
   itemDariBaris,
-  pesanSalah,
+  pesanBarang,
   salahBarang,
   type BarisBarang,
 } from "@/components/TabelBarang";
@@ -43,6 +43,7 @@ import { akunDariMak } from "@/lib/mak";
 import {
   BATAS_KWITANSI,
   TAHAP,
+  angkaVolume,
   belumTervalidasi,
   dataPejabat,
   dataPenyedia,
@@ -51,8 +52,13 @@ import {
   hitungTotal,
   kurangPejabat,
   kurangPenyedia,
+  nilaiBaris,
   nilaiPaket,
+  nomorItem,
+  nomorKembar,
+  pisahJudul,
   polaNomor,
+  rupiahHarga,
   sebutBagian,
   selisihHari,
   sisaValidasi,
@@ -60,9 +66,8 @@ import {
   terbilangRupiah,
   totalBeli,
   totalHps,
-  type KodeDokumen,
-  nomorKembar,
   validasiSaya,
+  type KodeDokumen,
 } from "@/lib/pengadaan";
 import { BarValidasi, CatatanKembali, KepalaCentang, LangkahValidasi, SelCentang, StatusValidasi, useCentangValidasi } from "@/components/ValidasiPaket";
 import type { DataPenyedia, Kegiatan, Paket, TahapPaket } from "@/lib/types";
@@ -555,6 +560,7 @@ function DetailPaket({
   const makBelumAda = useMakBelumAda(p.tahun);
   const k = p.pengajuanId ? kegiatan.find((x) => x.id === p.pengajuanId) : undefined;
   const hps = totalHps(p);
+  const nomor = nomorItem(p.item);
   const beli = p.tahap >= 3 ? totalBeli(p) : null;
   const penyedia = p.arsip?.penyedia ?? dataPenyedia(referensi.penyedia.find((x) => x.id === p.penyediaId));
   const semuaDokumen = TAHAP.filter((t) => t.tahap <= p.tahap).flatMap((t) => dokumenTahap(t.tahap));
@@ -698,10 +704,10 @@ function DetailPaket({
           </thead>
           <tbody>
             {p.item.map((x, i) => (
-              <tr key={i}>
-                <td>{i + 1}</td>
+              <tr key={i} className={x.judul ? "baris-judul" : undefined}>
+                <td>{nomor[i]}</td>
                 <td>
-                  <b>{x.uraian}</b>
+                  <b>{x.judul ? pisahJudul(x.uraian).teks : x.uraian}</b>
                   {x.spesifikasi.map((s, j) => (
                     <small key={j} className="spek">
                       {s}
@@ -710,11 +716,11 @@ function DetailPaket({
                   {x.ket && <small className="spek">Ket: {x.ket}</small>}
                 </td>
                 <td className="r num">
-                  {x.jumlah} {x.satuan}
+                  {!x.judul && `${angkaVolume(x.jumlah)} ${x.satuan}`}
                 </td>
-                <td className="r num">{rupiah(x.hargaHps)}</td>
-                {beli && <td className="r num">{rupiah(x.harga ?? 0)}</td>}
-                <td className="r num">{rupiah(x.jumlah * ((beli ? x.harga : x.hargaHps) ?? 0))}</td>
+                <td className="r num">{!x.judul && rupiahHarga(x.hargaHps)}</td>
+                {beli && <td className="r num">{!x.judul && rupiahHarga(x.harga ?? 0)}</td>}
+                <td className="r num">{!x.judul && rupiah(nilaiBaris(x.jumlah, (beli ? x.harga : x.hargaHps) ?? 0))}</td>
               </tr>
             ))}
           </tbody>
@@ -826,7 +832,7 @@ function FormNotaDinas({
   };
   // total HPS dari baris yang sudah lengkap — untuk peringatan batas kuitansi & sisa anggaran
   const terisi = barang.filter(barisTerisi);
-  const hpsIsian = terisi.length && terisi.every((b) => salahBarang(b).length === 0) ? hitungTotal(itemDariBaris(barang), "hargaHps", ppn).total : 0;
+  const hpsIsian = terisi.some((b) => !b.judul) && terisi.every((b) => salahBarang(b).length === 0) ? hitungTotal(itemDariBaris(barang), "hargaHps", ppn).total : 0;
 
   const simpan = async () => {
     const kurang = [
@@ -840,15 +846,10 @@ function FormNotaDinas({
     ].filter(Boolean);
     if (kurang.length) return toast(`Lengkapi ${kurang.join(", ")}`);
     if (isianMak.salah) return toast(isianMak.salah);
-    const isi = barang.filter(barisTerisi);
-    if (!isi.length) {
+    const salahTabel = pesanBarang(barang);
+    if (salahTabel) {
       setCoba((c) => c + 1);
-      return toast("Isi minimal satu barang/jasa pada tabel HPS");
-    }
-    const k = isi.findIndex((b) => salahBarang(b).length > 0);
-    if (k >= 0) {
-      setCoba((c) => c + 1);
-      return toast(`Lengkapi ${pesanSalah(isi[k])} barang/jasa nomor ${k + 1} (sel bertanda merah)`);
+      return toast(salahTabel);
     }
     const r = await simpanNotaDinas(awal?.id ?? null, {
       pekerjaan: pekerjaan.trim(),
@@ -1077,8 +1078,8 @@ function FormPembelian({ p, onClose }: { p: Paket; onClose: () => void }) {
   const simpan = async () => {
     if (!tgl) return toast("Isi tanggal nota pembelian");
     if (tgl < minimal) return toast(`Tanggal nota tidak boleh sebelum tanggal surat pesanan (${tanggal(minimal)})`);
-    const i = harga.findIndex((h) => !(Number(h) > 0));
-    if (i >= 0) return toast(`Isi harga satuan barang/jasa nomor ${i + 1} (sel bertanda merah)`);
+    const i = p.item.findIndex((x, k) => !x.judul && !(Number(harga[k]) > 0));
+    if (i >= 0) return toast(`Isi harga satuan barang/jasa ${p.item[i].uraian} (sel bertanda merah)`);
     if (lebih) return toast("Total pembelian melebihi HPS");
     const r = await simpanPembelian(p.id, { notaTanggal: tgl, ppn, harga: harga.map(Number) });
     if (!r) return;

@@ -47,9 +47,25 @@ export interface Total {
   total: number;
 }
 
-/** Jumlah (Σ jumlah × harga satuan), PPN, dan total untuk harga HPS, penawaran (Kontrak), atau pembelian/negosiasi */
+/* Volume & harga satuan boleh pecahan; nilai tiap baris dibulatkan ke rupiah sehingga JUMLAH, PPN, dan TOTAL selalu bulat. */
+export const DESIMAL_VOLUME = 4;
+export const DESIMAL_HARGA = 2;
+/** Bulatkan ke `digit` angka di belakang koma (setengah ke atas, bebas dari galat 1,005 → 1) */
+export const bulatkan = (n: number, digit: number) => {
+  const h = Number(`${Math.round(Number(`${Math.abs(n).toFixed(10)}e${digit}`))}e-${digit}`);
+  return n < 0 ? -h : h;
+};
+/** Volume × harga satuan, dibulatkan ke rupiah terdekat — sama dengan round(jumlah × harga) di database */
+export function nilaiBaris(jumlah: number, harga: number): number {
+  if (Number.isInteger(jumlah) && Number.isInteger(harga)) return jumlah * harga;
+  const v = BigInt(Math.round(jumlah * 10 ** DESIMAL_VOLUME));
+  const h = BigInt(Math.round(harga * 10 ** DESIMAL_HARGA));
+  return Number((v * h * 2n + 1_000_000n) / 2_000_000n);
+}
+
+/** Jumlah (Σ volume × harga satuan, tiap baris bulat), PPN, dan total untuk harga HPS, penawaran (Kontrak), atau pembelian/negosiasi */
 export function hitungTotal(item: Pick<ItemPaket, "jumlah" | "hargaHps" | "harga" | "hargaTawar">[], kolom: "hargaHps" | "harga" | "hargaTawar", ppn: boolean): Total {
-  const jumlah = item.reduce((s, x) => s + (Number(x.jumlah) || 0) * (Number(x[kolom]) || 0), 0);
+  const jumlah = item.reduce((s, x) => s + nilaiBaris(Number(x.jumlah) || 0, Number(x[kolom]) || 0), 0);
   const p = ppn ? hitungPpn(jumlah) : 0;
   return { jumlah, ppn: p, total: jumlah + p };
 }
@@ -175,6 +191,37 @@ const bagian = (iso: string) => {
 
 /** 43168500 → 43.168.500 */
 export const angka = (n: number) => (n < 0 ? "-" : "") + Math.round(Math.abs(n)).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+
+/** Volume: 143.255 → "143,255" · 3 → "3" (sampai 4 angka di belakang koma, tanpa nol di ujung) */
+export const angkaVolume = (n: number) => {
+  const [b, p] = String(bulatkan(n, DESIMAL_VOLUME)).split(".");
+  return angka(Number(b)) + (p ? `,${p}` : "");
+};
+/** Harga satuan: 208450 → "208.450" · 208449.7 → "208.449,70" */
+export const angkaHarga = (n: number) => {
+  const [b, p] = String(bulatkan(n, DESIMAL_HARGA)).split(".");
+  return angka(Number(b)) + (p ? `,${p.padEnd(2, "0")}` : "");
+};
+/** "Rp208.449,70" — untuk harga satuan (nilai & total selalu bulat, pakai rupiah()) */
+export const rupiahHarga = (n: number) => `Rp${angkaHarga(n)}`;
+
+/* ---------- Baris judul kelompok & nomor urut ---------- */
+/** "B. PEKERJAAN SIPIL" → nomor "B" di kolom No. dan teks "PEKERJAAN SIPIL"; tanpa nomor → kolom No. kosong */
+export function pisahJudul(uraian: string): { no: string; teks: string } {
+  const m = /^([A-Za-z]|[IVXL]{1,6}|\d{1,3}(?:\.\d{1,3})*)\s*[.)]\s+(\S[\s\S]*)$/.exec(uraian.trim());
+  return m ? { no: m[1], teks: m[2] } : { no: "", teks: uraian.trim() };
+}
+/** Isi kolom No.: barang/jasa berurut 1, 2, 3 … dan mulai lagi dari 1 sesudah baris judul; judul memakai nomornya sendiri */
+export function nomorItem(item: Pick<ItemPaket, "judul" | "uraian">[]): string[] {
+  let n = 0;
+  return item.map((x) => {
+    if (!x.judul) return String(++n);
+    n = 0;
+    return pisahJudul(x.uraian).no;
+  });
+}
+/** Banyaknya barang/jasa (baris judul tidak dihitung) */
+export const banyakBarang = (item: Pick<ItemPaket, "judul">[]) => item.filter((x) => !x.judul).length;
 
 /** Huruf besar di awal setiap kata: "empat puluh" → "Empat Puluh" */
 export const kapitalKata = (s: string) => s.replace(/(^|\s)(\S)/g, (_, a: string, b: string) => a + b.toUpperCase());

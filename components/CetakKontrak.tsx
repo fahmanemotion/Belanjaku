@@ -12,12 +12,14 @@ import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode 
 import { createPortal } from "react-dom";
 import Icon from "./Icon";
 import { useStore } from "./StoreProvider";
-import { INSTANSI, KOSONG, LEBAR_A4, Kaki, Kop, Kv, Rp, Ttd, TtdDua, barisItem, bawahPejabat, bawahPenyedia, browserChromium } from "./CetakPengadaan";
+import { INSTANSI, KOSONG, LEBAR_A4, Kaki, Kop, Kv, Rp, RpSatuan, Ttd, TtdDua, barisItem, bawahPejabat, bawahPenyedia, browserChromium } from "./CetakPengadaan";
 import {
   KELENGKAPAN_PENAWARAN,
   TAHAP_KONTRAK,
   angka,
+  angkaHarga,
   angkaKata,
+  angkaVolume,
   barisSpesifikasi,
   dataPejabat,
   dataPenyedia,
@@ -26,7 +28,10 @@ import {
   kurangPejabat,
   kurangPenyedia,
   namaHari,
+  nilaiBaris,
   nipCetak,
+  nomorItem,
+  pisahJudul,
   tanggalSelesai,
   tanggalSk,
   tanggalSurat,
@@ -337,7 +342,7 @@ const ttdPpk = (d: D, atas: ReactNode[] = []) => ({ atas: [...atas, "PEJABAT PEM
 const ttdPeny = (d: D, atas: ReactNode[] = []) => ({ atas: [...atas, d.peny.nama], nama: d.peny.pimpinan, bawah: bawahPenyedia(d.peny) });
 
 /** Tabel barang sederhana: No · Nama Barang · Volume · Satuan + kolom tambahan */
-function TabelBarang({ item, kepala, isi, lebar, kelas = "" }: { item: ItemPaket[]; kepala: ReactNode[]; isi: (x: ItemPaket, i: number) => ReactNode[]; lebar: string[]; kelas?: string }) {
+function TabelBarang({ item, kepala, isi, lebar, kelas = "" }: { item: ItemPaket[]; kepala: ReactNode[]; isi: (x: ItemPaket, no: string) => ReactNode[]; lebar: string[]; kelas?: string }) {
   return (
     <table className={`dok-tabel tabel-blok ${kelas}`}>
       <colgroup>
@@ -477,7 +482,7 @@ function Hps(d: D) {
           </tr>
         </thead>
         <tbody>
-          {barisItem(p.item, (x, i) => [i + 1, x.uraian, angka(x.jumlah), x.satuan, angka(x.hargaHps), <Rp key="j" n={x.jumlah * x.hargaHps} />], 4)}
+          {barisItem(p.item, (x, no) => [no, x.uraian, angkaVolume(x.jumlah), x.satuan, angkaHarga(x.hargaHps), <Rp key="j" n={nilaiBaris(x.jumlah, x.hargaHps)} />], 4)}
           {barisTotal(d.hps, p.ppn, 4)}
         </tbody>
       </table>
@@ -620,6 +625,7 @@ function LembarData(d: D) {
 }
 
 function KotakSpesifikasi({ item }: { item: ItemPaket[] }) {
+  const nomor = nomorItem(item);
   return (
     <div className="kt-kotak-spek jarak">
       <p className="tengah">● Spesifikasi :</p>
@@ -633,10 +639,10 @@ function KotakSpesifikasi({ item }: { item: ItemPaket[] }) {
         <tbody>
           {item.map((x, i) => (
             <Fragment key={i}>
-              <tr>
-                <td>{i + 1}</td>
-                <td>{x.uraian}</td>
-                <td className="kanan">{angka(x.jumlah)}</td>
+              <tr className={x.judul ? "baris-judul" : undefined}>
+                <td>{nomor[i]}</td>
+                <td>{x.judul ? pisahJudul(x.uraian).teks : x.uraian}</td>
+                <td className="kanan">{!x.judul && angkaVolume(x.jumlah)}</td>
                 <td className="kt-satuan">{x.satuan}</td>
               </tr>
               {x.spesifikasi.map((s, j) => (
@@ -687,9 +693,9 @@ function TabelDkh({ item, harga, total, ppn }: { item: ItemPaket[]; harga: (x: I
         <tr className="blok-jarak">{kosong(6)}</tr>
         {barisItem(
           item,
-          (x, i) => {
+          (x, no) => {
             const h = harga(x);
-            return [i + 1, x.uraian, angka(x.jumlah), x.satuan, h ? <Rp key="h" n={h} /> : "", h ? <Rp key="j" n={x.jumlah * h} /> : ""];
+            return [no, x.uraian, angkaVolume(x.jumlah), x.satuan, h ? <RpSatuan key="h" n={h} /> : "", h ? <Rp key="j" n={nilaiBaris(x.jumlah, h)} /> : ""];
           },
           4,
         )}
@@ -1305,7 +1311,7 @@ function LampiranNegosiasi(d: D) {
         <tbody>
           {barisItem(
             p.item,
-            (x, i) => [i + 1, x.uraian, angka(x.jumlah), x.satuan, <Rp key="a" n={x.hargaTawar ?? 0} />, <Rp key="b" n={x.jumlah * (x.hargaTawar ?? 0)} />, <Rp key="c" n={x.harga ?? 0} />, <Rp key="d" n={x.jumlah * (x.harga ?? 0)} />],
+            (x, no) => [no, x.uraian, angkaVolume(x.jumlah), x.satuan, <RpSatuan key="a" n={x.hargaTawar ?? 0} />, <Rp key="b" n={nilaiBaris(x.jumlah, x.hargaTawar ?? 0)} />, <RpSatuan key="c" n={x.harga ?? 0} />, <Rp key="d" n={nilaiBaris(x.jumlah, x.harga ?? 0)} />],
             6,
           )}
           {baris("Total", d.tawar.jumlah, d.nego.jumlah)}
@@ -1493,7 +1499,7 @@ function Spk(d: D) {
                   </tr>
                 </thead>
                 <tbody>
-                  {barisItem(p.item, (x, i) => [i + 1, x.uraian, angka(x.jumlah), x.satuan, <Rp key="h" n={x.harga ?? 0} />, <Rp key="j" n={x.jumlah * (x.harga ?? 0)} />], 4)}
+                  {barisItem(p.item, (x, no) => [no, x.uraian, angkaVolume(x.jumlah), x.satuan, <RpSatuan key="h" n={x.harga ?? 0} />, <Rp key="j" n={nilaiBaris(x.jumlah, x.harga ?? 0)} />], 4)}
                   {barisTotal(d.nego, p.ppn, 4, ["Jumlah", "PPN 11 %", "Nilai"])}
                   <tr>
                     <td colSpan={6} className="miring">
@@ -1888,7 +1894,7 @@ function SuratPesanan(d: D) {
               kelas="kt-tabel-harga"
               kepala={["No.", "Jenis Barang", "Volume", "", "Harga Satuan", "Total Harga"]}
               lebar={["6%", "", "8%", "7%", "17%", "19%"]}
-              isi={(x, i) => [i + 1, x.uraian, angka(x.jumlah), x.satuan, <Rp key="h" n={x.harga ?? 0} />, <Rp key="j" n={x.jumlah * (x.harga ?? 0)} />]}
+              isi={(x, no) => [no, x.uraian, angkaVolume(x.jumlah), x.satuan, <RpSatuan key="h" n={x.harga ?? 0} />, <Rp key="j" n={nilaiBaris(x.jumlah, x.harga ?? 0)} />]}
             />
           </div>
         </li>
@@ -2069,7 +2075,7 @@ function LampiranPemeriksaan(d: D) {
         </thead>
         <tbody>
           <tr className="blok-jarak">{kosong(6)}</tr>
-          {barisItem(p.item, (x, i) => [i + 1, x.uraian, angka(x.jumlah), x.satuan, t?.centang ? "√" : "", ""], 4)}
+          {barisItem(p.item, (x, no) => [no, x.uraian, angkaVolume(x.jumlah), x.satuan, t?.centang ? "√" : "", ""], 4)}
           <tr className="blok-jarak blok-akhir">{kosong(6)}</tr>
         </tbody>
       </table>
@@ -2147,7 +2153,7 @@ function LampiranBast(d: D) {
         item={p.item}
         kepala={["No.", "Nama Barang", "Volume", "", "Keterangan"]}
         lebar={["6%", "", "10%", "9%", "22%"]}
-        isi={(x, i) => [i + 1, x.uraian, angka(x.jumlah), x.satuan, x.ket]}
+        isi={(x, no) => [no, x.uraian, angkaVolume(x.jumlah), x.satuan, x.ket]}
       />
       <TtdDua kiri={{ atas: ["", "PIHAK PERTAMA"], nama: ppk.nama, bawah: bawahPejabat(ppk) }} kanan={{ atas: [`Makassar, ${tgl(t?.bastTanggal)}`, "PIHAK KEDUA"], nama: peny.pimpinan, bawah: bawahPenyedia(peny) }} />
     </section>
@@ -2213,7 +2219,7 @@ function TandaTerimaBarang(d: D) {
         item={p.item}
         kepala={["No", "Nama Barang", "Volume", "Satuan", "Keterangan"]}
         lebar={["6%", "", "10%", "12%", "17%"]}
-        isi={(x, i) => [i + 1, x.uraian, angka(x.jumlah), x.satuan, x.ket]}
+        isi={(x, no) => [no, x.uraian, angkaVolume(x.jumlah), x.satuan, x.ket]}
       />
       <TtdDua
         kiri={{ atas: ["", "PIHAK PERTAMA", ""], nama: ppk.nama, bawah: bawahPejabat(ppk) }}
