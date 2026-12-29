@@ -1,7 +1,7 @@
 /**
- * IMPOR REFERENSI DARI EXCEL (akun belanja, unit kerja, penyedia)
+ * IMPOR REFERENSI DARI EXCEL (akun belanja, unit kerja, penyedia, penerima)
  * ---------------------------------------------------------------
- * 1. Administrator mengunduh draft .xlsx (lembar isian + petunjuk + data yang sudah ada).
+ * 1. Administrator (Penerima: juga bendahara & Operator Pencairan) mengunduh draft .xlsx (lembar isian + petunjuk + data yang sudah ada).
  * 2. Draft diisi di Excel — kolom Jenis Belanja (akun) berupa pilihan/dropdown.
  * 3. Berkas diunggah: dibaca di browser, divalidasi per baris, lalu baris yang benar dikirim
  *    sekaligus ke RPC impor_referensi (database memeriksa ulang; kode/nama yang sudah ada dilewati).
@@ -13,8 +13,8 @@
 import { bacaXlsxBernomor, buatXlsx, type LembarTulis } from "./xlsx";
 import type { Referensi } from "./types";
 
-export type JenisImpor = "akun" | "unit" | "penyedia";
-export const JENIS_IMPOR: JenisImpor[] = ["akun", "unit", "penyedia"];
+export type JenisImpor = "akun" | "unit" | "penyedia" | "penerima";
+export const JENIS_IMPOR: JenisImpor[] = ["akun", "unit", "penyedia", "penerima"];
 export const bisaDiimpor = (j: string): j is JenisImpor => (JENIS_IMPOR as string[]).includes(j);
 
 /** Pilihan kolom Jenis Belanja di draft akun */
@@ -67,9 +67,16 @@ export const KOLOM_IMPOR: Record<JenisImpor, KolomImpor[]> = {
     { kunci: "bank", judul: "Bank", lebar: 16, maks: 80, contoh: "BANK BNI" },
     { kunci: "rekening", judul: "No. Rekening", lebar: 20, teks: true, maks: 40, contoh: "0123456789", alias: ["rekening", "nomor rekening"] },
   ],
+  penerima: [
+    { kunci: "nama", judul: "Nama Penerima", lebar: 36, wajib: true, min: 2, maks: 150, contoh: "Nama lengkap dan gelar", alias: ["nama", "penerima"] },
+    { kunci: "bidang", judul: "Keterangan", lebar: 30, maks: 150, contoh: "Dosen luar biasa" },
+    { kunci: "npwp", judul: "NPWP", lebar: 22, teks: true, maks: 40, contoh: "01.234.567.8-801.000" },
+    { kunci: "bank", judul: "Bank", lebar: 16, maks: 80, contoh: "BANK BNI" },
+    { kunci: "rekening", judul: "No. Rekening", lebar: 20, teks: true, maks: 40, contoh: "0123456789", alias: ["rekening", "nomor rekening"] },
+  ],
 };
 
-export const LABEL_IMPOR: Record<JenisImpor, string> = { akun: "Akun Belanja", unit: "Unit Kerja", penyedia: "Penyedia" };
+export const LABEL_IMPOR: Record<JenisImpor, string> = { akun: "Akun Belanja", unit: "Unit Kerja", penyedia: "Penyedia", penerima: "Penerima" };
 const BARIS_DRAFT = 1000;
 export const MAKS_BARIS_IMPOR = 1000;
 
@@ -103,6 +110,11 @@ export function buatDraftReferensi(jenis: JenisImpor, ref: Referensi): Blob {
       "Nama Penyedia: 2–150 karakter, tidak boleh sama dengan penyedia lain.",
       "Kolom lain boleh dikosongkan; pimpinan, alamat, NPWP, bank, dan rekening dicetak di dokumen pengadaan.",
       "Penyedia baru langsung berstatus Aktif.",
+    ],
+    penerima: [
+      "Nama Penerima: 2–150 karakter, tidak boleh sama dengan penerima atau penyedia lain.",
+      "Kolom lain boleh dikosongkan. Untuk pembayaran ke banyak orang sekaligus cukup pakai Daftar nominatif pegawai.",
+      "Penerima baru langsung berstatus Aktif.",
     ],
   }[jenis];
   const petunjuk: LembarTulis = {
@@ -145,7 +157,14 @@ export function buatDraftReferensi(jenis: JenisImpor, ref: Referensi): Blob {
             judul: true,
             teks: [0],
           }
-        : {
+        : jenis === "penerima"
+          ? {
+              nama: "Sudah Ada",
+              lebar: [36, 30, 12],
+              baris: [["Nama Penerima", "Keterangan", "Status"], ...ref.penerima.map((p) => [p.nama, p.bidang, p.aktif ? "Aktif" : "Tidak aktif"])],
+              judul: true,
+            }
+          : {
             nama: "Sudah Ada",
             lebar: [36, 26, 16, 12],
             baris: [["Nama Penyedia", "Nama Pimpinan", "Kota", "Status"], ...ref.penyedia.map((p) => [p.nama, p.pimpinan, p.kota, p.aktif ? "Aktif" : "Tidak aktif"])],
@@ -154,7 +173,7 @@ export function buatDraftReferensi(jenis: JenisImpor, ref: Referensi): Blob {
   return buatXlsx([isian, petunjuk, ada]);
 }
 
-export const namaBerkasDraft = (jenis: JenisImpor) => `draft-referensi-${jenis === "akun" ? "akun-belanja" : jenis === "unit" ? "unit-kerja" : "penyedia"}.xlsx`;
+export const namaBerkasDraft = (jenis: JenisImpor) => `draft-referensi-${jenis === "akun" ? "akun-belanja" : jenis === "unit" ? "unit-kerja" : jenis}.xlsx`;
 
 /* =========================================================
    Baca & validasi unggahan
@@ -212,7 +231,8 @@ export async function bacaImporReferensi(jenis: JenisImpor, file: File, ref: Ref
   const namaUnitAda = new Map(ref.unit.map((u) => [u.nama.toLowerCase(), u.kode]));
   const kodeUnitAda = new Set(ref.unit.map((u) => u.kode));
   const kodeAkunAda = new Set(ref.akun.map((a) => a.kode));
-  const namaPenyediaAda = new Set(ref.penyedia.map((p) => p.nama.toLowerCase()));
+  // nama tidak boleh kembar di Penyedia maupun Penerima (satu tabel di database)
+  const namaPihakAda = new Set([...ref.penyedia, ...ref.penerima].map((p) => p.nama.toLowerCase()));
 
   for (const b of data) {
     const v: Record<string, string> = {};
@@ -252,7 +272,7 @@ export async function bacaImporReferensi(jenis: JenisImpor, file: File, ref: Ref
     } else {
       kunci = v.nama.toLowerCase();
       label = v.nama;
-      sudah = namaPenyediaAda.has(kunci);
+      sudah = namaPihakAda.has(kunci);
     }
 
     if (kunci && kunciDipakai.has(kunci)) salah.push(`sama dengan baris ${kunciDipakai.get(kunci)} di berkas ini`);

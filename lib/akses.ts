@@ -20,7 +20,8 @@
  *   Bendahara Pengeluaran & Bendahara Pengeluaran Pembantu : mencairkan dan mengesahkan                — boleh banyak akun
  *   Operator Pencairan  : (membantu bendahara) mencentang belanja di Daftar Pencairan → Cairkan    (→ Dicairkan)       — satu akun aktif
  *                         Bendahara & Operator Pencairan tidak dibatasi sumber dana.
- *                         Ketiganya juga mencatat honorarium, gaji, remunerasi & perjadin langsung di menu Pencairan (tanpa pengadaan)
+ *                         Ketiganya juga mencatat honorarium, gaji, remunerasi, perjadin & invoice (listrik, air, internet) langsung di menu Pencairan
+ *                         (tanpa pengadaan) dan mengelola daftar Penerima di Referensi
  *   Operator Pengesahan : (membantu bendahara) mencentang belanja yang sudah dicairkan → Sahkan    (→ Disahkan)        — satu akun aktif
  *   Manajemen           : memantau seluruh modul (mis. KPA & PPSPM bila ingin ikut melihat)
  *   Perencanaan         : target penarikan dana per jenis belanja per bulan (Hal. III DIPA) & unggah FA Detail SAKTI;
@@ -38,7 +39,7 @@ export type Modul = "dashboard" | "perencanaan" | "pengadaan" | "kontrak" | "bel
 export type Izin =
   /** ubah & hapus Kwitansi/Kontrak lama yang dicatat langsung sebelum v83; yang baru selalu lewat paket & validasi */
   | "belanja.buat"
-  /** mencatat honorarium, gaji, remunerasi & perjadin langsung dari menu Pencairan, tanpa paket pengadaan (hanya keempat jenis itu) */
+  /** mencatat honorarium, gaji, remunerasi, perjadin & invoice langsung dari menu Pencairan, tanpa paket pengadaan (hanya jenis itu) */
   | "belanja.langsung"
   /** melihat semua dokumen belanja (saat ini dimiliki semua peran) */
   | "belanja.lihatSemua"
@@ -46,8 +47,10 @@ export type Izin =
   | "pencairan.rekap"
   /** mencentang belanja yang sudah dicairkan lalu membuat / membatalkan rekap pengesahan */
   | "pengesahan.sahkan"
-  /** menambah data referensi */
+  /** menambah, mengubah, menghapus data referensi (selain Penerima) */
   | "referensi.kelola"
+  /** menambah, mengubah, menghapus Penerima honorarium, gaji, remunerasi & perjadin di Referensi */
+  | "referensi.penerima"
   /** menambah, mengubah, menonaktifkan, menghapus pengguna */
   | "pengguna.kelola"
   /** melihat seluruh riwayat aktivitas (tanpa izin ini: aktivitas sendiri & aktivitas dokumen belanja) */
@@ -81,6 +84,7 @@ export const AKSES: Record<Peran, AturanPeran> = {
       "pengesahan.sahkan",
       "aktivitas.semua",
       "referensi.kelola",
+      "referensi.penerima",
       "pengguna.kelola",
       "pok.unggah",
       "target.kelola",
@@ -102,8 +106,8 @@ export const AKSES: Record<Peran, AturanPeran> = {
   },
   "Operator Pencairan": {
     modul: ["dashboard", "pengadaan", "kontrak", "belanja", "aktivitas", "pencairan", "pengesahan", "referensi"],
-    izin: ["belanja.langsung", "belanja.lihatSemua", "pencairan.rekap", "aktivitas.semua"],
-    tugas: "Catat honorarium, gaji, remunerasi & perjadin; centang belanja lalu cairkan",
+    izin: ["belanja.langsung", "belanja.lihatSemua", "pencairan.rekap", "aktivitas.semua", "referensi.penerima"],
+    tugas: "Catat honorarium, gaji, remunerasi, perjadin & invoice; centang belanja lalu cairkan",
   },
   "Operator Pengesahan": {
     modul: ["dashboard", "pengadaan", "kontrak", "belanja", "aktivitas", "pencairan", "pengesahan", "referensi"],
@@ -112,13 +116,13 @@ export const AKSES: Record<Peran, AturanPeran> = {
   },
   "Bendahara Pengeluaran": {
     modul: ["dashboard", "pengadaan", "kontrak", "belanja", "aktivitas", "pencairan", "pengesahan", "referensi"],
-    izin: ["belanja.langsung", "belanja.lihatSemua", "pencairan.rekap", "pengesahan.sahkan", "aktivitas.semua"],
-    tugas: "Catat honorarium, gaji, remunerasi & perjadin; cairkan dan sahkan belanja, dibantu Operator Pencairan & Operator Pengesahan",
+    izin: ["belanja.langsung", "belanja.lihatSemua", "pencairan.rekap", "pengesahan.sahkan", "aktivitas.semua", "referensi.penerima"],
+    tugas: "Catat honorarium, gaji, remunerasi, perjadin & invoice; cairkan dan sahkan belanja, dibantu Operator Pencairan & Operator Pengesahan",
   },
   "Bendahara Pengeluaran Pembantu": {
     modul: ["dashboard", "pengadaan", "kontrak", "belanja", "aktivitas", "pencairan", "pengesahan", "referensi"],
-    izin: ["belanja.langsung", "belanja.lihatSemua", "pencairan.rekap", "pengesahan.sahkan", "aktivitas.semua"],
-    tugas: "Catat honorarium, gaji, remunerasi & perjadin; cairkan dan sahkan belanja, sama seperti Bendahara Pengeluaran",
+    izin: ["belanja.langsung", "belanja.lihatSemua", "pencairan.rekap", "pengesahan.sahkan", "aktivitas.semua", "referensi.penerima"],
+    tugas: "Catat honorarium, gaji, remunerasi, perjadin & invoice; cairkan dan sahkan belanja, sama seperti Bendahara Pengeluaran",
   },
   "Pejabat Pengadaan RM": {
     modul: ["dashboard", "pengadaan", "kontrak", "belanja", "aktivitas", "pencairan", "pengesahan", "referensi"],

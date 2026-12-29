@@ -2,7 +2,8 @@
 
 /**
  * BLOKIR ANGGARAN MANUAL — bagian menu Perencanaan
- * Pilih KRO → RO → Komponen → Sub Komponen → Akun → Detail (tingkat yang pilihannya hanya satu terpilih otomatis),
+ * Pilih KRO → RO → Komponen → Sub Komponen → Akun → Detail (tingkat yang pilihannya hanya satu terpilih otomatis; bila sumber
+ * dana dipilih, semua tingkat hanya menampilkan yang punya akun dana itu),
  * lalu isi nilai blokir dan keterangannya. Blokir manual menggantikan Lock Pagu FA Detail untuk detail itu,
  * sehingga sisa anggaran (Dashboard, Kertas Kerja POK, pengesahan) ikut berkurang. Diisi Perencanaan / Administrator.
  */
@@ -10,12 +11,12 @@ import { useMemo, useRef, useState } from "react";
 import Combobox, { type OpsiCombo } from "@/components/Combobox";
 import Icon from "@/components/Icon";
 import { useStore } from "@/components/StoreProvider";
-import { EmptyRow, InputRupiah, Modal } from "@/components/ui";
+import { EmptyRow, InputRupiah, Modal, Saring } from "@/components/ui";
 import type { PokTahun } from "@/components/usePokTahun";
 import { TINGKAT, detailFa, opsiDetail, opsiTingkat, type Opsi } from "@/lib/blokir";
-import { jumlah } from "@/lib/data";
+import { akunSesuaiDana, jumlah, type Dana } from "@/lib/data";
 import { rupiah, rupiahSingkat, tanggalJam } from "@/lib/format";
-import type { DataPok } from "@/lib/mak";
+import { akunDariMak, type DataPok } from "@/lib/mak";
 import type { BlokirManual } from "@/lib/types";
 
 const URUT = ["kro", "ro", "komponen", "sub", "mak", "item"] as const;
@@ -61,7 +62,13 @@ export default function BlokirAnggaran({ tahun, pok }: { /** tahun anggaran terp
   const formRef = useRef<HTMLDivElement>(null);
 
   const [pilih, setPilih] = useState<Pilihan>(KOSONG);
-  const { nilai: sel, opsi } = useMemo(() => susunPilihan(dataPokFa, pilih), [dataPokFa, pilih]);
+  const [dana, setDana] = useState<"Semua" | Dana>("Semua");
+  /** FA Detail yang akunnya sesuai sumber dana terpilih */
+  const faDana = useMemo(
+    () => (dataPokFa && dana !== "Semua" ? { ...dataPokFa, mak: dataPokFa.mak.filter(([kode]) => akunSesuaiDana(akunDariMak(kode), dana)) } : dataPokFa),
+    [dataPokFa, dana],
+  );
+  const { nilai: sel, opsi } = useMemo(() => susunPilihan(faDana, pilih), [faDana, pilih]);
   const noItem = sel.item === SELURUH_MAK ? "" : sel.item;
   const adaDetail = sel.mak !== "" && sel.item !== "";
   const fa = adaDetail ? detailFa(dataPokFa, sel.mak, noItem) : null;
@@ -82,6 +89,7 @@ export default function BlokirAnggaran({ tahun, pok }: { /** tahun anggaran terp
   };
   const ubah = (b: BlokirManual) => {
     const s = b.kodeMak.split(".");
+    if (dana !== "Semua" && !akunSesuaiDana(akunDariMak(b.kodeMak), dana)) setDana("Semua");
     setPilih({
       kro: s.slice(0, 2).join("."),
       ro: s.slice(0, 3).join("."),
@@ -160,6 +168,19 @@ export default function BlokirAnggaran({ tahun, pok }: { /** tahun anggaran terp
         <div className="blokir-form" ref={formRef}>
           <div className="blokir-kepala">
             <b>Pilih detail anggaran yang diblokir</b>
+            <Saring<"Semua" | Dana>
+              label="Sumber dana"
+              value={dana}
+              onChange={(d) => {
+                setDana(d);
+                setKetikan(null);
+              }}
+              opsi={[
+                { value: "Semua", label: "Semua dana" },
+                { value: "RM", label: "RM" },
+                { value: "BLU", label: "BLU" },
+              ]}
+            />
             {sel.kro && (
               <button
                 type="button"

@@ -2,7 +2,8 @@
 
 /**
  * Formulir catat / ubah dokumen belanja dan konfirmasi hapusnya (menu Pencairan & Pengesahan).
- *   `langsung`      : honorarium, gaji, remunerasi & perjadin, tanpa paket pengadaan (izin belanja.langsung)
+ *   `langsung`      : honorarium, gaji, remunerasi, perjadin & invoice, tanpa paket pengadaan (izin belanja.langsung);
+ *                     penerimanya dari Referensi → Penerima, khusus invoice dari Referensi → Penyedia
  *   tanpa `langsung`: hanya untuk mengubah Kwitansi/Kontrak lama yang dicatat sebelum v83 tanpa paket; yang baru selalu lewat
  *                     tahap Kwitansi / SPK (menu Belanja, Kwitansi, Kontrak)
  */
@@ -11,13 +12,13 @@ import Combobox, { type OpsiCombo } from "@/components/Combobox";
 import { useStore } from "@/components/StoreProvider";
 import { CatatanMakTahun, useMakTahun } from "@/components/usePokTahun";
 import { Field, InputRupiah, Modal } from "@/components/ui";
-import { JENIS_DOKUMEN, adalahLangsung, akunSesuaiDana, cairOtomatis, infoJenisDokumen, tahunTanggal, type Dana } from "@/lib/data";
+import { JENIS_DOKUMEN, adalahLangsung, akunSesuaiDana, cairOtomatis, infoJenisDokumen, memakaiPenerima, tahunTanggal, type Dana } from "@/lib/data";
 import { rupiah, tanggalBaru, terbilang } from "@/lib/format";
 import { akunDariMak } from "@/lib/mak";
 import { BATAS_KWITANSI, nomorKembar } from "@/lib/pengadaan";
 import type { JenisDokumen, Kegiatan, SumberDana } from "@/lib/types";
 
-/** Penerima bawaan pencatatan langsung: daftar nominatif (dari data awal Referensi → Penyedia) */
+/** Penerima bawaan pencatatan langsung: daftar nominatif (dari data awal Referensi → Penerima) */
 const PENERIMA_NOMINATIF = "daftar nominatif pegawai";
 
 /* ---------- Konfirmasi hapus (wajib alasan, tercatat di Riwayat Aktivitas) ---------- */
@@ -68,7 +69,7 @@ export default function FormBelanja({
   awal?: Kegiatan;
   /** dokumen baru: sumber dana tabel yang sedang dibuka */
   danaAwal?: Dana;
-  /** hanya honorarium, gaji, remunerasi & perjadin; penyedia disebut penerima */
+  /** hanya honorarium, gaji, remunerasi, perjadin & invoice */
   langsung?: boolean;
   onClose: () => void;
   /** dipanggil dengan sumber dana dokumen yang tersimpan */
@@ -78,9 +79,15 @@ export default function FormBelanja({
   const [uraian, setUraian] = useState(awal?.uraian ?? "");
   const [jenisDokumen, setJenisDokumen] = useState<JenisDokumen | "">(awal?.jenisDokumen ?? (langsung ? "Honorarium" : "Kwitansi"));
   const [noDokumen, setNoDokumen] = useState(awal?.noDokumen ?? "");
-  const [penyedia, setPenyedia] = useState(
-    awal?.penyediaId ?? (langsung ? (referensi.penyedia.find((p) => p.aktif && p.nama.trim().toLowerCase() === PENERIMA_NOMINATIF)?.id ?? "") : ""),
-  );
+  /** honorarium dkk.: daftar Penerima (bawaan daftar nominatif); Invoice, Kwitansi & Kontrak: daftar Penyedia */
+  const kePenerima = memakaiPenerima(jenisDokumen);
+  const pihakBawaan = (penerima: boolean) =>
+    penerima ? (referensi.penerima.find((p) => p.aktif && p.nama.trim().toLowerCase() === PENERIMA_NOMINATIF)?.id ?? "") : "";
+  const [penyedia, setPenyedia] = useState(awal?.penyediaId ?? pihakBawaan(langsung));
+  const gantiJenis = (v: string) => {
+    setJenisDokumen(v as JenisDokumen);
+    if (memakaiPenerima(v) !== kePenerima) setPenyedia(pihakBawaan(memakaiPenerima(v)));
+  };
   const [unit, setUnit] = useState(awal?.unit ?? "");
   const [dana, setDana] = useState<SumberDana | "">(awal?.dana ?? danaAwal ?? "");
   const [mak, setMak] = useState(awal?.mak ?? "");
@@ -90,8 +97,9 @@ export default function FormBelanja({
 
   /* ---------- pilihan combobox: cukup nama / kode, tanpa keterangan tambahan ---------- */
   const opsiDokumen: OpsiCombo[] = JENIS_DOKUMEN.filter((j) => (adalahLangsung(j.value) ? boleh("belanja.langsung") : !langsung)).map((j) => ({ value: j.value, label: j.value }));
-  // penyedia nonaktif tetap tampil bila sudah dipakai dokumen ini (agar namanya terbaca, lalu bisa diganti)
-  const opsiPenyedia: OpsiCombo[] = referensi.penyedia
+  const daftarPihak = kePenerima ? referensi.penerima : referensi.penyedia;
+  // yang nonaktif tetap tampil bila sudah dipakai dokumen ini (agar namanya terbaca, lalu bisa diganti)
+  const opsiPenyedia: OpsiCombo[] = daftarPihak
     .filter((p) => p.aktif || p.id === awal?.penyediaId)
     .map((p) => ({ value: p.id, label: p.aktif ? p.nama : `${p.nama} (tidak aktif)` }));
   const opsiUnit: OpsiCombo[] = referensi.unit.map((u) => ({ value: u.kode, label: u.nama }));
@@ -123,7 +131,7 @@ export default function FormBelanja({
       !uraian.trim() && "uraian kegiatan",
       !jenisDokumen && "jenis dokumen",
       !noDokumen.trim() && "nomor dokumen",
-      !penyedia && (langsung ? "penerima" : "penyedia"),
+      !penyedia && (kePenerima ? "penerima" : "penyedia"),
       !unit && "unit kerja",
       !dana && "sumber dana",
       !mak && "Mata Anggaran Kegiatan",
@@ -146,7 +154,7 @@ export default function FormBelanja({
       jenisDokumen: jenisDokumen as JenisDokumen,
       noDokumen: noDokumen.trim(),
       penyediaId: penyedia,
-      penyedia: referensi.penyedia.find((p) => p.id === penyedia)?.nama ?? "",
+      penyedia: daftarPihak.find((p) => p.id === penyedia)?.nama ?? "",
       nilai: n,
       tanggal: tgl,
     };
@@ -174,12 +182,12 @@ export default function FormBelanja({
 
   return (
     <Modal
-      title={awal ? `Ubah ${awal.id}` : langsung ? "Catat Honor, Gaji, Remunerasi & Perjadin" : "Catat Dokumen Belanja"}
+      title={awal ? `Ubah ${awal.id}` : langsung ? "Catat Honor, Gaji, Remunerasi, Perjadin & Invoice" : "Catat Dokumen Belanja"}
       description={
         awal
           ? "Dokumen masih bisa diubah selama belum dicairkan (RM: belum disahkan). Setiap perubahan tercatat di Riwayat Aktivitas beserta nilai sebelum dan sesudahnya."
           : langsung
-            ? "Dicatat langsung tanpa paket pengadaan. Setelah disimpan, dokumen BLU masuk Daftar Pencairan, sedangkan dokumen RM dianggap sudah dicairkan dan langsung masuk Daftar Pengesahan. Hanya Anda yang dapat mengubah atau menghapusnya selama belum diproses."
+            ? "Dicatat langsung tanpa paket pengadaan dan tanpa validasi PPK & Pejabat Pengadaan. Setelah disimpan, dokumen BLU masuk Daftar Pencairan, sedangkan dokumen RM dianggap sudah dicairkan dan langsung masuk Daftar Pengesahan. Hanya Anda yang dapat mengubah atau menghapusnya selama belum diproses."
             : "Isi rincian dokumen belanja kebutuhan unit kerja. Setelah disimpan, dokumen BLU masuk Daftar Pencairan, sedangkan dokumen RM dianggap sudah dicairkan dan langsung masuk Daftar Pengesahan. Hanya Anda yang dapat mengubah atau menghapusnya selama belum dicairkan (RM: belum disahkan)."
       }
       submitLabel={awal ? "Simpan Perubahan" : "Simpan Dokumen"}
@@ -192,11 +200,13 @@ export default function FormBelanja({
               ? "mis. Pengadaan bahan praktik Diklat BST"
               : jenisDokumen === "Perjadin"
                 ? "mis. Perjalanan dinas konsultasi anggaran ke Jakarta, 2 orang"
-                : "mis. Honorarium mengajar dosen bulan Januari"
+                : jenisDokumen === "Invoice"
+                  ? "mis. Tagihan listrik kampus bulan Januari"
+                  : "mis. Honorarium mengajar dosen bulan Januari"
           } />
       </Field>
       <Field label="Jenis dokumen">
-        <Combobox value={jenisDokumen} onChange={(v) => setJenisDokumen(v as JenisDokumen)} opsi={opsiDokumen} placeholder="Pilih jenis dokumen" />
+        <Combobox value={jenisDokumen} onChange={gantiJenis} opsi={opsiDokumen} placeholder="Pilih jenis dokumen" />
       </Field>
       <Field label="No. dokumen">
         <input value={noDokumen} onChange={(e) => setNoDokumen(e.target.value)} placeholder={infoJenisDokumen(jenisDokumen || "Kwitansi").contohNo} />
@@ -206,9 +216,14 @@ export default function FormBelanja({
           </small>
         )}
       </Field>
-      <Field label={langsung ? "Penerima" : "Penyedia"} full>
-        <Combobox value={penyedia} onChange={setPenyedia} opsi={opsiPenyedia} placeholder={`Ketik untuk mencari ${langsung ? "penerima" : "penyedia"}`} />
-        {langsung && <small className="isian-catatan">Untuk banyak orang pilih daftar nominatif; rincian per orang tetap di lampiran dokumennya.</small>}
+      <Field label={kePenerima ? "Penerima" : "Penyedia"} full>
+        <Combobox value={penyedia} onChange={setPenyedia} opsi={opsiPenyedia} placeholder={`Ketik untuk mencari ${kePenerima ? "penerima" : "penyedia"}`} />
+        {kePenerima && (
+          <small className="isian-catatan">
+            Untuk banyak orang pilih daftar nominatif; rincian per orang tetap di lampiran dokumennya. Penerima baru ditambahkan di Referensi → Penerima.
+          </small>
+        )}
+        {jenisDokumen === "Invoice" && <small className="isian-catatan">Penyedia listrik, air, atau internet yang belum ada ditambahkan Administrator di Referensi → Penyedia.</small>}
       </Field>
       <Field label="Unit kerja">
         <Combobox value={unit} onChange={setUnit} opsi={opsiUnit} placeholder="Pilih unit kerja" />
@@ -229,7 +244,8 @@ export default function FormBelanja({
       </Field>
       <Field label="Nilai (Rp)">
         <InputRupiah value={nilai} onChange={setNilai} />
-        {langsung && jenisDokumen !== "Perjadin" && <small className="isian-catatan">Isi jumlah bruto (sebelum potongan pajak).</small>}
+        {kePenerima && jenisDokumen !== "Perjadin" && <small className="isian-catatan">Isi jumlah bruto (sebelum potongan pajak).</small>}
+        {jenisDokumen === "Invoice" && <small className="isian-catatan">Isi jumlah total yang ditagihkan.</small>}
         {kalimatNilai && <small className="isian-catatan">{kalimatNilai.charAt(0).toUpperCase() + kalimatNilai.slice(1)}</small>}
         {jenisDokumen === "Kwitansi" && n > BATAS_KWITANSI && (
           <small className="isian-catatan teks-peringatan">Kuitansi paling banyak Rp50 juta; di atasnya memakai Kontrak (SPK) lewat menu Kontrak.</small>

@@ -6,7 +6,7 @@ export type SumberDana = "RM" | "BLU" | "HBH";
  */
 export type StatusBelanja = "Belum dicairkan" | "Dicairkan" | "Disahkan";
 
-export type JenisDokumen = "Kwitansi" | "Kontrak" | "Honorarium" | "Gaji" | "Remunerasi" | "Perjadin";
+export type JenisDokumen = "Kwitansi" | "Kontrak" | "Honorarium" | "Gaji" | "Remunerasi" | "Perjadin" | "Invoice";
 
 /** Mekanisme pembayaran pada rekap pencairan */
 export type JenisPencairan = "LS" | "GU" | "TUP";
@@ -209,7 +209,10 @@ export interface RefDana {
 export interface Referensi {
   akun: RefAkun[];
   unit: RefUnit[];
+  /** badan usaha: Kwitansi, SPK & Invoice */
   penyedia: RefPenyedia[];
+  /** orang / daftar nominatif: honorarium, gaji, remunerasi & perjadin (tabel penyedia, kelompok penerima); bidang = keterangan */
+  penerima: RefPenyedia[];
   dana: RefDana[];
 }
 

@@ -8,7 +8,7 @@
  * - Mengubah data: fungsi RPC di database (supabase/migrations) yang memeriksa peran, status dokumen,
  *   dan menulis Riwayat Aktivitas dalam satu transaksi. Pemeriksaan izin di sini hanya untuk tampilan.
  * - Alur: Pengadaan (Nota Dinas & HPS → Surat Pesanan → Nota Pembelian → Kwitansi, BAP & BAST)
- *         atau Belanja (dicatat Operator Pengadaan), atau honorarium, gaji, remunerasi & perjadin (dicatat bendahara di Pencairan)
+ *         atau Belanja (dicatat Operator Pengadaan), atau honorarium, gaji, remunerasi, perjadin & invoice (dicatat bendahara di Pencairan)
  *         → rekap pencairan → rekap pengesahan.
  * - Kelola pengguna: API server app/api/pengguna (butuh kunci rahasia, hanya Administrator).
  * - Realtime: perubahan oleh pengguna lain langsung dimuat ulang; saat tab kembali aktif data disegarkan.
@@ -314,7 +314,7 @@ const PROFIL_KOSONG: Pengguna = { id: "", nama: "", email: "", peran: "Operator 
 const KUNCI_DANA = "belanjaku:dana-tabel";
 /** kunci penyimpanan tab browser untuk tahun anggaran terpilih */
 const KUNCI_TAHUN = "belanjaku:tahun-anggaran";
-const REFERENSI_KOSONG: Referensi = { akun: [], unit: [], penyedia: [], dana: [] };
+const REFERENSI_KOSONG: Referensi = { akun: [], unit: [], penyedia: [], penerima: [], dana: [] };
 
 /** Pesan galat login Supabase Auth dalam bahasa Indonesia */
 function pesanLogin(e: { message: string; status?: number; code?: string }): string {
@@ -690,7 +690,7 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
     tanggal: d.tanggal,
   });
 
-  /** belanja.buat: Kwitansi & Kontrak; belanja.langsung: honorarium, gaji, remunerasi & perjadin (sama dengan app.wajib_catat) */
+  /** belanja.buat: Kwitansi & Kontrak; belanja.langsung: honorarium, gaji, remunerasi, perjadin & invoice (sama dengan app.wajib_catat) */
   const bolehCatat = (jenis: Kegiatan["jenisDokumen"]) => boleh(adalahLangsung(jenis) ? "belanja.langsung" : "belanja.buat");
 
   const tambahKegiatan: StoreValue["tambahKegiatan"] = async (data) => {
@@ -1084,18 +1084,20 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
   };
 
   /* ---------- Referensi ---------- */
+  /** Penerima juga dikelola bendahara & Operator Pencairan; referensi lain hanya Administrator */
+  const izinReferensi = (jenis: JenisReferensi) => (jenis === "penerima" ? "referensi.penerima" : "referensi.kelola");
   const simpanReferensi: StoreValue["simpanReferensi"] = async (jenis, data, kode) => {
-    if (!wajib("referensi.kelola", "mengubah referensi")) return false;
+    if (!wajib(izinReferensi(jenis), "mengubah referensi")) return false;
     const r = await rpc<{ berubah: number; aktivitas: Aktivitas[] }>("simpan_referensi", { p_jenis: jenis, p_data: data, p_kode: kode ?? null });
     if (!r) return false;
     tambahLog(r.aktivitas);
     await segarkan.referensi().catch((e) => toast(pesanGalat(e)));
-    if (jenis === "penyedia" && kode) segarkan.kegiatan().catch(() => {});
+    if ((jenis === "penyedia" || jenis === "penerima") && kode) segarkan.kegiatan().catch(() => {});
     return true;
   };
 
   const imporReferensi: StoreValue["imporReferensi"] = async (jenis, baris) => {
-    if (!wajib("referensi.kelola", "mengimpor referensi")) return null;
+    if (!wajib(izinReferensi(jenis), "mengimpor referensi")) return null;
     const r = await rpc<{ ditambah: number; dilewati: string[]; gagal: { baris: number | null; pesan: string }[]; aktivitas: Aktivitas[] }>(
       "impor_referensi",
       { p_jenis: jenis, p_baris: baris },
@@ -1107,7 +1109,7 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
   };
 
   const hapusReferensi: StoreValue["hapusReferensi"] = async (jenis, kode) => {
-    if (!wajib("referensi.kelola", "menghapus referensi")) return false;
+    if (!wajib(izinReferensi(jenis), "menghapus referensi")) return false;
     const r = await rpc<{ aktivitas: Aktivitas[] }>("hapus_referensi", { p_jenis: jenis, p_kode: kode });
     if (!r) return false;
     tambahLog(r.aktivitas);

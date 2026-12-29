@@ -28,7 +28,7 @@ setelah divalidasi      ──▶     Daftar: centang → Cairkan     ──▶ 
 status: Belum dicairkan         status: Dicairkan (CAIR-2026-…)      status: Disahkan (SAH-2026-…)
                                       ▲
 Honorarium, gaji, remunerasi,         │
-perjadin ─────────────────────────────┘ dicatat langsung di menu Pencairan (tanpa pengadaan) oleh Bendahara
+perjadin & invoice ───────────────────┘ dicatat langsung di menu Pencairan (tanpa pengadaan) oleh Bendahara
                                         Pengeluaran, Bendahara Pengeluaran Pembantu, atau Operator Pencairan
 ```
 
@@ -50,8 +50,9 @@ perjadin ───────────────────────�
    terbit begitu HPS diunggah dari salah satu menu itu. Di bawahnya tabel semua Kwitansi & SPK per sumber dana beserta posisinya sampai
    pengesahan dan tombol tahap berikutnya. Berkas: `lib/satuBaris.ts` (susunan isian tiap tahap), `components/BarisBelanja.tsx`,
    `components/JendelaHps.tsx`. Kwitansi/SPK **tidak bisa dicatat langsung** tanpa paket.
-   **Honorarium, gaji, remunerasi & perjadin tidak lewat pengadaan**: Bendahara Pengeluaran, Bendahara Pengeluaran Pembantu, dan Operator
-   Pencairan mencatatnya dari menu **Pencairan → Catat Honor, Gaji & Perjadin** (honor & gaji: nilai bruto; penerima bawaan *Daftar nominatif pegawai*).
+   **Honorarium, gaji, remunerasi, perjadin & invoice (tagihan listrik, air, internet) tidak lewat pengadaan**: Bendahara Pengeluaran, Bendahara Pengeluaran Pembantu, dan Operator
+   Pencairan mencatatnya dari menu **Pencairan → Catat Honor, Gaji, Perjadin & Invoice**. Penerima honor dkk. diambil dari **Referensi → Penerima** (nilai bruto; bawaan
+   *Daftar nominatif pegawai*), sedangkan Invoice memakai **Referensi → Penyedia** (nilai total tagihan).
    Dokumen BLU masuk Daftar Pencairan, dokumen RM langsung masuk Daftar Pengesahan. Pencatatnya bisa mengubah / menghapus dari
    daftar itu selama belum diproses, dan semua peran bisa mencetak lembar dokumennya dari Pencairan & Pengesahan (Daftar maupun Riwayat).
    Kwitansi & Kontrak ditolak database bila dicatat langsung.
@@ -252,7 +253,7 @@ tahap di kolom `kontrak`), tetapi tidak tampil di menu Kwitansi.
 
 - **Kwitansi**: HPS melebihi sisa anggaran MAK; nota pembelian melewati batas Surat Pesanan; kwitansi bertanggal sebelum BAP/BAST.
 - **Kontrak**: HPS di bawah Rp50 juta (cukup alur Kwitansi) atau di atas Rp200 juta (surat perjanjian); keterlambatan serah terima & dendanya.
-- **Pencairan** (honorarium, gaji, remunerasi & perjadin): nomor dokumen yang sudah dipakai dokumen lain, FA Detail tahun dokumen belum diunggah.
+- **Pencairan** (honorarium, gaji, remunerasi, perjadin & invoice): nomor dokumen yang sudah dipakai dokumen lain, FA Detail tahun dokumen belum diunggah.
 - **Nomor kembar** juga diperingatkan pada nomor Kwitansi (menu Kwitansi) dan nomor SPK (Kontrak).
 
 **Ditolak** (di form dan di database): Kwitansi dengan total HPS di atas **Rp50 juta** termasuk PPN (Perpres 16/2018 jo. 12/2021 Pasal 28) —
@@ -300,7 +301,7 @@ buat sebagai SPK; HPS SPK di atas pagu; pembelian/penawaran di atas HPS; negosia
 - **Pengesahan menolaknya** sampai Perencanaan mengunggah revisi FA Detail yang memuat MAK itu; setelah itu tandanya hilang dan dokumennya bisa
   disahkan selama sisa anggarannya cukup. Bila kode di revisi berbeda, bagian pengesahan memakai **Ganti MAK**.
 - Menu **Perencanaan** menampilkan daftar **MAK menunggu revisi FA Detail** beserta dokumen dan nilainya.
-- Honorarium, gaji, remunerasi, dan perjadin tidak berubah: MAK-nya harus ada di FA Detail.
+- Honorarium, gaji, remunerasi, perjadin, dan invoice: MAK-nya harus ada di FA Detail.
 
 ## Cara kerja singkat
 
@@ -389,6 +390,9 @@ barunya di-push:
   satu tanggal untuk keempat berita acaranya.
 - `20261230180000_nomor_kuitansi_spk.sql` (v92): nomor kuitansi SPK ikut larangan nomor kembar (`app.nomor_paket`). Yang sudah tersimpan,
   termasuk yang kosong, tidak berubah.
+- `20261230190000_invoice_penerima.sql` (v96): jenis dokumen **Invoice** (dicatat langsung di Pencairan), daftar **Penerima** terpisah dari Penyedia
+  (`penyedia.kelompok`), izin **referensi.penerima** (Administrator, kedua bendahara, Operator Pencairan). Jalankan sebelum menerbitkan versinya.
+  Aman dijalankan ulang; dokumen yang sudah ada tidak berubah.
 
 ### Langkah pertama (sekali saja, di dashboard Supabase)
 
@@ -448,11 +452,11 @@ Font (Bricolage Grotesque, Onest, JetBrains Mono) dimuat dari Google Fonts; tanp
 |---|---|---|---|
 | PPK RM / PPK BLU | boleh banyak | Semua kecuali Pengguna | **Validasi** dokumen Kwitansi & Kontrak paketnya sebelum masuk Pencairan (atau kembalikan dengan catatan); bisa juga mengerjakan sendiri Nota Dinas & HPS, lalu Kwitansi, BAP & BAST (ubah, batalkan, hapus sesuai tahap); selebihnya memantau. **Dibatasi per sumber dana**: PPK RM hanya paket RM, PPK BLU hanya paket BLU (database juga menolak) |
 | Pejabat Pengadaan RM / BLU | boleh banyak | Semua kecuali Pengguna | **Validasi** dokumen Kwitansi & Kontrak paketnya sebelum masuk Pencairan (atau kembalikan dengan catatan); bisa juga mengerjakan sendiri Surat Pesanan & Nota Pembelian, serta undangan s.d. BAHPL di Kontrak. **Dibatasi per sumber dana** paket; selebihnya memantau |
-| Bendahara Pengeluaran | boleh banyak | Semua kecuali Pengguna | **Pencairan dan Pengesahan**: catat honorarium, gaji, remunerasi & perjadin; cairkan, sahkan, ganti MAK saat pengesahan, batalkan rekapnya |
+| Bendahara Pengeluaran | boleh banyak | Semua kecuali Pengguna | **Pencairan dan Pengesahan**: catat honorarium, gaji, remunerasi, perjadin & invoice; cairkan, sahkan, ganti MAK saat pengesahan, batalkan rekapnya; kelola **Referensi → Penerima** |
 | Bendahara Pengeluaran Pembantu | boleh banyak | Semua kecuali Pengguna | Sama dengan Bendahara Pengeluaran |
 | Perencanaan | boleh banyak | Dashboard, Perencanaan, Belanja, Aktivitas, Pencairan, Pengesahan, Referensi | **Isi target penarikan dana** per jenis belanja per bulan (Halaman III DIPA) di menu Perencanaan; **upload FA Detail**; selebihnya memantau |
 | Operator Pengadaan | boleh banyak | Dashboard, Kwitansi, Kontrak, Belanja, Aktivitas, Referensi | Kerjakan **semua dokumen Kwitansi & Kontrak**, RM maupun BLU menurut tabel yang dibuka, untuk **unit kerja mana pun**; perbaiki yang dikembalikan; tidak bisa memvalidasi; melihat aktivitas semua dokumen belanja & pengadaan |
-| Operator Pencairan | **1 akun aktif** | Semua kecuali Pengguna | Membantu bendahara. **Pencairan**: catat honorarium, gaji, remunerasi & perjadin; centang kegiatan → Cairkan; batalkan rekap pencairan |
+| Operator Pencairan | **1 akun aktif** | Semua kecuali Pengguna | Membantu bendahara. **Pencairan**: catat honorarium, gaji, remunerasi, perjadin & invoice; centang kegiatan → Cairkan; batalkan rekap pencairan; kelola **Referensi → Penerima** |
 | Operator Pengesahan | **1 akun aktif** | Semua kecuali Pengguna | Membantu bendahara. **Pengesahan**: centang kegiatan yang sudah dicairkan → Sahkan; batalkan rekap pengesahan |
 | Manajemen | boleh banyak | Semua kecuali Pengguna | Memantau & mencetak (hanya melihat); dipakai juga untuk KPA & PPSPM bila ingin ikut memantau |
 | Administrator | boleh banyak (minimal 1) | Semua modul | Kelola pengguna & referensi, semua tahap pengadaan, catat dokumen belanja, pencairan **dan** pengesahan, **upload FA Detail**, **isi target penarikan dana** |
@@ -507,7 +511,7 @@ Font (Bricolage Grotesque, Onest, JetBrains Mono) dimuat dari Google Fonts; tanp
 | `/aktivitas`  | Riwayat aktivitas (jejak audit): siapa, kapan, dokumen apa, apa yang berubah; lacak paket (PKT-…), dokumen (BLJ-…), atau rekap (CAIR-… / SAH-…); ekspor CSV |
 | `/pencairan`  | Tombol **RM \| BLU**; **Daftar** berceklist per sumber dana → **Cairkan** (satu rekap untuk dana tabel itu); **Riwayat Pencairan** berupa tabel rekapan per dana → *Lihat daftar* kegiatan yang sudah dicairkan (status pengesahan, batal rekap) |
 | `/pengesahan` | Tombol **RM \| BLU**; **Daftar** kegiatan yang sudah dicairkan (berceklist, per dana) → **Sahkan** (cek *Sisa anggaran per MAK*, terkunci bila kurang); **Riwayat Pengesahan** berupa tabel rekapan per dana → *Lihat daftar* kegiatan yang sudah disahkan (batal rekap) |
-| `/referensi`  | Akun belanja, unit kerja, penyedia (termasuk pimpinan, alamat, NPWP, bank, rekening), sumber dana, **KPA & DIPA** per tahun anggaran (tambah, ubah & hapus oleh Administrator; data yang sudah dipakai dokumen/POK tidak bisa dihapus, RM & BLU dilindungi). **Draft Excel / Upload Excel** untuk menambah banyak akun belanja, unit kerja, atau penyedia sekaligus |
+| `/referensi`  | Akun belanja, unit kerja, penyedia (termasuk pimpinan, alamat, NPWP, bank, rekening), sumber dana, **KPA & DIPA** per tahun anggaran (tambah, ubah & hapus oleh Administrator; tab **Penerima** juga oleh kedua bendahara & Operator Pencairan; data yang sudah dipakai dokumen/POK tidak bisa dihapus, RM & BLU dilindungi). **Draft Excel / Upload Excel** untuk menambah banyak akun belanja, unit kerja, atau penyedia sekaligus |
 | `/pengguna`   | Kelola pengguna, peran, status, data penanda tangan PPK & Pejabat Pengadaan (NIP, pangkat, SK), atur ulang kata sandi (khusus Administrator) |
 
 Nomor dibuat database: paket pengadaan `PKT-2026-0001` (tahun mengikuti tanggal Nota Dinas), dokumen belanja `BLJ-2026-0001`,
@@ -523,7 +527,8 @@ Belanja (menurut tanggal dokumen), dan Kertas Kerja POK. Pagu diambil dari FA De
 tahun itu belum diunggah, kartu menampilkan "FA Detail TA … belum diunggah". Pilihan tahun selain tahun berjalan disorot oranye.
 
 - **Kolom:** Uraian Kegiatan (uraian item + sub komponen), Kode MAK, Akun, Sumber Dana, Pagu, Realisasi (+ % serapan), Sisa Anggaran.
-- **Sumber dana dari kode akun:** 525xxx (Barang BLU) dan 537xxx (Modal BLU) = **BLU**, akun lainnya = **RM**.
+- **Sumber dana dari kode akun:** 525xxx (Barang BLU) dan 537xxx (Modal BLU) = **BLU**, akun lainnya = **RM**. Setelah sumber dana dipilih,
+  pilihan MAK/akun di semua form dan saringan (termasuk *Jenis belanja* di Dashboard dan Blokir Anggaran) hanya menampilkan akun dana itu.
 - **Sisa anggaran** = pagu − blokir − realisasi s.d. periode (sama dengan kolom SISA ANGGARAN di SAKTI).
   **Blokir** diambil dari kolom *Lock Pagu* FA Detail SAKTI; perubahan blokir dilakukan di SAKTI lalu FA Detail diunggah ulang.
 - **Perencanaan — target penarikan dana (Halaman III DIPA)**: menu **Perencanaan** (Perencanaan & Administrator) berisi tabel
@@ -549,7 +554,7 @@ tahun itu belum diunggah, kartu menampilkan "FA Detail TA … belum diunggah". P
 - **Pengesahan — sisa anggaran per MAK**: di form Sahkan → *Intip rincian*, kegiatan yang MAK-nya tidak cukup ditandai merah
   (sisa · diusulkan · kurang). Operator Pengesahan/Administrator bisa langsung **Ganti MAK** (MAK sumber dana sama yang ada di Kertas Kerja POK
   aktif); sisa anggaran diperiksa ulang otomatis. RPC `ganti_mak_pengajuan`, tercatat di Riwayat Aktivitas ("mengganti MAK").
-- **Impor referensi dari Excel** (Referensi → tab Akun Belanja / Unit Kerja / Penyedia → **Draft Excel**, isi, lalu **Upload Excel**):
+- **Impor referensi dari Excel** (Referensi → tab Akun Belanja / Unit Kerja / Penyedia / Penerima → **Draft Excel**, isi, lalu **Upload Excel**):
   draft berisi lembar isian (kolom *Jenis Belanja* akun berupa dropdown: Belanja Pegawai/Barang/Modal (RM), Belanja Barang/Modal (BLU)),
   petunjuk, dan data yang sudah ada. Sebelum disimpan tampil pratinjau: data baru, yang sudah ada (dilewati, tidak ditimpa), dan baris
   yang perlu diperbaiki beserta nomor barisnya. Jenis belanja & sumber dana akun tetap ditentukan kode akun (kolom dropdown = cek silang).
@@ -583,7 +588,7 @@ kode satker 287494). Setelah **Terapkan data**:
 | Objek | Isi |
 |---|---|
 | `izin_peran` | Matriks izin per peran (sama dengan `lib/akses.ts`) |
-| `unit_kerja`, `sumber_dana`, `akun`, `penyedia` | Referensi (penyedia termasuk data pembayaran untuk dokumen pengadaan) |
+| `unit_kerja`, `sumber_dana`, `akun`, `penyedia` | Referensi (penyedia termasuk data pembayaran untuk dokumen pengadaan; kolom `kelompok`: penyedia / penerima) |
 | `pengguna` | Profil pengguna, tertaut ke akun Supabase Auth (`auth_id`); NIP, pangkat, SK untuk penanda tangan |
 | `pengaturan_dokumen` | Data KPA & DIPA serta pembuat dokumen per tahun anggaran (dicetak di dokumen Kontrak) |
 | `paket_pengadaan`, view `v_paket` | Paket pengadaan alur Kwitansi (tahap 1–4) atau Kontrak (`alur`, tahap 1–7, isian di `kontrak`): daftar barang (JSON), nomor & tanggal tiap dokumen, PPK, Pejabat Pengadaan, penyedia, salinan data cetak (`arsip`), dokumen belanja hasil kwitansi (`pengajuan_id`) |

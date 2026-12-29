@@ -7,7 +7,7 @@
  *  3. Tabel semua paket satu sumber dana: posisinya di alur dan tindakan berikutnya, memakai jendela, form, dan hak akses kedua
  *     menu itu (useJendelaKwitansi & useJendelaKontrak).
  *
- * Semuanya tetap divalidasi Pejabat Pengadaan & PPK sebelum masuk Pencairan. Honorarium, gaji, remunerasi & perjadin tidak ada di
+ * Semuanya tetap divalidasi Pejabat Pengadaan & PPK sebelum masuk Pencairan. Honorarium, gaji, remunerasi, perjadin & invoice tidak ada di
  * sini: dicatat dan dipantau di menu Pencairan dan Dashboard.
  */
 import { useMemo, useState } from "react";
@@ -209,7 +209,7 @@ export default function Belanja() {
         subtitle={
           bisaBaris
             ? "Jalan pintas mencatat Kwitansi dan SPK: isi satu baris untuk satu kegiatan, upload HPS-nya, dan semua dokumennya terbit. HPS juga bisa diunggah nanti dari menu Kwitansi atau Kontrak."
-            : "Semua Kwitansi dan SPK beserta posisinya. Honorarium, gaji, remunerasi & perjadin ada di menu Pencairan."
+            : "Semua Kwitansi dan SPK beserta posisinya. Honorarium, gaji, remunerasi, perjadin & invoice ada di menu Pencairan."
         }
         actions={
           <>

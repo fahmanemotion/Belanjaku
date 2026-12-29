@@ -94,7 +94,7 @@ interface Konfig {
 const KONFIG: Record<JenisRekap, Konfig> = {
   pencairan: {
     judul: "Pencairan",
-    subjudul: "Belanja dari pengadaan serta honorarium, gaji, remunerasi & perjadin yang dicatat langsung di sini. Centang kegiatan, lalu cairkan sekaligus.",
+    subjudul: "Belanja dari pengadaan serta honorarium, gaji, remunerasi, perjadin & invoice yang dicatat langsung di sini. Centang kegiatan, lalu cairkan sekaligus.",
     izin: "pencairan.rekap",
     ikon: "wallet",
     tombol: "Cairkan",
@@ -108,7 +108,7 @@ const KONFIG: Record<JenisRekap, Konfig> = {
     refSingkat: "No. Dokumen",
     contohRef: "mis. Pencairan.BLU 01/DES/PIP.MKS-2026",
     contohCatatan: "mis. Pencairan Honor BLU Des / Pencairan BLU Barang Des",
-    kosong: "Belum ada kegiatan {dana} yang menunggu dicairkan. Kegiatan masuk dari menu Kwitansi dan Kontrak, atau dicatat langsung di sini (honorarium, gaji, remunerasi & perjadin).",
+    kosong: "Belum ada kegiatan {dana} yang menunggu dicairkan. Kegiatan masuk dari menu Kwitansi dan Kontrak, atau dicatat langsung di sini (honorarium, gaji, remunerasi, perjadin & invoice).",
   },
   pengesahan: {
     judul: "Pengesahan",
@@ -210,7 +210,7 @@ export default function RekapBelanja({ jenis }: { jenis: JenisRekap }) {
   const [isiForm, setIsiForm] = useState<Kegiatan[] | null>(null);
   /** nomor rekap yang baru dibuat (disorot di Riwayat) */
   const [baru, setBaru] = useState<string[]>([]);
-  /** Honorarium, gaji, remunerasi & perjadin: dicatat langsung dari menu Pencairan, tanpa paket pengadaan */
+  /** Honorarium, gaji, remunerasi, perjadin & invoice: dicatat langsung dari menu Pencairan, tanpa paket pengadaan */
   const bisaLangsung = cair && boleh("belanja.langsung");
   const [catat, setCatat] = useState(false);
 
@@ -266,7 +266,7 @@ export default function RekapBelanja({ jenis }: { jenis: JenisRekap }) {
             {bisaLangsung && (
               <button type="button" className="btn acc" onClick={() => setCatat(true)}>
                 <Icon name="plus" />
-                Catat Honor, Gaji &amp; Perjadin
+                Catat Honor, Gaji, Perjadin &amp; Invoice
               </button>
             )}
           </>
@@ -587,7 +587,7 @@ function DaftarRekap({
                       ) : (
                         <InfoPencairan k={k} />
                       )}
-                      {/* catatan sendiri yang bukan dari paket (honorarium, gaji, remunerasi & perjadin): ubah / hapus langsung dari sini.
+                      {/* catatan sendiri yang bukan dari paket (honorarium, gaji, remunerasi, perjadin & invoice): ubah / hapus langsung dari sini.
                           Baris bisa diklik, jadi klik di ikon ditahan. */}
                       <span className="ikon-aksi aksi-langsung" onClick={(e) => e.stopPropagation()}>
                         {izinUbah(k).boleh && (
@@ -667,7 +667,7 @@ function DaftarRekap({
   );
 }
 
-/** Cetak Lembar Dokumen Belanja satu kegiatan (semua jenis, termasuk honorarium, gaji, remunerasi & perjadin) */
+/** Cetak Lembar Dokumen Belanja satu kegiatan (semua jenis, termasuk honorarium, gaji, remunerasi, perjadin & invoice) */
 function TombolCetak({ k, onClick }: { k: Kegiatan; onClick: () => void }) {
   return (
     <button type="button" className="ib-aksi" aria-label={`Cetak ${k.id}`} title={`Cetak lembar dokumen ${k.id}`} onClick={onClick}>

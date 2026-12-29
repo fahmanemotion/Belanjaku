@@ -39,6 +39,13 @@ export function akunSesuaiDana(akun: string, dana: string): boolean {
   );
 }
 
+/** Pilihan filter Jenis belanja mengikuti sumber dana yang dipilih: BLU hanya punya akun 525 (Barang) dan 537 (Modal) */
+export function opsiJenisBelanja(dana: "Semua" | Dana): { value: "Semua" | JenisBelanja; label: string }[] {
+  const semua = { value: "Semua" as const, label: "Semua belanja" };
+  if (dana === "BLU") return [semua, { value: "Barang", label: "Barang (525)" }, { value: "Modal", label: "Modal (537)" }];
+  return [semua, { value: "Pegawai", label: "Pegawai (51)" }, { value: "Barang", label: "Barang (52)" }, { value: "Modal", label: "Modal (53)" }];
+}
+
 export const ATURAN_AKUN: Record<string, string> = {
   RM: "Akun RM: 51 (Pegawai), 52 selain 525 (Barang), 53 selain 537 (Modal)",
   BLU: "Akun BLU: 525 (Barang BLU) dan 537 (Modal BLU)",
@@ -106,7 +113,7 @@ export const JENIS_DOKUMEN: {
   value: JenisDokumen;
   info: string;
   tone: "g" | "w" | "b" | "i" | "p" | "";
-  ikon: "receipt" | "contract" | "cap" | "wallet" | "plane";
+  ikon: "receipt" | "contract" | "cap" | "wallet" | "plane" | "file";
   contohNo: string;
 }[] = [
   { value: "Kwitansi", info: "belanja langsung", tone: "w", ikon: "receipt", contohNo: "0420/KWT/BLU/X/2026" },
@@ -115,12 +122,16 @@ export const JENIS_DOKUMEN: {
   { value: "Gaji", info: "gaji, tunjangan, uang makan, lembur", tone: "", ikon: "wallet", contohNo: "0232/GJ/RM/X/2026" },
   { value: "Remunerasi", info: "remunerasi pegawai BLU", tone: "", ikon: "wallet", contohNo: "0233/REM/BLU/X/2026" },
   { value: "Perjadin", info: "perjalanan dinas (SPD)", tone: "p", ikon: "plane", contohNo: "0416/SPD/BLU/X/2026" },
+  { value: "Invoice", info: "tagihan listrik, air, internet", tone: "i", ikon: "file", contohNo: "nomor tagihan / invoice" },
 ];
 
 /** Dicatat langsung oleh bendahara / Operator Pencairan dari menu Pencairan, tanpa paket pengadaan (izin belanja.langsung).
     Database memeriksa daftar yang sama di app.wajib_catat. */
-export const JENIS_LANGSUNG: JenisDokumen[] = ["Honorarium", "Gaji", "Remunerasi", "Perjadin"];
+export const JENIS_LANGSUNG: JenisDokumen[] = ["Honorarium", "Gaji", "Remunerasi", "Perjadin", "Invoice"];
 export const adalahLangsung = (j: string | null | undefined): boolean => (JENIS_LANGSUNG as string[]).includes(j ?? "");
+
+/** Jenis langsung yang dibayarkan kepada orang (Referensi → Penerima); Invoice memakai Referensi → Penyedia */
+export const memakaiPenerima = (j: string | null | undefined): boolean => adalahLangsung(j) && j !== "Invoice";
 
 export const infoJenisDokumen = (j: JenisDokumen) => JENIS_DOKUMEN.find((x) => x.value === j) ?? JENIS_DOKUMEN[0];
 

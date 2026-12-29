@@ -26,6 +26,7 @@ import {
   type FilterDana,
   type JenisBelanja,
   JENIS_DOKUMEN,
+  opsiJenisBelanja,
 } from "@/lib/data";
 import {
   BARIS_TARGET,
@@ -431,6 +432,11 @@ function TabelKegiatan({ judul, tahun }: { judul: ReactNode; tahun: number }) {
   const { kegiatan } = useStore();
   const [sumber, setSumber] = useState<FilterSumber>("Semua");
   const [jenisBel, setJenisBel] = useState<FilterJenisBelanja>("Semua");
+  /** jenis belanja yang tidak ada di sumber dana baru (mis. Pegawai di BLU) kembali ke Semua */
+  const gantiSumber = (d: FilterSumber) => {
+    setSumber(d);
+    if (!opsiJenisBelanja(d).some((o) => o.value === jenisBel)) setJenisBel("Semua");
+  };
   const [dok, setDok] = useState<FilterDok>("Semua");
   const [cari, setCari] = useState("");
   const adaFilter = sumber !== "Semua" || jenisBel !== "Semua" || dok !== "Semua" || cari !== "";
@@ -479,7 +485,7 @@ function TabelKegiatan({ judul, tahun }: { judul: ReactNode; tahun: number }) {
           <Saring<FilterSumber>
             label="Sumber dana"
             value={sumber}
-            onChange={saring(setSumber)}
+            onChange={saring(gantiSumber)}
             opsi={[
               { value: "Semua", label: "Semua dana" },
               { value: "RM", label: "RM" },
@@ -490,12 +496,7 @@ function TabelKegiatan({ judul, tahun }: { judul: ReactNode; tahun: number }) {
             label="Jenis belanja"
             value={jenisBel}
             onChange={saring(setJenisBel)}
-            opsi={[
-              { value: "Semua", label: "Semua belanja" },
-              { value: "Pegawai", label: "Pegawai (51)" },
-              { value: "Barang", label: "Barang (52)" },
-              { value: "Modal", label: "Modal (53)" },
-            ]}
+            opsi={opsiJenisBelanja(sumber)}
           />
           <Saring<FilterDok>
             label="Jenis dokumen"
@@ -680,6 +681,11 @@ function TabelPokIsi({ judul, barisPok, dataPok, bisaUnggah }: { judul: ReactNod
   const { pilihTahun } = useStore();
   const [sumber, setSumber] = useState<FilterSumber>("Semua");
   const [jenisBel, setJenisBel] = useState<FilterJenisBelanja>("Semua");
+  /** jenis belanja yang tidak ada di sumber dana baru (mis. Pegawai di BLU) kembali ke Semua */
+  const gantiSumber = (d: FilterSumber) => {
+    setSumber(d);
+    if (!opsiJenisBelanja(d).some((o) => o.value === jenisBel)) setJenisBel("Semua");
+  };
   const [cari, setCari] = useState("");
   const [unggah, setUnggah] = useState(false);
   const adaFilter = sumber !== "Semua" || jenisBel !== "Semua" || cari !== "";
@@ -743,7 +749,7 @@ function TabelPokIsi({ judul, barisPok, dataPok, bisaUnggah }: { judul: ReactNod
           <Saring<FilterSumber>
             label="Sumber dana"
             value={sumber}
-            onChange={saring(setSumber)}
+            onChange={saring(gantiSumber)}
             opsi={[
               { value: "Semua", label: "Semua dana" },
               { value: "RM", label: "RM" },
@@ -754,12 +760,7 @@ function TabelPokIsi({ judul, barisPok, dataPok, bisaUnggah }: { judul: ReactNod
             label="Jenis belanja"
             value={jenisBel}
             onChange={saring(setJenisBel)}
-            opsi={[
-              { value: "Semua", label: "Semua belanja" },
-              { value: "Pegawai", label: "Pegawai (51)" },
-              { value: "Barang", label: "Barang (52)" },
-              { value: "Modal", label: "Modal (53)" },
-            ]}
+            opsi={opsiJenisBelanja(sumber)}
           />
           {bisaUnggah && (
             <button type="button" className="btn dark sm tombol-unggah" onClick={() => setUnggah(true)}>

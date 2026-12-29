@@ -210,26 +210,31 @@ export async function muatReferensi(sb: SupabaseClient): Promise<Referensi> {
   const [unit, akun, penyedia, dana] = await Promise.all([
     sb.from("unit_kerja").select("kode, nama, penanggung_jawab").eq("aktif", true).order("kode"),
     sb.from("akun").select("kode, uraian").order("kode"),
-    sb.from("penyedia").select("id, nama, bidang, kota, aktif, alamat, pimpinan, jabatan, npwp, bank, rekening").order("nama"),
+    sb.from("penyedia").select("id, kelompok, nama, bidang, kota, aktif, alamat, pimpinan, jabatan, npwp, bank, rekening").order("nama"),
     sb.from("sumber_dana").select("kode, nama, warna").order("kode"),
   ]);
   for (const r of [unit, akun, penyedia, dana]) if (r.error) throw r.error;
+  const pihak = (kelompok: "penyedia" | "penerima") =>
+    (penyedia.data ?? [])
+      .filter((p) => p.kelompok === kelompok)
+      .map((p) => ({
+        id: p.id,
+        nama: p.nama,
+        bidang: p.bidang,
+        kota: p.kota,
+        aktif: p.aktif,
+        alamat: p.alamat ?? "",
+        pimpinan: p.pimpinan ?? "",
+        jabatan: p.jabatan ?? "",
+        npwp: p.npwp ?? "",
+        bank: p.bank ?? "",
+        rekening: p.rekening ?? "",
+      }));
   return {
     unit: (unit.data ?? []).map((u) => ({ kode: u.kode, nama: u.nama, penanggungJawab: u.penanggung_jawab })),
     akun: (akun.data ?? []).map((a) => ({ kode: a.kode, uraian: a.uraian, jenis: labelJenisAkun(a.kode) })),
-    penyedia: (penyedia.data ?? []).map((p) => ({
-      id: p.id,
-      nama: p.nama,
-      bidang: p.bidang,
-      kota: p.kota,
-      aktif: p.aktif,
-      alamat: p.alamat ?? "",
-      pimpinan: p.pimpinan ?? "",
-      jabatan: p.jabatan ?? "",
-      npwp: p.npwp ?? "",
-      bank: p.bank ?? "",
-      rekening: p.rekening ?? "",
-    })),
+    penyedia: pihak("penyedia"),
+    penerima: pihak("penerima"),
     dana: (dana.data ?? []).map((d) => ({ kode: d.kode, nama: d.nama, warna: d.warna })),
   };
 }
