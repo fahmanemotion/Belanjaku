@@ -22,6 +22,8 @@ import {
   muatAktivitas,
   muatIzin,
   muatKegiatan,
+  keBarisBelanja,
+  muatBarisBelanja,
   muatPaket,
   muatPengaturanDokumen,
   muatPengguna,
@@ -38,6 +40,7 @@ import {
 import { susunBarisPok, susunDaftarMak, type BarisPok, type DataPok, type InfoMak } from "@/lib/mak";
 import { paguDariRpc, type PaguTarget } from "@/lib/target";
 import { terapkanBlokir } from "@/lib/blokir";
+import type { BarisBelanja, IsianBaris } from "@/lib/satuBaris";
 import { wajibGantiSandi as perluGantiSandi, type StatusSandi } from "@/lib/sandi";
 import { supabase, supabaseTerkonfigurasi } from "@/lib/supabase";
 import type {
@@ -218,6 +221,14 @@ interface StoreValue {
   simpanKwitansi: (id: string, data: IsianKwitansi) => Promise<HasilPaket>;
   /** mundur satu tahap (isian tetap tersimpan); tahap 4 menghapus dokumen belanjanya */
   batalTahapPaket: (id: string, alasan: string) => Promise<Paket | null>;
+
+  /* Menu Belanja: satu baris satu kegiatan */
+  /** baris yang isiannya lengkap dan menunggu HPS, terbaru di atas */
+  barisBelanja: BarisBelanja[];
+  simpanBarisBelanja: (id: string | null, isian: IsianBaris) => Promise<boolean>;
+  hapusBarisBelanja: (id: string) => Promise<boolean>;
+  /** terbitkan semua tahap sekaligus (semua atau tidak sama sekali); `idBaris`: baris yang tadinya menunggu HPS */
+  terbitkanBelanja: (alur: Paket["alur"], tahap: Record<string, unknown>[], idBaris?: string) => Promise<HasilPaket>;
   hapusPaket: (id: string, alasan: string) => Promise<boolean>;
   /** PPK / Pejabat Pengadaan memvalidasi paket yang dokumennya lengkap; yang validasinya lengkap masuk Pencairan */
   validasiPaket: (ids: string[]) => Promise<{ paket: Paket[]; masuk: number } | null>;
@@ -318,6 +329,7 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
   const [referensi, setReferensi] = useState<Referensi>(REFERENSI_KOSONG);
   const [aktivitas, setAktivitas] = useState<Aktivitas[]>([]);
   const [paket, setPaket] = useState<Paket[]>([]);
+  const [barisBelanja, setBarisBelanja] = useState<BarisBelanja[]>([]);
   const [target, setTarget] = useState<TargetPenarikan[]>([]);
   const [dataPokFa, setDataPokFa] = useState<DataPok | null>(null);
   const [blokir, setBlokir] = useState<BlokirManual[]>([]);
@@ -395,6 +407,7 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
     setReferensi(REFERENSI_KOSONG);
     setAktivitas([]);
     setPaket([]);
+    setBarisBelanja([]);
     setTarget([]);
     setDataPokFa(null);
     setBlokir([]);
@@ -426,6 +439,7 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
       referensi: async () => setReferensi(await muatReferensi(sb())),
       aktivitas: async () => setAktivitas(await muatAktivitas(sb())),
       paket: async () => setPaket(await muatPaket(sb())),
+      baris: async () => setBarisBelanja(await muatBarisBelanja(sb())),
       pok: async () => setDataPokFa(await muatPok(sb())),
       target: async () => setTarget(await muatTarget(sb())),
       blokir: async () => setBlokir(await muatBlokir(sb())),
@@ -554,6 +568,7 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
         jadwal("pok");
       })
       .on("postgres_changes", { event: "*", schema: "public", table: "paket_pengadaan" }, () => jadwal("paket"))
+      .on("postgres_changes", { event: "*", schema: "public", table: "baris_belanja" }, () => jadwal("baris"))
       .on("postgres_changes", { event: "*", schema: "public", table: "target_penarikan" }, () => jadwal("target"))
       .on("postgres_changes", { event: "*", schema: "public", table: "blokir_manual" }, () => jadwal("blokir"))
       .on("postgres_changes", { event: "*", schema: "public", table: "pengaturan_dokumen" }, () => jadwal("pengaturan"))
@@ -883,6 +898,31 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
     if (!wajib(tahap >= 5 ? "pengadaan.ppk" : "pengadaan.pp", "menjalankan tahap ini")) return null;
     return terimaPaket(await rpc<BalasanPaket>("simpan_tahap_kontrak", { p_id: id, p_tahap: tahap, p_data: data }));
   };
+  const simpanBarisBelanja: StoreValue["simpanBarisBelanja"] = async (id, isian) => {
+    if (!wajib("pengadaan.ppk", "mencatat belanja satu baris") || !wajib("pengadaan.pp", "mencatat belanja satu baris")) return false;
+    const r = await rpc<{ baris: Record<string, unknown>; aktivitas: Aktivitas[] }>("simpan_baris_belanja", {
+      p_id: id,
+      p_data: { pekerjaan: isian.pekerjaan, dana: isian.dana, alur: isian.alur, tanggal: isian.tanggal, isian },
+    });
+    if (!r) return false;
+    const b = keBarisBelanja(r.baris);
+    setBarisBelanja((prev) => (prev.some((y) => y.id === b.id) ? prev.map((y) => (y.id === b.id ? b : y)) : [b, ...prev]));
+    tambahLog(r.aktivitas);
+    return true;
+  };
+  const hapusBarisBelanja: StoreValue["hapusBarisBelanja"] = async (id) => {
+    const r = await rpc<{ aktivitas: Aktivitas[] }>("hapus_baris_belanja", { p_id: id });
+    if (!r) return false;
+    setBarisBelanja((prev) => prev.filter((b) => b.id !== id));
+    tambahLog(r.aktivitas);
+    return true;
+  };
+  const terbitkanBelanja: StoreValue["terbitkanBelanja"] = async (alur, tahap, idBaris) => {
+    if (!wajib("pengadaan.ppk", "mencatat belanja satu baris") || !wajib("pengadaan.pp", "mencatat belanja satu baris")) return null;
+    const r = await rpc<BalasanPaket>("terbitkan_belanja", { p_alur: alur, p_tahap: tahap, p_baris: idBaris ?? null });
+    if (r && idBaris) setBarisBelanja((prev) => prev.filter((b) => b.id !== idBaris));
+    return terimaNota(tahap[0] as unknown as IsianNotaDinas, r);
+  };
   const simpanPengaturanDokumen: StoreValue["simpanPengaturanDokumen"] = async (tahun, data) => {
     if (!wajib("referensi.kelola", "mengubah data KPA & DIPA")) return null;
     const r = await rpc<{ berubah: number; pengaturan: Record<string, unknown> | null; aktivitas: Aktivitas[] }>("simpan_pengaturan_dokumen", { p_tahun: tahun, p_data: data });
@@ -1155,6 +1195,10 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
     simpanPembelian,
     simpanKwitansi,
     batalTahapPaket,
+    barisBelanja,
+    simpanBarisBelanja,
+    hapusBarisBelanja,
+    terbitkanBelanja,
     hapusPaket,
     validasiPaket,
     kembalikanPaket,

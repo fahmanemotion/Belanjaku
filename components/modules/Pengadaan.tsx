@@ -15,6 +15,7 @@
  */
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import dynamic from "next/dynamic";
+import { MenungguHps } from "@/components/BarisBelanja";
 import Combobox, { type OpsiCombo } from "@/components/Combobox";
 import Icon from "@/components/Icon";
 import IsianMak, { useIsianMak } from "@/components/IsianMak";
@@ -155,7 +156,7 @@ function tanggalBawaan(min: string, tahun: number) {
 
 /**
  * Semua jendela alur Kwitansi: rincian paket, form tiap tahap, batal/hapus, dan pratinjau cetak.
- * Dipakai halaman Kwitansi dan papan alur di menu Belanja, jadi form & aturannya selalu sama.
+ * Dipakai halaman Kwitansi dan menu Belanja, jadi form & aturannya selalu sama.
  */
 export function useJendelaKwitansi(/** dipanggil setelah nota dinas baru terbit */ onBaru?: () => void) {
   const { paket, danaAktif: dana, pilihDana, tahunAktif: tahun, pilihTahun } = useStore();
@@ -354,6 +355,15 @@ export default function Pengadaan() {
         milik={hak.danaSaya}
       />
       {lihatSaja && hak.danaSaya && <TabelLihatSaja dana={dana} milik={hak.danaSaya} peran={penggunaAktif.peran} onBuka={pilihDana} />}
+
+      <MenungguHps
+        dana={dana}
+        alur="Kwitansi"
+        onTerbit={(p) => {
+          setTab("Semua");
+          rincian(p.id);
+        }}
+      />
 
       <ol className="alur-paket" aria-label={`Tahap kwitansi ${dana}`}>
         {TAHAP.map((t) => {

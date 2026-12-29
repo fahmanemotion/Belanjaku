@@ -1,18 +1,18 @@
 "use client";
 
 /**
- * Modul Belanja — papan alur dokumen Kwitansi & SPK (sejak v83).
- * Satu tabel per sumber dana berisi semua paket dari menu Kwitansi dan Kontrak: posisi tahapnya, status validasi sampai pengesahan,
- * dan tombol untuk mengerjakan tahap berikutnya. Jendela, form, dan hak aksesnya milik kedua menu itu (useJendelaKwitansi &
- * useJendelaKontrak), jadi aturannya sama di mana pun dikerjakan.
+ * Modul Belanja — jalan pintas mencatat Kwitansi & SPK (sejak v85): satu baris untuk satu kegiatan.
+ *  1. Baris isian (components/BarisBelanja.tsx): semua tahap terbit sekaligus begitu HPS diunggah.
+ *  2. Menunggu HPS: baris yang sudah disimpan tetapi HPS-nya menyusul; juga tampil di menu Kwitansi & Kontrak.
+ *  3. Tabel semua paket satu sumber dana: posisinya di alur dan tindakan berikutnya, memakai jendela, form, dan hak akses kedua
+ *     menu itu (useJendelaKwitansi & useJendelaKontrak).
  *
- * Dokumen baru dibuat lewat Buat Kwitansi, Buat SPK, atau Isian Cepat (semua tahap dalam satu form); semuanya tetap divalidasi
- * Pejabat Pengadaan & PPK sebelum masuk Pencairan. Honorarium, gaji, remunerasi & perjadin tidak ada di sini: dicatat dan dipantau
- * di menu Pencairan dan Dashboard.
+ * Semuanya tetap divalidasi Pejabat Pengadaan & PPK sebelum masuk Pencairan. Honorarium, gaji, remunerasi & perjadin tidak ada di
+ * sini: dicatat dan dipantau di menu Pencairan dan Dashboard.
  */
 import { useMemo, useState } from "react";
+import BarisIsian, { MenungguHps } from "@/components/BarisBelanja";
 import Icon from "@/components/Icon";
-import IsianCepat from "@/components/IsianCepat";
 import { AKSI_TAHAP, useHakKontrak, useJendelaKontrak } from "@/components/modules/Kontrak";
 import { useHakPaket, useJendelaKwitansi } from "@/components/modules/Pengadaan";
 import PilihTahun, { DiTahunLain } from "@/components/PilihTahun";
@@ -38,6 +38,7 @@ import {
 import { adalahLangsung, cairOtomatis, diTahun, sudahDicairkan, tujuanBelanja, type Dana } from "@/lib/data";
 import { rupiah, rupiahSingkat, tanggal } from "@/lib/format";
 import { TAHAP, TAHAP_KONTRAK, belumTervalidasi, dokumenTahap, nilaiPaket } from "@/lib/pengadaan";
+import type { BarisBelanja } from "@/lib/satuBaris";
 import type { Kegiatan, Paket, StatusBelanja, TahapKontrak, TahapPaket } from "@/lib/types";
 
 /** Posisi paket di alur: dokumen dikerjakan → divalidasi → menjadi dokumen belanja (status belanjanya) */
@@ -54,12 +55,12 @@ function posisiPaket(p: Paket, k?: Kegiatan): Posisi {
   return cairOtomatis(p.dana) || (k && sudahDicairkan(k)) ? "Dicairkan" : "Belum dicairkan";
 }
 
-const KARTU: Record<Posisi, { nama: string; ket: string }> = {
-  Dikerjakan: { nama: "Dokumen dikerjakan", ket: "Tahapnya belum lengkap" },
-  Validasi: { nama: "Menunggu validasi", ket: "Pejabat Pengadaan & PPK" },
-  "Belum dicairkan": { nama: "Menunggu pencairan", ket: "Sudah di Daftar Pencairan" },
-  Dicairkan: { nama: "Dicairkan", ket: "Menunggu pengesahan" },
-  Disahkan: { nama: "Disahkan", ket: "Selesai" },
+const NAMA_POSISI: Record<Posisi, string> = {
+  Dikerjakan: "Dokumen dikerjakan",
+  Validasi: "Menunggu validasi",
+  "Belum dicairkan": "Menunggu pencairan",
+  Dicairkan: "Dicairkan",
+  Disahkan: "Disahkan",
 };
 
 export default function Belanja() {
@@ -82,7 +83,9 @@ export default function Belanja() {
   const [alur, setAlur] = useState<FilterAlur>("Semua");
   const [saya, setSaya] = useState<"Semua" | "Saya">("Semua");
   const [cari, setCari] = useState("");
-  const [cepat, setCepat] = useState(false);
+  /** baris isian: `ke` bertambah supaya barisnya kosong lagi setelah disimpan */
+  const [isian, setIsian] = useState<{ ke: number; unit: string; baris?: BarisBelanja }>({ ke: 0, unit: "" });
+  const [terbit, setTerbit] = useState<Paket | null>(null);
   const semuaPosisi = () => setPosisi("Semua");
   const kw = useJendelaKwitansi(semuaPosisi);
   const ko = useJendelaKontrak(semuaPosisi);
@@ -90,8 +93,8 @@ export default function Belanja() {
   const lain: Dana = dana === "RM" ? "BLU" : "RM";
   const lihatSaja = hakKw.danaSaya !== null && hakKw.danaSaya !== dana;
   const bisaBuat = hakKw.bisaPpk && !lihatSaja;
-  /** Isian Cepat mengisi bagian PPK dan Pejabat Pengadaan sekaligus */
-  const bisaCepat = bisaBuat && hakKw.bisaPp;
+  /** satu baris mengisi bagian PPK dan Pejabat Pengadaan sekaligus */
+  const bisaBaris = bisaBuat && hakKw.bisaPp;
 
   const paket = useMemo(() => semuaPaket.filter((p) => p.tahun === tahun), [semuaPaket, tahun]);
   const paketDana = useMemo(() => paket.filter((p) => p.dana === dana), [paket, dana]);
@@ -155,9 +158,22 @@ export default function Belanja() {
     };
   const gantiDana = (d: Dana) => {
     pilihDana(d);
-    // kartu "Menunggu pencairan" tidak ada di tabel RM (dicairkan otomatis)
+    // posisi "Menunggu pencairan" tidak ada di tabel RM (dicairkan otomatis)
     if (cairOtomatis(d) && posisi === "Belum dicairkan") semuaPosisi();
     hal.awal();
+  };
+
+  const barisBaru = (unit = isian.unit, baris?: BarisBelanja) => setIsian((v) => ({ ke: v.ke + 1, unit, baris }));
+  const setelahTerbit = (p: Paket) => {
+    barisBaru(p.unit);
+    setTerbit(p);
+    setPosisi("Semua");
+    setAlur("Semua");
+    setSaya("Semua");
+    setCari("");
+    hal.awal();
+    // paket tampil di tabel tahun anggarannya
+    if (p.tahun !== tahun) pilihTahun(p.tahun);
   };
 
   const adaFilter = alur !== "Semua" || saya !== "Semua" || cari !== "";
@@ -180,8 +196,8 @@ export default function Belanja() {
   const tanpaPaket = kegiatan.filter((k) => k.dana === dana && diTahun(k.tanggal, tahun) && !k.paketId && !adalahLangsung(k.jenisDokumen)).length;
 
   const urutan = (["Dikerjakan", "Validasi", "Belum dicairkan", "Dicairkan", "Disahkan"] as Posisi[]).filter((x) => x !== "Belum dicairkan" || !cairOtomatis(dana));
-  const keterangan = hakKw.operator
-    ? `Anda mengerjakan semua tahap Kwitansi & SPK. Paket baru mengikuti tabel yang dibuka (sekarang ${dana}).`
+  const keterangan = bisaBaris
+    ? `Baris baru mengikuti tabel yang dibuka (sekarang ${dana}).`
     : hakKw.bisaPpk || hakKw.bisaPp
       ? "Tombol di kolom Aksi hanya muncul untuk tahap yang menjadi bagian Anda."
       : "Anda dapat memantau posisi dan mencetak dokumennya.";
@@ -190,17 +206,15 @@ export default function Belanja() {
     <>
       <PageHead
         title="Belanja"
-        subtitle="Papan alur dokumen Kwitansi dan SPK: lihat posisi setiap paket, lalu kerjakan tahap berikutnya langsung dari sini. Honorarium, gaji, remunerasi & perjadin ada di menu Pencairan."
+        subtitle={
+          bisaBaris
+            ? "Jalan pintas mencatat Kwitansi dan SPK: isi satu baris untuk satu kegiatan, upload HPS-nya, dan semua dokumennya terbit. HPS juga bisa diunggah nanti dari menu Kwitansi atau Kontrak."
+            : "Semua Kwitansi dan SPK beserta posisinya. Honorarium, gaji, remunerasi & perjadin ada di menu Pencairan."
+        }
         actions={
           <>
             <PilihTahun onGanti={hal.awal} />
-            {bisaCepat && (
-              <button type="button" className="btn soft" onClick={() => setCepat(true)}>
-                <Icon name="bolt" />
-                Isian Cepat
-              </button>
-            )}
-            {bisaBuat && (
+            {bisaBuat && !bisaBaris && (
               <>
                 <button type="button" className="btn acc" onClick={() => kw.bukaForm("nd")}>
                   <Icon name="plus" />
@@ -225,39 +239,73 @@ export default function Belanja() {
       />
       {lihatSaja && hakKw.danaSaya && <TabelLihatSaja dana={dana} milik={hakKw.danaSaya} peran={penggunaAktif.peran} onBuka={gantiDana} />}
 
-      <ol className="alur-paket alur-posisi" aria-label={`Posisi paket ${dana}`}>
-        {urutan.map((x, i) => {
-          const xs = diPosisi(x);
-          const aktif = posisi === x;
-          const kembali = x === "Validasi" ? xs.filter((p) => p.validasi?.kembali).length : 0;
-          return (
-            <li key={x}>
-              <button type="button" className={`alur-kartu ${aktif ? "on" : ""}`} aria-pressed={aktif} onClick={() => saring(setPosisi)(aktif ? "Semua" : x)}>
-                <span className="alur-no">{i + 1}</span>
-                <span className="alur-isi">
-                  <b>{KARTU[x].nama}</b>
-                  <span className="alur-angka num">
-                    {xs.length} paket · {rupiahSingkat(nilai(xs))}
-                  </span>
-                  <span className="alur-catatan">{kembali ? `${kembali} dikembalikan untuk diperbaiki` : KARTU[x].ket}</span>
-                </span>
-              </button>
-            </li>
-          );
-        })}
-      </ol>
+      {bisaBaris && (
+        <BarisIsian
+          key={isian.ke}
+          dana={dana}
+          baris={isian.baris}
+          unitAwal={isian.unit}
+          onTerbit={setelahTerbit}
+          onTersimpan={(unit) => {
+            setTerbit(null);
+            barisBaru(unit);
+          }}
+          onBatal={() => barisBaru()}
+        />
+      )}
+      {terbit && (
+        <p className="baris-terbit" role="status">
+          <Icon name="check" />
+          <span>
+            <b>
+              {NAMA_ALUR[terbit.alur]} {terbit.id}
+            </b>{" "}
+            {terbit.pekerjaan} · {rupiah(nilaiPaket(terbit))}. {terbit.tahap >= daftarTahap(terbit).length ? "Menunggu validasi Pejabat Pengadaan & PPK." : `Terbit sampai tahap ${terbit.tahap}.`}
+          </span>
+          <button type="button" className="btn soft sm" onClick={() => rincian(terbit)}>
+            Lihat rincian
+          </button>
+          <button type="button" className="btn soft sm" onClick={() => cetak(terbit)}>
+            <Icon name="print" />
+            Cetak dokumen
+          </button>
+          <button type="button" className="ib-aksi" aria-label="Tutup pemberitahuan" title="Tutup" onClick={() => setTerbit(null)}>
+            <Icon name="close" />
+          </button>
+        </p>
+      )}
+      <MenungguHps
+        dana={dana}
+        onTerbit={setelahTerbit}
+        diubah={isian.baris?.id}
+        onUbah={
+          bisaBaris
+            ? (b) => {
+                setTerbit(null);
+                barisBaru(b.isian.unit, b);
+                document.querySelector(".baris-isian")?.scrollIntoView({ behavior: "smooth", block: "center" });
+              }
+            : undefined
+        }
+      />
 
-      <section className="panel ada-paginasi" ref={hal.ref} aria-label={`Papan alur ${dana}`}>
+      <section className="panel ada-paginasi" ref={hal.ref} aria-label={`Kwitansi & SPK ${dana}`}>
         <div className="ph">
           <div>
             <h3>
-              {posisi === "Semua" ? "Semua paket" : KARTU[posisi].nama} {dana}
+              {posisi === "Semua" ? "Kwitansi & SPK" : NAMA_POSISI[posisi]} {dana}
             </h3>
             <p className="sub">
               {baris.length} paket · {rupiah(nilai(baris))}
             </p>
           </div>
           <div className="tbar filter-kegiatan">
+            <Saring<Posisi | "Semua">
+              label="Posisi"
+              value={posisi}
+              onChange={saring(setPosisi)}
+              opsi={[{ value: "Semua", label: "Semua posisi" }, ...urutan.map((x) => ({ value: x, label: `${NAMA_POSISI[x]} · ${diPosisi(x).length}` }))]}
+            />
             <Saring<FilterAlur>
               label="Jenis dokumen"
               value={alur}
@@ -310,7 +358,7 @@ export default function Belanja() {
           <p className="grafik-kosong">
             <Icon name="info" />
             <span>
-              {tanpaPaket} dokumen {dana} dulu dicatat langsung tanpa tahap, jadi tidak tampil di papan ini. Lihat di {cairOtomatis(dana) ? "Pengesahan" : "Pencairan"} atau tabel Kegiatan di
+              {tanpaPaket} dokumen {dana} dulu dicatat langsung tanpa tahap, jadi tidak tampil di tabel ini. Lihat di {cairOtomatis(dana) ? "Pengesahan" : "Pencairan"} atau tabel Kegiatan di
               Dashboard.
             </span>
           </p>
@@ -332,9 +380,7 @@ export default function Belanja() {
                 <EmptyRow cols={5 + (pakaiCentang ? 1 : 0)}>
                   {paketDana.length > 0
                     ? `Tidak ada paket ${dana} yang cocok dengan filter.`
-                    : bisaBuat
-                      ? `Belum ada paket ${dana} TA ${tahun}. Mulai dari Buat Kwitansi atau Buat SPK.`
-                      : `Belum ada paket ${dana} TA ${tahun}.`}
+                    : `Belum ada paket ${dana} TA ${tahun}.${bisaBaris ? " Mulai dari baris isian di atas." : ""}`}
                 </EmptyRow>
               ) : (
                 hal.tampil.map((p) => {
@@ -405,21 +451,6 @@ export default function Belanja() {
 
       {kw.jendela}
       {ko.jendela}
-      {cepat && (
-        <IsianCepat
-          danaAwal={dana}
-          onClose={() => setCepat(false)}
-          onSelesai={(p) => {
-            setCepat(false);
-            semuaPosisi();
-            hal.awal();
-            // paket tampil di tabel sumber dana & tahun anggarannya, langsung dibuka untuk diperiksa
-            if (p.tahun !== tahun) pilihTahun(p.tahun);
-            if (p.dana !== dana && (p.dana === "RM" || p.dana === "BLU")) pilihDana(p.dana);
-            rincian(p);
-          }}
-        />
-      )}
     </>
   );
 }

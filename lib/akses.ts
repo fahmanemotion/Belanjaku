@@ -12,8 +12,9 @@
  *                         Kontrak (SPK) — Undangan, Penawaran, Evaluasi & BAHPL; PPK: Nota Dinas, SPK, Serah Terima, Pembayaran
  *   Operator Pengadaan  : mengerjakan SEMUA dokumen Kwitansi & Kontrak (bagian PPK maupun Pejabat Pengadaan), RM maupun BLU menurut
  *                         tabel yang dibuka, unit kerja mana pun — boleh banyak akun. PPK & Pejabat Pengadaan tetap bisa mengerjakannya sendiri
- *   Menu Belanja        : papan alur semua paket Kwitansi & SPK (posisi tahap + tombol tahap berikutnya) dan Isian Cepat; semua peran
- *                         melihat, yang mengerjakan tetap menurut izin pengadaan.ppk / pengadaan.pp / pengadaan.validasi
+ *   Menu Belanja        : satu baris isian untuk satu kegiatan (Operator Pengadaan & Administrator, karena mengisi bagian PPK dan
+ *                         Pejabat Pengadaan sekaligus), daftar Menunggu HPS, dan tabel semua paket Kwitansi & SPK. Semua peran melihat;
+ *                         tahap berikutnya dikerjakan menurut izin pengadaan.ppk / pengadaan.pp / pengadaan.validasi
  *   Validasi            : setelah tahap akhir, Pejabat Pengadaan dan PPK paket itu mencentang & memvalidasi (atau mengembalikan dengan
  *                         catatan); setelah keduanya, dokumen belanjanya masuk Pencairan (→ Belum dicairkan)
  *   Bendahara Pengeluaran & Bendahara Pengeluaran Pembantu : mencairkan dan mengesahkan                — boleh banyak akun

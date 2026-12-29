@@ -18,6 +18,7 @@
  */
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import dynamic from "next/dynamic";
+import { MenungguHps } from "@/components/BarisBelanja";
 import Combobox, { type OpsiCombo } from "@/components/Combobox";
 import FormPengaturanDokumen from "@/components/FormPengaturanDokumen";
 import Icon from "@/components/Icon";
@@ -139,7 +140,7 @@ export function useHakKontrak() {
 
 /**
  * Semua jendela alur Kontrak: rincian, form tiap tahap, batal/hapus, KPA & DIPA, dan pratinjau cetak.
- * Dipakai halaman Kontrak dan papan alur di menu Belanja, jadi form & aturannya selalu sama.
+ * Dipakai halaman Kontrak dan menu Belanja, jadi form & aturannya selalu sama.
  */
 export function useJendelaKontrak(/** dipanggil setelah nota dinas baru terbit */ onBaru?: () => void) {
   const { paket, danaAktif: dana, pilihDana, tahunAktif: tahun, pilihTahun } = useStore();
@@ -372,6 +373,15 @@ export default function Kontrak() {
         milik={hak.danaSaya}
       />
       {lihatSaja && hak.danaSaya && <TabelLihatSaja dana={dana} milik={hak.danaSaya} peran={penggunaAktif.peran} onBuka={pilihDana} />}
+
+      <MenungguHps
+        dana={dana}
+        alur="Kontrak"
+        onTerbit={(p) => {
+          setTab("Semua");
+          rincian(p.id);
+        }}
+      />
 
       <ol className="alur-paket alur-kontrak" aria-label={`Tahap kontrak ${dana}`}>
         {TAHAP_KONTRAK.map((t) => {
@@ -876,7 +886,7 @@ function FormNdKontrak({ awal, danaAwal, onClose, onSaved }: { awal?: Paket; dan
   const pilihPpk = !adalahPpk(penggunaAktif.peran);
   const nd = awal?.kontrak?.nd;
   const [pekerjaan, setPekerjaan] = useState(awal?.pekerjaan ?? "");
-  /** null: mengikuti nama pekerjaan sampai diubah sendiri (sama dengan Isian Cepat) */
+  /** null: mengikuti nama pekerjaan sampai diubah sendiri (sama dengan baris isian di menu Belanja) */
   const [kegiatanIsi, setKegiatan] = useState<string | null>(nd && nd.kegiatan !== awal?.pekerjaan ? nd.kegiatan : null);
   const kegiatan = kegiatanIsi ?? pekerjaan;
   const [jenis, setJenis] = useState(nd?.jenis ?? "Belanja Barang");

@@ -824,11 +824,14 @@ export function TabelHps({
   onPpn,
   coba = 0,
   onInfo,
+  berkasAwal,
 }: {
   nilai: BarisBarang[];
   onChange: (xs: BarisBarang[]) => void;
   ppn: boolean;
   onPpn: (v: boolean) => void;
+  /** berkas HPS yang sudah dipilih sebelum tabel ini tampil: langsung dibaca */
+  berkasAwal?: File;
   /** bertambah setiap kali simpan gagal karena isian tabel → sel yang salah ditandai merah & sel pertama difokuskan */
   coba?: number;
   /** pesan singkat (toast) */
@@ -1043,6 +1046,11 @@ export function TabelHps({
       setMembaca(false);
     }
   };
+
+  useEffect(() => {
+    void unggah(berkasAwal);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [berkasAwal]);
 
   const prosesTempel = (teks: string, asal: AsalTempel) => {
     const data = seragamkanAngka(bacaSalinan(teks));

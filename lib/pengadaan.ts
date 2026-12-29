@@ -319,6 +319,18 @@ export function dataPenyedia(p?: RefPenyedia): DataPenyedia | undefined {
   return { id: p.id, nama: p.nama, pimpinan: p.pimpinan, jabatan: p.jabatan, alamat: p.alamat, kota: p.kota, npwp: p.npwp, bank: p.bank, rekening: p.rekening };
 }
 
+/** Data penyedia yang lengkap tetapi keliru; batasnya sama dengan pemeriksaan database */
+export function salahPenyedia(d: DataPenyedia): string | null {
+  const digitNpwp = d.npwp.replace(/\D/g, "").length;
+  return d.alamat.trim().length < 5
+    ? "Alamat penyedia minimal 5 karakter"
+    : digitNpwp < 15 || digitNpwp > 16
+      ? "NPWP penyedia harus 15 atau 16 digit"
+      : !/^[0-9][0-9 .-]{4,39}$/.test(d.rekening.trim())
+        ? "Nomor rekening penyedia hanya angka, minimal 5 digit"
+        : null;
+}
+
 /** Data penyedia yang wajib ada untuk dokumen (Surat Pesanan s.d. Kwitansi) */
 export function kurangPenyedia(p?: Partial<DataPenyedia>): string[] {
   if (!p) return ["penyedia"];

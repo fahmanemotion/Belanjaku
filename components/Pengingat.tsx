@@ -3,7 +3,7 @@
 /**
  * Lonceng pengingat di bilah atas. Isinya dihitung langsung dari data paket (tidak disimpan), jadi hilang sendiri setelah dikerjakan:
  *   PPK & Pejabat Pengadaan : paket yang menunggu validasinya, dan (tanpa angka) paket yang sedang dikerjakan
- *   Operator Pengadaan      : paket yang dikembalikan untuk diperbaiki
+ *   Operator Pengadaan      : paket yang dikembalikan untuk diperbaiki, dan baris Belanja yang menunggu HPS
  */
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
@@ -11,9 +11,10 @@ import Icon from "./Icon";
 import { useStore } from "./StoreProvider";
 import { adalahOperator, danaPeran, type Dana } from "@/lib/data";
 import { belumTervalidasi, validasiSaya } from "@/lib/pengadaan";
+import type { BarisBelanja } from "@/lib/satuBaris";
 import type { Paket, Pengguna } from "@/lib/types";
 
-type Jenis = "validasi" | "perbaiki" | "jalan";
+type Jenis = "validasi" | "perbaiki" | "hps" | "jalan";
 export interface ButirPengingat {
   kunci: string;
   jenis: Jenis;
@@ -22,9 +23,9 @@ export interface ButirPengingat {
   tahun: number;
   jumlah: number;
 }
-const TEKS: Record<Jenis, string> = { validasi: "menunggu validasi Anda", perbaiki: "dikembalikan, perlu diperbaiki", jalan: "sedang dikerjakan" };
+const TEKS: Record<Jenis, string> = { validasi: "menunggu validasi Anda", perbaiki: "dikembalikan, perlu diperbaiki", hps: "menunggu upload HPS", jalan: "sedang dikerjakan" };
 
-export function susunPengingat(paket: Paket[], u: Pick<Pengguna, "id" | "peran">): ButirPengingat[] {
+export function susunPengingat(paket: Paket[], u: Pick<Pengguna, "id" | "peran">, baris: BarisBelanja[] = []): ButirPengingat[] {
   const admin = u.peran === "Administrator";
   const danaSaya = danaPeran(u.peran);
   const jenisUntuk = (p: Paket): Jenis | null => {
@@ -37,23 +38,26 @@ export function susunPengingat(paket: Paket[], u: Pick<Pengguna, "id" | "peran">
     return milik && !belumTervalidasi(p) ? "jalan" : null;
   };
   const peta = new Map<string, ButirPengingat>();
-  for (const p of paket) {
-    const jenis = jenisUntuk(p);
+  const butir = [
+    ...paket.map((p) => ({ p, jenis: jenisUntuk(p) })),
+    ...(admin || adalahOperator(u.peran) ? baris.map((p) => ({ p, jenis: "hps" as const })) : []),
+  ];
+  for (const { p, jenis } of butir) {
     if (!jenis) continue;
     const kunci = [jenis, p.alur, p.dana, p.tahun].join("|");
     const b = peta.get(kunci) ?? { kunci, jenis, alur: p.alur, dana: p.dana as Dana, tahun: p.tahun, jumlah: 0 };
     b.jumlah++;
     peta.set(kunci, b);
   }
-  const urut: Jenis[] = ["validasi", "perbaiki", "jalan"];
+  const urut: Jenis[] = ["validasi", "perbaiki", "hps", "jalan"];
   return [...peta.values()].sort((a, b) => urut.indexOf(a.jenis) - urut.indexOf(b.jenis) || b.tahun - a.tahun || a.kunci.localeCompare(b.kunci));
 }
 
 export default function Pengingat() {
-  const { paket, penggunaAktif, tahunAktif, pilihDana, pilihTahun } = useStore();
+  const { paket, barisBelanja, penggunaAktif, tahunAktif, pilihDana, pilihTahun } = useStore();
   const [buka, setBuka] = useState(false);
   const wrap = useRef<HTMLDivElement>(null);
-  const butir = susunPengingat(paket, penggunaAktif);
+  const butir = susunPengingat(paket, penggunaAktif, barisBelanja);
   const perlu = butir.filter((b) => b.jenis !== "jalan").reduce((s, b) => s + b.jumlah, 0);
 
   useEffect(() => {
@@ -88,7 +92,7 @@ export default function Pengingat() {
           {butir.map((b) => (
             <Link
               key={b.kunci}
-              href={b.alur === "Kontrak" ? "/kontrak" : "/pengadaan"}
+              href={b.jenis === "hps" ? "/belanja" : b.alur === "Kontrak" ? "/kontrak" : "/pengadaan"}
               className={`pengingat-butir ${b.jenis}`}
               onClick={() => {
                 pilihDana(b.dana);
@@ -96,7 +100,7 @@ export default function Pengingat() {
                 setBuka(false);
               }}
             >
-              <Icon name={b.alur === "Kontrak" ? "contract" : "box"} />
+              <Icon name={b.jenis === "hps" ? "upload" : b.alur === "Kontrak" ? "contract" : "box"} />
               <span>
                 <b>
                   {b.jumlah} {b.alur} {b.dana}

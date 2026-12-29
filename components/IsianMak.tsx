@@ -16,11 +16,11 @@ import { akunSesuaiDana } from "@/lib/data";
 import { akunDariMak, rapikanMak, salahMak } from "@/lib/mak";
 
 /** `makAwal`: MAK paket yang sedang diubah; bila belum ada di FA Detail, isian langsung terbuka dalam mode manual */
-export function useIsianMak(makAwal: string | undefined, dana: string, info: MakTahun) {
+export function useIsianMak(makAwal: string | undefined, dana: string, info: MakTahun, akunUraianAwal = "") {
   const { referensi } = useStore();
   const [mak, setMak] = useState(makAwal ?? "");
   const [pilihan, setPilihan] = useState<"daftar" | "manual" | null>(null);
-  const [akunUraian, setAkunUraian] = useState("");
+  const [akunUraian, setAkunUraian] = useState(akunUraianAwal);
   const diFa = info.daftarMak.find((m) => m.kode === mak);
   const manual = pilihan ? pilihan === "manual" : !!makAwal && mak === makAwal && !info.memuat && !diFa;
   const akun = akunDariMak(mak);

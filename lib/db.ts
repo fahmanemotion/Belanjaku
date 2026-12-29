@@ -3,6 +3,7 @@
  * pemuat data per tabel, dan penerjemah pesan galat.
  * Semua pembacaan dibatasi Row Level Security; semua perubahan lewat RPC (lihat supabase/migrations).
  */
+import type { BarisBelanja } from "@/lib/satuBaris";
 import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
 import { labelJenisAkun, statusBelanja } from "./data";
 import type { DataPok } from "./mak";
@@ -365,6 +366,27 @@ export function kePengaturan(r: Record<string, unknown>): PengaturanDokumen {
     kpaNip: t("kpa_nip", "kpaNip"),
     pembuatNama: t("pembuat_nama", "pembuatNama"),
   };
+}
+
+/** Baris baris_belanja (snake_case) → BarisBelanja */
+export function keBarisBelanja(r: Record<string, unknown>): BarisBelanja {
+  return {
+    id: String(r.id),
+    tahun: Number(r.tahun),
+    dana: r.dana as BarisBelanja["dana"],
+    alur: r.alur as BarisBelanja["alur"],
+    pekerjaan: String(r.pekerjaan ?? ""),
+    isian: r.isian as BarisBelanja["isian"],
+    dibuatOleh: String(r.dibuat_oleh ?? ""),
+    diubahPada: String(r.updated_at ?? ""),
+  };
+}
+
+/** Baris menu Belanja yang menunggu HPS, terbaru di atas */
+export async function muatBarisBelanja(sb: SupabaseClient): Promise<BarisBelanja[]> {
+  const { data, error } = await sb.from("baris_belanja").select("*").order("created_at", { ascending: false });
+  if (error) throw error;
+  return (data ?? []).map(keBarisBelanja);
 }
 
 /** Semua paket pengadaan, terbaru di atas */

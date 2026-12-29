@@ -57,8 +57,6 @@ export default function InputNomor({
   tanggal,
   nilai,
   onChange,
-  ringkas = false,
-  disabled = false,
 }: {
   label: string;
   jenis: JenisNomor;
@@ -67,15 +65,12 @@ export default function InputNomor({
   tanggal: string;
   nilai: NilaiNomor;
   onChange: (n: NilaiNomor) => void;
-  /** untuk sel tabel (Isian Cepat): tanpa judul & keterangan nomor, hanya isian dan pilihan tulis lengkap */
-  ringkas?: boolean;
-  disabled?: boolean;
 }) {
   const pola = polaNomor(jenis, dana, tanggal);
   const lengkap = nomorLengkap(nilai, pola);
   return (
-    <div className={ringkas ? "isian-grup ringkas-nomor" : "full isian-grup"}>
-      {!ringkas && <span className="isian-label">{label}</span>}
+    <div className="full isian-grup">
+      <span className="isian-label">{label}</span>
       {nilai.manual ? (
         <input
           className="mono"
@@ -83,7 +78,6 @@ export default function InputNomor({
           onChange={(e) => onChange({ ...nilai, bebas: e.target.value })}
           placeholder={pola.awal + pola.contoh + pola.akhir}
           aria-label={label}
-          disabled={disabled}
           spellCheck={false}
         />
       ) : (
@@ -95,7 +89,6 @@ export default function InputNomor({
             onChange={(e) => onChange(isiTengah(jenis, nilai, e.target.value))}
             placeholder={pola.contoh}
             aria-label={`${label} — bagian tengah nomor`}
-            disabled={disabled}
             spellCheck={false}
           />
           <span className="mono nomor-tetap">{pola.akhir}</span>
@@ -107,7 +100,7 @@ export default function InputNomor({
         </small>
       )}
       <small className="isian-catatan">
-        {ringkas ? null : nilai.manual ? (
+        {nilai.manual ? (
           "Nomor ditulis lengkap sesuai dokumen."
         ) : lengkap ? (
           <>
@@ -119,7 +112,6 @@ export default function InputNomor({
         <button
           type="button"
           className="tautan"
-          disabled={disabled}
           onClick={() =>
             onChange(
               nilai.manual
