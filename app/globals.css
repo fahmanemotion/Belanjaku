@@ -2164,7 +2164,7 @@ button.doc-chip:hover { background: color-mix(in srgb, var(--accent) 10%, var(--
 .bi-baris {
   display: grid; align-items: stretch;
   grid-template-columns: 100px minmax(200px, 1fr) 130px 172px 154px 134px 104px 138px auto;
-  border: 1px solid var(--line); border-radius: 14px; background: var(--panel);
+  border: 1.5px solid var(--ink); border-radius: 14px; background: var(--panel); /* hitam di mode terang, putih di mode gelap */
 }
 .bi-sel { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 8px 10px 6px; border-right: 1px solid var(--line); position: relative; }
 .bi-sel:last-child { border-right: 0; }
