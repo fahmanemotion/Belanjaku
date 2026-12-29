@@ -485,6 +485,8 @@ tahun itu belum diunggah, kartu menampilkan "FA Detail TA … belum diunggah". P
 
 **Upload FA Detail** (Administrator & Operator Pengadaan): unduh dari SAKTI *Laporan Realisasi SP2D — FA Detail 16 Segmen*
 per Program sampai **Item** (atau sampai Akun) dalam format **Excel (.xlsx)**, klik **Upload FA Detail**, pilih / seret filenya.
+**Hanya basis SP2D yang diterima** (judul `LAPORAN REALISASI SP2D TA …`). Berkas basis akrual (`LAPORAN KETERSEDIAAN DANA DETAIL TA …`),
+berjudul lain, tanpa judul, atau bukan .xlsx **ditolak** sebelum bisa diterapkan.
 Aplikasi menampilkan ringkasan dan hasil validasi (total dicocokkan dengan baris **JUMLAH SELURUHNYA**, jumlah item dengan nilai akun,
 kode satker 287494). Setelah **Terapkan data**:
 

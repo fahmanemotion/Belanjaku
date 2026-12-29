@@ -1,5 +1,5 @@
 /**
- * PEMBACA "LAPORAN REALISASI — FA DETAIL 16 SEGMEN" (GLP039) DARI SAKTI (.xlsx)
+ * PEMBACA "LAPORAN REALISASI SP2D — FA DETAIL 16 SEGMEN" (GLP039) DARI SAKTI (.xlsx)
  * -------------------------------------------------------------------------------
  * Berjalan sepenuhnya di browser, tanpa library tambahan:
  *   1. File .xlsx (arsip zip) dibuka dengan DecompressionStream("deflate-raw") — lihat lib/xlsx.ts.
@@ -19,7 +19,9 @@
  *      posisi angka pada baris "JUMLAH SELURUHNYA". Realisasi = periode lalu + periode ini,
  *      sisa = pagu − lock pagu − realisasi (sama dengan kolom SISA ANGGARAN di SAKTI).
  *   5. Sumber dana tidak ada di laporan; ditentukan dari kode akun (525xxx & 537xxx = BLU, selain itu RM).
- *   6. Hasil divalidasi: total baris MAK dibandingkan dengan baris JUMLAH SELURUHNYA,
+ *   6. Hanya basis SP2D yang diterima (judul "LAPORAN REALISASI SP2D TA …"). Unduhan basis akrual berjudul
+ *      "LAPORAN KETERSEDIAAN DANA DETAIL TA …": susunan kolomnya sama tetapi realisasinya berbeda, jadi ditolak.
+ *   7. Hasil divalidasi: total baris MAK dibandingkan dengan baris JUMLAH SELURUHNYA,
  *      dan jumlah item dibandingkan dengan nilai akunnya.
  */
 import { danaDariAkun, type DataPok, type ItemMentah, type BarisMakMentah } from "./mak";
@@ -27,6 +29,8 @@ import { bacaXlsx, type Baris, type Sel } from "./xlsx";
 
 export interface RingkasanFa {
   file: string;
+  /** judul laporan, mis. "LAPORAN REALISASI SP2D TA 2026" */
+  judul: string;
   periode: string;
   satker: string;
   kodeSatker: string;
@@ -64,6 +68,11 @@ const POLA_LEVEL: [Level, RegExp][] = [
   ["sub", /^\d{3}\.[0-9A-Z]{1,3}$/],
   ["akun", /^\d{6}$/],
 ];
+/** Judul FA Detail basis SP2D — satu-satunya yang diterima */
+const JUDUL_SP2D = /^LAPORAN REALISASI SP2D\b/i;
+/** Judul FA Detail basis akrual */
+const JUDUL_AKRUAL = /^LAPORAN KETERSEDIAAN DANA\b/i;
+const CARA_UNDUH = 'Unduh ulang dari SAKTI dengan basis SP2D; judul yang benar "LAPORAN REALISASI SP2D".';
 const POLA_ITEM = /^(\d{6})\.\s*(\S[\s\S]*)$/;
 
 export function tafsirFaDetail(baris: Baris[], namaFile: string): HasilFa {
@@ -76,7 +85,7 @@ export function tafsirFaDetail(baris: Baris[], namaFile: string): HasilFa {
   let periode = "";
   let satker = "";
   let kodeSatker = "";
-  let adaKepala = false;
+  let judul = "";
   let kolom: number[] | null = null; // kolom pagu, lock, realisasi lalu, realisasi ini
   let totalLaporan: RingkasanFa["totalLaporan"] = null;
   let sambungan = 0;
@@ -99,7 +108,13 @@ export function tafsirFaDetail(baris: Baris[], namaFile: string): HasilFa {
     if (teks.length === 0) continue;
     const t0 = teks[0].v;
 
-    if (/^LAPORAN REALISASI/i.test(t0)) { adaKepala = true; continue; }
+    if (!judul && /^LAPORAN\b/i.test(t0)) {
+      judul = t0.replace(/\s+/g, " ").trim();
+      if (JUDUL_AKRUAL.test(judul)) return { ok: false, pesan: `Berkas ditolak: ini FA Detail basis akrual ("${judul}"). ${CARA_UNDUH}` };
+      if (!JUDUL_SP2D.test(judul)) return { ok: false, pesan: `Berkas ditolak: judulnya "${judul}", bukan FA Detail basis SP2D. ${CARA_UNDUH}` };
+      continue;
+    }
+    if (JUDUL_SP2D.test(t0)) continue;
     if (/^Per Program\s*;/i.test(t0)) continue;
     if (/^Periode\s+\S+\s+\d{4}$/i.test(t0)) { periode = t0.replace(/^Periode\s+/i, ""); continue; }
     if (/^Satuan Kerja/i.test(t0)) {
@@ -213,15 +228,8 @@ export function tafsirFaDetail(baris: Baris[], namaFile: string): HasilFa {
   }
 
   const daftar = Array.from(mak.values());
-  if (daftar.length === 0) {
-    return {
-      ok: false,
-      pesan: adaKepala
-        ? "Tidak ada baris akun yang terbaca. Pastikan laporan diekspor per Program sampai Akun (atau Item)."
-        : "File ini bukan Laporan FA Detail 16 Segmen dari SAKTI.",
-    };
-  }
-  if (!adaKepala) peringatan.push("Judul laporan tidak dikenali; pastikan file berasal dari menu Laporan FA Detail SAKTI");
+  if (!judul) return { ok: false, pesan: `Berkas ditolak: judul laporan tidak ditemukan, jadi tidak bisa dipastikan FA Detail basis SP2D. ${CARA_UNDUH}` };
+  if (daftar.length === 0) return { ok: false, pesan: "Tidak ada baris akun yang terbaca. Pastikan laporan diekspor per Program sampai Akun (atau Item)." };
   if (kodeSatker && kodeSatker !== "287494") peringatan.push(`Kode satker pada file (${kodeSatker}) berbeda dengan PIP Makassar (287494)`);
   if (akunAneh.size) peringatan.push(`Akun di luar belanja 51/52/53: ${Array.from(akunAneh).join(", ")} (sumber dana dianggap RM)`);
 
@@ -259,6 +267,7 @@ export function tafsirFaDetail(baris: Baris[], namaFile: string): HasilFa {
     },
     ringkasan: {
       file: namaFile,
+      judul,
       periode,
       satker,
       kodeSatker,
@@ -279,7 +288,7 @@ export function tafsirFaDetail(baris: Baris[], namaFile: string): HasilFa {
 
 /** Baca berkas FA Detail (.xlsx) dari input file / seret-lepas */
 export async function bacaFaDetail(file: File): Promise<HasilFa> {
-  if (!/\.xlsx$/i.test(file.name)) return { ok: false, pesan: "Pilih berkas Excel berformat .xlsx hasil unduhan SAKTI" };
+  if (!/\.xlsx$/i.test(file.name)) return { ok: false, pesan: "Berkas ditolak: pilih FA Detail basis SP2D berformat Excel (.xlsx) hasil unduhan SAKTI, bukan PDF atau format lain." };
   try {
     return tafsirFaDetail(await bacaXlsx(file), file.name);
   } catch (e) {

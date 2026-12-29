@@ -71,7 +71,7 @@ export default function UnggahFaDetail({ onClose, onTersimpan }: { onClose: () =
   return (
     <Modal
       title="Upload FA Detail"
-      description="Berkas Excel (.xlsx) dari SAKTI: Laporan Realisasi FA Detail 16 Segmen, per Program sampai Akun atau Item. Kertas Kerja POK untuk semua pengguna akan diganti dengan isi berkas ini."
+      description="Berkas Excel (.xlsx) dari SAKTI: Laporan FA Detail 16 Segmen basis SP2D (judulnya LAPORAN REALISASI SP2D), per Program sampai Akun atau Item. Basis akrual ditolak. Kertas Kerja POK untuk semua pengguna akan diganti dengan isi berkas ini."
       submitLabel="Terapkan data"
       onSubmit={terapkan}
       onClose={onClose}
@@ -101,7 +101,7 @@ export default function UnggahFaDetail({ onClose, onTersimpan }: { onClose: () =
           <Icon name={r ? "file" : "upload"} />
         </span>
         <b>{membaca ? "Membaca berkas…" : r ? r.file : "Pilih berkas atau seret ke sini"}</b>
-        <small>{r ? "Klik untuk memilih berkas lain" : "Format .xlsx · Laporan FA Detail 16 Segmen dari SAKTI"}</small>
+        <small>{r ? "Klik untuk memilih berkas lain" : "Format .xlsx · FA Detail 16 Segmen basis SP2D dari SAKTI"}</small>
       </label>
 
       {hasil && !hasil.ok && (
@@ -124,6 +124,10 @@ export default function UnggahFaDetail({ onClose, onTersimpan }: { onClose: () =
           </div>
 
           <ul className="unggah-cek full" aria-label="Hasil validasi">
+            <li className="ok">
+              <Icon name="check" />
+              Basis SP2D · {r.judul}
+            </li>
             {usang && (
               <li className="warn">
                 <Icon name="info" />
