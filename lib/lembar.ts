@@ -28,7 +28,7 @@ const anakIsi = (n: Node) => [...n.childNodes].filter((x) => elemen(x) || (x.nod
 function bolehPutus(anak: Node[], j: number): boolean {
   const ini = anak[j];
   const lalu = anak[j - 1];
-  if (cocok(ini, `${TTD}, .baris-total, .baris-tipis, .baris-kosong, .blok-akhir, .kt-terbilang, .kt-paraf`)) return false;
+  if (cocok(ini, `${TTD}, .baris-total, .baris-tipis, .baris-kosong, .blok-akhir, .kt-paraf`)) return false;
   if (elemen(ini) && ini.localName === "tr" && ini.querySelector(".ttd-blok")) return false;
   // nomor butir & sel tabel bersebelahan, bukan berurutan ke bawah
   if (cocok(ini.parentNode, "li, tr")) return false;
@@ -43,7 +43,7 @@ function bolehPutus(anak: Node[], j: number): boolean {
     while (cocok(anak[b + 1], ".baris-spek")) b++;
     if (b - a < SPEK_MENYATU || j - a < 2) return false;
   }
-  // judul kelompok, judul pasal, baris jumlah (diikuti terbilang), dan baris jarak pembuka tabel tidak ditinggal sendirian
+  // judul kelompok, judul pasal, baris jumlah, dan baris jarak pembuka tabel tidak ditinggal sendirian
   if (cocok(lalu, ".baris-judul, .baris-total, .blok-jarak:not(.blok-akhir), .baris-kosong, p.tebal")) return false;
   // sel yang digabung ke bawah (rowspan) tetap utuh
   for (let i = Math.max(0, j - 6); i < j; i++) {

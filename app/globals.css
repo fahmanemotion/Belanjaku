@@ -2077,9 +2077,7 @@ button.doc-chip:hover { background: color-mix(in srgb, var(--accent) 10%, var(--
 .kt-kv-kw td:nth-child(2) { width: 4mm; }
 .kt-uang { display: inline-flex; justify-content: space-between; min-width: 36mm; gap: 3mm; }
 .kt-tembusan { margin-top: 6mm; font-size: 11pt; }
-.kt-terbilang { display: flex; gap: 4mm; padding-left: 6mm; }
 .kt-tabel-harga .baris-item td:nth-child(5), .kt-tabel-harga .baris-item td:nth-child(6) { text-align: right; }
-.dok-tabel td.kt-tanpa-garis { border-left-color: transparent; border-bottom-color: transparent; }
 .dok-tabel .kt-tebal td { font-weight: 700; }
 .kt-arsir { background: #9a9a9a !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 .kt-jadwal { font-size: 10pt; }

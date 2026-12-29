@@ -286,23 +286,31 @@ function Uang({ n }: { n: number }) {
   );
 }
 
-/** Baris Total / PPN / Jumlah di bawah tabel barang */
-function barisTotal(t: Total, ppn: boolean, kolomKosong: number, label: [string, string, string] = ["Total", "Ppn 11 %", "Jumlah"], sesudah = 0) {
-  const baris = (nama: string, n: number, tebal = false) => (
-    <tr className={`baris-total${tebal ? " kt-tebal" : ""}`}>
-      {kolomKosong > 0 && <td colSpan={kolomKosong} className="kt-tanpa-garis" />}
+/** Kotak terbilang di kiri baris total: gabungan kolom No. sampai satuan, setinggi baris total (dengan / tanpa PPN) */
+function SelTerbilang({ n, ppn, label = "TERBILANG" }: { n: number; ppn: boolean; label?: string }) {
+  return (
+    <td colSpan={4} rowSpan={ppn ? 3 : 2} className="miring">
+      {label} : {terbilangRupiah(n)}
+    </td>
+  );
+}
+
+/** Baris Total / PPN / Jumlah di bawah tabel barang, dengan terbilangnya di sebelah kiri */
+function barisTotal(t: Total, ppn: boolean, label: [string, string, string] = ["Total", "Ppn 11 %", "Jumlah"]) {
+  const baris = (nama: string, n: number, kelas = "", kiri?: ReactNode) => (
+    <tr className={`baris-total${kelas}`}>
+      {kiri}
       <td>{nama}</td>
       <td>
         <Rp n={n} />
       </td>
-      {sesudah > 0 && <td colSpan={sesudah} />}
     </tr>
   );
   return (
     <>
-      {baris(label[0], t.jumlah)}
+      {baris(label[0], t.jumlah, "", <SelTerbilang n={t.total} ppn={ppn} />)}
       {ppn && baris(label[1], t.ppn)}
-      {baris(label[2], t.total, true)}
+      {baris(label[2], t.total, " kt-tebal")}
     </>
   );
 }
@@ -461,14 +469,9 @@ function Hps(d: D) {
         </thead>
         <tbody>
           {barisItem(p.item, (x, no) => [no, x.uraian, angkaVolume(x.jumlah), x.satuan, angkaHarga(x.hargaHps), <Rp key="j" n={nilaiBaris(x.jumlah, x.hargaHps)} />], 4)}
-          {barisTotal(d.hps, p.ppn, 4)}
+          {barisTotal(d.hps, p.ppn)}
         </tbody>
       </table>
-      <p className="kt-terbilang jarak">
-        <i>Terbilang</i>
-        <span>:</span>
-        <i>{terbilangRupiah(d.hps.total)}</i>
-      </p>
       <div className="ttd-kanan">
         <Ttd {...ttdPpk(d, [`Makassar, ${tgl(p.nd.tanggal)}`])} />
       </div>
@@ -679,7 +682,7 @@ function TabelDkh({ item, harga, total, ppn }: { item: ItemPaket[]; harga: (x: I
           4,
         )}
         <tr className="blok-jarak blok-akhir">{kosong(6)}</tr>
-        {total && barisTotal(total, ppn, 4, ["TOTAL", "PPN 11%", "JUMLAH"])}
+        {total && barisTotal(total, ppn, ["TOTAL", "PPN 11%", "JUMLAH"])}
       </tbody>
     </table>
   );
@@ -1236,9 +1239,9 @@ function BaNegosiasi(d: D) {
 
 function LampiranNegosiasi(d: D) {
   const { p, k } = d;
-  const baris = (nama: string, a: number, b: number, tebal = false) => (
-    <tr className={`baris-total${tebal ? " kt-tebal" : ""}`}>
-      <td colSpan={4} className="kt-tanpa-garis" />
+  const baris = (nama: string, a: number, b: number, kelas = "", kiri?: ReactNode) => (
+    <tr className={`baris-total${kelas}`}>
+      {kiri}
       <td>{nama}</td>
       <td>
         <Rp n={a} />
@@ -1293,9 +1296,9 @@ function LampiranNegosiasi(d: D) {
             (x, no) => [no, x.uraian, angkaVolume(x.jumlah), x.satuan, <RpSatuan key="a" n={x.hargaTawar ?? 0} />, <Rp key="b" n={nilaiBaris(x.jumlah, x.hargaTawar ?? 0)} />, <RpSatuan key="c" n={x.harga ?? 0} />, <Rp key="d" n={nilaiBaris(x.jumlah, x.harga ?? 0)} />],
             6,
           )}
-          {baris("Total", d.tawar.jumlah, d.nego.jumlah)}
+          {baris("Total", d.tawar.jumlah, d.nego.jumlah, "", <SelTerbilang n={d.nego.total} ppn={p.ppn} label="TERBILANG HARGA NEGOSIASI" />)}
           {p.ppn && baris("Ppn 11 %", d.tawar.ppn, d.nego.ppn)}
-          {baris("Jumlah", d.tawar.total, d.nego.total, true)}
+          {baris("Jumlah", d.tawar.total, d.nego.total, " kt-tebal")}
         </tbody>
       </table>
       <TtdDua kiri={ttdPeny(d, ["Penyedia"])} kanan={ttdPp(d)} />
@@ -1479,12 +1482,7 @@ function Spk(d: D) {
                 </thead>
                 <tbody>
                   {barisItem(p.item, (x, no) => [no, x.uraian, angkaVolume(x.jumlah), x.satuan, <RpSatuan key="h" n={x.harga ?? 0} />, <Rp key="j" n={nilaiBaris(x.jumlah, x.harga ?? 0)} />], 4)}
-                  {barisTotal(d.nego, p.ppn, 4, ["Jumlah", "PPN 11 %", "Nilai"])}
-                  <tr>
-                    <td colSpan={6} className="miring">
-                      TERBILANG : {terbilangRupiah(d.nego.total)}
-                    </td>
-                  </tr>
+                  {barisTotal(d.nego, p.ppn, ["Jumlah", "PPN 11 %", "Nilai"])}
                 </tbody>
               </table>
             </td>
