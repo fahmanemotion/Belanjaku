@@ -2045,6 +2045,7 @@ button.doc-chip:hover { background: color-mix(in srgb, var(--accent) 10%, var(--
 .form fieldset.cek-grup legend { padding: 0 6px; font-size: 12.5px; font-weight: 600; color: var(--muted); }
 .form .peringatan-isian.netral { background: var(--sub); color: var(--ink); font-weight: 500; }
 .teks-peringatan, .form .isian-catatan.teks-peringatan { color: var(--warn); font-weight: 600; }
+.teks-galat { color: var(--bad); font-weight: 600; }
 @media (max-width: 767px) { .form fieldset.cek-grup { grid-template-columns: minmax(0, 1fr); } }
 
 .dok-hal .tebal { font-weight: 700; }

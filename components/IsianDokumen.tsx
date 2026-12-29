@@ -62,6 +62,7 @@ export default function IsianDokumen({
   nilai,
   onChange,
   otomatis,
+  kembar,
 }: {
   /** nama dokumen di label kolom */
   dok: string;
@@ -77,6 +78,8 @@ export default function IsianDokumen({
   onChange: (n: NilaiNomor) => void;
   /** bagian tengah nomor otomatis untuk tanggal ini */
   otomatis: string;
+  /** pesan bila nomornya sudah dipakai dokumen lain */
+  kembar?: string | null;
 }) {
   const lengkap = nomorLengkap(nilai, jenis, dana, tanggal, otomatis);
   const janggal = nilai.manual ? bentukNomor(nilai.isi.trim(), tanggal) : null;
@@ -92,6 +95,7 @@ export default function IsianDokumen({
         </Sel>
         <Sel
           nama="no"
+          salah={!!kembar}
           label={`No. ${dok}`}
           aksi={
             nilai.manual ? (
@@ -122,6 +126,7 @@ export default function IsianDokumen({
           "Ketik 6 angka tengahnya (bulan, tanggal, nomor urut) atau nomor lengkap."
         )}
       </small>
+      {kembar && <small className="teks-galat">{kembar}</small>}
       {janggal && <small className="teks-peringatan">{janggal}</small>}
     </div>
   );

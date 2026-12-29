@@ -284,38 +284,69 @@ export function tengahNomor(jenis: JenisNomor, nomor: string): string | null {
   return new RegExp(`^PL\\.102/${KODE_NOMOR[jenis]}/PPK-[A-Z]+/KW/([^/]+)/PIP\\.MKS-\\d{4}$`).exec(nomor.trim())?.[1] ?? null;
 }
 
-const nomorPaket = (p: Paket) => [p.nd.nomor, p.sp?.nomor, p.nota?.nomor, p.bap?.nomor, p.bast?.nomor, p.kwitansi?.nomor].filter(Boolean) as string[];
+export const NAMA_DOKUMEN: Record<JenisNomor, string> = { nd: "Nota Dinas", sp: "Surat Pesanan", nota: "Nota Pembelian", bap: "BA Pemeriksaan", bast: "BAST", kw: "Kwitansi" };
+
+export type NomorDokumen = Partial<Record<JenisNomor, string>>;
+const nomorDokumen = (p: Paket): NomorDokumen => ({ nd: p.nd.nomor, sp: p.sp?.nomor, nota: p.nota?.nomor, bap: p.bap?.nomor, bast: p.bast?.nomor, kw: p.kwitansi?.nomor });
+
+/** Nomor yang sudah dipakai satu kegiatan: paket Kwitansi, atau baris Menunggu HPS yang nomornya ditulis manual */
+export interface NomorDipakai {
+  id: string;
+  /** untuk pesan, mis. "paket PKT-2026-0001" */
+  sebutan: string;
+  dana: string;
+  tahun: number;
+  nomor: string[];
+}
+export const nomorPaket = (paket: Paket[]): NomorDipakai[] =>
+  paket
+    .filter((p) => p.alur === "Kwitansi")
+    .map((p) => ({ id: p.id, sebutan: `paket ${p.id}`, dana: p.dana, tahun: p.tahun, nomor: Object.values(nomorDokumen(p)).filter(Boolean) }));
 
 /**
  * Nomor tengah otomatis untuk dokumen bertanggal `iso`: bulan + tanggal + urutan berikutnya pada tanggal itu (RM dan BLU
  * dihitung sendiri-sendiri). Satu kegiatan memakai satu nomor urut per tanggal, jadi dokumen bertanggal sama bernomor sama.
  * `idSendiri`: paket yang sedang dikerjakan; nomor yang sudah dipakainya pada tanggal itu dipertahankan.
  */
-export function nomorOtomatis(paket: Paket[], dana: string, iso: string, idSendiri?: string): string {
+export function nomorOtomatis(dipakai: NomorDipakai[], dana: string, iso: string, idSendiri?: string): string {
   const depan = bulanTanggal(iso);
   if (!depan) return "";
   const pola = new RegExp(`^PL\\.102/[A-Z]+/PPK-${dana}/KW/${depan}(\\d{2})/PIP\\.MKS-${tahunDari(iso)}$`);
-  const pakai = new Set<number>();
-  for (const p of paket) {
-    if (p.alur !== "Kwitansi" || p.dana !== dana) continue;
-    for (const n of nomorPaket(p)) {
+  const terpakai = new Set<number>();
+  for (const p of dipakai) {
+    if (p.dana !== dana) continue;
+    for (const n of p.nomor) {
       const urut = pola.exec(n)?.[1];
       if (!urut) continue;
       if (p.id === idSendiri) return depan + urut;
-      pakai.add(Number(urut));
+      terpakai.add(Number(urut));
     }
   }
-  let n = Math.max(0, ...pakai) + 1;
-  if (n > 99) for (n = 1; pakai.has(n); ) n++;
+  let n = Math.max(0, ...terpakai) + 1;
+  if (n > 99) for (n = 1; terpakai.has(n); ) n++;
   return depan + String(n).padStart(2, "0");
 }
 
-/** Paket lain yang sudah memakai salah satu nomor ini (nomor dokumen Kwitansi) */
-export function pemakaiNomor(nomor: string[], paket: Paket[], idSendiri?: string): { nomor: string; id: string } | null {
-  for (const p of paket) {
-    if (p.id === idSendiri || p.alur !== "Kwitansi") continue;
-    const sama = nomorPaket(p).find((n) => nomor.includes(n));
-    if (sama) return { nomor: sama, id: p.id };
+const rapikan = (nomor: string) => nomor.toUpperCase().replace(/\s+/g, "");
+/** Bagian yang harus unik antarkegiatan: nomor urut + sumber dana + tahun (tanpa kode dokumen); pola lain = nomornya sendiri */
+const kunciNomor = (nomor: string) => rapikan(nomor).replace(/^PL\.102\/[A-Z]+\/(PPK-(?:RM|BLU)\/KW\/[^/]+\/PIP\.MKS-\d{4})$/, "$1");
+
+/**
+ * Nomor dokumen Kwitansi tidak boleh kembar, otomatis maupun manual; aturan yang sama ada di database
+ * (app.cegah_nomor_kwitansi_ganda). `sendiri`: paket yang sedang diubah; nomornya yang tidak berubah tidak diperiksa.
+ */
+export function nomorGanda(baru: NomorDokumen, dipakai: NomorDipakai[], tahun: number, sendiri?: Paket): { jenis: JenisNomor; pesan: string } | null {
+  const lama = sendiri ? nomorDokumen(sendiri) : {};
+  const semua: NomorDokumen = { ...lama, ...baru };
+  for (const jenis of Object.keys(baru) as JenisNomor[]) {
+    const nomor = baru[jenis];
+    if (!nomor || nomor === lama[jenis]) continue;
+    const kembar = (Object.keys(semua) as JenisNomor[]).find((j) => j !== jenis && rapikan(semua[j] ?? "") === rapikan(nomor));
+    if (kembar) return { jenis, pesan: `Nomor ${nomor} dipakai untuk ${NAMA_DOKUMEN[jenis]} dan ${NAMA_DOKUMEN[kembar]}. Tulis nomor yang berbeda.` };
+    const kunci = kunciNomor(nomor);
+    const lain = dipakai.find((d) => d.tahun === tahun && d.id !== sendiri?.id && d.nomor.some((n) => kunciNomor(n) === kunci));
+    const urut = /^PPK-(RM|BLU)\/KW\/([^/]+)\//.exec(kunci);
+    if (lain) return { jenis, pesan: `Nomor ${urut ? `${urut[2]} (${urut[1]})` : nomor} sudah dipakai ${lain.sebutan}. Tulis nomor lain.` };
   }
   return null;
 }

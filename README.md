@@ -178,7 +178,9 @@ Mengikuti berkas `NODIN_KWITANSI.xlsx` (sheet pertama s.d. terakhir). Satu **pak
   Kode: Nota Dinas `HPS`, Surat Pesanan `SP`, Nota Pembelian `NT`, BA Pemeriksaan `BAPP`, BAST `BAST`, Kwitansi `KW`. Enam angka
   tengahnya = bulan, tanggal, dan nomor urut dokumen pada tanggal itu, dihitung per sumber dana; satu kegiatan memakai nomor urut yang sama
   untuk dokumen bertanggal sama. Tiap dokumen bisa **Otomatis** atau **Tulis manual** (bagian tengahnya saja, atau nomor lengkap berpola lain).
-  Nomor berpola ini yang sudah dipakai paket lain ditolak database. Nomor lama (`KO-`/`KW-` dengan bulan Romawi) tetap apa adanya.
+  **Nomor tidak boleh kembar**, otomatis maupun manual: satu nomor urut hanya milik satu kegiatan (RM dan BLU terpisah), nomor berpola lain
+  tidak boleh sama dengan nomor paket lain, dan dua dokumen dalam satu paket tidak boleh bernomor sama. Form menolaknya (termasuk terhadap
+  nomor di baris *Menunggu HPS*), begitu juga database. Nomor lama (`KO-`/`KW-` dengan bulan Romawi) tetap apa adanya.
 - **Tanggal bawaan**: Surat Pesanan = Nota Dinas; BA Pemeriksaan & BAST = Nota Pembelian; Kwitansi = BAST. Semuanya bisa diubah sendiri.
 - **Terbilang** (*… Rupiah.*), hari & tanggal dalam huruf di BAP/BAST (*Kamis tanggal Delapan Bulan Oktober Tahun Dua Ribu Dua Puluh Enam*),
   dan PPN 11% dihitung otomatis (PPN dibulatkan ke rupiah terdekat).
@@ -365,6 +367,8 @@ barunya di-push:
   yang sudah ada; bila satu tahap ditolak, semuanya batal.
 - `20261230150000_nomor_dokumen_kwitansi.sql` (v90): kolom `paket_pengadaan.nota_nomor` (nomor Nota Pembelian, ikut di `v_paket` &
   `simpan_pembelian`), trigger `cegah_nomor_kwitansi_ganda` (nomor berpola `PL.102/…/KW/…` tidak boleh dipakai dua paket).
+- `20261230160000_nomor_tidak_kembar.sql` (v90): pemeriksaan itu berlaku untuk semua nomor dokumen Kwitansi yang baru diisi atau diubah,
+  apa pun polanya. Data yang sudah ada tidak berubah.
 
 ### Langkah pertama (sekali saja, di dashboard Supabase)
 

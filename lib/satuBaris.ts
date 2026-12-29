@@ -17,7 +17,7 @@ import type { Dana } from "@/lib/data";
 import { akunSesuaiDana } from "@/lib/data";
 import { rupiah, tanggal as tglIndo } from "@/lib/format";
 import { akunDariMak, salahMak } from "@/lib/mak";
-import { ADA_BAWAAN, BATAS_KWITANSI, bulanTanggal, hitungTotal, kurangPenyedia, lebihBatasKwitansi, polaNomor, salahPenyedia, tahunDari, tanggalSelesai, tengahNomor, type JenisNomor } from "@/lib/pengadaan";
+import { ADA_BAWAAN, BATAS_KWITANSI, bulanTanggal, hitungTotal, kurangPenyedia, lebihBatasKwitansi, nomorGanda, polaNomor, salahPenyedia, tahunDari, tanggalSelesai, tengahNomor, type JenisNomor, type NomorDipakai, type NomorDokumen } from "@/lib/pengadaan";
 import type { DataPenyedia, ItemPaket, Paket } from "@/lib/types";
 
 /** Isi satu baris; bentuk ini juga yang disimpan bila HPS-nya menyusul */
@@ -200,6 +200,20 @@ function nomorKwitansi(x: IsianBaris, otomatis: Otomatis): Record<string, NomorB
   return hasil;
 }
 
+const isiNomor = (nomor: Record<string, NomorBaris>): NomorDokumen => Object.fromEntries(Object.entries(nomor).map(([kunci, n]) => [kunci, n.lengkap]));
+
+/** Nomor yang sudah ditulis manual di baris Menunggu HPS; dokumennya belum terbit, tetapi nomornya sudah terpakai */
+export const nomorMenunggu = (baris: BarisBelanja[]): NomorDipakai[] =>
+  baris
+    .filter((b) => b.alur === "Kwitansi" && (b.isian.nomorManual || b.isian.nomor.trim()))
+    .map((b) => ({
+      id: b.id,
+      sebutan: `baris Menunggu HPS "${b.pekerjaan}"`,
+      dana: b.dana,
+      tahun: b.tahun,
+      nomor: Object.values(isiNomor(nomorBaris(b.isian, () => ""))).filter(Boolean),
+    }));
+
 /** Nomor semua dokumen satu baris */
 export function nomorBaris(x: IsianBaris, otomatis: Otomatis): Record<string, NomorBaris> {
   if (x.alur !== "Kontrak") return nomorKwitansi(x, otomatis);
@@ -235,7 +249,7 @@ export interface Salah {
 const hari = (v: string) => Number(v) >= 1 && Number(v) <= 365;
 
 /** Isian baris selain HPS. `penyedia`: data penyedia yang akan dicetak. null = siap */
-export function periksaBaris(x: IsianBaris, penyedia: DataPenyedia | undefined, sampai: number, otomatis: Otomatis): Salah | null {
+export function periksaBaris(x: IsianBaris, penyedia: DataPenyedia | undefined, sampai: number, otomatis: Otomatis, dipakai: NomorDipakai[] = []): Salah | null {
   const spk = x.alur === "Kontrak";
   const kurang: [boolean, string, string][] = [
     [x.pekerjaan.trim().length < 3, "nama kegiatan", "pekerjaan"],
@@ -289,6 +303,8 @@ export function periksaBaris(x: IsianBaris, penyedia: DataPenyedia | undefined, 
     if (d.min && t < tanggalDokumen(x, d.min)) return satu(`Tanggal ${d.nama} tidak boleh sebelum ${acuan(d.min)} (${tglIndo(tanggalDokumen(x, d.min))})`, diTgl);
     if (d.maks && t > tanggalDokumen(x, d.maks)) return satu(`Tanggal ${d.nama} melewati ${acuan(d.maks)} (${tglIndo(tanggalDokumen(x, d.maks))})`, diTgl);
   }
+  const ganda = !spk && x.nomorManual ? nomorGanda(isiNomor(nomor), dipakai, Number(tahun)) : null;
+  if (ganda) return satu(ganda.pesan, ganda.jenis === "nd" ? "nomor" : `no-${ganda.jenis}`);
   return null;
 }
 

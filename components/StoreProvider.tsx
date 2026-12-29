@@ -40,7 +40,8 @@ import {
 import { susunBarisPok, susunDaftarMak, type BarisPok, type DataPok, type InfoMak } from "@/lib/mak";
 import { paguDariRpc, type PaguTarget } from "@/lib/target";
 import { terapkanBlokir } from "@/lib/blokir";
-import type { BarisBelanja, IsianBaris } from "@/lib/satuBaris";
+import { nomorPaket, type NomorDipakai } from "@/lib/pengadaan";
+import { nomorMenunggu, type BarisBelanja, type IsianBaris } from "@/lib/satuBaris";
 import { wajibGantiSandi as perluGantiSandi, type StatusSandi } from "@/lib/sandi";
 import { supabase, supabaseTerkonfigurasi } from "@/lib/supabase";
 import type {
@@ -226,6 +227,8 @@ interface StoreValue {
   /* Menu Belanja: satu baris satu kegiatan */
   /** baris yang isiannya lengkap dan menunggu HPS, terbaru di atas */
   barisBelanja: BarisBelanja[];
+  /** nomor dokumen Kwitansi yang sudah terpakai (paket & baris Menunggu HPS), untuk nomor otomatis dan pemeriksaan nomor kembar */
+  nomorDipakai: NomorDipakai[];
   simpanBarisBelanja: (id: string | null, isian: IsianBaris) => Promise<boolean>;
   hapusBarisBelanja: (id: string) => Promise<boolean>;
   /** terbitkan semua tahap sekaligus (semua atau tidak sama sekali); `idBaris`: baris yang tadinya menunggu HPS */
@@ -1116,6 +1119,7 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
   // Blokir manual menggantikan Lock Pagu detailnya → pagu/blokir/sisa di seluruh aplikasi memakai blokir efektif
   const dataPok = useMemo(() => (dataPokFa ? terapkanBlokir(dataPokFa, blokir) : null), [dataPokFa, blokir]);
   const daftarMak = useMemo(() => (dataPok ? susunDaftarMak(dataPok) : []), [dataPok]);
+  const nomorDipakai = useMemo(() => [...nomorPaket(paket), ...nomorMenunggu(barisBelanja)], [paket, barisBelanja]);
   const petaMak = useMemo(() => new Map(daftarMak.map((m) => [m.kode, m])), [daftarMak]);
   const barisPok = useMemo(() => (dataPok ? susunBarisPok(dataPok, daftarMak) : []), [dataPok, daftarMak]);
   const cariMak = useCallback((kode: string) => petaMak.get(kode), [petaMak]);
@@ -1197,6 +1201,7 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
     simpanKwitansi,
     batalTahapPaket,
     barisBelanja,
+    nomorDipakai,
     simpanBarisBelanja,
     hapusBarisBelanja,
     terbitkanBelanja,

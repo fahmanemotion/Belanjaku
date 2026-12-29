@@ -25,7 +25,7 @@ import { CatatanMakTahun, useMakTahun } from "@/components/usePokTahun";
 import { PERAN_PPK, akunSesuaiDana, peranPp, type Dana } from "@/lib/data";
 import { rupiah, rupiahSingkat, tanggal as tglIndo, tanggalBaru } from "@/lib/format";
 import { akunDariMak } from "@/lib/mak";
-import { BATAS_KWITANSI, BATAS_SPK, bentukNomor, dataPenyedia, kurangPenyedia, nomorKembar, nomorOtomatis, pemakaiNomor, tambahHari } from "@/lib/pengadaan";
+import { BATAS_KWITANSI, BATAS_SPK, bentukNomor, dataPenyedia, kurangPenyedia, nomorGanda, nomorKembar, nomorOtomatis, tambahHari } from "@/lib/pengadaan";
 import {
   TANPA_NOMOR,
   dokumenBaris,
@@ -98,24 +98,27 @@ function penyediaBaris(x: IsianBaris, referensi: RefPenyedia[]): DataPenyedia | 
 
 /** Penerbitan satu baris; dipakai baris isian dan daftar Menunggu HPS */
 function useTerbitkan() {
-  const { terbitkanBelanja, referensi, pengaturanDokumen, paket, toast } = useStore();
+  const { terbitkanBelanja, referensi, pengaturanDokumen, nomorDipakai, toast } = useStore();
   const dipaAda = (tahun: number) => pengaturanDokumen.some((p) => p.tahun === tahun && p.dipaNomor && p.kpaNama);
-  const otomatis = (x: IsianBaris) => (t: string) => nomorOtomatis(paket, x.dana, t);
-  const siapkan = (x: IsianBaris) => {
+  /** nomor yang dipakai kegiatan lain; `idBaris` = baris Menunggu HPS yang sedang dikerjakan */
+  const lainnya = (idBaris?: string) => nomorDipakai.filter((n) => n.id !== idBaris);
+  const otomatis = (x: IsianBaris, idBaris?: string) => (t: string) => nomorOtomatis(lainnya(idBaris), x.dana, t);
+  const siapkan = (x: IsianBaris, idBaris?: string) => {
     const penyedia = penyediaBaris(x, referensi.penyedia);
     const sampai = sampaiTahap(x.alur, dipaAda(Number(x.tanggal.slice(0, 4))));
-    return { penyedia, sampai, salah: periksaBaris(x, penyedia, sampai, otomatis(x)) };
+    return { penyedia, sampai, salah: periksaBaris(x, penyedia, sampai, otomatis(x, idBaris), lainnya(idBaris)) };
   };
   return {
     siapkan,
+    otomatis,
     terbitkan: async (x: IsianBaris, harga: HargaBaris, idBaris?: string): Promise<Paket | null> => {
-      const { penyedia, sampai, salah } = siapkan(x);
+      const { penyedia, sampai, salah } = siapkan(x, idBaris);
       const pesan = salah?.pesan ?? periksaHarga(x, harga);
       if (pesan || !penyedia) {
         toast(pesan ?? "Lengkapi penyedia");
         return null;
       }
-      const r = await terbitkanBelanja(x.alur, tahapBaris(x, harga, penyedia, sampai, otomatis(x)), idBaris);
+      const r = await terbitkanBelanja(x.alur, tahapBaris(x, harga, penyedia, sampai, otomatis(x, idBaris)), idBaris);
       if (!r) return null;
       const lengkap = r.paket.alur === "Kwitansi" || r.paket.tahap >= 7;
       toast(`${NAMA_ALUR[r.paket.alur]} ${r.paket.id} terbit · ${lengkap ? "menunggu validasi Pejabat Pengadaan & PPK" : "dokumen pembayaran menunggu data KPA & DIPA"}`);
@@ -143,8 +146,8 @@ export default function BarisIsian({
   onTersimpan: (unit: string) => void;
   onBatal: () => void;
 }) {
-  const { referensi, pengguna, kegiatan, paket, tahunAktif, simpanBarisBelanja, toast } = useStore();
-  const { siapkan, terbitkan } = useTerbitkan();
+  const { referensi, pengguna, kegiatan, paket, nomorDipakai, tahunAktif, simpanBarisBelanja, toast } = useStore();
+  const { siapkan, terbitkan, otomatis } = useTerbitkan();
   const awal = baris?.isian;
   const [k, setK] = useState<Ketikan>(() =>
     awal
@@ -190,13 +193,13 @@ export default function BarisIsian({
     ppkId: satuSatunya(k.ppkId, ppk),
     ppId: satuSatunya(k.ppId, pp),
   };
-  const nomor = nomorBaris(x, (t) => nomorOtomatis(paket, dana, t));
+  const nomor = nomorBaris(x, otomatis(x, baris?.id));
   const dokumen = dokumenBaris(x.alur);
   const harga = hps && hargaDariHps(hps);
   const total = harga && totalBaris(x.alur, harga);
 
   /** Isian selain HPS yang belum benar; null = tinggal HPS */
-  const { salah: salahBaris, sampai } = siapkan(x);
+  const { salah: salahBaris, sampai } = siapkan(x, baris?.id);
   const salah: Salah | null =
     (penyedia.baru && !penyedia.d.nama.trim() && { pesan: "Isi nama penyedia", di: ["penyedia"] }) ||
     (penyedia.baru && !!penyedia.salah && !kurangPenyedia(penyedia.d).length && { pesan: penyedia.salah, di: ["penyedia"] }) ||
@@ -270,14 +273,13 @@ export default function BarisIsian({
     .map((m) => ({ value: m.kode, label: m.kode, mono: true, keterangan: `${m.akunUraian} · ${m.subKomponen.uraian}`, info: `sisa ${rupiahSingkat(m.sisa)}` }));
   const kembar = nomor[spk ? "spk" : "kw"]?.lengkap;
   const kembarDi = kembar && nomor.nd.ketik ? nomorKembar(kembar, kegiatan, paket, {}) : null;
-  const terpakai = !spk && k.nomorManual ? pemakaiNomor(Object.values(nomor).flatMap((n) => n.lengkap || []), paket) : null;
+  const ganda = !spk && k.nomorManual ? nomorGanda(Object.fromEntries(Object.entries(nomor).map(([d, n]) => [d, n.lengkap])), nomorDipakai.filter((n) => n.id !== baris?.id), Number(tanggal.slice(0, 4))) : null;
   const peringatan = [
     spk && total && total.hps <= BATAS_KWITANSI && `Total HPS ${rupiah(total.hps)} tidak lebih dari Rp50 juta: cukup memakai Kwitansi.`,
     spk && total && total.hps > BATAS_SPK && `Total HPS ${rupiah(total.hps)} di atas Rp200 juta: bentuk kontraknya surat perjanjian, bukan SPK. Pastikan sesuai ketentuan.`,
     mak.diFa && total && total.hps > mak.diFa.sisa && `Total HPS melebihi sisa anggaran MAK (${rupiah(mak.diFa.sisa)}).`,
     !spk && k.nomorManual && dokumen.map((d) => nomor[d.kunci] && bentukNomor(nomor[d.kunci].ketik, tanggalDokumen(x, d.kunci))).find(Boolean),
-    terpakai && `Nomor ${terpakai.nomor} sudah dipakai paket ${terpakai.id}. Tulis nomor lain.`,
-    kembarDi && !terpakai && `Nomor ${spk ? "SPK" : "kwitansi"} ${kembar} sudah dipakai ${kembarDi}. Periksa agar tidak tercatat dua kali.`,
+    kembarDi && !ganda && `Nomor ${spk ? "SPK" : "kwitansi"} ${kembar} sudah dipakai ${kembarDi}. Periksa agar tidak tercatat dua kali.`,
     !spk && Number(x.batas) > 0 && tanggalDokumen(x, "nota") > tambahHari(tanggalDokumen(x, "sp"), Number(x.batas)) && `Tanggal nota melewati batas Surat Pesanan (${tglIndo(tambahHari(tanggalDokumen(x, "sp"), Number(x.batas)))}).`,
     spk && sampai < 7 && `Data KPA & DIPA TA ${tanggal.slice(0, 4)} belum diisi, jadi dokumen pembayaran belum ikut terbit. Administrator mengisinya di Referensi.`,
   ].filter(Boolean) as string[];
@@ -286,7 +288,8 @@ export default function BarisIsian({
   const isiHari = (kunci: "batas" | "jangka" | "berlaku") => (e: { target: { value: string } }) => ubah({ [kunci]: e.target.value.replace(/\D/g, "").slice(0, 3) });
   const isiNomor = (kunci: string, v: string) => (kunci === "nd" ? ubah({ nomor: v }) : ubah({ nomorLain: { ...k.nomorLain, [kunci]: v } }));
   const isiTanggal = (kunci: string, v: string) => (kunci === "nd" ? ubah({ tanggal: v }) : ubah({ tanggalLain: { ...k.tanggalLain, [kunci]: v } }));
-  const merah = (nama: string) => ditandai && !!salah?.di.includes(nama);
+  /** nomor kembar langsung ditandai, isian lain setelah dicoba simpan */
+  const merah = (nama: string) => (ditandai && !!salah?.di.includes(nama)) || (!!ganda && nama === (ganda.jenis === "nd" ? "nomor" : `no-${ganda.jenis}`));
   const dataPenyediaTerbuka = !!penyedia.pilih && (penyedia.diubah || kurangPenyedia(penyedia.d).length > 0);
   const bernomor = dokumen.filter((d) => typeof d.pola === "function");
   /** Kwitansi: kolom Tanggal & No. tiap dokumen */
@@ -409,7 +412,7 @@ export default function BarisIsian({
               value={spk ? k.nomor : nomor.nd.ketik}
               readOnly={!spk && !k.nomorManual}
               onChange={isi("nomor")}
-              placeholder={spk ? "100142" : nomorOtomatis(paket, dana, tanggal)}
+              placeholder={spk ? "100142" : otomatis(x, baris?.id)(tanggal)}
               title={spk ? (k.nomorManual ? "Nomor agenda Nota Dinas" : "Nomor agenda Nota Dinas; dokumen berikutnya melanjutkan") : nomor.nd.lengkap || undefined}
               spellCheck={false}
             />
@@ -545,6 +548,7 @@ export default function BarisIsian({
           </p>
           {mak.manual && mak.mak && mak.salah && <p className="teks-peringatan">{mak.salah}</p>}
           <CatatanMakTahun mak={mak.manual ? "" : makCocok} info={makTahun} />
+          {ganda && <p className="teks-galat">{ganda.pesan}</p>}
           {peringatan.map((p) => (
             <p key={p} className="teks-peringatan">
               {p}
@@ -700,7 +704,7 @@ export function MenungguHps({
   const simpan = async (_: IsiHps, h: HargaBaris) => {
     if (!buka) return;
     if (perluSpk(buka.b.alur, h)) return toast("Total HPS di atas Rp50 juta harus memakai SPK. Di menu Belanja, klik Ubah pada baris ini lalu pilih SPK.");
-    const salah = siapkan(buka.b.isian).salah;
+    const salah = siapkan(buka.b.isian, buka.b.id).salah;
     if (salah) return toast(`${salah.pesan}. Perbaiki lewat tombol Ubah di menu Belanja.`);
     const p = await terbitkan(buka.b.isian, h, buka.b.id);
     if (!p) return;
