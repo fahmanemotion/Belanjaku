@@ -2,10 +2,13 @@
  * SATU BARIS, SATU KEGIATAN (menu Belanja)
  * ----------------------------------------
  * Pengguna mengisi satu baris; dari baris itu disusun isian semua tahap Kwitansi (4) atau SPK (7):
- *  - Nomor : satu nomor agenda untuk Nota Dinas, dokumen berikutnya melanjutkan (+1). Nomor yang diubah menjadi awal baru
- *            bagi dokumen sesudahnya, mis. ND 100142 · SP 100143 · KW diubah 100802 → BAP 100803 · BAST 100804.
- *            Bila pengguna memilih "Tulis manual" (nomorManual), tiap nomor diketik sendiri dan tidak ada yang melanjutkan.
- *  - Tanggal: mengikuti dokumen sebelumnya sampai diubah.
+ *  - Nomor Kwitansi: disusun otomatis dari tanggal dokumennya (bulan, tanggal, nomor urut; lihat nomorOtomatis di
+ *            lib/pengadaan.ts). "Tulis manual": nomor Nota Dinas diketik, dokumen lain memakai nomor urut yang sama
+ *            sampai nomornya ikut diketik.
+ *  - Nomor SPK: satu nomor agenda untuk Nota Dinas, dokumen berikutnya melanjutkan (+1). Nomor yang diubah menjadi awal
+ *            baru bagi dokumen sesudahnya. "Tulis manual" (nomorManual): tiap nomor diketik sendiri.
+ *  - Tanggal: Kwitansi: Surat Pesanan = Nota Dinas; BA Pemeriksaan & BAST = Nota Pembelian; Kwitansi = BAST.
+ *            SPK: mengikuti dokumen sebelumnya. Tanggal tiap dokumen tetap bisa diubah sendiri.
  *  - Harga : sama dengan HPS kecuali diubah di jendela HPS.
  * Bentuk isian tiap tahap sama dengan form per tahap di menu Kwitansi & Kontrak; database memeriksa ulang semuanya
  * (public.terbitkan_belanja).
@@ -14,7 +17,7 @@ import type { Dana } from "@/lib/data";
 import { akunSesuaiDana } from "@/lib/data";
 import { rupiah, tanggal as tglIndo } from "@/lib/format";
 import { akunDariMak, salahMak } from "@/lib/mak";
-import { ADA_BAWAAN, BATAS_KWITANSI, hitungTotal, kurangPenyedia, lebihBatasKwitansi, polaNomor, salahPenyedia, tahunDari, tanggalSelesai, tengahNomor } from "@/lib/pengadaan";
+import { ADA_BAWAAN, BATAS_KWITANSI, bulanTanggal, hitungTotal, kurangPenyedia, lebihBatasKwitansi, polaNomor, salahPenyedia, tahunDari, tanggalSelesai, tengahNomor, type JenisNomor } from "@/lib/pengadaan";
 import type { DataPenyedia, ItemPaket, Paket } from "@/lib/types";
 
 /** Isi satu baris; bentuk ini juga yang disimpan bila HPS-nya menyusul */
@@ -33,7 +36,7 @@ export interface IsianBaris {
   /** tanggal & nomor Nota Dinas: awal bagi dokumen lain */
   tanggal: string;
   nomor: string;
-  /** true = semua nomor diketik sendiri; kosong/false = nomor dokumen lain melanjutkan nomor Nota Dinas */
+  /** true = nomor diketik sendiri; kosong/false = otomatis (Kwitansi) atau melanjutkan nomor Nota Dinas (SPK) */
   nomorManual?: boolean;
   /** nomor & tanggal dokumen lain yang diketik pengguna */
   nomorLain: Record<string, string>;
@@ -96,7 +99,7 @@ export interface DokumenBaris {
   maks?: string;
 }
 
-const polaKw = (jenis: "nd" | "sp" | "kw" | "bap" | "bast") => (dana: string, t: string): [string, string] => {
+const polaKw = (jenis: JenisNomor) => (dana: string, t: string): [string, string] => {
   const p = polaNomor(jenis, dana, t);
   return [p.awal, p.akhir];
 };
@@ -105,10 +108,10 @@ const polaSpk = (awal: string) => (_: string, t: string): [string, string] => [`
 const DOKUMEN_KWITANSI: DokumenBaris[] = [
   { kunci: "nd", tahap: 1, nama: "Nota Dinas", singkat: "ND", pola: polaKw("nd") },
   { kunci: "sp", tahap: 2, nama: "Surat Pesanan", singkat: "SP", pola: polaKw("sp"), ikut: "nd", min: "nd" },
-  { kunci: "nota", tahap: 3, nama: "Nota / Bukti Pembelian", singkat: "Nota", ikut: "sp", min: "sp" },
+  { kunci: "nota", tahap: 3, nama: "Nota Pembelian", singkat: "Nota", pola: polaKw("nota"), ikut: "sp", min: "sp" },
+  { kunci: "bap", tahap: 4, nama: "BA Pemeriksaan", singkat: "BAPP", pola: polaKw("bap"), ikut: "nota", min: "nota" },
+  { kunci: "bast", tahap: 4, nama: "BAST", singkat: "BAST", pola: polaKw("bast"), ikut: "nota", min: "nota" },
   { kunci: "kw", tahap: 4, nama: "Kwitansi", singkat: "KW", pola: polaKw("kw"), ikut: "bast", min: "nota" },
-  { kunci: "bap", tahap: 4, nama: "BAP (Pemeriksaan)", singkat: "BAP", pola: polaKw("bap"), ikut: "nota", min: "nota" },
-  { kunci: "bast", tahap: 4, nama: "BAST (Serah Terima)", singkat: "BAST", pola: polaKw("bast"), ikut: "bap", min: "nota" },
 ];
 
 const DOKUMEN_SPK: DokumenBaris[] = [
@@ -145,10 +148,6 @@ export function nomorUrut(awal: string, langkah: number): string {
 /** Bagian yang diketik (nomor agenda) dari nomor lengkap; "" bila polanya tidak dikenali */
 function tengah(d: DokumenBaris, v: string): string {
   if (!v.includes("/")) return v.trim();
-  for (const j of ["nd", "sp", "kw", "bap", "bast"] as const) {
-    const t = tengahNomor(j, v);
-    if (t && !t.includes("/")) return t;
-  }
   if (typeof d.pola !== "function") return "";
   const m = /^(.*\/)([^/]+)(\/PIP[.-]MKS[.-]\d{4})$/.exec(v.trim());
   return m && m[1] === d.pola("", "")[0] ? m[2] : "";
@@ -178,8 +177,32 @@ export interface NomorBaris {
   diubah: boolean;
 }
 
-/** Nomor semua dokumen: melanjutkan satu nomor agenda, atau persis yang diketik bila nomorManual */
-export function nomorBaris(x: IsianBaris): Record<string, NomorBaris> {
+/** Nomor tengah otomatis untuk satu tanggal dokumen Kwitansi (nomorOtomatis dengan daftar paket yang ada) */
+export type Otomatis = (tanggal: string) => string;
+
+const lengkapi = (ketik: string, [awal, akhir]: [string, string]) => (!ketik ? "" : ketik.includes("/") ? ketik : awal + ketik + akhir);
+
+/** Kwitansi: nomor otomatis per tanggal, atau yang diketik; yang belum diketik memakai nomor urut Nota Dinas */
+function nomorKwitansi(x: IsianBaris, otomatis: Otomatis): Record<string, NomorBaris> {
+  const nd = x.nomor.trim();
+  const manual = !!x.nomorManual || !!nd;
+  const dasar = nd.includes("/") ? (tengahNomor("nd", nd) ?? "") : nd;
+  const depan = bulanTanggal(x.tanggal);
+  const urut = /^\d{6}$/.test(dasar) && dasar.startsWith(depan) ? dasar.slice(4) : "";
+  const hasil: Record<string, NomorBaris> = {};
+  for (const d of DOKUMEN_KWITANSI) {
+    if (typeof d.pola !== "function") continue;
+    const t = tanggalDokumen(x, d.kunci);
+    const isi = d.kunci === "nd" ? nd : (x.nomorLain[d.kunci] ?? "").trim();
+    const ketik = !manual ? otomatis(t) : isi || (d.kunci === "nd" ? "" : urut ? bulanTanggal(t) + urut : dasar);
+    hasil[d.kunci] = { ketik, lengkap: lengkapi(ketik, d.pola(x.dana, t)), diubah: manual && !!isi && d.kunci !== "nd" };
+  }
+  return hasil;
+}
+
+/** Nomor semua dokumen satu baris */
+export function nomorBaris(x: IsianBaris, otomatis: Otomatis): Record<string, NomorBaris> {
+  if (x.alur !== "Kontrak") return nomorKwitansi(x, otomatis);
   const hasil: Record<string, NomorBaris> = {};
   let dasar = "";
   let langkah = 0;
@@ -195,8 +218,7 @@ export function nomorBaris(x: IsianBaris): Record<string, NomorBaris> {
       langkah = 0;
     } else if (dasar) langkah++;
     const ketik = isi || (dasar && !x.nomorManual ? nomorUrut(dasar, langkah) : "");
-    const [awal, akhir] = d.pola(x.dana, tanggalDokumen(x, d.kunci));
-    hasil[d.kunci] = { ketik, lengkap: !ketik ? "" : ketik.includes("/") ? ketik : awal + ketik + akhir, diubah: !!isi && d.kunci !== "nd" };
+    hasil[d.kunci] = { ketik, lengkap: lengkapi(ketik, d.pola(x.dana, tanggalDokumen(x, d.kunci))), diubah: !!isi && d.kunci !== "nd" };
   }
   return hasil;
 }
@@ -206,14 +228,14 @@ export const sampaiTahap = (alur: Paket["alur"], dipaAda: boolean) => (alur === 
 
 export interface Salah {
   pesan: string;
-  /** kunci isian yang ditandai merah; "rincian" = ada di bagian Nomor & tanggal; "no-<kunci>" = kotak nomor manual */
+  /** kunci isian yang ditandai merah; "rincian" = ada di bagian Ubah tanggal; "no-/tgl-<kunci>" = kotak nomor / tanggal dokumen */
   di: string[];
 }
 
 const hari = (v: string) => Number(v) >= 1 && Number(v) <= 365;
 
 /** Isian baris selain HPS. `penyedia`: data penyedia yang akan dicetak. null = siap */
-export function periksaBaris(x: IsianBaris, penyedia: DataPenyedia | undefined, sampai: number): Salah | null {
+export function periksaBaris(x: IsianBaris, penyedia: DataPenyedia | undefined, sampai: number, otomatis: Otomatis): Salah | null {
   const spk = x.alur === "Kontrak";
   const kurang: [boolean, string, string][] = [
     [x.pekerjaan.trim().length < 3, "nama kegiatan", "pekerjaan"],
@@ -221,7 +243,7 @@ export function periksaBaris(x: IsianBaris, penyedia: DataPenyedia | undefined, 
     [!x.mak, "MAK", "mak"],
     [!penyedia, "penyedia", "penyedia"],
     [!x.tanggal, "tanggal", "tanggal"],
-    [!x.nomor.trim(), "nomor surat", "nomor"],
+    [!x.nomor.trim() && (spk || !!x.nomorManual), spk ? "nomor surat" : "nomor Nota Dinas", "nomor"],
     [spk && x.syarat.trim().length < 3, "bidang/sub bidang penyedia", "syarat"],
     [!x.ppkId, "PPK penanda tangan", "rincian"],
     [!x.ppId, "Pejabat Pengadaan", "rincian"],
@@ -246,7 +268,7 @@ export function periksaBaris(x: IsianBaris, penyedia: DataPenyedia | undefined, 
   if (spk && !x.memenuhi) return satu("Centang pernyataan bahwa penawaran memenuhi persyaratan", "memenuhi");
 
   const semua = dokumenBaris(x.alur, sampai);
-  const nomor = nomorBaris(x);
+  const nomor = nomorBaris(x, otomatis);
   const tahun = x.tanggal.slice(0, 4);
   if (x.nomorManual) {
     // semua yang masih kosong disebut sekaligus
@@ -260,7 +282,7 @@ export function periksaBaris(x: IsianBaris, penyedia: DataPenyedia | undefined, 
     if (n && n.lengkap.length > (d.pola === "opsional" ? 60 : 100)) return satu(`Nomor ${d.nama} terlalu panjang`, di);
     if (d.sama) continue;
     const t = tanggalDokumen(x, d.kunci);
-    const diTgl = d.kunci === "nd" ? "tanggal" : "rincian";
+    const diTgl = d.kunci === "nd" ? "tanggal" : spk ? "rincian" : `tgl-${d.kunci}`;
     const acuan = (k: string) => semua.find((y) => y.kunci === k)?.nama ?? "";
     if (!t) return satu(`Isi tanggal ${d.nama}`, diTgl);
     if (t.slice(0, 4) !== tahun) return satu(`Tanggal ${d.nama} harus pada tahun anggaran ${tahun}`, diTgl);
@@ -297,9 +319,9 @@ export function periksaHarga(x: Pick<IsianBaris, "alur" | "pagu">, h: HargaBaris
 export const perluSpk = (alur: Paket["alur"], h: HargaBaris) => alur === "Kwitansi" && totalBaris(alur, h).hps > BATAS_KWITANSI;
 
 /** Isian tiap tahap untuk public.terbitkan_belanja, urut mulai tahap 1 */
-export function tahapBaris(x: IsianBaris, h: HargaBaris, penyedia: DataPenyedia, sampai: number): Record<string, unknown>[] {
+export function tahapBaris(x: IsianBaris, h: HargaBaris, penyedia: DataPenyedia, sampai: number, otomatis: Otomatis): Record<string, unknown>[] {
   const spk = x.alur === "Kontrak";
-  const n = nomorBaris(x);
+  const n = nomorBaris(x, otomatis);
   const no = (k: string) => n[k]?.lengkap ?? "";
   const tgl = (k: string) => tanggalDokumen(x, k);
   const nd = {
@@ -318,7 +340,7 @@ export function tahapBaris(x: IsianBaris, h: HargaBaris, penyedia: DataPenyedia,
     return [
       nd,
       { spNomor: no("sp"), spTanggal: tgl("sp"), batasHari: Number(x.batas), penyedia, ppId: x.ppId },
-      { notaTanggal: tgl("nota"), ppn: h.ppnBeli, harga: h.tawar },
+      { notaNomor: no("nota"), notaTanggal: tgl("nota"), ppn: h.ppnBeli, harga: h.tawar },
       { kwNomor: no("kw"), kwTanggal: tgl("kw"), bapNomor: no("bap"), bapTanggal: tgl("bap"), bastNomor: no("bast"), bastTanggal: tgl("bast"), centang: true },
     ];
   return [

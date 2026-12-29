@@ -525,6 +525,12 @@ function NotaPembelian({ p, ppk, pp, penyedia }: Data) {
   return (
     <section className="dok-hal dok-arial">
       <p className="tengah">NOTA / BUKTI PEMBELIAN</p>
+      {p.nota?.nomor && (
+        <p className="tengah">
+          Nomor :<span className="sela" />
+          {p.nota.nomor}
+        </p>
+      )}
       <div className="nota-tujuan jarak">
         <span>Kepada Yth :</span>
         <div>

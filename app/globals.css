@@ -1518,11 +1518,6 @@ button.doc-chip:hover { background: color-mix(in srgb, var(--accent) 10%, var(--
 /* Isian MAK: pilih dari FA Detail atau tulis manual */
 .form .isian-mak { display: flex; flex-direction: column; gap: 6px; }
 .form .isian-grup { display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; font-weight: 600; color: var(--muted); }
-.isian-nomor { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 6px; padding: 6px 10px; border: 1px solid var(--line); background: var(--sub); border-radius: 12px; }
-.isian-nomor:focus-within { outline: 2px solid var(--accent); outline-offset: 1px; }
-.form .isian-nomor input { flex: 1 1 110px; min-width: 90px; width: auto; padding: 5px 8px; border-radius: 8px; background: var(--panel); }
-.form .isian-nomor input:focus-visible { outline: none; }
-.nomor-tetap { font-size: 12px; color: var(--ink); white-space: nowrap; }
 .tautan { padding: 0; font: inherit; font-weight: 700; color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
 .isian-catatan .mono { font-size: 11px; color: var(--ink); word-break: break-all; }
 
@@ -2230,6 +2225,14 @@ button.doc-chip:hover { background: color-mix(in srgb, var(--accent) 10%, var(--
 .bi-baris.bi-manual .bi-sel:focus-within { background: color-mix(in srgb, var(--accent) 6%, var(--panel)); }
 .bi-baris.bi-manual .bi-sel.salah { background: var(--bad-bg); }
 .bi-baris.bi-manual .bi-no:nth-last-child(2):nth-child(odd) { grid-column: span 2; }
+/* Kwitansi: satu kolom per dokumen, tanggal di atas dan nomor di bawahnya */
+.bi-baris.bi-manual.bi-dok { grid-template-columns: repeat(5, minmax(0, 1fr)); grid-template-rows: auto auto; grid-auto-flow: column; }
+.bi-baris.bi-manual.bi-dok .bi-sel.bi-no { grid-column: auto; }
+.bi-sel > input:read-only:not([type="date"]) { color: color-mix(in srgb, var(--ink) 72%, var(--panel)); cursor: default; }
+/* Form per tahap di menu Kwitansi: kolom Tanggal & No. satu dokumen */
+.isian-dok { display: flex; flex-direction: column; gap: 6px; }
+.isian-dok .bi-baris { grid-template-columns: 190px minmax(0, 1fr); margin-top: 28px; }
+.isian-dok .bi-baris .bi-sel { grid-column: auto; gap: 2px; }
 /* Tombol di atas kolomnya masing-masing; di layar sempit pindah ke pojok kanan atas selnya */
 .bi-utama { margin-top: 38px; }
 .bi-aksi {
@@ -2307,6 +2310,10 @@ button.doc-chip:hover { background: color-mix(in srgb, var(--accent) 10%, var(--
   .bi-spk .bi-simpan { display: flex; }
   .bi-baris.bi-spk .bi-simpan { grid-column: 1 / -1; border-radius: 0 0 13px 13px; }
   .bi-baris.bi-manual-spk { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .bi-baris.bi-manual.bi-dok .bi-sel.bi-simpan { grid-row: 3; }
+  .isian-dok .bi-aksi { left: 0; right: auto; top: auto; bottom: calc(100% + 6px); } /* dua kolom saja: tombolnya tetap di atas kolom */
+  .isian-dok .bi-baris .bi-sel:first-child { border-radius: 13px 0 0 13px; }
+  .isian-dok .bi-baris .bi-sel:last-child { border-radius: 0 13px 13px 0; }
   .baris-isian.manual .bi-baris.bi-manual .bi-simpan { display: flex; grid-column: 1 / -1; }
   .baris-isian.manual .bi-spk .bi-memenuhi { border-bottom-right-radius: 13px; }
   .baris-isian.manual .bi-spk .bi-penawaran { border-bottom-left-radius: 13px; }
@@ -2316,6 +2323,10 @@ button.doc-chip:hover { background: color-mix(in srgb, var(--accent) 10%, var(--
   .bi-baris.bi-manual { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .bi-baris.bi-manual .bi-sel.bi-no { grid-column: auto; }
   .bi-baris.bi-manual .bi-sel.bi-no:nth-last-child(2):nth-child(odd) { grid-column: span 2; }
+  .bi-baris.bi-manual.bi-dok { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: none; grid-auto-flow: row; }
+  .bi-baris.bi-manual.bi-dok .bi-sel.bi-simpan { grid-row: auto; }
+  .isian-dok .bi-baris { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .isian-dok .bi-baris .bi-sel.bi-sel { grid-column: auto; }
   .bi-baris .bi-sel.bi-jenis { grid-column: span 5; }
   .bi-baris .bi-sel.bi-unit { grid-column: span 7; border-radius: 0 13px 0 0; }
   .bi-baris .bi-sel.bi-pekerjaan { order: 1; }

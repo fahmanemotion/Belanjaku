@@ -20,7 +20,7 @@ import Combobox, { type OpsiCombo } from "@/components/Combobox";
 import Icon from "@/components/Icon";
 import IsianMak, { useIsianMak } from "@/components/IsianMak";
 import IsianPenyedia, { useIsianPenyedia } from "@/components/IsianPenyedia";
-import InputNomor, { nomorAwal, nomorLengkap, type NilaiNomor } from "@/components/InputNomor";
+import IsianDokumen, { nomorAwal, nomorLengkap, type NilaiNomor } from "@/components/IsianDokumen";
 import PilihTahun, { DiTahunLain } from "@/components/PilihTahun";
 import { useStore } from "@/components/StoreProvider";
 import { useMakBelumAda, useMakTahun } from "@/components/usePokTahun";
@@ -59,7 +59,7 @@ import {
   nomorItem,
   nomorKembar,
   pisahJudul,
-  polaNomor,
+  nomorOtomatis,
   rupiahHarga,
   sebutBagian,
   selisihHari,
@@ -660,6 +660,7 @@ function DetailPaket({
         <LangkahPaket no={3} p={p} pelaku="Pejabat Pengadaan">
           {p.tahap >= 3 && p.nota && beli ? (
             <dl className="rinci">
+              {p.nota.nomor && <div><dt>Nomor nota</dt><dd className="mono">{p.nota.nomor}</dd></div>}
               <div><dt>Tanggal nota</dt><dd>{tanggal(p.nota.tanggal)}</dd></div>
               <div>
                 <dt>Total pembelian</dt>
@@ -807,7 +808,7 @@ function FormNotaDinas({
   onClose: () => void;
   onSaved: (p: Paket) => void;
 }) {
-  const { referensi, pengguna, penggunaAktif, simpanNotaDinas, tahunAktif, toast } = useStore();
+  const { referensi, pengguna, penggunaAktif, simpanNotaDinas, tahunAktif, toast, paket } = useStore();
   /** Administrator & Operator Pengadaan memilih PPK penanda tangan; PPK menandatangani sendiri */
   const pilihPpk = !adalahPpk(penggunaAktif.peran);
   const [pekerjaan, setPekerjaan] = useState(awal?.pekerjaan ?? "");
@@ -816,7 +817,7 @@ function FormNotaDinas({
   const danaSaya = danaPpk(penggunaAktif.peran) ?? (adalahOperator(penggunaAktif.peran) ? ((awal?.dana as Dana) ?? danaAwal ?? null) : null);
   const [dana, setDana] = useState<string>(awal?.dana ?? danaSaya ?? danaAwal ?? "");
   const [tgl, setTgl] = useState(awal?.nd.tanggal ?? tanggalBaru(tahunAktif));
-  const [nomor, setNomor] = useState<NilaiNomor>(() => nomorAwal("nd", awal?.nd.nomor));
+  const [nomor, setNomor] = useState<NilaiNomor>(() => nomorAwal("nd", awal?.nd.nomor, awal ? nomorOtomatis(paket, awal.dana, awal.nd.tanggal, awal.id) : ""));
   /** MAK dari FA Detail tahun nota dinas */
   const makTahun = useMakTahun(tgl);
   const isianMak = useIsianMak(awal?.mak, dana, makTahun);
@@ -861,13 +862,16 @@ function FormNotaDinas({
   const terisi = barang.filter(barisTerisi);
   const hpsIsian = terisi.some((b) => !b.judul) && terisi.every((b) => salahBarang(b).length === 0) ? hitungTotal(itemDariBaris(barang), "hargaHps", ppn).total : 0;
 
+  const otomatis = dana ? nomorOtomatis(paket, dana, tgl, awal?.id) : "";
+  const ndNomor = nomorLengkap(nomor, "nd", dana, tgl, otomatis);
+
   const simpan = async () => {
     const kurang = [
       !pekerjaan.trim() && "nama pekerjaan",
       !unit && "unit kerja",
       !dana && "sumber dana",
       ...isianMak.kurang,
-      !nomorLengkap(nomor, polaNomor("nd", dana, tgl)) && "nomor nota dinas",
+      dana && !ndNomor && "nomor nota dinas",
       !tgl && "tanggal",
       pilihPpk && !ppkId && `${peranPpkDana} penanda tangan`,
     ].filter(Boolean);
@@ -885,7 +889,7 @@ function FormNotaDinas({
       unit,
       dana,
       ...isianMak.kirim,
-      ndNomor: nomorLengkap(nomor, polaNomor("nd", dana, tgl)),
+      ndNomor,
       ndTanggal: tgl,
       ppn,
       item: itemDariBaris(barang),
@@ -932,10 +936,7 @@ function FormNotaDinas({
           )}
         </Field>
       )}
-      <InputNomor label="Nomor Nota Dinas" jenis="nd" dana={dana} tanggal={tgl} nilai={nomor} onChange={setNomor} />
-      <Field label="Tanggal Nota Dinas">
-        <input type="date" value={tgl} onChange={(e) => setTgl(e.target.value)} />
-      </Field>
+      <IsianDokumen dok="Nota Dinas" jenis="nd" dana={dana} tanggal={tgl} onTanggal={setTgl} nilai={nomor} onChange={setNomor} otomatis={otomatis} />
       <TabelHps nilai={barang} onChange={gantiBarang} ppn={ppn} onPpn={gantiPpn} coba={coba} onInfo={toast} />
       {hpsIsian > BATAS_KWITANSI && (
         <p className="full unggah-galat" role="status">
@@ -955,12 +956,13 @@ function FormNotaDinas({
    Tahap 2 — Surat Pesanan (Pejabat Pengadaan)
    ===================================================================== */
 function FormPesanan({ p, onClose }: { p: Paket; onClose: () => void }) {
-  const { pengguna, penggunaAktif, simpanPesanan, toast } = useStore();
+  const { pengguna, penggunaAktif, paket, simpanPesanan, toast } = useStore();
   const pilihPp = !adalahPp(penggunaAktif.peran);
   const baru = p.tahap === 1;
   const penyedia = useIsianPenyedia(p.penyediaId);
   const [tgl, setTgl] = useState(p.sp?.tanggal ?? p.nd.tanggal);
-  const [nomor, setNomor] = useState<NilaiNomor>(() => nomorAwal("sp", p.sp?.nomor));
+  const otomatis = nomorOtomatis(paket, p.dana, tgl, p.id);
+  const [nomor, setNomor] = useState<NilaiNomor>(() => nomorAwal("sp", p.sp?.nomor, otomatis));
   const [batas, setBatas] = useState(String(p.sp?.batasHari ?? 7));
   const daftarPp = pengguna.filter((u) => u.peran === peranPp(p.dana) && u.aktif && !u.dihapus);
   const [ppId, setPpId] = useState(p.ppId ?? (daftarPp.length === 1 ? daftarPp[0].id : ""));
@@ -968,10 +970,10 @@ function FormPesanan({ p, onClose }: { p: Paket; onClose: () => void }) {
   const hps = totalHps(p);
 
   const simpan = async () => {
-    const pola = polaNomor("sp", p.dana, tgl);
+    const spNomor = nomorLengkap(nomor, "sp", p.dana, tgl, otomatis);
     const kurang = [
       ...penyedia.kurang,
-      !nomorLengkap(nomor, pola) && "nomor surat pesanan",
+      !spNomor && "nomor surat pesanan",
       !tgl && "tanggal",
       !(Number(batas) >= 1) && "batas waktu",
       pilihPp && !ppId && "Pejabat Pengadaan",
@@ -980,7 +982,7 @@ function FormPesanan({ p, onClose }: { p: Paket; onClose: () => void }) {
     if (penyedia.salah) return toast(penyedia.salah);
     if (tgl < p.nd.tanggal) return toast(`Tanggal surat pesanan tidak boleh sebelum tanggal nota dinas (${tanggal(p.nd.tanggal)})`);
     const r = await simpanPesanan(p.id, {
-      spNomor: nomorLengkap(nomor, pola),
+      spNomor,
       spTanggal: tgl,
       batasHari: Number(batas),
       penyedia: penyedia.kirim,
@@ -1023,10 +1025,18 @@ function FormPesanan({ p, onClose }: { p: Paket; onClose: () => void }) {
         </Field>
       )}
       <IsianPenyedia isian={penyedia} />
-      <InputNomor label="Nomor Surat Pesanan" jenis="sp" dana={p.dana} tanggal={tgl} nilai={nomor} onChange={setNomor} />
-      <Field label="Tanggal Surat Pesanan">
-        <input type="date" value={tgl} min={p.nd.tanggal} onChange={(e) => setTgl(e.target.value)} />
-      </Field>
+      <IsianDokumen
+        dok="Surat Pesanan"
+        jenis="sp"
+        dana={p.dana}
+        tanggal={tgl}
+        onTanggal={setTgl}
+        min={p.nd.tanggal}
+        acuan={{ nama: "Nota Dinas", tanggal: p.nd.tanggal }}
+        nilai={nomor}
+        onChange={setNomor}
+        otomatis={otomatis}
+      />
       <Field label="Dilaksanakan paling lambat (hari)">
         <input inputMode="numeric" className="num" value={batas} onChange={(e) => setBatas(e.target.value.replace(/\D/g, "").slice(0, 3))} />
         <small className="isian-catatan">Dicetak: &ldquo;paling lambat {Number(batas) || "…"} Hari Setelah Menerima Surat Pesanan ini&rdquo;</small>
@@ -1040,10 +1050,12 @@ function FormPesanan({ p, onClose }: { p: Paket; onClose: () => void }) {
    Tahap 3 — Nota / Bukti Pembelian (Pejabat Pengadaan)
    ===================================================================== */
 function FormPembelian({ p, onClose }: { p: Paket; onClose: () => void }) {
-  const { simpanPembelian, toast } = useStore();
+  const { paket, simpanPembelian, toast } = useStore();
   const baru = p.tahap === 2;
   const minimal = p.sp?.tanggal ?? p.nd.tanggal;
   const [tgl, setTgl] = useState(p.nota?.tanggal ?? tanggalBawaan(minimal, p.tahun));
+  const otomatis = nomorOtomatis(paket, p.dana, tgl, p.id);
+  const [nomor, setNomor] = useState<NilaiNomor>(() => nomorAwal("nota", p.nota?.nomor, otomatis));
   const [ppn, setPpn] = useState(p.nota?.ppn ?? p.ppn);
   const [harga, setHarga] = useState<string[]>(() => p.item.map((x) => String(x.harga ?? x.hargaHps)));
   /** harga sudah diubah → form tidak tertutup oleh Esc / klik di luar */
@@ -1061,11 +1073,13 @@ function FormPembelian({ p, onClose }: { p: Paket; onClose: () => void }) {
 
   const simpan = async () => {
     if (!tgl) return toast("Isi tanggal nota pembelian");
+    const notaNomor = nomorLengkap(nomor, "nota", p.dana, tgl, otomatis);
+    if (!notaNomor) return toast("Isi nomor nota pembelian");
     if (tgl < minimal) return toast(`Tanggal nota tidak boleh sebelum tanggal surat pesanan (${tanggal(minimal)})`);
     const i = p.item.findIndex((x, k) => !x.judul && !(Number(harga[k]) > 0));
     if (i >= 0) return toast(`Isi harga satuan barang/jasa ${p.item[i].uraian} (sel bertanda merah)`);
     if (lebih) return toast("Total pembelian melebihi HPS");
-    const r = await simpanPembelian(p.id, { notaTanggal: tgl, ppn, harga: harga.map(Number) });
+    const r = await simpanPembelian(p.id, { notaNomor, notaTanggal: tgl, ppn, harga: harga.map(Number) });
     if (!r) return;
     if (!baru && r.berubah === 0) return toast("Belum ada perubahan untuk disimpan");
     toast(baru ? `${p.id}: nota pembelian dicatat · berikutnya Kwitansi, BAP & BAST` : `${p.id}: nota pembelian diperbarui`);
@@ -1083,9 +1097,7 @@ function FormPembelian({ p, onClose }: { p: Paket; onClose: () => void }) {
       onClose={onClose}
       nonaktif={lebih}
     >
-      <Field label="Tanggal nota">
-        <input type="date" value={tgl} min={minimal} onChange={(e) => setTgl(e.target.value)} />
-      </Field>
+      <IsianDokumen dok="Nota Pembelian" jenis="nota" dana={p.dana} tanggal={tgl} onTanggal={setTgl} min={minimal} nilai={nomor} onChange={setNomor} otomatis={otomatis} />
       <TabelBeli
         item={p.item}
         harga={harga}
@@ -1119,12 +1131,20 @@ function FormKwitansi({ p, onClose }: { p: Paket; onClose: () => void }) {
   const { referensi, pengguna, kegiatan, paket, simpanKwitansi, toast } = useStore();
   const baru = p.tahap === 3;
   const minimal = p.nota?.tanggal ?? p.nd.tanggal;
-  const [kwTgl, setKwTgl] = useState(p.kwitansi?.tanggal ?? minimal);
+  // BA Pemeriksaan & BAST mengikuti tanggal nota, Kwitansi mengikuti BAST; semuanya bisa diubah sendiri
   const [bapTgl, setBapTgl] = useState(p.bap?.tanggal ?? minimal);
   const [bastTgl, setBastTgl] = useState(p.bast?.tanggal ?? minimal);
-  const [kw, setKw] = useState<NilaiNomor>(() => nomorAwal("kw", p.kwitansi?.nomor));
-  const [bap, setBap] = useState<NilaiNomor>(() => nomorAwal("bap", p.bap?.nomor));
-  const [bast, setBast] = useState<NilaiNomor>(() => nomorAwal("bast", p.bast?.nomor));
+  const [kwTglSendiri, setKwTgl] = useState<string | null>(p.kwitansi?.tanggal ?? null);
+  const kwTgl = kwTglSendiri ?? bastTgl;
+  const otomatis = (t: string) => nomorOtomatis(paket, p.dana, t, p.id);
+  const [kw, setKw] = useState<NilaiNomor>(() => nomorAwal("kw", p.kwitansi?.nomor, otomatis(kwTgl)));
+  const [bap, setBap] = useState<NilaiNomor>(() => nomorAwal("bap", p.bap?.nomor, otomatis(bapTgl)));
+  const [bast, setBast] = useState<NilaiNomor>(() => nomorAwal("bast", p.bast?.nomor, otomatis(bastTgl)));
+  const nomor = {
+    kw: nomorLengkap(kw, "kw", p.dana, kwTgl, otomatis(kwTgl)),
+    bap: nomorLengkap(bap, "bap", p.dana, bapTgl, otomatis(bapTgl)),
+    bast: nomorLengkap(bast, "bast", p.dana, bastTgl, otomatis(bastTgl)),
+  };
   const [centang, setCentang] = useState(p.bap?.centang ?? true);
   const beli = totalBeli(p);
   const penyedia = dataPenyedia(referensi.penyedia.find((x) => x.id === p.penyediaId));
@@ -1132,14 +1152,9 @@ function FormKwitansi({ p, onClose }: { p: Paket; onClose: () => void }) {
   const ppk = dataPejabat(pengguna.find((u) => u.id === p.ppkId));
   const kurangPpk = kurangPejabat(ppk, true);
 
-  const kwKembar = nomorKembar(nomorLengkap(kw, polaNomor("kw", p.dana, kwTgl)), kegiatan, paket, { paket: p.id });
+  const kwKembar = nomorKembar(nomor.kw, kegiatan, paket, { paket: p.id });
 
   const simpan = async () => {
-    const nomor = {
-      kw: nomorLengkap(kw, polaNomor("kw", p.dana, kwTgl)),
-      bap: nomorLengkap(bap, polaNomor("bap", p.dana, bapTgl)),
-      bast: nomorLengkap(bast, polaNomor("bast", p.dana, bastTgl)),
-    };
     const kurang = [!nomor.kw && "nomor kwitansi", !nomor.bap && "nomor BAP", !nomor.bast && "nomor BAST", !kwTgl && "tanggal kwitansi", !bapTgl && "tanggal BAP", !bastTgl && "tanggal BAST"].filter(Boolean);
     if (kurang.length) return toast(`Lengkapi ${kurang.join(", ")}`);
     if ([kwTgl, bapTgl, bastTgl].some((t) => t < minimal)) return toast(`Tanggal kwitansi, BAP, dan BAST tidak boleh sebelum tanggal nota (${tanggal(minimal)})`);
@@ -1202,18 +1217,15 @@ function FormKwitansi({ p, onClose }: { p: Paket; onClose: () => void }) {
       {beli.total > BATAS_KWITANSI && (
         <p className="full peringatan-isian">Nilai kwitansi {rupiah(beli.total)} di atas Rp50 juta — bentuk kuitansi paling banyak Rp50 juta; di atasnya memakai SPK.</p>
       )}
-      <InputNomor label="Nomor Kwitansi" jenis="kw" dana={p.dana} tanggal={kwTgl} nilai={kw} onChange={setKw} />
-      <Field label="Tanggal Kwitansi">
-        <input type="date" value={kwTgl} min={minimal} onChange={(e) => setKwTgl(e.target.value)} />
-      </Field>
-      <InputNomor label="Nomor BAP (Berita Acara Pemeriksaan)" jenis="bap" dana={p.dana} tanggal={bapTgl} nilai={bap} onChange={setBap} />
-      <Field label="Tanggal BAP">
-        <input type="date" value={bapTgl} min={minimal} onChange={(e) => setBapTgl(e.target.value)} />
-      </Field>
-      <InputNomor label="Nomor BAST (Berita Acara Serah Terima)" jenis="bast" dana={p.dana} tanggal={bastTgl} nilai={bast} onChange={setBast} />
-      <Field label="Tanggal BAST">
-        <input type="date" value={bastTgl} min={minimal} onChange={(e) => setBastTgl(e.target.value)} />
-      </Field>
+      {(
+        [
+          ["BA Pemeriksaan", "bap", bapTgl, setBapTgl, bap, setBap, { nama: "Nota Pembelian", tanggal: minimal }],
+          ["BAST", "bast", bastTgl, setBastTgl, bast, setBast, { nama: "Nota Pembelian", tanggal: minimal }],
+          ["Kwitansi", "kw", kwTgl, setKwTgl, kw, setKw, { nama: "BAST", tanggal: bastTgl }],
+        ] as const
+      ).map(([dok, jenis, tgl, setTgl, nilai, setNilai, acuan]) => (
+        <IsianDokumen key={jenis} dok={dok} jenis={jenis} dana={p.dana} tanggal={tgl} onTanggal={setTgl} min={minimal} acuan={acuan} nilai={nilai} onChange={setNilai} otomatis={otomatis(tgl)} />
+      ))}
       <TabelLampiran judul="Lampiran Kwitansi, BAP & BAST" item={p.item} harga="beli" ppn={p.nota?.ppn ?? p.ppn} centang={centang} onInfo={toast} />
       <label className="full cek-baris">
         <input type="checkbox" checked={centang} onChange={(e) => setCentang(e.target.checked)} />

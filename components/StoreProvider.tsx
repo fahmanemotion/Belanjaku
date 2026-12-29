@@ -108,6 +108,7 @@ export interface IsianPesanan {
   ppId?: string;
 }
 export interface IsianPembelian {
+  notaNomor: string;
   notaTanggal: string;
   ppn: boolean;
   /** harga satuan pembelian per barang, urut sesuai HPS */

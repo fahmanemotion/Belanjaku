@@ -2,8 +2,9 @@
 
 /**
  * Baris isian menu Belanja: satu baris untuk satu kegiatan (Kwitansi atau SPK).
- *  - Dokumen lain (nomor, tanggal, penanda tangan) terisi dari baris ini dan bisa diubah di "Nomor & tanggal".
- *  - Nomor dokumen : Otomatis (melanjutkan No. surat) atau Tulis manual (satu kotak per dokumen). Pilihannya diingat di perangkat ini.
+ *  - Dokumen lain (nomor, tanggal, penanda tangan) terisi dari baris ini dan bisa diubah lewat "Ubah tanggal".
+ *  - Nomor dokumen : Otomatis (Kwitansi: bulan, tanggal, urut; SPK: melanjutkan No. surat) atau Tulis manual. Pilihannya
+ *    diingat di perangkat ini. Kwitansi memperlihatkan kolom Tanggal & No. tiap dokumen begitu salah satunya diubah.
  *  - Tombol cara lain (Tulis manual, Ubah tanggal, Ketik manual) ada di atas kolomnya masing-masing.
  *  - Dengan HPS    : semua tahap terbit sekaligus, lalu menunggu validasi Pejabat Pengadaan & PPK.
  *  - Tanpa HPS     : baris disimpan dulu; HPS diunggah kemudian dari daftar Menunggu HPS di menu Belanja, Kwitansi, atau Kontrak.
@@ -11,9 +12,10 @@
  * Susunan isian tiap tahap ada di lib/satuBaris.ts. Hanya untuk Operator Pengadaan & Administrator (bagian PPK dan Pejabat
  * Pengadaan terisi sekaligus).
  */
-import { useState, type ReactNode } from "react";
+import { Fragment, useState } from "react";
 import Combobox, { type OpsiCombo } from "@/components/Combobox";
 import Icon from "@/components/Icon";
+import { Sel, TombolKolom } from "@/components/IsianDokumen";
 import IsianPenyedia, { useIsianPenyedia } from "@/components/IsianPenyedia";
 import { useIsianMak } from "@/components/IsianMak";
 import JendelaHps, { TombolHps, banyakHps, hargaDariHps, type IsiHps } from "@/components/JendelaHps";
@@ -23,7 +25,7 @@ import { CatatanMakTahun, useMakTahun } from "@/components/usePokTahun";
 import { PERAN_PPK, akunSesuaiDana, peranPp, type Dana } from "@/lib/data";
 import { rupiah, rupiahSingkat, tanggal as tglIndo, tanggalBaru } from "@/lib/format";
 import { akunDariMak } from "@/lib/mak";
-import { BATAS_KWITANSI, BATAS_SPK, dataPenyedia, kurangPenyedia, nomorKembar, tambahHari } from "@/lib/pengadaan";
+import { BATAS_KWITANSI, BATAS_SPK, bentukNomor, dataPenyedia, kurangPenyedia, nomorKembar, nomorOtomatis, pemakaiNomor, tambahHari } from "@/lib/pengadaan";
 import {
   TANPA_NOMOR,
   dokumenBaris,
@@ -44,10 +46,10 @@ import type { DataPenyedia, Paket, Pengguna, RefPenyedia } from "@/lib/types";
 
 type Alur = Paket["alur"];
 /** pilihan terakhir Otomatis / Tulis manual, supaya tidak dipilih ulang di tiap baris */
-const KUNCI_NOMOR = "belanjaku:nomor-manual";
-const nomorManualTerakhir = () => {
+const KUNCI_NOMOR: Record<Alur, string> = { Kwitansi: "belanjaku:nomor-manual-kw", Kontrak: "belanjaku:nomor-manual" };
+const nomorManualTerakhir = (alur: Alur) => {
   try {
-    return window.localStorage.getItem(KUNCI_NOMOR) === "1";
+    return window.localStorage.getItem(KUNCI_NOMOR[alur]) === "1";
   } catch {
     return false;
   }
@@ -96,12 +98,13 @@ function penyediaBaris(x: IsianBaris, referensi: RefPenyedia[]): DataPenyedia | 
 
 /** Penerbitan satu baris; dipakai baris isian dan daftar Menunggu HPS */
 function useTerbitkan() {
-  const { terbitkanBelanja, referensi, pengaturanDokumen, toast } = useStore();
+  const { terbitkanBelanja, referensi, pengaturanDokumen, paket, toast } = useStore();
   const dipaAda = (tahun: number) => pengaturanDokumen.some((p) => p.tahun === tahun && p.dipaNomor && p.kpaNama);
+  const otomatis = (x: IsianBaris) => (t: string) => nomorOtomatis(paket, x.dana, t);
   const siapkan = (x: IsianBaris) => {
     const penyedia = penyediaBaris(x, referensi.penyedia);
     const sampai = sampaiTahap(x.alur, dipaAda(Number(x.tanggal.slice(0, 4))));
-    return { penyedia, sampai, salah: periksaBaris(x, penyedia, sampai) };
+    return { penyedia, sampai, salah: periksaBaris(x, penyedia, sampai, otomatis(x)) };
   };
   return {
     siapkan,
@@ -112,33 +115,13 @@ function useTerbitkan() {
         toast(pesan ?? "Lengkapi penyedia");
         return null;
       }
-      const r = await terbitkanBelanja(x.alur, tahapBaris(x, harga, penyedia, sampai), idBaris);
+      const r = await terbitkanBelanja(x.alur, tahapBaris(x, harga, penyedia, sampai, otomatis(x)), idBaris);
       if (!r) return null;
       const lengkap = r.paket.alur === "Kwitansi" || r.paket.tahap >= 7;
       toast(`${NAMA_ALUR[r.paket.alur]} ${r.paket.id} terbit · ${lengkap ? "menunggu validasi Pejabat Pengadaan & PPK" : "dokumen pembayaran menunggu data KPA & DIPA"}`);
       return r.paket;
     },
   };
-}
-
-/** Satu sel baris isian; `aksi` = tombol di atas kolomnya */
-function Sel({ nama, label, salah, aksi, children }: { nama: string; label: string; salah?: boolean; aksi?: ReactNode; children: ReactNode }) {
-  return (
-    <label className={`bi-sel bi-${nama}${salah ? " salah" : ""}`}>
-      <span className="bi-label">{label}</span>
-      {children}
-      {aksi}
-    </label>
-  );
-}
-
-/** Tombol kecil di atas satu kolom. Di dalam <label> letaknya setelah isian, supaya label tetap milik isiannya. */
-function TombolKolom({ teks, ket, buka, onClick }: { teks: string; ket: string; buka?: boolean; onClick: () => void }) {
-  return (
-    <button type="button" className="bi-aksi" title={ket} aria-label={`${teks}: ${ket}`} aria-expanded={buka} onClick={onClick}>
-      {teks}
-    </button>
-  );
 }
 
 export default function BarisIsian({
@@ -163,7 +146,12 @@ export default function BarisIsian({
   const { referensi, pengguna, kegiatan, paket, tahunAktif, simpanBarisBelanja, toast } = useStore();
   const { siapkan, terbitkan } = useTerbitkan();
   const awal = baris?.isian;
-  const [k, setK] = useState<Ketikan>(() => (awal ? { ...ketikanKosong(), ...awal } : { ...ketikanKosong(unitAwal), nomorManual: nomorManualTerakhir() }));
+  const [k, setK] = useState<Ketikan>(() =>
+    awal
+      ? // baris Kwitansi yang disimpan sebelum v90 selalu bernomor ketikan
+        { ...ketikanKosong(), ...awal, nomorManual: awal.nomorManual || (awal.alur === "Kwitansi" && !!awal.nomor.trim()) }
+      : { ...ketikanKosong(unitAwal), nomorManual: nomorManualTerakhir("Kwitansi") },
+  );
   /** nomor yang diketik pada cara penomoran yang satunya, dikembalikan bila pengguna berganti lagi */
   const [nomorDisimpan, setNomorDisimpan] = useState<Record<string, string> | null>(null);
   const ubah = (x: Partial<Ketikan>) => setK((v) => ({ ...v, ...x }));
@@ -202,7 +190,7 @@ export default function BarisIsian({
     ppkId: satuSatunya(k.ppkId, ppk),
     ppId: satuSatunya(k.ppId, pp),
   };
-  const nomor = nomorBaris(x);
+  const nomor = nomorBaris(x, (t) => nomorOtomatis(paket, dana, t));
   const dokumen = dokumenBaris(x.alur);
   const harga = hps && hargaDariHps(hps);
   const total = harga && totalBaris(x.alur, harga);
@@ -217,29 +205,35 @@ export default function BarisIsian({
 
   /** nomor & tanggal dokumen lain tidak dibawa: susunan dokumen Kwitansi dan SPK berbeda */
   const gantiAlur = (alur: Alur) => {
-    ubah({ alur, nomorLain: {}, tanggalLain: {} });
+    // nomor surat SPK tidak berlaku untuk Kwitansi, yang nomornya bisa disusun otomatis
+    ubah({ alur, nomorLain: {}, tanggalLain: {}, nomorManual: nomorManualTerakhir(alur), ...(alur === "Kwitansi" ? { nomor: "" } : {}) });
     setNomorDisimpan(null);
     setDitandai(false);
   };
   const gantiCaraNomor = (manual: boolean) => {
     if (manual === !!k.nomorManual) return;
+    try {
+      window.localStorage.setItem(KUNCI_NOMOR[k.alur], manual ? "1" : "0");
+    } catch {
+      /* penyimpanan peramban dimatikan: pilihannya hanya berlaku di halaman ini */
+    }
+    setDitandai(false);
+    if (!spk) {
+      const { nd = nomor.nd.ketik, ...lain } = nomorDisimpan ?? {};
+      ubah(manual ? { nomorManual: true, nomor: nd, nomorLain: lain } : { nomorManual: false, nomor: "", nomorLain: {} });
+      return setNomorDisimpan(manual ? null : { nd: k.nomor, ...k.nomorLain });
+    }
     // nomor surat penyedia selalu diketik sendiri, jadi ikut di kedua cara
     const penyediaSaja = Object.fromEntries(Object.entries(k.nomorLain).filter(([kunci]) => dokumen.some((d) => d.kunci === kunci && typeof d.pola !== "function")));
     ubah({ nomorManual: manual, nomorLain: { ...(nomorDisimpan ?? (manual ? k.nomorLain : {})), ...penyediaSaja } });
     setNomorDisimpan(k.nomorLain);
-    setDitandai(false);
-    try {
-      window.localStorage.setItem(KUNCI_NOMOR, manual ? "1" : "0");
-    } catch {
-      /* penyimpanan peramban dimatikan: pilihannya hanya berlaku di halaman ini */
-    }
   };
 
   const kirim = async (h: HargaBaris | null) => {
     if (proses) return false;
     if (salah) {
       setDitandai(true);
-      if (salah.di.includes("rincian")) setRincian(true);
+      if (salah.di.some((d) => d === "rincian" || d.startsWith("tgl-"))) setRincian(true);
       toast(salah.pesan);
       return false;
     }
@@ -276,11 +270,14 @@ export default function BarisIsian({
     .map((m) => ({ value: m.kode, label: m.kode, mono: true, keterangan: `${m.akunUraian} · ${m.subKomponen.uraian}`, info: `sisa ${rupiahSingkat(m.sisa)}` }));
   const kembar = nomor[spk ? "spk" : "kw"]?.lengkap;
   const kembarDi = kembar && nomor.nd.ketik ? nomorKembar(kembar, kegiatan, paket, {}) : null;
+  const terpakai = !spk && k.nomorManual ? pemakaiNomor(Object.values(nomor).flatMap((n) => n.lengkap || []), paket) : null;
   const peringatan = [
     spk && total && total.hps <= BATAS_KWITANSI && `Total HPS ${rupiah(total.hps)} tidak lebih dari Rp50 juta: cukup memakai Kwitansi.`,
     spk && total && total.hps > BATAS_SPK && `Total HPS ${rupiah(total.hps)} di atas Rp200 juta: bentuk kontraknya surat perjanjian, bukan SPK. Pastikan sesuai ketentuan.`,
     mak.diFa && total && total.hps > mak.diFa.sisa && `Total HPS melebihi sisa anggaran MAK (${rupiah(mak.diFa.sisa)}).`,
-    kembarDi && `Nomor ${spk ? "SPK" : "kwitansi"} ${kembar} sudah dipakai ${kembarDi}. Periksa agar tidak tercatat dua kali.`,
+    !spk && k.nomorManual && dokumen.map((d) => nomor[d.kunci] && bentukNomor(nomor[d.kunci].ketik, tanggalDokumen(x, d.kunci))).find(Boolean),
+    terpakai && `Nomor ${terpakai.nomor} sudah dipakai paket ${terpakai.id}. Tulis nomor lain.`,
+    kembarDi && !terpakai && `Nomor ${spk ? "SPK" : "kwitansi"} ${kembar} sudah dipakai ${kembarDi}. Periksa agar tidak tercatat dua kali.`,
     !spk && Number(x.batas) > 0 && tanggalDokumen(x, "nota") > tambahHari(tanggalDokumen(x, "sp"), Number(x.batas)) && `Tanggal nota melewati batas Surat Pesanan (${tglIndo(tambahHari(tanggalDokumen(x, "sp"), Number(x.batas)))}).`,
     spk && sampai < 7 && `Data KPA & DIPA TA ${tanggal.slice(0, 4)} belum diisi, jadi dokumen pembayaran belum ikut terbit. Administrator mengisinya di Referensi.`,
   ].filter(Boolean) as string[];
@@ -292,6 +289,8 @@ export default function BarisIsian({
   const merah = (nama: string) => ditandai && !!salah?.di.includes(nama);
   const dataPenyediaTerbuka = !!penyedia.pilih && (penyedia.diubah || kurangPenyedia(penyedia.d).length > 0);
   const bernomor = dokumen.filter((d) => typeof d.pola === "function");
+  /** Kwitansi: kolom Tanggal & No. tiap dokumen */
+  const kolomDokumen = !spk && (rincian || !!k.nomorManual);
   const pejabat = (label: string, id: string, xs: { id: string; nama: string }[], pilih: (id: string) => void) => (
     <Field label={`${label} penanda tangan`}>
       <select value={id} onChange={(e) => pilih(e.target.value)}>
@@ -318,7 +317,7 @@ export default function BarisIsian({
   return (
     <>
       <form
-        className={`panel baris-isian${spk ? " spk" : ""}${k.nomorManual ? " manual" : ""}`}
+        className={`panel baris-isian${spk ? " spk" : ""}${k.nomorManual || kolomDokumen ? " manual" : ""}`}
         aria-label={baris ? "Ubah baris belanja" : "Baris belanja baru"}
         aria-busy={proses}
         onSubmit={(e) => {
@@ -387,19 +386,19 @@ export default function BarisIsian({
           </Sel>
           <Sel
             nama="tanggal"
-            label="Tanggal"
+            label={kolomDokumen ? "Tgl ND" : "Tanggal"}
             salah={merah("tanggal")}
-            aksi={<TombolKolom teks={rincian ? "Tutup rincian" : "Ubah tanggal"} ket="tanggal, nomor & penanda tangan tiap dokumen" buka={rincian} onClick={() => setRincian((v) => !v)} />}
+            aksi={<TombolKolom teks={rincian ? "Tutup rincian" : "Ubah tanggal"} ket={spk ? "tanggal, nomor & penanda tangan tiap dokumen" : "tanggal tiap dokumen, batas pelaksanaan & penanda tangan"} buka={rincian} onClick={() => setRincian((v) => !v)} />}
           >
             <input type="date" value={tanggal} onChange={(e) => ubah({ tanggal: e.target.value })} />
           </Sel>
           <Sel
             nama="nomor"
-            label={k.nomorManual ? "No. ND" : "No. surat"}
+            label={k.nomorManual || kolomDokumen ? "No. ND" : "No. surat"}
             salah={merah("nomor")}
             aksi={
               k.nomorManual ? (
-                <TombolKolom teks="Otomatis" ket="nomor dokumen lain melanjutkan No. surat" onClick={() => gantiCaraNomor(false)} />
+                <TombolKolom teks="Otomatis" ket={spk ? "nomor dokumen lain melanjutkan No. surat" : "nomor disusun aplikasi dari bulan, tanggal, dan nomor urut"} onClick={() => gantiCaraNomor(false)} />
               ) : (
                 <TombolKolom teks="Tulis manual" ket="ketik nomor tiap dokumen sendiri" onClick={() => gantiCaraNomor(true)} />
               )
@@ -407,10 +406,11 @@ export default function BarisIsian({
           >
             <input
               className="mono"
-              value={k.nomor}
+              value={spk ? k.nomor : nomor.nd.ketik}
+              readOnly={!spk && !k.nomorManual}
               onChange={isi("nomor")}
-              placeholder="100142"
-              title={k.nomorManual ? "Nomor agenda Nota Dinas" : "Nomor agenda Nota Dinas; dokumen berikutnya melanjutkan"}
+              placeholder={spk ? "100142" : nomorOtomatis(paket, dana, tanggal)}
+              title={spk ? (k.nomorManual ? "Nomor agenda Nota Dinas" : "Nomor agenda Nota Dinas; dokumen berikutnya melanjutkan") : nomor.nd.lengkap || undefined}
               spellCheck={false}
             />
           </Sel>
@@ -456,8 +456,40 @@ export default function BarisIsian({
           </div>
         )}
 
-        {k.nomorManual && (
-          <div className={`bi-baris bi-manual${spk ? " bi-manual-spk" : ""}`} role="group" aria-label="Nomor dokumen lain">
+        {kolomDokumen && (
+          <div className="bi-baris bi-manual bi-dok" role="group" aria-label="Tanggal & nomor dokumen lain">
+            {bernomor
+              .filter((d) => d.kunci !== "nd")
+              .map((d) => (
+                <Fragment key={d.kunci}>
+                  <Sel nama="no" label={`Tgl ${d.nama}`} salah={merah(`tgl-${d.kunci}`)}>
+                    <input
+                      type="date"
+                      value={tanggalDokumen(x, d.kunci)}
+                      min={d.min ? tanggalDokumen(x, d.min) : undefined}
+                      onChange={(e) => isiTanggal(d.kunci, e.target.value)}
+                    />
+                  </Sel>
+                  <Sel nama="no" label={`No. ${d.nama}`} salah={merah(`no-${d.kunci}`)}>
+                    <input
+                      className="mono"
+                      value={nomor[d.kunci].ketik}
+                      readOnly={!k.nomorManual}
+                      onChange={(e) => isiNomor(d.kunci, e.target.value)}
+                      placeholder="ketik nomor"
+                      title={nomor[d.kunci].lengkap || undefined}
+                      aria-invalid={merah(`no-${d.kunci}`) || undefined}
+                      spellCheck={false}
+                      autoComplete="off"
+                    />
+                  </Sel>
+                </Fragment>
+              ))}
+            {tombolSimpan}
+          </div>
+        )}
+        {spk && k.nomorManual && (
+          <div className="bi-baris bi-manual bi-manual-spk" role="group" aria-label="Nomor dokumen lain">
             {bernomor
               .filter((d) => d.kunci !== "nd" && d.tahap <= sampai)
               .map((d) => (
@@ -480,7 +512,15 @@ export default function BarisIsian({
 
         <div className="bi-ket">
           <p className="bi-nomor">
-            {k.nomorManual ? (
+            {!spk ? (
+              nomor.nd.lengkap ? (
+                <>
+                  {k.nomorManual ? "Nomor Nota Dinas" : "Nomor otomatis"}: <b className="mono">{nomor.nd.lengkap}</b> Dokumen lain memakai kode SP, NT, BAPP, BAST, dan KW.
+                </>
+              ) : (
+                "Ketik 6 angka tengahnya (bulan, tanggal, nomor urut), atau nomor lengkap bila polanya berbeda."
+              )
+            ) : k.nomorManual ? (
               "Ketik nomor agendanya saja (mis. 100143), atau nomor lengkap bila polanya berbeda."
             ) : nomor.nd.ketik ? (
               <>
@@ -527,66 +567,70 @@ export default function BarisIsian({
         )}
         {rincian && (
           <div className="form bi-tambahan">
-            <p className="full bi-judul">Tanggal, nomor &amp; penanda tangan dokumen</p>
-            <p className="full isian-catatan">
-              Ketik nomor agendanya saja, atau nomor lengkap bila polanya berbeda.
-              {!k.nomorManual && " Dokumen sesudahnya melanjutkan nomor yang diubah."}
-            </p>
-            <div className="full tw stack">
-              <table className="tabel-nomor">
-                <thead>
-                  <tr>
-                    <th>Dokumen</th>
-                    <th>Nomor</th>
-                    <th>Tanggal</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {dokumen.map((d) => {
-                    const n = nomor[d.kunci];
-                    return (
-                      <tr key={d.kunci}>
-                        <td className="main">
-                          <b>{d.nama}</b>
-                          <small>Tahap {d.tahap}</small>
-                        </td>
-                        <td data-label="Nomor">
-                          {n ? (
-                            <div className="sel-nomor">
+            <p className="full bi-judul">{spk ? "Tanggal, nomor & penanda tangan dokumen" : "Penanda tangan & batas pelaksanaan"}</p>
+            {spk && (
+              <p className="full isian-catatan">
+                Ketik nomor agendanya saja, atau nomor lengkap bila polanya berbeda.
+                {!k.nomorManual && " Dokumen sesudahnya melanjutkan nomor yang diubah."}
+              </p>
+            )}
+            {spk && (
+              <div className="full tw stack">
+                <table className="tabel-nomor">
+                  <thead>
+                    <tr>
+                      <th>Dokumen</th>
+                      <th>Nomor</th>
+                      <th>Tanggal</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {dokumen.map((d) => {
+                      const n = nomor[d.kunci];
+                      return (
+                        <tr key={d.kunci}>
+                          <td className="main">
+                            <b>{d.nama}</b>
+                            <small>Tahap {d.tahap}</small>
+                          </td>
+                          <td data-label="Nomor">
+                            {n ? (
+                              <div className="sel-nomor">
+                                <input
+                                  className="mono"
+                                  value={n.ketik}
+                                  onChange={(e) => isiNomor(d.kunci, e.target.value)}
+                                  placeholder={d.pola === "penyedia" ? TANPA_NOMOR : d.pola === "opsional" ? "boleh kosong" : ""}
+                                  aria-label={`Nomor ${d.nama}`}
+                                  spellCheck={false}
+                                />
+                                {typeof d.pola === "function" && n.lengkap !== n.ketik && <small className="mono">{n.lengkap}</small>}
+                              </div>
+                            ) : (
+                              <span className="note">Tanpa nomor</span>
+                            )}
+                          </td>
+                          <td data-label="Tanggal">
+                            {d.sama ? (
+                              <span className="note">Sama dengan BA Pembukaan</span>
+                            ) : (
                               <input
-                                className="mono"
-                                value={n.ketik}
-                                onChange={(e) => isiNomor(d.kunci, e.target.value)}
-                                placeholder={d.pola === "penyedia" ? TANPA_NOMOR : d.pola === "opsional" ? "boleh kosong" : ""}
-                                aria-label={`Nomor ${d.nama}`}
-                                spellCheck={false}
+                                type="date"
+                                value={tanggalDokumen(x, d.kunci)}
+                                min={d.min ? tanggalDokumen(x, d.min) : undefined}
+                                max={d.maks ? tanggalDokumen(x, d.maks) : undefined}
+                                onChange={(e) => isiTanggal(d.kunci, e.target.value)}
+                                aria-label={`Tanggal ${d.nama}`}
                               />
-                              {typeof d.pola === "function" && n.lengkap !== n.ketik && <small className="mono">{n.lengkap}</small>}
-                            </div>
-                          ) : (
-                            <span className="note">Tanpa nomor</span>
-                          )}
-                        </td>
-                        <td data-label="Tanggal">
-                          {d.sama ? (
-                            <span className="note">Sama dengan BA Pembukaan</span>
-                          ) : (
-                            <input
-                              type="date"
-                              value={tanggalDokumen(x, d.kunci)}
-                              min={d.min ? tanggalDokumen(x, d.min) : undefined}
-                              max={d.maks ? tanggalDokumen(x, d.maks) : undefined}
-                              onChange={(e) => isiTanggal(d.kunci, e.target.value)}
-                              aria-label={`Tanggal ${d.nama}`}
-                            />
-                          )}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
             {pejabat(PERAN_PPK[dana], x.ppkId, ppk, (ppkId) => ubah({ ppkId }))}
             {pejabat(peranPp(dana), x.ppId, pp, (ppId) => ubah({ ppId }))}
             {spk ? (
@@ -678,7 +722,7 @@ export function MenungguHps({
             <div>
               <b>{b.pekerjaan}</b>
               <small>
-                {NAMA_ALUR[b.alur]} · {namaUnit(b.isian.unit)} · {penyediaBaris(b.isian, referensi.penyedia)?.nama ?? "—"} · {tglIndo(b.isian.tanggal)} · No. {b.isian.nomor} · oleh{" "}
+                {NAMA_ALUR[b.alur]} · {namaUnit(b.isian.unit)} · {penyediaBaris(b.isian, referensi.penyedia)?.nama ?? "—"} · {tglIndo(b.isian.tanggal)} · {b.isian.nomor ? `No. ${b.isian.nomor}` : "nomor otomatis"} · oleh{" "}
                 {infoPengguna(b.dibuatOleh).nama}
               </small>
             </div>

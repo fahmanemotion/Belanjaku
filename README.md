@@ -40,9 +40,9 @@ perjadin ───────────────────────�
    di Daftar Pencairan.
 1. **Belanja** — **jalan pintas: satu baris untuk satu kegiatan** (sejak v85; Operator Pengadaan & Administrator). Isi Dokumen (Kwitansi / SPK),
    Kegiatan, Unit, MAK, Penyedia, Tanggal, dan No. surat, lalu **Upload HPS**: semua tahapnya terbit sekaligus dan menunggu validasi
-   Pejabat Pengadaan & PPK. **Nomor dokumen** punya dua cara (sejak v86): **Otomatis** (dokumen lain melanjutkan nomor surat itu, +1) atau
-   **Tulis manual** (satu kotak per dokumen); pilihan terakhir diingat di perangkat itu. Tanggal mengikuti barisnya dan bisa diubah lewat
-   **Ubah tanggal**. Tombol-tombol itu, juga **Tulis manual** untuk MAK dan **Ketik manual** untuk HPS, ada di atas kolomnya masing-masing. SPK menambah satu baris isian (bidang penyedia, pagu, jangka waktu, nomor surat penyedia). HPS di atas Rp50 juta memindahkan
+   Pejabat Pengadaan & PPK. **Nomor dokumen** punya dua cara: **Otomatis** atau **Tulis manual** (satu kotak per dokumen); pilihan terakhir diingat di
+   perangkat itu. Nomor otomatis Kwitansi disusun aplikasi (bulan, tanggal, urut; lihat *Nomor dokumen* di bawah), sedangkan dokumen SPK
+   melanjutkan nomor suratnya (+1). Tanggal mengikuti aturan bawaan dan tiap dokumen bisa diubah sendiri lewat **Ubah tanggal**. Tombol-tombol itu, juga **Tulis manual** untuk MAK dan **Ketik manual** untuk HPS, ada di atas kolomnya masing-masing. SPK menambah satu baris isian (bidang penyedia, pagu, jangka waktu, nomor surat penyedia). HPS di atas Rp50 juta memindahkan
    barisnya ke SPK. HPS boleh menyusul: barisnya disimpan di daftar **Menunggu HPS**, yang juga tampil di menu Kwitansi & Kontrak; dokumennya
    terbit begitu HPS diunggah dari salah satu menu itu. Di bawahnya tabel semua Kwitansi & SPK per sumber dana beserta posisinya sampai
    pengesahan dan tombol tahap berikutnya. Berkas: `lib/satuBaris.ts` (susunan isian tiap tahap), `components/BarisBelanja.tsx`,
@@ -100,7 +100,7 @@ Mengikuti berkas `NODIN_KWITANSI.xlsx` (sheet pertama s.d. terakhir). Satu **pak
 |---|---|---|---|
 | 1. Nota Dinas & HPS | **PPK** | Pekerjaan, unit kerja, sumber dana, MAK (dari FA Detail atau **ditulis manual**), nomor & tanggal Nota Dinas, **tabel HPS bergaya Excel** (uraian, jumlah, satuan, harga satuan, keterangan — satu baris satu barang/jasa), PPN 11% | Nota Dinas *Perintah Pengadaan Barang/Jasa*, HPS (*Daftar Paket Pekerjaan*) |
 | 2. Surat Pesanan | **Pejabat Pengadaan** | Penyedia (pilih dari Referensi atau tambah baru) + data pembayarannya, nomor & tanggal SP, batas waktu (hari); tabel barang yang dipesan tampil di bawahnya | Surat Pesanan |
-| 3. Nota Pembelian | **Pejabat Pengadaan** | Tanggal nota, **tabel harga** satuan pembelian per barang (bawaan = HPS; total tidak boleh melebihi HPS), PPN 11% | Nota / Bukti Pembelian |
+| 3. Nota Pembelian | **Pejabat Pengadaan** | Nomor & tanggal nota, **tabel harga** satuan pembelian per barang (bawaan = HPS; total tidak boleh melebihi HPS), PPN 11% | Nota / Bukti Pembelian |
 | 4. Kwitansi, BAP & BAST | **PPK** | Nomor & tanggal Kwitansi, BAP, BAST; tanda √ kolom *MEMENUHI* di Lampiran BAP; tabel lampiran tampil di bawahnya | Kwitansi + Lampiran, BAP + Lampiran, BAST + Lampiran, Tanda Terima (unit pengguna), Daftar Kelengkapan *DOKUMEN KW* |
 
 - **Isian barang/jasa bergaya Excel** (form Nota Dinas & HPS dan Nota Pembelian). Kolomnya sama dengan sheet HPS
@@ -174,11 +174,12 @@ Mengikuti berkas `NODIN_KWITANSI.xlsx` (sheet pertama s.d. terakhir). Satu **pak
   - Form Surat Pesanan dan Kwitansi, BAP & BAST menampilkan lampiran barangnya dengan tabel yang sama (tanpa isian);
     kolom *Memenuhi* mengikuti centang tanda √ dan kolom *Ket* tampil bila ada keterangan.
 
-- **Nomor dokumen** mengikuti pola berkas Excel; cukup isi bagian tengahnya, bulan (Romawi) dan tahun mengikuti tanggal dokumen:
-  Nota Dinas & Kwitansi `PL.102/PPK/KW-RM/[100142]/X/PIP.MKS-2026`, Surat Pesanan `PL.102/PP/KW-RM/[100143]/X/PIP.MKS-2026` (nomor lama berpola `KO-` tetap apa adanya),
-  BAP `PL.102/PPK-RM/BAP/[100803]/X/2026`, BAST `PL.102/PPK-RM/BAST/[100804]/X/PIP.MKS-2026`. Nomor yang polanya lain
-  bisa ditulis lengkap (*Tulis nomor lengkap*). Nomor lengkap yang ditempel ke kolom tengah dikenali: bila polanya cocok
-  hanya bagian tengahnya yang dipakai, bila tidak cocok isian beralih ke *Tulis nomor lengkap*.
+- **Nomor dokumen** (sejak v90) `PL.102/<KODE>/PPK-<RM|BLU>/KW/<BBTTUU>/PIP.MKS-<tahun>`, mis. `PL.102/HPS/PPK-BLU/KW/122902/PIP.MKS-2026`.
+  Kode: Nota Dinas `HPS`, Surat Pesanan `SP`, Nota Pembelian `NT`, BA Pemeriksaan `BAPP`, BAST `BAST`, Kwitansi `KW`. Enam angka
+  tengahnya = bulan, tanggal, dan nomor urut dokumen pada tanggal itu, dihitung per sumber dana; satu kegiatan memakai nomor urut yang sama
+  untuk dokumen bertanggal sama. Tiap dokumen bisa **Otomatis** atau **Tulis manual** (bagian tengahnya saja, atau nomor lengkap berpola lain).
+  Nomor berpola ini yang sudah dipakai paket lain ditolak database. Nomor lama (`KO-`/`KW-` dengan bulan Romawi) tetap apa adanya.
+- **Tanggal bawaan**: Surat Pesanan = Nota Dinas; BA Pemeriksaan & BAST = Nota Pembelian; Kwitansi = BAST. Semuanya bisa diubah sendiri.
 - **Terbilang** (*… Rupiah.*), hari & tanggal dalam huruf di BAP/BAST (*Kamis tanggal Delapan Bulan Oktober Tahun Dua Ribu Dua Puluh Enam*),
   dan PPN 11% dihitung otomatis (PPN dibulatkan ke rupiah terdekat).
 - **Penanda tangan**: PPK paket (yang menerbitkan Nota Dinas) dan Pejabat Pengadaan yang menerbitkan Surat Pesanan. NIP, pangkat/golongan,
@@ -362,6 +363,8 @@ barunya di-push:
 - `20261230100000_belanja_satu_baris.sql` (v85): tabel `baris_belanja` (baris yang menunggu HPS), RPC `simpan_baris_belanja`,
   `hapus_baris_belanja`, dan `terbitkan_belanja` yang menerbitkan semua tahap Kwitansi / SPK dalam satu langkah lewat fungsi per tahap
   yang sudah ada; bila satu tahap ditolak, semuanya batal.
+- `20261230150000_nomor_dokumen_kwitansi.sql` (v90): kolom `paket_pengadaan.nota_nomor` (nomor Nota Pembelian, ikut di `v_paket` &
+  `simpan_pembelian`), trigger `cegah_nomor_kwitansi_ganda` (nomor berpola `PL.102/…/KW/…` tidak boleh dipakai dua paket).
 
 ### Langkah pertama (sekali saja, di dashboard Supabase)
 
@@ -604,7 +607,7 @@ belanjaku-pip/
 │   ├── RekapBelanja.tsx    # daftar berceklist + riwayat rekap (dipakai Pencairan & Pengesahan)
 │   ├── CetakPengadaan.tsx  # 10 dokumen pengadaan A4 (format berkas Excel NODIN_KWITANSI)
 │   ├── PilihTahun.tsx      # pilihan tahun anggaran bersama semua menu + pemberitahuan data di tahun lain
-│   ├── InputNomor.tsx      # isian nomor dokumen berpola (PL.102/…)
+│   ├── IsianDokumen.tsx    # kolom Tgl & No. satu dokumen Kwitansi (otomatis / tulis manual)
 │   ├── TabelBarang.tsx     # tabel barang/jasa bergaya Excel di form pengadaan (blok sel, keyboard, salin/tempel, urungkan)
 │   ├── TempelExcel.tsx     # bilah hasil tempel & dialog atur kolom/baris salinan Excel
 │   ├── Combobox.tsx, CetakKegiatan.tsx, UnggahFaDetail.tsx, KolomKegiatan.tsx, Icon.tsx, Logo.tsx, ui.tsx

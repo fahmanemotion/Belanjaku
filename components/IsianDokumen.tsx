@@ -1,0 +1,128 @@
+"use client";
+
+/**
+ * Kolom Tanggal & No. untuk satu dokumen Kwitansi, dipakai form per tahap di menu Kwitansi. Bentuk kolomnya (Sel dan
+ * TombolKolom) sama dengan baris isian menu Belanja.
+ *  - Nomor: PL.102/HPS/PPK-BLU/KW/[122902]/PIP.MKS-2026. Bagian tengahnya otomatis (bulan, tanggal, urut) atau ditulis manual;
+ *    nomor lengkap yang polanya lain juga bisa ditulis di kolom yang sama.
+ *  - Tanggal: bawaannya mengikuti dokumen acuan (mis. Surat Pesanan = Nota Dinas) dan tetap bisa diubah.
+ */
+import type { ReactNode } from "react";
+import { bentukNomor, polaNomor, tengahNomor, type JenisNomor } from "@/lib/pengadaan";
+
+/** Satu sel baris isian; `aksi` = tombol di atas kolomnya */
+export function Sel({ nama, label, salah, aksi, children }: { nama: string; label: string; salah?: boolean; aksi?: ReactNode; children: ReactNode }) {
+  return (
+    <label className={`bi-sel bi-${nama}${salah ? " salah" : ""}`}>
+      <span className="bi-label">{label}</span>
+      {children}
+      {aksi}
+    </label>
+  );
+}
+
+/** Tombol kecil di atas satu kolom. Di dalam <label> letaknya setelah isian, supaya label tetap milik isiannya. */
+export function TombolKolom({ teks, ket, buka, onClick }: { teks: string; ket: string; buka?: boolean; onClick: () => void }) {
+  return (
+    <button type="button" className="bi-aksi" title={ket} aria-label={`${teks}: ${ket}`} aria-expanded={buka} onClick={onClick}>
+      {teks}
+    </button>
+  );
+}
+
+export interface NilaiNomor {
+  manual: boolean;
+  /** yang diketik (mode manual): bagian tengah, atau nomor lengkap bila memuat garis miring */
+  isi: string;
+}
+
+/** Nilai awal dari nomor tersimpan. Nomor yang bukan buatan aplikasi (termasuk pola lama) dibuka apa adanya, jadi tidak ikut berubah. */
+export function nomorAwal(jenis: JenisNomor, nomor: string | undefined, otomatis: string): NilaiNomor {
+  if (!nomor) return { manual: false, isi: "" };
+  const t = tengahNomor(jenis, nomor);
+  return t === otomatis ? { manual: false, isi: "" } : { manual: true, isi: t ?? nomor };
+}
+
+/** Nomor lengkap yang akan disimpan ("" bila belum diisi) */
+export function nomorLengkap(nilai: NilaiNomor, jenis: JenisNomor, dana: string, tanggal: string, otomatis: string): string {
+  const t = nilai.manual ? nilai.isi.trim() : otomatis;
+  if (!t || t.includes("/")) return t;
+  const { awal, akhir } = polaNomor(jenis, dana, tanggal);
+  return awal + t + akhir;
+}
+
+export default function IsianDokumen({
+  dok,
+  jenis,
+  dana,
+  tanggal,
+  onTanggal,
+  min,
+  acuan,
+  nilai,
+  onChange,
+  otomatis,
+}: {
+  /** nama dokumen di label kolom */
+  dok: string;
+  jenis: JenisNomor;
+  dana: string;
+  /** tanggal dokumen (ISO) */
+  tanggal: string;
+  onTanggal: (iso: string) => void;
+  min?: string;
+  /** dokumen yang tanggalnya diikuti */
+  acuan?: { nama: string; tanggal: string };
+  nilai: NilaiNomor;
+  onChange: (n: NilaiNomor) => void;
+  /** bagian tengah nomor otomatis untuk tanggal ini */
+  otomatis: string;
+}) {
+  const lengkap = nomorLengkap(nilai, jenis, dana, tanggal, otomatis);
+  const janggal = nilai.manual ? bentukNomor(nilai.isi.trim(), tanggal) : null;
+  return (
+    <div className="full isian-dok">
+      <div className="bi-baris">
+        <Sel
+          nama="tgl"
+          label={`Tgl ${dok}`}
+          aksi={acuan?.tanggal && tanggal !== acuan.tanggal ? <TombolKolom teks="Samakan" ket={`samakan dengan tanggal ${acuan.nama}`} onClick={() => onTanggal(acuan.tanggal)} /> : undefined}
+        >
+          <input type="date" value={tanggal} min={min} onChange={(e) => onTanggal(e.target.value)} />
+        </Sel>
+        <Sel
+          nama="no"
+          label={`No. ${dok}`}
+          aksi={
+            nilai.manual ? (
+              <TombolKolom teks="Otomatis" ket="nomor disusun aplikasi dari bulan, tanggal, dan nomor urut" onClick={() => onChange({ ...nilai, manual: false })} />
+            ) : (
+              <TombolKolom teks="Tulis manual" ket="ketik nomornya sendiri" onClick={() => onChange({ manual: true, isi: nilai.isi || otomatis })} />
+            )
+          }
+        >
+          <input
+            className="mono"
+            value={nilai.manual ? nilai.isi : otomatis}
+            readOnly={!nilai.manual}
+            onChange={(e) => onChange({ manual: true, isi: e.target.value })}
+            placeholder={otomatis || "pilih sumber dana dulu"}
+            title={lengkap || undefined}
+            spellCheck={false}
+            autoComplete="off"
+          />
+        </Sel>
+      </div>
+      <small className="isian-catatan">
+        {lengkap ? (
+          <>
+            Nomor lengkap: <span className="mono">{lengkap}</span>
+          </>
+        ) : (
+          "Ketik 6 angka tengahnya (bulan, tanggal, nomor urut) atau nomor lengkap."
+        )}
+      </small>
+      {janggal && <small className="teks-peringatan">{janggal}</small>}
+    </div>
+  );
+}

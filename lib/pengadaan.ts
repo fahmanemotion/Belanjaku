@@ -1,6 +1,6 @@
 /**
  * Aturan & format modul Pengadaan (alur dokumen Kwitansi).
- * Perhitungan jumlah, PPN, dan pola nomor di sini SAMA dengan fungsi database
+ * Perhitungan jumlah dan PPN di sini SAMA dengan fungsi database
  * (app.jumlah_item, app.total_ppn di supabase/migrations/20261020090000_pengadaan_kwitansi.sql).
  */
 import { rupiah, terbilang } from "./format";
@@ -185,7 +185,6 @@ export const angkaKata = (n: number) => `${n} (${kataBilangan(n)})`;
 /* ---------- Teks dokumen ---------- */
 const BULAN = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
 const HARI = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
-const ROMAWI = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII"];
 
 const bagian = (iso: string) => {
   const [y, m, d] = (iso ?? "").slice(0, 10).split("-").map(Number);
@@ -255,57 +254,77 @@ export function hariTanggalKata(iso?: string): { hari: string; tanggal: string }
   return { hari, tanggal: `${kataBilangan(b.d)} Bulan ${BULAN[b.m - 1]} Tahun ${kataBilangan(b.y)}` };
 }
 
-/** Bulan Romawi dari tanggal ISO: 2026-10-08 → X */
-export function romawiBulan(iso?: string): string {
-  const b = iso ? bagian(iso) : null;
-  return b ? ROMAWI[b.m - 1] : "…";
-}
-
 export const tahunDari = (iso?: string, cadangan = new Date().getFullYear()) => (iso ? bagian(iso)?.y ?? cadangan : cadangan);
 
 /** Baris spesifikasi dicetak dengan tanda "- " seperti di Excel */
 export const barisSpesifikasi = (s: string) => (/^[-–•*]/.test(s.trim()) ? s.trim() : `- ${s.trim()}`);
 
-/* ---------- Pola nomor dokumen (sesuai sheet Form) ---------- */
-export type JenisNomor = "nd" | "sp" | "kw" | "bap" | "bast";
+/* ---------- Nomor dokumen Kwitansi ---------- */
+export type JenisNomor = "nd" | "sp" | "nota" | "bap" | "bast" | "kw";
+/** Kode dokumen di dalam nomornya */
+export const KODE_NOMOR: Record<JenisNomor, string> = { nd: "HPS", sp: "SP", nota: "NT", bap: "BAPP", bast: "BAST", kw: "KW" };
 
-/**
- * Bagian tetap di depan & belakang nomor; bagian tengah diisi pengguna (nomor agenda):
- *   Nota Dinas : PL.102/PPK/KW-RM/[100142]/X/PIP.MKS-2026
- *   SP         : PL.102/PP/KW-RM/[100143]/X/PIP.MKS-2026
- *   Kwitansi   : PL.102/PPK/KW-RM/[100802]/X/PIP.MKS-2026
- *   (KW = kwitansi; nomor yang terbit sebelum v73 memakai KO)
- *   BAP        : PL.102/PPK-RM/BAP/[100803]/X/2026
- *   BAST       : PL.102/PPK-RM/BAST/[100804]/X/PIP.MKS-2026
- */
-export function polaNomor(jenis: JenisNomor, dana: string, tanggalIso: string): { awal: string; akhir: string; contoh: string } {
-  const r = romawiBulan(tanggalIso);
-  const t = tahunDari(tanggalIso);
-  const d = dana || "RM";
-  switch (jenis) {
-    case "nd":
-      return { awal: `PL.102/PPK/KW-${d}/`, akhir: `/${r}/PIP.MKS-${t}`, contoh: "100142" };
-    case "sp":
-      return { awal: `PL.102/PP/KW-${d}/`, akhir: `/${r}/PIP.MKS-${t}`, contoh: "100143" };
-    case "kw":
-      return { awal: `PL.102/PPK/KW-${d}/`, akhir: `/${r}/PIP.MKS-${t}`, contoh: "100802" };
-    case "bap":
-      return { awal: `PL.102/PPK-${d}/BAP/`, akhir: `/${r}/${t}`, contoh: "100803" };
-    case "bast":
-      return { awal: `PL.102/PPK-${d}/BAST/`, akhir: `/${r}/PIP.MKS-${t}`, contoh: "100804" };
-  }
+/** 2026-12-29 → "1229": empat angka pertama nomor tengah (bulan lalu tanggal dokumen) */
+export function bulanTanggal(iso: string): string {
+  const b = bagian(iso);
+  return b ? String(b.m).padStart(2, "0") + String(b.d).padStart(2, "0") : "";
 }
 
-/** Ambil bagian tengah nomor bila nomor mengikuti pola (awal & akhir diabaikan bulan/tahunnya); null bila tidak */
+/**
+ * Nomor dokumen Kwitansi: PL.102/HPS/PPK-BLU/KW/[122902]/PIP.MKS-2026
+ * Bagian tengah 6 angka: bulan, tanggal, dan nomor urut kegiatan pada tanggal itu. Nomor yang terbit sebelum v90
+ * (pola KO-/KW- dengan bulan Romawi) dibiarkan apa adanya.
+ */
+export function polaNomor(jenis: JenisNomor, dana: string, tanggalIso: string): { awal: string; akhir: string } {
+  return { awal: `PL.102/${KODE_NOMOR[jenis]}/PPK-${dana || "RM"}/KW/`, akhir: `/PIP.MKS-${tahunDari(tanggalIso)}` };
+}
+
+/** Bagian tengah nomor bila nomornya mengikuti pola; null bila tidak */
 export function tengahNomor(jenis: JenisNomor, nomor: string): string | null {
-  const pola: Record<JenisNomor, RegExp> = {
-    nd: /^PL\.102\/PPK\/K[OW]-[A-Z]+\/(.+)\/[IVX]+\/PIP\.MKS-\d{4}$/,
-    sp: /^PL\.102\/PP\/K[OW]-[A-Z]+\/(.+)\/[IVX]+\/PIP\.MKS-\d{4}$/,
-    kw: /^PL\.102\/PPK\/K[OW]-[A-Z]+\/(.+)\/[IVX]+\/PIP\.MKS-\d{4}$/,
-    bap: /^PL\.102\/PPK-[A-Z]+\/BAP\/(.+)\/[IVX]+\/\d{4}$/,
-    bast: /^PL\.102\/PPK-[A-Z]+\/BAST\/(.+)\/[IVX]+\/PIP\.MKS-\d{4}$/,
-  };
-  return pola[jenis].exec(nomor.trim())?.[1] ?? null;
+  return new RegExp(`^PL\\.102/${KODE_NOMOR[jenis]}/PPK-[A-Z]+/KW/([^/]+)/PIP\\.MKS-\\d{4}$`).exec(nomor.trim())?.[1] ?? null;
+}
+
+const nomorPaket = (p: Paket) => [p.nd.nomor, p.sp?.nomor, p.nota?.nomor, p.bap?.nomor, p.bast?.nomor, p.kwitansi?.nomor].filter(Boolean) as string[];
+
+/**
+ * Nomor tengah otomatis untuk dokumen bertanggal `iso`: bulan + tanggal + urutan berikutnya pada tanggal itu (RM dan BLU
+ * dihitung sendiri-sendiri). Satu kegiatan memakai satu nomor urut per tanggal, jadi dokumen bertanggal sama bernomor sama.
+ * `idSendiri`: paket yang sedang dikerjakan; nomor yang sudah dipakainya pada tanggal itu dipertahankan.
+ */
+export function nomorOtomatis(paket: Paket[], dana: string, iso: string, idSendiri?: string): string {
+  const depan = bulanTanggal(iso);
+  if (!depan) return "";
+  const pola = new RegExp(`^PL\\.102/[A-Z]+/PPK-${dana}/KW/${depan}(\\d{2})/PIP\\.MKS-${tahunDari(iso)}$`);
+  const pakai = new Set<number>();
+  for (const p of paket) {
+    if (p.alur !== "Kwitansi" || p.dana !== dana) continue;
+    for (const n of nomorPaket(p)) {
+      const urut = pola.exec(n)?.[1];
+      if (!urut) continue;
+      if (p.id === idSendiri) return depan + urut;
+      pakai.add(Number(urut));
+    }
+  }
+  let n = Math.max(0, ...pakai) + 1;
+  if (n > 99) for (n = 1; pakai.has(n); ) n++;
+  return depan + String(n).padStart(2, "0");
+}
+
+/** Paket lain yang sudah memakai salah satu nomor ini (nomor dokumen Kwitansi) */
+export function pemakaiNomor(nomor: string[], paket: Paket[], idSendiri?: string): { nomor: string; id: string } | null {
+  for (const p of paket) {
+    if (p.id === idSendiri || p.alur !== "Kwitansi") continue;
+    const sama = nomorPaket(p).find((n) => nomor.includes(n));
+    if (sama) return { nomor: sama, id: p.id };
+  }
+  return null;
+}
+
+/** Peringatan untuk nomor tengah yang ditulis sendiri tetapi tidak berbentuk bulan-tanggal-urut; null = sesuai atau nomor lengkap */
+export function bentukNomor(tengah: string, iso: string): string | null {
+  const depan = bulanTanggal(iso);
+  if (!tengah || !depan || tengah.includes("/") || (/^\d{6}$/.test(tengah) && tengah.startsWith(depan))) return null;
+  return `Nomor ${tengah} tidak sesuai bentuk 6 angka (bulan, tanggal, urut) untuk tanggal ${tanggalSurat(iso)}, mis. ${depan}01.`;
 }
 
 /* ---------- Data cetak: arsip paket (setelah kwitansi terbit) atau data terkini ---------- */

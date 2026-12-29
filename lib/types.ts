@@ -342,7 +342,8 @@ export interface Paket {
   penyediaId?: string;
   /** isian tahap yang dibatalkan tetap tersimpan (dipakai mengisi ulang form); berlaku bila tahap sudah dicapai */
   sp?: { nomor: string; tanggal: string; batasHari: number };
-  nota?: { tanggal: string; ppn: boolean };
+  /** nomor kosong pada nota yang dicatat sebelum v90 */
+  nota?: { nomor?: string; tanggal: string; ppn: boolean };
   kwitansi?: { nomor: string; tanggal: string };
   bap?: { nomor: string; tanggal: string; centang: boolean };
   bast?: { nomor: string; tanggal: string };
