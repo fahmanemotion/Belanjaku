@@ -244,6 +244,8 @@ tahap di kolom `kontrak`), tetapi tidak tampil di menu Kwitansi.
 - **Tanggal dokumen SPK** diisi masing-masing (aturan bawaannya belum ditetapkan); yang diperiksa hanya urutannya dan tahun anggarannya.
 - **Halaman melintang**: Jadwal Pengadaan dan Lampiran BA Klarifikasi & Negosiasi dicetak A4 *landscape* (seperti berkas contoh);
   dokumen lain tegak.
+- **Jadwal Pengadaan (time schedule)**: arsirannya otomatis mengikuti tanggal tiap dokumen, satu kolom per tanggal yang berbeda. Bila tanggalnya kurang
+  dari 4, ditambah kolom hari sesudahnya. Untuk dokumen yang belum terbit dipakai tanggal rencana di form Undangan.
 - **Terbilang** (sejak v94) di SPK, HPS, dan Lampiran BA Negosiasi dicetak di kotak gabungan kolom No. sampai
   satuan, di kiri baris Jumlah / PPN / Nilai (bukan baris tersendiri). Di Lampiran BA Negosiasi yang ditulis adalah harga negosiasinya.
 - **KPA & DIPA**: nomor & tanggal DIPA, nama/pangkat/NIP KPA, dan pembuat dokumen per tahun anggaran diisi Administrator di
