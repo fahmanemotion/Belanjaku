@@ -34,6 +34,7 @@ import {
   nipCetak,
   nomorItem,
   pisahJudul,
+  tambahHari,
   tanggalEvaluasi,
   tanggalSelesai,
   tanggalSk,
@@ -484,19 +485,25 @@ function Jadwal(d: D) {
     ["B A H P L", eva.bahpl],
     ["Surat Perintah Kerja (SPK) / Surat Pesanan", k.spk?.tanggal ?? u?.spkTanggal ?? ""],
   ];
+  // satu kolom per tanggal dokumen; bila kurang dari 4 ditambah hari sesudahnya supaya tetap berbentuk jadwal
   const kolom = [...new Set(baris.map((b) => b[1]).filter(Boolean))].sort();
+  while (kolom.length > 0 && kolom.length < 4) {
+    const besok = tambahHari(kolom[kolom.length - 1], 1);
+    if (!besok.startsWith(String(p.tahun))) break;
+    kolom.push(besok);
+  }
   return (
-    <section className="dok-hal dok-arial lanskap">
-      <div className="tengah tebal">
+    <section className="dok-hal lanskap">
+      <div className="tengah">
         <p>Jadwal Pengadaan Langsung</p>
-        <p>{p.pekerjaan}</p>
+        <p>{/^pekerjaan\b/i.test(p.pekerjaan) ? p.pekerjaan : `Pekerjaan ${p.pekerjaan}`}</p>
         <p>{INSTANSI}</p>
         <p>Tahun Anggaran {p.tahun}</p>
       </div>
       <table className="dok-tabel kt-jadwal jarak">
         <colgroup>
-          <col style={{ width: "6%" }} />
-          <col style={{ width: "34%" }} />
+          <col style={{ width: "5%" }} />
+          <col style={{ width: "33%" }} />
           {kolom.map((c) => (
             <col key={c} />
           ))}
@@ -509,7 +516,7 @@ function Jadwal(d: D) {
           </tr>
           <tr>
             {kolom.map((c) => (
-              <th key={c} className="kecil">
+              <th key={c} className="kt-tgl">
                 {tgl(c)}
               </th>
             ))}
@@ -529,7 +536,7 @@ function Jadwal(d: D) {
             <td className="tengah">9</td>
             <td>Pelaksanaan Pekerjaan</td>
             <td colSpan={Math.max(1, kolom.length)} className="tengah">
-              {tgl(mulai)} S/D {tgl(tanggalSelesai(mulai, jangka))}
+              {tgl(mulai)} s/d {tgl(tanggalSelesai(mulai, jangka))}
             </td>
           </tr>
         </tbody>

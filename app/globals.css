@@ -2080,9 +2080,11 @@ button.doc-chip:hover { background: color-mix(in srgb, var(--accent) 10%, var(--
 .kt-tembusan { margin-top: 6mm; font-size: 11pt; }
 .kt-tabel-harga .baris-item td:nth-child(5), .kt-tabel-harga .baris-item td:nth-child(6) { text-align: right; }
 .dok-tabel .kt-tebal td { font-weight: 700; }
-.kt-arsir { background: #9a9a9a !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-.kt-jadwal { font-size: 10pt; }
-.kt-jadwal td { height: 6mm; }
+.kt-arsir { background: #a6a6a6 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.kt-jadwal { font-size: 12pt; }
+.kt-jadwal td { height: 6.4mm; }
+.kt-jadwal th { font-weight: 700; }
+.kt-jadwal th.kt-tgl { font-weight: 400; font-size: 11pt; }
 .kt-ldp td { padding: 0 0 4mm; }
 .kt-ldp td:first-child { width: 8mm; }
 .kt-ldp td:nth-child(2) { width: 52mm; padding-right: 4mm; }
