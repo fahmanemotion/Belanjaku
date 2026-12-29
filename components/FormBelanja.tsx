@@ -1,9 +1,10 @@
 "use client";
 
 /**
- * Formulir catat / ubah dokumen belanja dan konfirmasi hapusnya. Dipakai bersama oleh:
- *   Belanja   : Kwitansi & Kontrak (izin belanja.buat); Administrator juga honorarium, gaji, remunerasi & perjadin
- *   Pencairan : `langsung` — hanya honorarium, gaji, remunerasi & perjadin, tanpa paket pengadaan (izin belanja.langsung)
+ * Formulir catat / ubah dokumen belanja dan konfirmasi hapusnya (menu Pencairan & Pengesahan).
+ *   `langsung`      : honorarium, gaji, remunerasi & perjadin, tanpa paket pengadaan (izin belanja.langsung)
+ *   tanpa `langsung`: hanya untuk mengubah Kwitansi/Kontrak lama yang dicatat sebelum v83 tanpa paket; yang baru selalu lewat
+ *                     tahap Kwitansi / SPK (menu Belanja, Kwitansi, Kontrak)
  */
 import { useMemo, useState } from "react";
 import Combobox, { type OpsiCombo } from "@/components/Combobox";

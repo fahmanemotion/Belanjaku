@@ -30,6 +30,7 @@
  * Database (RPC buat_rekap_* / batal_rekap_*) memeriksa ulang semua aturan ini.
  */
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import CetakKegiatan from "@/components/CetakKegiatan";
 import FormBelanja, { KonfirmasiHapus } from "@/components/FormBelanja";
 import Icon, { type IconName } from "@/components/Icon";
 import { KepalaKegiatan, SelKegiatan, kolomKegiatan } from "@/components/KolomKegiatan";
@@ -420,6 +421,7 @@ function DaftarRekap({
   const makBelumAda = useMakBelumAda(tahun);
   const [diedit, setDiedit] = useState<Kegiatan | null>(null);
   const [dihapus, setDihapus] = useState<Kegiatan | null>(null);
+  const [dicetak, setDicetak] = useState<Kegiatan | null>(null);
   const [dok, setDok] = useState<FilterDok>("Semua");
   const [unit, setUnit] = useState("Semua");
   const [cari, setCari] = useState("");
@@ -585,17 +587,21 @@ function DaftarRekap({
                       ) : (
                         <InfoPencairan k={k} />
                       )}
-                      {/* honorarium, gaji, remunerasi & perjadin catatan sendiri: ubah / hapus langsung dari sini (baris bisa diklik, jadi kliknya ditahan) */}
-                      {adalahLangsung(k.jenisDokumen) && izinUbah(k).boleh && (
-                        <span className="ikon-aksi aksi-langsung" onClick={(e) => e.stopPropagation()}>
-                          <button type="button" className="ib-aksi" aria-label={`Ubah ${k.id}`} title={`Ubah ${k.id}`} onClick={() => setDiedit(k)}>
-                            <Icon name="edit" />
-                          </button>
-                          <button type="button" className="ib-aksi bahaya" aria-label={`Hapus ${k.id}`} title={`Hapus ${k.id}`} onClick={() => setDihapus(k)}>
-                            <Icon name="trash" />
-                          </button>
-                        </span>
-                      )}
+                      {/* catatan sendiri yang bukan dari paket (honorarium, gaji, remunerasi & perjadin): ubah / hapus langsung dari sini.
+                          Baris bisa diklik, jadi klik di ikon ditahan. */}
+                      <span className="ikon-aksi aksi-langsung" onClick={(e) => e.stopPropagation()}>
+                        {izinUbah(k).boleh && (
+                          <>
+                            <button type="button" className="ib-aksi" aria-label={`Ubah ${k.id}`} title={`Ubah ${k.id}`} onClick={() => setDiedit(k)}>
+                              <Icon name="edit" />
+                            </button>
+                            <button type="button" className="ib-aksi bahaya" aria-label={`Hapus ${k.id}`} title={`Hapus ${k.id}`} onClick={() => setDihapus(k)}>
+                              <Icon name="trash" />
+                            </button>
+                          </>
+                        )}
+                        <TombolCetak k={k} onClick={() => setDicetak(k)} />
+                      </span>
                     </td>
                   </tr>
                 );
@@ -647,7 +653,7 @@ function DaftarRekap({
       {diedit && (
         <FormBelanja
           awal={diedit}
-          langsung
+          langsung={adalahLangsung(diedit.jenisDokumen)}
           onClose={() => setDiedit(null)}
           onSaved={(d) => {
             setDiedit(null);
@@ -656,7 +662,17 @@ function DaftarRekap({
         />
       )}
       {dihapus && <KonfirmasiHapus k={dihapus} onClose={() => setDihapus(null)} />}
+      {dicetak && <CetakKegiatan k={dicetak} onClose={() => setDicetak(null)} />}
     </section>
+  );
+}
+
+/** Cetak Lembar Dokumen Belanja satu kegiatan (semua jenis, termasuk honorarium, gaji, remunerasi & perjadin) */
+function TombolCetak({ k, onClick }: { k: Kegiatan; onClick: () => void }) {
+  return (
+    <button type="button" className="ib-aksi" aria-label={`Cetak ${k.id}`} title={`Cetak lembar dokumen ${k.id}`} onClick={onClick}>
+      <Icon name="print" />
+    </button>
   );
 }
 
@@ -1679,6 +1695,7 @@ function DetailRekap({
   const K = KONFIG[jenis];
   const cair = jenis === "pencairan";
   const { infoPengguna, rekap } = useStore();
+  const [dicetak, setDicetak] = useState<Kegiatan | null>(null);
   /** baris semu "Pencairan otomatis" (belanja RM yang belum disahkan): tanpa nomor, tanggal, dan tombol batal */
   const semu = r.nomor === NOMOR_OTOMATIS;
   // Rekap pencairan yang sebagian kegiatannya sudah disahkan tidak boleh dibatalkan
@@ -1821,6 +1838,9 @@ function DetailRekap({
                     ) : (
                       <InfoPencairan k={k} />
                     )}
+                    <span className="ikon-aksi aksi-langsung">
+                      <TombolCetak k={k} onClick={() => setDicetak(k)} />
+                    </span>
                   </td>
                 </tr>
               ))
@@ -1837,6 +1857,7 @@ function DetailRekap({
           )}
         </table>
       </div>
+      {dicetak && <CetakKegiatan k={dicetak} onClose={() => setDicetak(null)} />}
     </>
   );
 }

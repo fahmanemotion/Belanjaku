@@ -8,7 +8,7 @@ import PilihTahun from "@/components/PilihTahun";
 import { useStore } from "@/components/StoreProvider";
 import UnggahFaDetail from "@/components/UnggahFaDetail";
 import { usePokTahun, type PokTahun } from "@/components/usePokTahun";
-import { BadgeDana, EmptyRow, PageHead, Paginasi, Saring, SearchBox, useHalaman } from "@/components/ui";
+import { BadgeDana, EmptyRow, PageHead, Paginasi, Saring, SearchBox, Status, TONE_BELANJA, useHalaman } from "@/components/ui";
 import {
   BULAN_12,
   FILTER_DANA,
@@ -515,15 +515,20 @@ function TabelKegiatan({ judul, tahun }: { judul: ReactNode; tahun: number }) {
           <thead>
             <tr>
               <KepalaKegiatan />
+              <th>Status</th>
             </tr>
           </thead>
           <tbody>
             {baris.length === 0 ? (
-              <EmptyRow cols={JUMLAH_KOLOM_KEGIATAN}>Tidak ada kegiatan yang cocok.</EmptyRow>
+              <EmptyRow cols={JUMLAH_KOLOM_KEGIATAN + 1}>Tidak ada kegiatan yang cocok.</EmptyRow>
             ) : (
               hal.tampil.map((k) => (
                 <tr key={k.id}>
                   <SelKegiatan k={k} />
+                  <td data-label="Status">
+                    <Status tone={TONE_BELANJA[k.status]}>{k.status}</Status>
+                    {(k.pengesahan ?? k.pencairan) && <span className="status-rekap mono">{(k.pengesahan ?? k.pencairan)?.nomor}</span>}
+                  </td>
                 </tr>
               ))
             )}
@@ -536,6 +541,7 @@ function TabelKegiatan({ judul, tahun }: { judul: ReactNode; tahun: number }) {
                   {hal.jumlahHalaman > 1 && <span className="note"> (semua halaman)</span>}
                 </td>
                 <td className="r num">{rupiah(total)}</td>
+                <td />
               </tr>
             </tfoot>
           )}

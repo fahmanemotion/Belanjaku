@@ -9,8 +9,7 @@
 import { Fragment, useEffect, useMemo, useState } from "react";
 import Icon from "@/components/Icon";
 import { useStore } from "@/components/StoreProvider";
-import { TONE_BELANJA } from "@/components/modules/Belanja";
-import { Badge, BadgeDana, PageHead, Saring, SearchBox, Status } from "@/components/ui";
+import { Badge, BadgeDana, PageHead, Saring, SearchBox, Status, TONE_BELANJA } from "@/components/ui";
 import { JENIS_AKTIVITAS, MODUL_AKTIVITAS, labelModul } from "@/lib/data";
 import { namaTahap } from "@/lib/pengadaan";
 import { hariIni, inisial, jam, rupiah, selisihHari, tanggal, tanggalJam, tanggalPanjang } from "@/lib/format";

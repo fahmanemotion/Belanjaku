@@ -22,8 +22,8 @@ PPK: Nota Dinas & HPS ─▶ Pejabat Pengadaan: Surat Pesanan ─▶ Nota Pembel
   (semua dokumen Kontrak & Kwitansi boleh dikerjakan Operator Pengadaan;                                              │ otomatis setelah
    validasinya oleh Pejabat Pengadaan & PPK paket itu)                                                                │ keduanya memvalidasi
 Belanja                         Pencairan                            Pengesahan                                       ▼
-(Operator Pengadaan)            (Operator Pencairan)                 (Operator Pengesahan)                dokumen belanja Kwitansi
-catat kegiatan          ──▶     Daftar: centang → Cairkan     ──▶    Daftar: centang → Sahkan
+(papan alur paket)              (Operator Pencairan)                 (Operator Pengesahan)                dokumen belanja Kwitansi
+setelah divalidasi      ──▶     Daftar: centang → Cairkan     ──▶    Daftar: centang → Sahkan
                                 Riwayat Pencairan                    Riwayat Pengesahan
 status: Belum dicairkan         status: Dicairkan (CAIR-2026-…)      status: Disahkan (SAH-2026-…)
                                       ▲
@@ -38,17 +38,16 @@ perjadin ───────────────────────�
 0. **Kontrak (SPK)** — pengadaan langsung dengan Surat Perintah Kerja (lihat *Kontrak: alur SPK* di bawah). Setelah dokumen
    pembayaran terbit dan **divalidasi** Pejabat Pengadaan serta PPK, kontraknya **otomatis menjadi dokumen belanja** jenis Kontrak (nomor SPK)
    di Daftar Pencairan.
-1. **Belanja** — bagian pengadaan barang/jasa mencatat dokumen belanja (Kwitansi & Kontrak) kebutuhan unit kerja di satu tempat
-   (boleh beberapa operator sekaligus, untuk unit kerja mana pun). Dokumen yang tersimpan **langsung masuk Daftar Pencairan**.
-   Dokumen hanya bisa diubah / dihapus oleh **pencatatnya** dan hanya **selama belum dicairkan**
-   (bila akun pencatatnya sudah dihapus / nonaktif: oleh Administrator).
-   Kolom **Nilai** langsung berformat ribuan saat diketik (*5.000.000*) dan menampilkan terbilangnya. Pencatatan belanja
-   **tidak dipengaruhi sisa anggaran** MAK di FA Detail — tanpa pembatasan maupun notifikasi.
+1. **Belanja** — **papan alur** semua paket Kwitansi & SPK dalam satu tabel per sumber dana (sejak v83). Tiap baris menampilkan posisi tahapnya,
+   tahap berikutnya beserta pelakunya, status validasi, pencairan, dan pengesahan; tombol di kolom Aksi langsung membuka form tahap berikutnya.
+   Paket baru dimulai dari **Buat Kwitansi**, **Buat SPK**, atau **Isian Cepat** (satu form untuk semua tahap, bagi dokumen yang sudah ada dan
+   tinggal dicatat; Operator Pengadaan & Administrator). Form, hak akses, dan validasinya sama dengan menu Kwitansi & Kontrak
+   (`useJendelaKwitansi`, `useJendelaKontrak`, `components/IsianCepat.tsx`). Kwitansi/SPK **tidak bisa lagi dicatat langsung** tanpa paket.
    **Honorarium, gaji, remunerasi & perjadin tidak lewat pengadaan**: Bendahara Pengeluaran, Bendahara Pengeluaran Pembantu, dan Operator
    Pencairan mencatatnya dari menu **Pencairan → Catat Honor, Gaji & Perjadin** (honor & gaji: nilai bruto; penerima bawaan *Daftar nominatif pegawai*).
    Dokumen BLU masuk Daftar Pencairan, dokumen RM langsung masuk Daftar Pengesahan. Pencatatnya bisa mengubah / menghapus dari
-   daftar itu selama belum diproses. Jenis lain (Kwitansi, Kontrak) ditolak database untuk ketiga peran ini;
-   sebaliknya Operator Pengadaan hanya bisa mencatat Kwitansi & Kontrak. Administrator bisa keduanya.
+   daftar itu selama belum diproses, dan semua peran bisa mencetak lembar dokumennya dari Pencairan & Pengesahan (Daftar maupun Riwayat).
+   Kwitansi & Kontrak ditolak database bila dicatat langsung.
 2. **Pencairan** — Operator Pencairan membuka **Daftar** Pencairan, **mencentang** kegiatan yang dibayarkan ke
    penyedia/pihak ketiga (kotak centang per baris, centang satu halaman, atau *Pilih semua*; jumlah & total tampil di
    bar ceklist bawah), lalu klik **Cairkan** (isi tanggal, jenis pembayaran LS/GU/TUP, No. SP2D/SPM bila ada).
@@ -187,7 +186,7 @@ Mengikuti berkas `NODIN_KWITANSI.xlsx` (sheet pertama s.d. terakhir). Satu **pak
   agar tahap sebelumnya bisa diperbaiki; isiannya tetap tersimpan untuk diterbitkan ulang. Membatalkan kwitansi mengeluarkan dokumen
   belanjanya dari Daftar Pencairan. Kwitansi yang **sudah dicairkan** tidak bisa diubah atau dibatalkan. Paket hanya bisa **dihapus**
   selama masih di tahap Nota Dinas.
-- Dokumen belanja hasil paket hanya diubah lewat menu Kwitansi (di modul Belanja tombol ubah/hapusnya terkunci dan diberi label *dari paket PKT-…*).
+- Dokumen belanja hasil paket hanya diubah lewat paketnya (rincian paket di menu Belanja, Kwitansi, atau Kontrak).
 - Operator Pengadaan dan Administrator boleh menjalankan semua tahap (memilih PPK / Pejabat Pengadaan penanda tangan). Peran lain hanya melihat dan mencetak.
 - **PPK per sumber dana**: paket RM ditangani **PPK RM**, paket BLU ditangani **PPK BLU**. Pilihan PPK di Nota Dinas mengikuti sumber dana,
   PPK hanya bisa membuat Nota Dinas untuk sumber dananya, dan cetak dokumen belanja menawarkan PPK sesuai sumber dana dokumen.
@@ -277,7 +276,7 @@ tahap di kolom `kontrak`), tetapi tidak tampil di menu Kwitansi.
 - **Pengesahan menolaknya** sampai Perencanaan mengunggah revisi FA Detail yang memuat MAK itu; setelah itu tandanya hilang dan dokumennya bisa
   disahkan selama sisa anggarannya cukup. Bila kode di revisi berbeda, bagian pengesahan memakai **Ganti MAK**.
 - Menu **Perencanaan** menampilkan daftar **MAK menunggu revisi FA Detail** beserta dokumen dan nilainya.
-- Honorarium, gaji, remunerasi, perjadin, dan Catat Belanja tidak berubah: MAK-nya harus ada di FA Detail.
+- Honorarium, gaji, remunerasi, dan perjadin tidak berubah: MAK-nya harus ada di FA Detail.
 
 ## Cara kerja singkat
 
@@ -350,6 +349,8 @@ barunya di-push:
   dijalankan ulang; paket yang sudah ada tidak berubah.
 - `20261229210000_hps_desimal_judul.sql` (v80): volume & harga satuan HPS boleh **pecahan**, **baris judul** kelompok, dan sampai **300**
   baris per paket. Jalankan sebelum menerbitkan versinya. Aman dijalankan ulang; paket yang sudah ada dan nilainya tidak berubah.
+- `20261229230000_belanja_lewat_paket.sql` (v83): **Kwitansi & SPK baru hanya lewat paket dan validasi**; pencatatan langsung ditolak kecuali
+  honorarium, gaji, remunerasi & perjadin. Dokumen lama tetap ada. Aman dijalankan ulang; tidak mengubah data.
 
 ### Langkah pertama (sekali saja, di dashboard Supabase)
 
@@ -462,7 +463,7 @@ Font (Bricolage Grotesque, Onest, JetBrains Mono) dimuat dari Google Fonts; tanp
 | `/kontrak`    | Alur Kontrak (SPK) 7 tahap: tombol **RM \| BLU**, kartu tahap & tabel kontrak, rincian per tahap, form tiap tahap, cetak 32 dokumen (Nota Dinas HPS s.d. Kwitansi & BA Pembayaran) |
 | `/pengadaan`  | Alur dokumen Kwitansi: tombol **RM \| BLU**, kartu 4 tahap & tabel paket per sumber dana (filter tahap, *Perlu tindakan saya*), rincian paket per tahap, form tiap tahap, cetak 10 dokumen sesuai format Excel |
 | `/dashboard`  | Pagu & jenis belanja dari FA Detail (filter **Gabung / RM / BLU**), kartu BLU & RM, grafik Target vs Realisasi, target per jenis belanja, tabel **Kegiatan Belanja / Kertas Kerja POK** (pilih lewat judul tabel) |
-| `/belanja`    | Catat dokumen belanja (bagian pengadaan; nilai berformat *5.000.000* + terbilang, tidak dibatasi sisa anggaran); status **Belum dicairkan → Dicairkan → Disahkan** beserta nomor rekapnya; tabel RM / BLU terpisah (tombol **RM \| BLU**), filter status & "Catatan saya"; edit/hapus oleh pencatat; cetak lembar dokumen belanja |
+| `/belanja`    | Papan alur Kwitansi & SPK: kartu posisi (**Dokumen dikerjakan → Menunggu validasi → Menunggu pencairan → Dicairkan → Disahkan**), bilah tahap, tombol tahap berikutnya, rincian & cetak; **Buat Kwitansi**, **Buat SPK**, **Isian Cepat**; tabel RM / BLU terpisah (tombol **RM \| BLU**), filter jenis dokumen & tugas saya |
 | `/aktivitas`  | Riwayat aktivitas (jejak audit): siapa, kapan, dokumen apa, apa yang berubah; lacak paket (PKT-…), dokumen (BLJ-…), atau rekap (CAIR-… / SAH-…); ekspor CSV |
 | `/pencairan`  | Tombol **RM \| BLU**; **Daftar** berceklist per sumber dana → **Cairkan** (satu rekap untuk dana tabel itu); **Riwayat Pencairan** berupa tabel rekapan per dana → *Lihat daftar* kegiatan yang sudah dicairkan (status pengesahan, batal rekap) |
 | `/pengesahan` | Tombol **RM \| BLU**; **Daftar** kegiatan yang sudah dicairkan (berceklist, per dana) → **Sahkan** (cek *Sisa anggaran per MAK*, terkunci bila kurang); **Riwayat Pengesahan** berupa tabel rekapan per dana → *Lihat daftar* kegiatan yang sudah disahkan (batal rekap) |

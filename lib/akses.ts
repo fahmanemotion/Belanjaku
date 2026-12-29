@@ -12,6 +12,8 @@
  *                         Kontrak (SPK) — Undangan, Penawaran, Evaluasi & BAHPL; PPK: Nota Dinas, SPK, Serah Terima, Pembayaran
  *   Operator Pengadaan  : mengerjakan SEMUA dokumen Kwitansi & Kontrak (bagian PPK maupun Pejabat Pengadaan), RM maupun BLU menurut
  *                         tabel yang dibuka, unit kerja mana pun — boleh banyak akun. PPK & Pejabat Pengadaan tetap bisa mengerjakannya sendiri
+ *   Menu Belanja        : papan alur semua paket Kwitansi & SPK (posisi tahap + tombol tahap berikutnya) dan Isian Cepat; semua peran
+ *                         melihat, yang mengerjakan tetap menurut izin pengadaan.ppk / pengadaan.pp / pengadaan.validasi
  *   Validasi            : setelah tahap akhir, Pejabat Pengadaan dan PPK paket itu mencentang & memvalidasi (atau mengembalikan dengan
  *                         catatan); setelah keduanya, dokumen belanjanya masuk Pencairan (→ Belum dicairkan)
  *   Bendahara Pengeluaran & Bendahara Pengeluaran Pembantu : mencairkan dan mengesahkan                — boleh banyak akun
@@ -33,7 +35,7 @@ import type { Peran } from "./types";
 export type Modul = "dashboard" | "perencanaan" | "pengadaan" | "kontrak" | "belanja" | "aktivitas" | "pencairan" | "pengesahan" | "referensi" | "pengguna";
 
 export type Izin =
-  /** mencatat dokumen belanja Kwitansi & Kontrak; ubah & hapus dokumen catatan sendiri selama belum dicairkan */
+  /** ubah & hapus Kwitansi/Kontrak lama yang dicatat langsung sebelum v83; yang baru selalu lewat paket & validasi */
   | "belanja.buat"
   /** mencatat honorarium, gaji, remunerasi & perjadin langsung dari menu Pencairan, tanpa paket pengadaan (hanya keempat jenis itu) */
   | "belanja.langsung"

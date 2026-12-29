@@ -2145,3 +2145,39 @@ button.doc-chip:hover { background: color-mix(in srgb, var(--accent) 10%, var(--
   .pratinjau-dok .dok-hal.lanskap { page: lanskap; width: auto; min-height: 0; padding: 0; }
   .pratinjau-dok.tanpa-header-browser .dok-hal.lanskap:first-child { padding-top: 12mm; padding-bottom: 12mm; }
 }
+
+/* ---------- Menu Belanja: papan alur Kwitansi & SPK (v83) ---------- */
+.alur-paket.alur-posisi { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
+.tabel-paket.tabel-papan { min-width: 960px; }
+.tabel-papan td.main { min-width: 280px; }
+.tabel-papan .mak-keg .badge { margin-right: 4px; }
+.posisi-paket { display: flex; flex-direction: column; align-items: flex-start; gap: 5px; min-width: 230px; max-width: 320px; }
+.posisi-paket .st { white-space: normal; }
+.posisi-ket { font-size: 12px; color: var(--muted); line-height: 1.4; }
+.posisi-ket b { color: var(--ink); font-weight: 600; }
+.bilah-tahap { display: flex; gap: 3px; width: 100%; }
+.bilah-tahap i { flex: 1; height: 6px; border-radius: 3px; background: var(--line); }
+.bilah-tahap i.isi { background: var(--good); }
+
+/* Isian Cepat: form satu halaman, dibagi per bagian */
+.seg.seg-dua { grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 0; }
+.seg.seg-dua button:disabled { cursor: not-allowed; opacity: 0.6; }
+.form fieldset.bagian { margin: 4px 0 0; padding: 16px 0 0; border: 0; border-top: 1px solid var(--line); min-width: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.form fieldset.bagian > legend { float: left; grid-column: 1 / -1; padding: 0; font-family: var(--f-display); font-size: 15px; font-weight: 700; color: var(--ink); }
+.form fieldset.bagian:disabled { opacity: 0.6; }
+.form p.isian-catatan { margin: 0; }
+.tabel-nomor { width: 100%; }
+.tabel-nomor td { vertical-align: middle; }
+.tabel-nomor td.main { min-width: 190px; }
+.tabel-nomor td.main b { display: block; font-size: 13.5px; }
+.tabel-nomor td.main small { font-size: 11.5px; color: var(--muted); }
+.tabel-nomor td:nth-child(2) { width: 56%; }
+.tabel-nomor td:nth-child(3) { width: 190px; }
+.tabel-nomor tr.terkunci td { opacity: 0.6; }
+.form .ringkas-nomor { gap: 3px; width: 100%; }
+@media (max-width: 767px) {
+  .form fieldset.bagian { grid-template-columns: minmax(0, 1fr); }
+  .seg.seg-dua button { font-size: 13px; }
+  .tabel-nomor td:nth-child(2), .tabel-nomor td:nth-child(3) { width: auto; grid-column: 1 / -1; }
+  .posisi-paket { max-width: none; width: 100%; }
+}

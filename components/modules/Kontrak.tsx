@@ -22,7 +22,7 @@ import Combobox, { type OpsiCombo } from "@/components/Combobox";
 import FormPengaturanDokumen from "@/components/FormPengaturanDokumen";
 import Icon from "@/components/Icon";
 import IsianMak, { useIsianMak } from "@/components/IsianMak";
-import { TONE_BELANJA } from "@/components/modules/Belanja";
+import IsianPenyedia, { useIsianPenyedia } from "@/components/IsianPenyedia";
 import { FormDataPejabat } from "@/components/modules/Pengadaan";
 import PilihTahun, { DiTahunLain } from "@/components/PilihTahun";
 import { useStore } from "@/components/StoreProvider";
@@ -30,7 +30,7 @@ import { useMakBelumAda, useMakTahun } from "@/components/usePokTahun";
 import { TabelBeli, TabelHps, TabelLampiran, barisDariItem, barisKosong, barisTerisi, itemDariBaris, pesanBarang, salahBarang, type BarisBarang } from "@/components/TabelBarang";
 import { CatatanMakBelumAda, TandaMakBelumAda } from "@/components/TandaMak";
 import { BarValidasi, CatatanKembali, KepalaCentang, LangkahValidasi, SelCentang, StatusValidasi, useCentangValidasi } from "@/components/ValidasiPaket";
-import { BadgeDana, Dialog, DiTabelLain, EmptyRow, Field, InputRupiah, Modal, PageHead, PilihDana, Saring, SearchBox, Status, TabelLihatSaja, Tabs, type Tone } from "@/components/ui";
+import { BadgeDana, Dialog, DiTabelLain, EmptyRow, Field, InputRupiah, Modal, PageHead, PilihDana, Saring, SearchBox, Status, TONE_BELANJA, TabelLihatSaja, Tabs, type Tone } from "@/components/ui";
 import { PERAN_PPK, adalahOperator, adalahPp, adalahPpk, akunSesuaiDana, danaPeran, danaPpk, peranPp, sudahDicairkan, tujuanBelanja, type Dana } from "@/lib/data";
 import { hariIni, rupiah, rupiahSingkat, tanggal, tanggalBaru } from "@/lib/format";
 import { akunDariMak } from "@/lib/mak";
@@ -63,7 +63,7 @@ import {
   totalTawar,
   validasiSaya,
 } from "@/lib/pengadaan";
-import type { DataPenyedia, Kegiatan, Paket, TahapKontrak } from "@/lib/types";
+import type { Kegiatan, Paket, TahapKontrak } from "@/lib/types";
 
 /** Pratinjau cetak 28 templat dokumen Kontrak dimuat terpisah agar halaman tetap ringan */
 const muatCetak = () => import("@/components/CetakKontrak");
@@ -78,7 +78,7 @@ const CetakKontrak = dynamic(muatCetak, {
 
 const TONE_TAHAP: Record<TahapKontrak, Tone> = { 1: "w", 2: "i", 3: "i", 4: "p", 5: "p", 6: "p", 7: "g" };
 /** Label tombol tindakan berikutnya per tahap */
-const AKSI_TAHAP: Record<TahapKontrak, string> = {
+export const AKSI_TAHAP: Record<TahapKontrak, string> = {
   1: "Buat Nota Dinas",
   2: "Buat Undangan",
   3: "Catat Penawaran",
@@ -94,7 +94,7 @@ type FormAktif = { jenis: "nd" | "batal" | "hapus"; id?: string } | { jenis: "ta
 const alurKontrak = (p: Paket) => p.alur === "Kontrak";
 
 /** Siapa boleh menjalankan tahap apa (database memeriksa ulang aturan yang sama) */
-function useHakKontrak() {
+export function useHakKontrak() {
   const { boleh, penggunaAktif } = useStore();
   const operator = adalahOperator(penggunaAktif.peran);
   /** Administrator & Operator Pengadaan mengerjakan paket siapa pun; PPK & Pejabat Pengadaan hanya paketnya sendiri */
@@ -137,20 +137,15 @@ function useHakKontrak() {
   };
 }
 
-export default function Kontrak() {
-  const { paket: semuaPaket, kegiatan, pengguna, penggunaAktif, referensi, pengaturanDokumen, boleh, infoPengguna, namaUnit, namaAkun, danaAktif: dana, pilihDana, tahunAktif: tahun, pilihTahun } = useStore();
-  const hak = useHakKontrak();
-  const makBelumAda = useMakBelumAda(tahun);
-  const paketAlur = useMemo(() => semuaPaket.filter(alurKontrak), [semuaPaket]);
-  // Hanya paket tahun anggaran terpilih (tahun nota dinasnya)
-  const paket = useMemo(() => paketAlur.filter((p) => p.tahun === tahun), [paketAlur, tahun]);
-  const [tab, setTab] = useState<FilterTahap>("Semua");
-  const [saya, setSaya] = useState<"Semua" | "Saya">("Semua");
-  const [cari, setCari] = useState("");
+/**
+ * Semua jendela alur Kontrak: rincian, form tiap tahap, batal/hapus, KPA & DIPA, dan pratinjau cetak.
+ * Dipakai halaman Kontrak dan papan alur di menu Belanja, jadi form & aturannya selalu sama.
+ */
+export function useJendelaKontrak(/** dipanggil setelah nota dinas baru terbit */ onBaru?: () => void) {
+  const { paket, danaAktif: dana, pilihDana, tahunAktif: tahun, pilihTahun } = useStore();
   const [detail, setDetail] = useState<string | null>(null);
   const [form, setForm] = useState<FormAktif | null>(null);
   const [cetak, setCetak] = useState<{ id: string; tahap?: TahapKontrak } | null>(null);
-  const [dataSaya, setDataSaya] = useState(false);
   const [aturDipa, setAturDipa] = useState(false);
 
   // Unduh modul cetak di latar belakang setelah halaman tampil
@@ -159,7 +154,86 @@ export default function Kontrak() {
     return () => window.clearTimeout(t);
   }, []);
 
-  const cariPaket = (id?: string) => paketAlur.find((x) => x.id === id);
+  const cariPaket = (id?: string) => paket.find((x) => x.id === id && alurKontrak(x));
+  const p = cariPaket(form?.id);
+  const pDetail = cariPaket(detail ?? undefined);
+  const pCetak = cariPaket(cetak?.id);
+
+  const jendela = (
+    <>
+      {pDetail && (
+        <DetailKontrak
+          p={pDetail}
+          onClose={() => setDetail(null)}
+          onForm={(f) => setForm({ ...f, id: pDetail.id } as FormAktif)}
+          onCetak={(t) => setCetak({ id: pDetail.id, tahap: t })}
+        />
+      )}
+      {form?.jenis === "nd" && (
+        <FormNdKontrak
+          awal={p}
+          danaAwal={dana}
+          onClose={() => setForm(null)}
+          onSaved={(baru) => {
+            setForm(null);
+            // kontrak tampil di tabel sumber dana & tahun anggarannya
+            if (baru.tahun !== tahun) pilihTahun(baru.tahun);
+            if (baru.dana !== dana && (baru.dana === "RM" || baru.dana === "BLU")) pilihDana(baru.dana);
+            if (!p) {
+              onBaru?.();
+              setDetail(baru.id);
+            }
+          }}
+        />
+      )}
+      {form?.jenis === "tahap" && p && form.tahap === 1 && (
+        <FormNdKontrak
+          awal={p}
+          danaAwal={dana}
+          onClose={() => setForm(null)}
+          onSaved={(baru) => {
+            setForm(null);
+            if (baru.tahun !== tahun) pilihTahun(baru.tahun);
+          }}
+        />
+      )}
+      {form?.jenis === "tahap" && p && form.tahap === 2 && <FormUndangan p={p} onClose={() => setForm(null)} />}
+      {form?.jenis === "tahap" && p && form.tahap === 3 && <FormPenawaran p={p} onClose={() => setForm(null)} />}
+      {form?.jenis === "tahap" && p && form.tahap === 4 && <FormEvaluasi p={p} onClose={() => setForm(null)} />}
+      {form?.jenis === "tahap" && p && form.tahap === 5 && <FormSpk p={p} onClose={() => setForm(null)} />}
+      {form?.jenis === "tahap" && p && form.tahap === 6 && <FormSerahTerima p={p} onClose={() => setForm(null)} />}
+      {form?.jenis === "tahap" && p && form.tahap === 7 && <FormPembayaran p={p} onClose={() => setForm(null)} onAturDipa={() => setAturDipa(true)} />}
+      {form?.jenis === "batal" && p && <FormBatal p={p} onClose={() => setForm(null)} />}
+      {form?.jenis === "hapus" && p && (
+        <FormHapus
+          p={p}
+          onClose={() => setForm(null)}
+          onDone={() => {
+            setForm(null);
+            setDetail(null);
+          }}
+        />
+      )}
+      {aturDipa && <FormPengaturanDokumen tahun={pCetak?.tahun ?? p?.tahun ?? tahun} onClose={() => setAturDipa(false)} />}
+      {cetak && pCetak && <CetakKontrak p={pCetak} tahap={cetak.tahap} onClose={() => setCetak(null)} />}
+    </>
+  );
+  return { rincian: setDetail, bukaForm: setForm, cetak: (id: string, tahap?: TahapKontrak) => setCetak({ id, tahap }), aturDipa: () => setAturDipa(true), jendela };
+}
+
+export default function Kontrak() {
+  const { paket: semuaPaket, kegiatan, pengguna, penggunaAktif, referensi, pengaturanDokumen, boleh, infoPengguna, namaUnit, namaAkun, danaAktif: dana, pilihDana, tahunAktif: tahun } = useStore();
+  const hak = useHakKontrak();
+  const makBelumAda = useMakBelumAda(tahun);
+  const paketAlur = useMemo(() => semuaPaket.filter(alurKontrak), [semuaPaket]);
+  // Hanya paket tahun anggaran terpilih (tahun nota dinasnya)
+  const paket = useMemo(() => paketAlur.filter((p) => p.tahun === tahun), [paketAlur, tahun]);
+  const [tab, setTab] = useState<FilterTahap>("Semua");
+  const [saya, setSaya] = useState<"Semua" | "Saya">("Semua");
+  const [cari, setCari] = useState("");
+  const { rincian, bukaForm, cetak, aturDipa, jendela } = useJendelaKontrak(() => setTab("Semua"));
+  const [dataSaya, setDataSaya] = useState(false);
+
   const belanjaDari = (p: Paket) => (p.pengajuanId ? kegiatan.find((k) => k.id === p.pengajuanId) : undefined);
   const namaPenyedia = (p: Paket) => p.arsip?.penyedia?.nama ?? referensi.penyedia.find((x) => x.id === p.penyediaId)?.nama;
 
@@ -223,10 +297,6 @@ export default function Kontrak() {
           ? `Sebagai ${penggunaAktif.peran} Anda menyusun dokumen pengadaan & undangan, mencatat penawaran, lalu evaluasi, negosiasi, dan BAHPL ${penggunaAktif.peran.slice(-3).trim()}, atau cukup memvalidasi yang dikerjakan Operator Pengadaan.`
           : "Anda dapat memantau dan mencetak dokumen kontrak.";
 
-  const p = cariPaket(form?.id);
-  const pDetail = cariPaket(detail ?? undefined);
-  const pCetak = cariPaket(cetak?.id);
-
   return (
     <>
       <PageHead
@@ -242,13 +312,13 @@ export default function Kontrak() {
               </button>
             )}
             {bisaAturDipa && (
-              <button type="button" className="btn soft" onClick={() => setAturDipa(true)}>
+              <button type="button" className="btn soft" onClick={aturDipa}>
                 <Icon name="book" />
                 KPA & DIPA
               </button>
             )}
             {hak.bisaPpk && !lihatSaja && (
-              <button type="button" className="btn acc" onClick={() => setForm({ jenis: "nd" })}>
+              <button type="button" className="btn acc" onClick={() => bukaForm({ jenis: "nd" })}>
                 <Icon name="plus" />
                 Buat Nota Dinas
               </button>
@@ -274,7 +344,7 @@ export default function Kontrak() {
             diterbitkan sebelum data ini diisi{bisaAturDipa ? "." : " (minta Administrator mengisinya di Referensi → KPA & DIPA)."}
           </span>
           {bisaAturDipa && (
-            <button type="button" className="btn soft sm" onClick={() => setAturDipa(true)}>
+            <button type="button" className="btn soft sm" onClick={aturDipa}>
               Isi sekarang
             </button>
           )}
@@ -285,7 +355,7 @@ export default function Kontrak() {
         value={dana}
         onChange={(d) => {
           pilihDana(d);
-          setDetail(null);
+          rincian(null);
         }}
         info={{
           RM: `${jumlahDana("RM")} kontrak · ${rupiahSingkat(nilaiDana("RM"))}`,
@@ -417,7 +487,7 @@ export default function Kontrak() {
                             <Icon name="contract" />
                           </span>
                           <div>
-                            <button type="button" className="tautan-paket" onClick={() => setDetail(x.id)}>
+                            <button type="button" className="tautan-paket" onClick={() => rincian(x.id)}>
                               {x.pekerjaan}
                             </button>
                             <span className="mak-keg" title={x.kontrak?.spk ? `SPK ${x.kontrak.spk.nomor}` : `Nota Dinas ${x.nd.nomor}`}>
@@ -464,20 +534,20 @@ export default function Kontrak() {
                       <td className="full sel-aksi">
                         <div className="aksi-baris">
                           {periksa && (
-                            <button type="button" className="btn acc sm" onClick={() => setDetail(x.id)}>
+                            <button type="button" className="btn acc sm" onClick={() => rincian(x.id)}>
                               {periksa}
                             </button>
                           )}
                           {berikut && (
-                            <button type="button" className="btn acc sm" onClick={() => setForm({ jenis: "tahap", id: x.id, tahap: berikut })}>
+                            <button type="button" className="btn acc sm" onClick={() => bukaForm({ jenis: "tahap", id: x.id, tahap: berikut })}>
                               {AKSI_TAHAP[berikut]}
                             </button>
                           )}
                           <div className="ikon-aksi">
-                            <button type="button" className="ib-aksi" aria-label={`Rincian ${x.id}`} title={`Rincian ${x.id}`} onClick={() => setDetail(x.id)}>
+                            <button type="button" className="ib-aksi" aria-label={`Rincian ${x.id}`} title={`Rincian ${x.id}`} onClick={() => rincian(x.id)}>
                               <Icon name="eye" />
                             </button>
-                            <button type="button" className="ib-aksi" aria-label={`Cetak dokumen ${x.id}`} title={`Cetak dokumen ${x.id}`} onClick={() => setCetak({ id: x.id, tahap: x.tahap })}>
+                            <button type="button" className="ib-aksi" aria-label={`Cetak dokumen ${x.id}`} title={`Cetak dokumen ${x.id}`} onClick={() => cetak(x.id, x.tahap)}>
                               <Icon name="print" />
                             </button>
                           </div>
@@ -493,62 +563,8 @@ export default function Kontrak() {
         <BarValidasi c={centang} dana={dana} satuan="kontrak" />
       </section>
 
-      {pDetail && (
-        <DetailKontrak
-          p={pDetail}
-          onClose={() => setDetail(null)}
-          onForm={(f) => setForm({ ...f, id: pDetail.id } as FormAktif)}
-          onCetak={(t) => setCetak({ id: pDetail.id, tahap: t })}
-        />
-      )}
-      {form?.jenis === "nd" && (
-        <FormNdKontrak
-          awal={p}
-          danaAwal={dana}
-          onClose={() => setForm(null)}
-          onSaved={(baru) => {
-            setForm(null);
-            // kontrak tampil di tabel sumber dana & tahun anggarannya
-            if (baru.tahun !== tahun) pilihTahun(baru.tahun);
-            if (baru.dana !== dana && (baru.dana === "RM" || baru.dana === "BLU")) pilihDana(baru.dana);
-            if (!p) {
-              setTab("Semua");
-              setDetail(baru.id);
-            }
-          }}
-        />
-      )}
-      {form?.jenis === "tahap" && p && form.tahap === 1 && (
-        <FormNdKontrak
-          awal={p}
-          danaAwal={dana}
-          onClose={() => setForm(null)}
-          onSaved={(baru) => {
-            setForm(null);
-            if (baru.tahun !== tahun) pilihTahun(baru.tahun);
-          }}
-        />
-      )}
-      {form?.jenis === "tahap" && p && form.tahap === 2 && <FormUndangan p={p} onClose={() => setForm(null)} />}
-      {form?.jenis === "tahap" && p && form.tahap === 3 && <FormPenawaran p={p} onClose={() => setForm(null)} />}
-      {form?.jenis === "tahap" && p && form.tahap === 4 && <FormEvaluasi p={p} onClose={() => setForm(null)} />}
-      {form?.jenis === "tahap" && p && form.tahap === 5 && <FormSpk p={p} onClose={() => setForm(null)} />}
-      {form?.jenis === "tahap" && p && form.tahap === 6 && <FormSerahTerima p={p} onClose={() => setForm(null)} />}
-      {form?.jenis === "tahap" && p && form.tahap === 7 && <FormPembayaran p={p} onClose={() => setForm(null)} onAturDipa={() => setAturDipa(true)} />}
-      {form?.jenis === "batal" && p && <FormBatal p={p} onClose={() => setForm(null)} />}
-      {form?.jenis === "hapus" && p && (
-        <FormHapus
-          p={p}
-          onClose={() => setForm(null)}
-          onDone={() => {
-            setForm(null);
-            setDetail(null);
-          }}
-        />
-      )}
+      {jendela}
       {dataSaya && <FormDataPejabat id={penggunaAktif.id} onClose={() => setDataSaya(false)} />}
-      {aturDipa && <FormPengaturanDokumen tahun={pCetak?.tahun ?? p?.tahun ?? tahun} onClose={() => setAturDipa(false)} />}
-      {cetak && pCetak && <CetakKontrak p={pCetak} tahap={cetak.tahap} onClose={() => setCetak(null)} />}
     </>
   );
 }
@@ -1028,16 +1044,12 @@ function FormNdKontrak({ awal, danaAwal, onClose, onSaved }: { awal?: Paket; dan
 /* =====================================================================
    Tahap 2 — Dokumen Pengadaan & Undangan (Pejabat Pengadaan)
    ===================================================================== */
-const PENYEDIA_BARU = "__baru";
-const penyediaKosong = (): DataPenyedia => ({ nama: "", pimpinan: "", jabatan: "Direktur", alamat: "", kota: "Makassar", npwp: "", bank: "", rekening: "" });
-
 function FormUndangan({ p, onClose }: { p: Paket; onClose: () => void }) {
-  const { referensi, pengguna, penggunaAktif, simpanTahapKontrak, toast } = useStore();
+  const { pengguna, penggunaAktif, simpanTahapKontrak, toast } = useStore();
   const pilihPp = !adalahPp(penggunaAktif.peran);
   const baru = p.tahap === 1;
   const u = p.kontrak?.undangan;
-  const [pilih, setPilih] = useState(p.penyediaId ?? "");
-  const [d, setD] = useState<DataPenyedia>(() => dataPenyedia(referensi.penyedia.find((x) => x.id === p.penyediaId)) ?? penyediaKosong());
+  const penyedia = useIsianPenyedia(p.penyediaId);
   const [dokNomor, setDokNomor] = useState(u?.dokNomor ?? "");
   const [dokTgl, setDokTgl] = useState(u?.dokTanggal ?? p.nd.tanggal);
   const [nomor, setNomor] = useState(u?.nomor ?? "");
@@ -1050,21 +1062,9 @@ function FormUndangan({ p, onClose }: { p: Paket; onClose: () => void }) {
   const daftarPp = pengguna.filter((x) => x.peran === peranPp(p.dana) && x.aktif && !x.dihapus);
   const [ppId, setPpId] = useState(p.ppId ?? (daftarPp.length === 1 ? daftarPp[0].id : ""));
 
-  const opsiPenyedia: OpsiCombo[] = [
-    ...referensi.penyedia.filter((x) => x.aktif || x.id === p.penyediaId).map((x) => ({ value: x.id, label: x.aktif ? x.nama : `${x.nama} (tidak aktif)` })),
-    { value: PENYEDIA_BARU, label: "+ Penyedia baru (belum ada di Referensi)" },
-  ];
-  const gantiPenyedia = (id: string) => {
-    setPilih(id);
-    setD(id === PENYEDIA_BARU ? penyediaKosong() : (dataPenyedia(referensi.penyedia.find((x) => x.id === id)) ?? penyediaKosong()));
-  };
-  const isi = (k: keyof DataPenyedia) => (e: { target: { value: string } }) => setD((x) => ({ ...x, [k]: e.target.value }));
-
   const simpan = async () => {
     const kurang = [
-      !pilih && "penyedia",
-      pilih === PENYEDIA_BARU && !d.nama.trim() && "nama penyedia",
-      ...(pilih ? kurangPenyedia(d) : []),
+      ...penyedia.kurang,
       dokNomor.trim().length < 3 && "nomor dokumen pengadaan",
       nomor.trim().length < 3 && "nomor undangan",
       masukJam.trim().length < 3 && "jam pemasukan penawaran",
@@ -1072,8 +1072,7 @@ function FormUndangan({ p, onClose }: { p: Paket; onClose: () => void }) {
       pilihPp && !ppId && "Pejabat Pengadaan",
     ].filter(Boolean);
     if (kurang.length) return toast(`Lengkapi ${kurang.join(", ")}`);
-    const digitNpwp = d.npwp.replace(/\D/g, "").length;
-    if (digitNpwp < 15 || digitNpwp > 16) return toast("NPWP penyedia harus 15 atau 16 digit");
+    if (penyedia.salah) return toast(penyedia.salah);
     const salah = urutanSalah([
       ["Tanggal dokumen pengadaan", dokTgl, p.nd.tanggal, "tanggal nota dinas"],
       ["Tanggal undangan", tgl, dokTgl, "tanggal dokumen pengadaan"],
@@ -1092,7 +1091,7 @@ function FormUndangan({ p, onClose }: { p: Paket; onClose: () => void }) {
       bukaTanggal: bukaTgl,
       spkTanggal: spkTgl,
       berlakuHari: Number(berlaku),
-      penyedia: { ...d, id: pilih === PENYEDIA_BARU ? undefined : pilih },
+      penyedia: penyedia.kirim,
       ppId: pilihPp ? ppId : undefined,
     });
     if (!r) return;
@@ -1123,39 +1122,7 @@ function FormUndangan({ p, onClose }: { p: Paket; onClose: () => void }) {
           </select>
         </Field>
       )}
-      <Field label="Penyedia yang diundang" full>
-        <Combobox value={pilih} onChange={gantiPenyedia} opsi={opsiPenyedia} placeholder="Ketik untuk mencari penyedia" />
-      </Field>
-      {pilih && (
-        <>
-          {pilih === PENYEDIA_BARU && (
-            <Field label="Nama penyedia" full>
-              <input value={d.nama} onChange={isi("nama")} placeholder="mis. CV. NAMA PENYEDIA" />
-            </Field>
-          )}
-          <Field label="Nama pimpinan">
-            <input value={d.pimpinan} onChange={isi("pimpinan")} />
-          </Field>
-          <Field label="Jabatan pimpinan">
-            <input value={d.jabatan} onChange={isi("jabatan")} placeholder="Direktur" />
-          </Field>
-          <Field label="Alamat" full>
-            <input value={d.alamat} onChange={isi("alamat")} />
-          </Field>
-          <Field label="Kota">
-            <input value={d.kota} onChange={isi("kota")} />
-          </Field>
-          <Field label="NPWP">
-            <input value={d.npwp} onChange={isi("npwp")} className="mono" />
-          </Field>
-          <Field label="Bank">
-            <input value={d.bank} onChange={isi("bank")} placeholder="BANK BNI" />
-          </Field>
-          <Field label="No. rekening">
-            <input value={d.rekening} onChange={isi("rekening")} className="mono" inputMode="numeric" />
-          </Field>
-        </>
-      )}
+      <IsianPenyedia isian={penyedia} label="Penyedia yang diundang" />
       <Teks label="Nomor dokumen pengadaan" value={dokNomor} onChange={setDokNomor} placeholder="PL.102/PP/092823/PIP.MKS-2026" full />
       <Tgl label="Tanggal dokumen pengadaan" value={dokTgl} onChange={setDokTgl} min={p.nd.tanggal} />
       <Hari label="Masa berlaku penawaran (hari kalender)" value={berlaku} onChange={setBerlaku} />

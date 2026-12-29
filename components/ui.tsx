@@ -17,6 +17,7 @@ import { DAFTAR_DANA, NAMA_DANA, type Dana } from "@/lib/data";
 import { desimal } from "@/lib/format";
 import { bulatkan } from "@/lib/pengadaan";
 import { angkaDari } from "@/lib/tempelExcel";
+import type { StatusBelanja } from "@/lib/types";
 
 /* ---------- Judul halaman ---------- */
 export function PageHead({ title, subtitle, actions }: { title: ReactNode; subtitle: string; actions?: ReactNode }) {
@@ -33,6 +34,9 @@ export function PageHead({ title, subtitle, actions }: { title: ReactNode; subti
 
 /* ---------- Status & badge ---------- */
 export type Tone = "g" | "w" | "b" | "i" | "m" | "p" | "";
+
+/** Warna status dokumen belanja, sama di semua menu */
+export const TONE_BELANJA: Record<StatusBelanja, Tone> = { "Belum dicairkan": "w", Dicairkan: "i", Disahkan: "g" };
 
 export function Status({ tone, children }: { tone: Tone; children: ReactNode }) {
   return <span className={`st ${tone}`}>{children}</span>;

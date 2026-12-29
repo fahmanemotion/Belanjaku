@@ -18,8 +18,8 @@ import dynamic from "next/dynamic";
 import Combobox, { type OpsiCombo } from "@/components/Combobox";
 import Icon from "@/components/Icon";
 import IsianMak, { useIsianMak } from "@/components/IsianMak";
+import IsianPenyedia, { useIsianPenyedia } from "@/components/IsianPenyedia";
 import InputNomor, { nomorAwal, nomorLengkap, type NilaiNomor } from "@/components/InputNomor";
-import { TONE_BELANJA } from "@/components/modules/Belanja";
 import PilihTahun, { DiTahunLain } from "@/components/PilihTahun";
 import { useStore } from "@/components/StoreProvider";
 import { useMakBelumAda, useMakTahun } from "@/components/usePokTahun";
@@ -36,7 +36,7 @@ import {
   type BarisBarang,
 } from "@/components/TabelBarang";
 import { CatatanMakBelumAda, TandaMakBelumAda } from "@/components/TandaMak";
-import { BadgeDana, Dialog, DiTabelLain, EmptyRow, Field, Modal, PageHead, PilihDana, Saring, SearchBox, Status, TabelLihatSaja, Tabs, type Tone } from "@/components/ui";
+import { BadgeDana, Dialog, DiTabelLain, EmptyRow, Field, Modal, PageHead, PilihDana, Saring, SearchBox, Status, TONE_BELANJA, TabelLihatSaja, Tabs, type Tone } from "@/components/ui";
 import { PERAN_PPK, adalahOperator, adalahPp, adalahPpk, akunSesuaiDana, danaPeran, danaPpk, peranPp, sudahDicairkan, tujuanBelanja, type Dana } from "@/lib/data";
 import { hariIni, rupiah, rupiahSingkat, tanggal, tanggalBaru } from "@/lib/format";
 import { akunDariMak } from "@/lib/mak";
@@ -70,7 +70,7 @@ import {
   type KodeDokumen,
 } from "@/lib/pengadaan";
 import { BarValidasi, CatatanKembali, KepalaCentang, LangkahValidasi, SelCentang, StatusValidasi, useCentangValidasi } from "@/components/ValidasiPaket";
-import type { DataPenyedia, Kegiatan, Paket, TahapPaket } from "@/lib/types";
+import type { Kegiatan, Paket, TahapPaket } from "@/lib/types";
 
 /** Pratinjau cetak (10 templat dokumen + kop & logo yang tertanam di kode) dimuat terpisah agar halaman tetap ringan */
 const muatCetak = () => import("@/components/CetakPengadaan");
@@ -100,7 +100,7 @@ type JenisForm = "nd" | "sp" | "nota" | "kw" | "batal" | "hapus";
 type FormAktif = { jenis: JenisForm; id?: string };
 
 /** Siapa boleh menjalankan tahap apa (database memeriksa ulang aturan yang sama) */
-function useHakPaket() {
+export function useHakPaket() {
   const { boleh, penggunaAktif } = useStore();
   const operator = adalahOperator(penggunaAktif.peran);
   /** Administrator & Operator Pengadaan mengerjakan paket siapa pun; PPK & Pejabat Pengadaan hanya paketnya sendiri */
@@ -152,8 +152,77 @@ function tanggalBawaan(min: string, tahun: number) {
   return h >= min && h.startsWith(String(tahun)) ? h : min;
 }
 
+/**
+ * Semua jendela alur Kwitansi: rincian paket, form tiap tahap, batal/hapus, dan pratinjau cetak.
+ * Dipakai halaman Kwitansi dan papan alur di menu Belanja, jadi form & aturannya selalu sama.
+ */
+export function useJendelaKwitansi(/** dipanggil setelah nota dinas baru terbit */ onBaru?: () => void) {
+  const { paket, danaAktif: dana, pilihDana, tahunAktif: tahun, pilihTahun } = useStore();
+  const [detail, setDetail] = useState<string | null>(null);
+  const [form, setForm] = useState<FormAktif | null>(null);
+  const [cetak, setCetak] = useState<{ id: string; dokumen: KodeDokumen[] } | null>(null);
+
+  // Unduh modul cetak di latar belakang setelah halaman tampil, supaya pratinjau langsung terbuka saat dipakai
+  useEffect(() => {
+    const t = window.setTimeout(() => void muatCetak().catch(() => undefined), 1500);
+    return () => window.clearTimeout(t);
+  }, []);
+
+  const cariPaket = (id?: string) => paket.filter(alurKwitansi).find((x) => x.id === id);
+  const bukaForm = (jenis: JenisForm, id?: string) => setForm({ jenis, id });
+  const p = cariPaket(form?.id);
+  const pDetail = cariPaket(detail ?? undefined);
+  const pCetak = cariPaket(cetak?.id);
+
+  const jendela = (
+    <>
+      {pDetail && (
+        <DetailPaket
+          p={pDetail}
+          onClose={() => setDetail(null)}
+          onForm={(jenis) => bukaForm(jenis, pDetail.id)}
+          onCetak={(dokumen) => setCetak({ id: pDetail.id, dokumen })}
+        />
+      )}
+      {form?.jenis === "nd" && (
+        <FormNotaDinas
+          awal={p}
+          danaAwal={dana}
+          onClose={() => setForm(null)}
+          onSaved={(baru) => {
+            setForm(null);
+            // paket tampil di tabel sumber dana & tahun anggarannya
+            if (baru.tahun !== tahun) pilihTahun(baru.tahun);
+            if (baru.dana !== dana && (baru.dana === "RM" || baru.dana === "BLU")) pilihDana(baru.dana);
+            if (!p) {
+              onBaru?.();
+              setDetail(baru.id);
+            }
+          }}
+        />
+      )}
+      {form?.jenis === "sp" && p && <FormPesanan p={p} onClose={() => setForm(null)} />}
+      {form?.jenis === "nota" && p && <FormPembelian p={p} onClose={() => setForm(null)} />}
+      {form?.jenis === "kw" && p && <FormKwitansi p={p} onClose={() => setForm(null)} />}
+      {form?.jenis === "batal" && p && <FormBatal p={p} onClose={() => setForm(null)} />}
+      {form?.jenis === "hapus" && p && (
+        <FormHapus
+          p={p}
+          onClose={() => setForm(null)}
+          onDone={() => {
+            setForm(null);
+            setDetail(null);
+          }}
+        />
+      )}
+      {cetak && pCetak && <CetakPengadaan p={pCetak} awal={cetak.dokumen} onClose={() => setCetak(null)} />}
+    </>
+  );
+  return { rincian: setDetail, bukaForm, cetak: (id: string, dokumen: KodeDokumen[]) => setCetak({ id, dokumen }), jendela };
+}
+
 export default function Pengadaan() {
-  const { paket: semuaPaket, kegiatan, pengguna, penggunaAktif, referensi, infoPengguna, namaUnit, namaAkun, danaAktif: dana, pilihDana, tahunAktif: tahun, pilihTahun } = useStore();
+  const { paket: semuaPaket, kegiatan, pengguna, penggunaAktif, referensi, infoPengguna, namaUnit, namaAkun, danaAktif: dana, pilihDana, tahunAktif: tahun } = useStore();
   const paketAlur = useMemo(() => semuaPaket.filter(alurKwitansi), [semuaPaket]);
   // Hanya paket tahun anggaran terpilih (tahun nota dinasnya)
   const paket = useMemo(() => paketAlur.filter((p) => p.tahun === tahun), [paketAlur, tahun]);
@@ -162,18 +231,9 @@ export default function Pengadaan() {
   const [tab, setTab] = useState<FilterTahap>("Semua");
   const [saya, setSaya] = useState<"Semua" | "Saya">("Semua");
   const [cari, setCari] = useState("");
-  const [detail, setDetail] = useState<string | null>(null);
-  const [form, setForm] = useState<FormAktif | null>(null);
-  const [cetak, setCetak] = useState<{ id: string; dokumen: KodeDokumen[] } | null>(null);
+  const { rincian, bukaForm, cetak, jendela } = useJendelaKwitansi(() => setTab("Semua"));
   const [dataSaya, setDataSaya] = useState(false);
 
-  // Unduh modul cetak di latar belakang setelah halaman tampil, supaya pratinjau langsung terbuka saat dipakai
-  useEffect(() => {
-    const t = window.setTimeout(() => void muatCetak().catch(() => undefined), 1500);
-    return () => window.clearTimeout(t);
-  }, []);
-
-  const cariPaket = (id?: string) => paketAlur.find((x) => x.id === id);
   const belanjaDari = (p: Paket) => (p.pengajuanId ? kegiatan.find((k) => k.id === p.pengajuanId) : undefined);
   const namaPenyedia = (p: Paket) => p.arsip?.penyedia?.nama ?? referensi.penyedia.find((x) => x.id === p.penyediaId)?.nama;
 
@@ -236,11 +296,6 @@ export default function Pengadaan() {
         ? `Sebagai ${penggunaAktif.peran} Anda menerbitkan Surat Pesanan dan mencatat Nota Pembelian ${penggunaAktif.peran.slice(-3).trim()}, atau cukup memvalidasi yang dikerjakan Operator Pengadaan.`
         : "Anda dapat memantau dan mencetak dokumen pengadaan.";
 
-  const bukaForm = (jenis: JenisForm, id?: string) => setForm({ jenis, id });
-  const p = cariPaket(form?.id);
-  const pDetail = cariPaket(detail ?? undefined);
-  const pCetak = cariPaket(cetak?.id);
-
   return (
     <>
       <PageHead
@@ -281,7 +336,7 @@ export default function Pengadaan() {
         value={dana}
         onChange={(d) => {
           pilihDana(d);
-          setDetail(null);
+          rincian(null);
         }}
         info={{
           RM: `${jumlahDana("RM")} paket · ${rupiahSingkat(nilaiDana("RM"))}`,
@@ -414,7 +469,7 @@ export default function Pengadaan() {
                             <Icon name="box" />
                           </span>
                           <div>
-                            <button type="button" className="tautan-paket" onClick={() => setDetail(x.id)}>
+                            <button type="button" className="tautan-paket" onClick={() => rincian(x.id)}>
                               {x.pekerjaan}
                             </button>
                             <span className="mak-keg" title={`Nota Dinas ${x.nd.nomor}`}>
@@ -461,7 +516,7 @@ export default function Pengadaan() {
                       <td className="full sel-aksi">
                         <div className="aksi-baris">
                           {periksa && (
-                            <button type="button" className="btn acc sm" onClick={() => setDetail(x.id)}>
+                            <button type="button" className="btn acc sm" onClick={() => rincian(x.id)}>
                               {periksa}
                             </button>
                           )}
@@ -471,7 +526,7 @@ export default function Pengadaan() {
                             </button>
                           )}
                           <div className="ikon-aksi">
-                            <button type="button" className="ib-aksi" aria-label={`Rincian ${x.id}`} title={`Rincian ${x.id}`} onClick={() => setDetail(x.id)}>
+                            <button type="button" className="ib-aksi" aria-label={`Rincian ${x.id}`} title={`Rincian ${x.id}`} onClick={() => rincian(x.id)}>
                               <Icon name="eye" />
                             </button>
                             <button
@@ -479,7 +534,7 @@ export default function Pengadaan() {
                               className="ib-aksi"
                               aria-label={`Cetak dokumen ${x.id}`}
                               title={`Cetak dokumen ${x.id}`}
-                              onClick={() => setCetak({ id: x.id, dokumen: dokumenTahap(x.tahap) })}
+                              onClick={() => cetak(x.id, dokumenTahap(x.tahap))}
                             >
                               <Icon name="print" />
                             </button>
@@ -496,47 +551,8 @@ export default function Pengadaan() {
         <BarValidasi c={centang} dana={dana} satuan="paket" />
       </section>
 
-      {pDetail && (
-        <DetailPaket
-          p={pDetail}
-          onClose={() => setDetail(null)}
-          onForm={(jenis) => bukaForm(jenis, pDetail.id)}
-          onCetak={(dokumen) => setCetak({ id: pDetail.id, dokumen })}
-        />
-      )}
-      {form?.jenis === "nd" && (
-        <FormNotaDinas
-          awal={p}
-          danaAwal={dana}
-          onClose={() => setForm(null)}
-          onSaved={(baru) => {
-            setForm(null);
-            // paket tampil di tabel sumber dana & tahun anggarannya
-            if (baru.tahun !== tahun) pilihTahun(baru.tahun);
-            if (baru.dana !== dana && (baru.dana === "RM" || baru.dana === "BLU")) pilihDana(baru.dana);
-            if (!p) {
-              setTab("Semua");
-              setDetail(baru.id);
-            }
-          }}
-        />
-      )}
-      {form?.jenis === "sp" && p && <FormPesanan p={p} onClose={() => setForm(null)} />}
-      {form?.jenis === "nota" && p && <FormPembelian p={p} onClose={() => setForm(null)} />}
-      {form?.jenis === "kw" && p && <FormKwitansi p={p} onClose={() => setForm(null)} />}
-      {form?.jenis === "batal" && p && <FormBatal p={p} onClose={() => setForm(null)} />}
-      {form?.jenis === "hapus" && p && (
-        <FormHapus
-          p={p}
-          onClose={() => setForm(null)}
-          onDone={() => {
-            setForm(null);
-            setDetail(null);
-          }}
-        />
-      )}
+      {jendela}
       {dataSaya && <FormDataPejabat id={penggunaAktif.id} onClose={() => setDataSaya(false)} />}
-      {cetak && pCetak && <CetakPengadaan p={pCetak} awal={cetak.dokumen} onClose={() => setCetak(null)} />}
     </>
   );
 }
@@ -922,52 +938,36 @@ function FormNotaDinas({
 /* =====================================================================
    Tahap 2 — Surat Pesanan (Pejabat Pengadaan)
    ===================================================================== */
-const PENYEDIA_BARU = "__baru";
-const penyediaKosong = (): DataPenyedia => ({ nama: "", pimpinan: "", jabatan: "Direktur", alamat: "", kota: "Makassar", npwp: "", bank: "", rekening: "" });
-
 function FormPesanan({ p, onClose }: { p: Paket; onClose: () => void }) {
-  const { referensi, pengguna, penggunaAktif, simpanPesanan, toast } = useStore();
+  const { pengguna, penggunaAktif, simpanPesanan, toast } = useStore();
   const pilihPp = !adalahPp(penggunaAktif.peran);
   const baru = p.tahap === 1;
-  const [pilih, setPilih] = useState(p.penyediaId ?? "");
-  const [d, setD] = useState<DataPenyedia>(() => dataPenyedia(referensi.penyedia.find((x) => x.id === p.penyediaId)) ?? penyediaKosong());
+  const penyedia = useIsianPenyedia(p.penyediaId);
   const [tgl, setTgl] = useState(p.sp?.tanggal ?? p.nd.tanggal);
   const [nomor, setNomor] = useState<NilaiNomor>(() => nomorAwal("sp", p.sp?.nomor));
   const [batas, setBatas] = useState(String(p.sp?.batasHari ?? 7));
   const daftarPp = pengguna.filter((u) => u.peran === peranPp(p.dana) && u.aktif && !u.dihapus);
   const [ppId, setPpId] = useState(p.ppId ?? (daftarPp.length === 1 ? daftarPp[0].id : ""));
 
-  const opsiPenyedia: OpsiCombo[] = [
-    ...referensi.penyedia.filter((x) => x.aktif || x.id === p.penyediaId).map((x) => ({ value: x.id, label: x.aktif ? x.nama : `${x.nama} (tidak aktif)` })),
-    { value: PENYEDIA_BARU, label: "+ Penyedia baru (belum ada di Referensi)" },
-  ];
-  const gantiPenyedia = (id: string) => {
-    setPilih(id);
-    setD(id === PENYEDIA_BARU ? penyediaKosong() : dataPenyedia(referensi.penyedia.find((x) => x.id === id)) ?? penyediaKosong());
-  };
-  const isi = (k: keyof DataPenyedia) => (e: { target: { value: string } }) => setD((x) => ({ ...x, [k]: e.target.value }));
   const hps = totalHps(p);
 
   const simpan = async () => {
     const pola = polaNomor("sp", p.dana, tgl);
     const kurang = [
-      !pilih && "penyedia",
-      pilih === PENYEDIA_BARU && !d.nama.trim() && "nama penyedia",
-      ...(pilih ? kurangPenyedia(d) : []),
+      ...penyedia.kurang,
       !nomorLengkap(nomor, pola) && "nomor surat pesanan",
       !tgl && "tanggal",
       !(Number(batas) >= 1) && "batas waktu",
       pilihPp && !ppId && "Pejabat Pengadaan",
     ].filter(Boolean);
     if (kurang.length) return toast(`Lengkapi ${kurang.join(", ")}`);
-    const digitNpwp = d.npwp.replace(/\D/g, "").length;
-    if (digitNpwp < 15 || digitNpwp > 16) return toast("NPWP penyedia harus 15 atau 16 digit");
+    if (penyedia.salah) return toast(penyedia.salah);
     if (tgl < p.nd.tanggal) return toast(`Tanggal surat pesanan tidak boleh sebelum tanggal nota dinas (${tanggal(p.nd.tanggal)})`);
     const r = await simpanPesanan(p.id, {
       spNomor: nomorLengkap(nomor, pola),
       spTanggal: tgl,
       batasHari: Number(batas),
-      penyedia: { ...d, id: pilih === PENYEDIA_BARU ? undefined : pilih },
+      penyedia: penyedia.kirim,
       ppId: pilihPp ? ppId : undefined,
     });
     if (!r) return;
@@ -1006,39 +1006,7 @@ function FormPesanan({ p, onClose }: { p: Paket; onClose: () => void }) {
           )}
         </Field>
       )}
-      <Field label="Penyedia" full>
-        <Combobox value={pilih} onChange={gantiPenyedia} opsi={opsiPenyedia} placeholder="Ketik untuk mencari penyedia" />
-      </Field>
-      {pilih && (
-        <>
-          {pilih === PENYEDIA_BARU && (
-            <Field label="Nama penyedia" full>
-              <input value={d.nama} onChange={isi("nama")} placeholder="mis. CV. NAMA PENYEDIA" />
-            </Field>
-          )}
-          <Field label="Nama pimpinan">
-            <input value={d.pimpinan} onChange={isi("pimpinan")} placeholder="Nama direktur/pimpinan" />
-          </Field>
-          <Field label="Jabatan pimpinan">
-            <input value={d.jabatan} onChange={isi("jabatan")} placeholder="Direktur" />
-          </Field>
-          <Field label="Alamat" full>
-            <input value={d.alamat} onChange={isi("alamat")} placeholder="mis. JL. Bumi Tamalanrea Permai (BTP) Blok AC 3 No. 267" />
-          </Field>
-          <Field label="Kota">
-            <input value={d.kota} onChange={isi("kota")} />
-          </Field>
-          <Field label="NPWP">
-            <input value={d.npwp} onChange={isi("npwp")} className="mono" placeholder="15–16 digit" />
-          </Field>
-          <Field label="Bank">
-            <input value={d.bank} onChange={isi("bank")} placeholder="BANK BNI" />
-          </Field>
-          <Field label="No. rekening">
-            <input value={d.rekening} onChange={isi("rekening")} className="mono" inputMode="numeric" />
-          </Field>
-        </>
-      )}
+      <IsianPenyedia isian={penyedia} />
       <InputNomor label="Nomor Surat Pesanan" jenis="sp" dana={p.dana} tanggal={tgl} nilai={nomor} onChange={setNomor} />
       <Field label="Tanggal Surat Pesanan">
         <input type="date" value={tgl} min={p.nd.tanggal} onChange={(e) => setTgl(e.target.value)} />
