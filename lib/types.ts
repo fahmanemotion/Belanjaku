@@ -284,12 +284,17 @@ export interface DataKontrak {
   };
   penawaran?: { nomor: string; tanggal: string; hari: number };
   evaluasi?: {
+    /** tanggal BA Pembukaan */
     tanggal: string;
     jam: string;
     bappNomor: string;
     baepNomor: string;
     baktnNomor: string;
     bahplNomor: string;
+    /** kosong pada paket sebelum v91: sama dengan BA Pembukaan (lihat tanggalEvaluasi) */
+    baepTanggal?: string;
+    baktnTanggal?: string;
+    bahplTanggal?: string;
     /** kelengkapan dokumen penawaran (urut KELENGKAPAN_PENAWARAN) */
     ada: boolean[];
     memenuhi: boolean;

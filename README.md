@@ -39,10 +39,12 @@ perjadin ───────────────────────�
    pembayaran terbit dan **divalidasi** Pejabat Pengadaan serta PPK, kontraknya **otomatis menjadi dokumen belanja** jenis Kontrak (nomor SPK)
    di Daftar Pencairan.
 1. **Belanja** — **jalan pintas: satu baris untuk satu kegiatan** (sejak v85; Operator Pengadaan & Administrator). Isi Dokumen (Kwitansi / SPK),
-   Kegiatan, Unit, MAK, Penyedia, Tanggal, dan No. surat, lalu **Upload HPS**: semua tahapnya terbit sekaligus dan menunggu validasi
-   Pejabat Pengadaan & PPK. **Nomor dokumen** punya dua cara: **Otomatis** atau **Tulis manual** (satu kotak per dokumen); pilihan terakhir diingat di
-   perangkat itu. Nomor otomatis Kwitansi disusun aplikasi (bulan, tanggal, urut; lihat *Nomor dokumen* di bawah), sedangkan dokumen SPK
-   melanjutkan nomor suratnya (+1). Tanggal mengikuti aturan bawaan dan tiap dokumen bisa diubah sendiri lewat **Ubah tanggal**. Tombol-tombol itu, juga **Tulis manual** untuk MAK dan **Ketik manual** untuk HPS, ada di atas kolomnya masing-masing. SPK menambah satu baris isian (bidang penyedia, pagu, jangka waktu, nomor surat penyedia). HPS di atas Rp50 juta memindahkan
+   Kegiatan, Unit, MAK, Penyedia, tanggal & nomor Nota Dinas, lalu **Upload HPS**: semua tahapnya terbit sekaligus dan menunggu validasi
+   Pejabat Pengadaan & PPK. Kolom **Tgl & No. tiap dokumen** langsung tampil di
+   bawah barisnya (Kwitansi 5 dokumen, SPK 16). Nomornya disusun otomatis (lihat *Nomor dokumen* di bawah); tombol **Tulis manual / Otomatis** ada
+   di kolom nomor masing-masing dan pilihannya diingat di perangkat itu. Tanggal Kwitansi mengikuti aturan bawaan sampai diubah; tanggal SPK
+   **diisi masing-masing**. Penanda tangan, batas pelaksanaan, dan jam pembukaan ada di **Rincian lain**; **Tulis manual** untuk MAK dan
+   **Ketik manual** untuk HPS ada di atas kolomnya. SPK menambah satu baris isian (bidang penyedia, pagu, jangka waktu). HPS di atas Rp50 juta memindahkan
    barisnya ke SPK. HPS boleh menyusul: barisnya disimpan di daftar **Menunggu HPS**, yang juga tampil di menu Kwitansi & Kontrak; dokumennya
    terbit begitu HPS diunggah dari salah satu menu itu. Di bawahnya tabel semua Kwitansi & SPK per sumber dana beserta posisinya sampai
    pengesahan dan tombol tahap berikutnya. Berkas: `lib/satuBaris.ts` (susunan isian tiap tahap), `components/BarisBelanja.tsx`,
@@ -181,7 +183,7 @@ Mengikuti berkas `NODIN_KWITANSI.xlsx` (sheet pertama s.d. terakhir). Satu **pak
   **Nomor tidak boleh kembar**, otomatis maupun manual: satu nomor urut hanya milik satu kegiatan (RM dan BLU terpisah), nomor berpola lain
   tidak boleh sama dengan nomor paket lain, dan dua dokumen dalam satu paket tidak boleh bernomor sama. Form menolaknya (termasuk terhadap
   nomor di baris *Menunggu HPS*), begitu juga database. Nomor lama (`KO-`/`KW-` dengan bulan Romawi) tetap apa adanya.
-- **Tanggal bawaan**: Surat Pesanan = Nota Dinas; BA Pemeriksaan & BAST = Nota Pembelian; Kwitansi = BAST. Semuanya bisa diubah sendiri.
+- **Tanggal bawaan** (Kwitansi): Surat Pesanan = Nota Dinas; BA Pemeriksaan & BAST = Nota Pembelian; Kwitansi = BAST. Semuanya bisa diubah sendiri.
 - **Terbilang** (*… Rupiah.*), hari & tanggal dalam huruf di BAP/BAST (*Kamis tanggal Delapan Bulan Oktober Tahun Dua Ribu Dua Puluh Enam*),
   dan PPN 11% dihitung otomatis (PPN dibulatkan ke rupiah terdekat).
 - **Penanda tangan**: PPK paket (yang menerbitkan Nota Dinas) dan Pejabat Pengadaan yang menerbitkan Surat Pesanan. NIP, pangkat/golongan,
@@ -216,11 +218,18 @@ tahap di kolom `kontrak`), tetapi tidak tampil di menu Kwitansi.
 | 1. Nota Dinas & HPS | **PPK** | Seperti alur Kwitansi + nama kegiatan, jenis pengadaan, pagu, jangka waktu (hari kalender), bidang/sub bidang penyedia. HPS tidak boleh melebihi pagu | Nota Dinas HPS, HPS |
 | 2. Dokumen Pengadaan & Undangan | **Pejabat Pengadaan** | Penyedia + data pembayarannya, nomor & tanggal dokumen pengadaan dan undangan, jadwal pemasukan / pembukaan / SPK, masa berlaku penawaran | Jadwal, Lembar Data Pengadaan, Spesifikasi Teknis, Daftar Kuantitas & Harga, Undangan |
 | 3. Penawaran | **Pejabat Pengadaan** | Nomor & tanggal surat penawaran, waktu pelaksanaan ditawarkan, harga satuan penawaran (total ≤ HPS) | Tanda Terima Penawaran, Surat Penawaran, Spesifikasi & Daftar Harga penyedia |
-| 4. Evaluasi, Negosiasi & BAHPL | **Pejabat Pengadaan** | Tanggal & jam, nomor BA Pembukaan / Evaluasi / Klarifikasi & Negosiasi / BAHPL, kelengkapan penawaran, harga hasil negosiasi (total ≤ penawaran) | BA Pembukaan, BA Evaluasi, BA Klarifikasi & Negosiasi + lampiran, BAHPL |
+| 4. Evaluasi, Negosiasi & BAHPL | **Pejabat Pengadaan** | Tanggal & nomor masing-masing BA Pembukaan / Evaluasi / Klarifikasi & Negosiasi / BAHPL, jam pembukaan, kelengkapan penawaran, harga hasil negosiasi (total ≤ penawaran) | BA Pembukaan, BA Evaluasi, BA Klarifikasi & Negosiasi + lampiran, BAHPL |
 | 5. SPK & Surat Pesanan | **PPK** | Nomor & tanggal SPK dan SP; batas selesai = tanggal SP + jangka waktu − 1 | SPK, Syarat Umum SPK, Surat Pesanan, Tanda Terima Dokumen |
-| 6. Pemeriksaan & Serah Terima | **PPK** | BA Pemeriksaan, BAST, BA Serah Terima Hasil Pekerjaan ke KPA. Keterlambatan & denda 1‰/hari (nilai SPK tanpa PPN) ditampilkan | BA Pemeriksaan + lampiran, BAST + lampiran, BA Serah Terima ke KPA, Tanda Terima Barang |
+| 6. Pemeriksaan & Serah Terima | **PPK** | BA Pemeriksaan, BAST, BAPHP (serah terima hasil pekerjaan ke KPA). Keterlambatan & denda 1‰/hari (nilai SPK tanpa PPN) ditampilkan | BA Pemeriksaan + lampiran, BAST + lampiran, BA Serah Terima ke KPA, Tanda Terima Barang |
 | 7. Dokumen Pembayaran | **PPK** | Permohonan pembayaran, nomor SPTJB/kuitansi (opsional), BA Pembayaran → **dokumen belanja jenis Kontrak** | Permintaan Pembayaran, Resume Kontrak, BA Pembayaran, Kwitansi (KPA & penyedia), Daftar Kelengkapan SPK |
 
+- **Nomor dokumen SPK** (sejak v91) memakai `KO`: `PL.102/<KODE>/<PPK|PP>-<RM|BLU>/KO/<BBTTUU>/PIP.MKS-<tahun>`, mis.
+  `PL.102/SPK/PPK-BLU/KO/122902/PIP.MKS-2026`. Kode PPK: Nota Dinas `HPS`, SPK `SPK`, Surat Pesanan `SP`, BA Pemeriksaan `BAPP`, BAST `BAST`,
+  BAPHP `BAPHP`, BA Pembayaran `BAP`. Kode Pejabat Pengadaan (`PP`): Undangan `PNW`, BA Pembukaan `PBK`, BA Evaluasi `BA.EV`, BA Klarifikasi &
+  Negosiasi `BA.KTN`, BAHPL `BAHPL`; Dokumen Pengadaan tanpa kode (`PL.102/PP-BLU/KO/…`). Aturan enam angka, Otomatis / Tulis manual, dan
+  larangan nomor kembar sama dengan Kwitansi, tetapi nomor urutnya dihitung sendiri. Surat penawaran dan permohonan pembayaran memakai nomor
+  dari penyedia. Nomor yang sudah terbit dengan pola lama tetap apa adanya.
+- **Tanggal dokumen SPK** diisi masing-masing (aturan bawaannya belum ditetapkan); yang diperiksa hanya urutannya dan tahun anggarannya.
 - **Halaman melintang**: Jadwal Pengadaan dan Lampiran BA Klarifikasi & Negosiasi dicetak A4 *landscape* (seperti berkas contoh);
   dokumen lain tegak.
 - **KPA & DIPA**: nomor & tanggal DIPA, nama/pangkat/NIP KPA, dan pembuat dokumen per tahun anggaran diisi Administrator di
@@ -369,6 +378,9 @@ barunya di-push:
   `simpan_pembelian`), trigger `cegah_nomor_kwitansi_ganda` (nomor berpola `PL.102/…/KW/…` tidak boleh dipakai dua paket).
 - `20261230160000_nomor_tidak_kembar.sql` (v90): pemeriksaan itu berlaku untuk semua nomor dokumen Kwitansi yang baru diisi atau diubah,
   apa pun polanya. Data yang sudah ada tidak berubah.
+- `20261230170000_nomor_dokumen_spk.sql` (v91): larangan nomor kembar juga untuk dokumen SPK (`app.nomor_paket`), dan
+  `simpan_tahap_kontrak` menyimpan tanggal BA evaluasi, BA klarifikasi & negosiasi, dan BAHPL sendiri-sendiri. Paket lama tetap memakai
+  satu tanggal untuk keempat berita acaranya.
 
 ### Langkah pertama (sekali saja, di dashboard Supabase)
 

@@ -4,7 +4,7 @@
  * (app.jumlah_item, app.total_ppn di supabase/migrations/20261020090000_pengadaan_kwitansi.sql).
  */
 import { rupiah, terbilang } from "./format";
-import type { BagianValidasi, DataPejabat, DataPenyedia, ItemPaket, Kegiatan, Paket, Pengguna, RefPenyedia, TahapKontrak, TahapPaket } from "./types";
+import type { AlurPaket, BagianValidasi, DataPejabat, DataPenyedia, ItemPaket, Kegiatan, Paket, Pengguna, RefPenyedia, TahapKontrak, TahapPaket } from "./types";
 
 /* ---------- Tahap ---------- */
 export const TAHAP: { tahap: TahapPaket; nama: string; singkat: string; pelaku: "PPK" | "Pejabat Pengadaan"; dokumen: string }[] = [
@@ -259,10 +259,35 @@ export const tahunDari = (iso?: string, cadangan = new Date().getFullYear()) => 
 /** Baris spesifikasi dicetak dengan tanda "- " seperti di Excel */
 export const barisSpesifikasi = (s: string) => (/^[-–•*]/.test(s.trim()) ? s.trim() : `- ${s.trim()}`);
 
-/* ---------- Nomor dokumen Kwitansi ---------- */
-export type JenisNomor = "nd" | "sp" | "nota" | "bap" | "bast" | "kw";
-/** Kode dokumen di dalam nomornya */
-export const KODE_NOMOR: Record<JenisNomor, string> = { nd: "HPS", sp: "SP", nota: "NT", bap: "BAPP", bast: "BAST", kw: "KW" };
+/* ---------- Nomor dokumen Kwitansi & SPK ---------- */
+export type JenisNomor = "nd" | "sp" | "nota" | "bap" | "bast" | "kw" | "dok" | "undangan" | "bapp" | "baep" | "baktn" | "bahpl" | "spk" | "bsthp" | "bayar";
+/** Nama dokumen dan bagian awal nomornya (di antara "PL.102/" dan "-BLU"), sesuai aturan nomor PIP Makassar */
+export const DOKUMEN_BERNOMOR: Record<AlurPaket, Partial<Record<JenisNomor, { nama: string; kode: string }>>> = {
+  Kwitansi: {
+    nd: { nama: "Nota Dinas", kode: "HPS/PPK" },
+    sp: { nama: "Surat Pesanan", kode: "SP/PPK" },
+    nota: { nama: "Nota Pembelian", kode: "NT/PPK" },
+    bap: { nama: "BA Pemeriksaan", kode: "BAPP/PPK" },
+    bast: { nama: "BAST", kode: "BAST/PPK" },
+    kw: { nama: "Kwitansi", kode: "KW/PPK" },
+  },
+  Kontrak: {
+    nd: { nama: "Nota Dinas", kode: "HPS/PPK" },
+    dok: { nama: "Dokumen Pengadaan", kode: "PP" },
+    undangan: { nama: "Undangan", kode: "PNW/PP" },
+    bapp: { nama: "BA Pembukaan", kode: "PBK/PP" },
+    baep: { nama: "BA Evaluasi", kode: "BA.EV/PP" },
+    baktn: { nama: "BA Klarifikasi & Negosiasi", kode: "BA.KTN/PP" },
+    bahpl: { nama: "BAHPL", kode: "BAHPL/PP" },
+    spk: { nama: "SPK", kode: "SPK/PPK" },
+    sp: { nama: "Surat Pesanan", kode: "SP/PPK" },
+    bap: { nama: "BA Pemeriksaan", kode: "BAPP/PPK" },
+    bast: { nama: "BAST", kode: "BAST/PPK" },
+    bsthp: { nama: "BAPHP", kode: "BAPHP/PPK" },
+    bayar: { nama: "BA Pembayaran", kode: "BAP/PPK" },
+  },
+};
+const JALUR: Record<AlurPaket, string> = { Kwitansi: "KW", Kontrak: "KO" };
 
 /** 2026-12-29 → "1229": empat angka pertama nomor tengah (bulan lalu tanggal dokumen) */
 export function bulanTanggal(iso: string): string {
@@ -271,25 +296,44 @@ export function bulanTanggal(iso: string): string {
 }
 
 /**
- * Nomor dokumen Kwitansi: PL.102/HPS/PPK-BLU/KW/[122902]/PIP.MKS-2026
- * Bagian tengah 6 angka: bulan, tanggal, dan nomor urut kegiatan pada tanggal itu. Nomor yang terbit sebelum v90
- * (pola KO-/KW- dengan bulan Romawi) dibiarkan apa adanya.
+ * Nomor dokumen: PL.102/HPS/PPK-BLU/KW/[122902]/PIP.MKS-2026 (Kwitansi) atau PL.102/SPK/PPK-BLU/KO/[122902]/PIP.MKS-2026 (SPK).
+ * Bagian tengah 6 angka: bulan, tanggal, dan nomor urut kegiatan pada tanggal itu. Nomor yang terbit dengan pola lama dibiarkan
+ * apa adanya.
  */
-export function polaNomor(jenis: JenisNomor, dana: string, tanggalIso: string): { awal: string; akhir: string } {
-  return { awal: `PL.102/${KODE_NOMOR[jenis]}/PPK-${dana || "RM"}/KW/`, akhir: `/PIP.MKS-${tahunDari(tanggalIso)}` };
+export function polaNomor(jenis: JenisNomor, dana: string, tanggalIso: string, alur: AlurPaket = "Kwitansi"): { awal: string; akhir: string } {
+  return { awal: `PL.102/${DOKUMEN_BERNOMOR[alur][jenis]?.kode ?? "PPK"}-${dana || "RM"}/${JALUR[alur]}/`, akhir: `/PIP.MKS-${tahunDari(tanggalIso)}` };
 }
+
+const polaRegex = (awal: string, tengah: string, akhir = "\\d{4}") => new RegExp(`^PL\\.102/${awal}/${tengah}/PIP\\.MKS-${akhir}$`);
 
 /** Bagian tengah nomor bila nomornya mengikuti pola; null bila tidak */
-export function tengahNomor(jenis: JenisNomor, nomor: string): string | null {
-  return new RegExp(`^PL\\.102/${KODE_NOMOR[jenis]}/PPK-[A-Z]+/KW/([^/]+)/PIP\\.MKS-\\d{4}$`).exec(nomor.trim())?.[1] ?? null;
+export function tengahNomor(jenis: JenisNomor, nomor: string, alur: AlurPaket = "Kwitansi"): string | null {
+  const kode = DOKUMEN_BERNOMOR[alur][jenis]?.kode.replace(/\./g, "\\.");
+  return kode ? (polaRegex(`${kode}-(?:RM|BLU)/${JALUR[alur]}`, "([^/]+)").exec(nomor.trim())?.[1] ?? null) : null;
 }
 
-export const NAMA_DOKUMEN: Record<JenisNomor, string> = { nd: "Nota Dinas", sp: "Surat Pesanan", nota: "Nota Pembelian", bap: "BA Pemeriksaan", bast: "BAST", kw: "Kwitansi" };
-
 export type NomorDokumen = Partial<Record<JenisNomor, string>>;
-const nomorDokumen = (p: Paket): NomorDokumen => ({ nd: p.nd.nomor, sp: p.sp?.nomor, nota: p.nota?.nomor, bap: p.bap?.nomor, bast: p.bast?.nomor, kw: p.kwitansi?.nomor });
+const nomorDokumen = (p: Paket): NomorDokumen => {
+  if (p.alur !== "Kontrak") return { nd: p.nd.nomor, sp: p.sp?.nomor, nota: p.nota?.nomor, bap: p.bap?.nomor, bast: p.bast?.nomor, kw: p.kwitansi?.nomor };
+  const { undangan, evaluasi, spk, terima, bayar } = p.kontrak ?? {};
+  return {
+    nd: p.nd.nomor,
+    dok: undangan?.dokNomor,
+    undangan: undangan?.nomor,
+    bapp: evaluasi?.bappNomor,
+    baep: evaluasi?.baepNomor,
+    baktn: evaluasi?.baktnNomor,
+    bahpl: evaluasi?.bahplNomor,
+    spk: spk?.nomor,
+    sp: spk?.spNomor,
+    bap: terima?.bapNomor,
+    bast: terima?.bastNomor,
+    bsthp: terima?.bsthpNomor,
+    bayar: bayar?.bapNomor,
+  };
+};
 
-/** Nomor yang sudah dipakai satu kegiatan: paket Kwitansi, atau baris Menunggu HPS yang nomornya ditulis manual */
+/** Nomor yang sudah dipakai satu kegiatan: paket, atau baris Menunggu HPS yang nomornya ditulis manual */
 export interface NomorDipakai {
   id: string;
   /** untuk pesan, mis. "paket PKT-2026-0001" */
@@ -299,19 +343,17 @@ export interface NomorDipakai {
   nomor: string[];
 }
 export const nomorPaket = (paket: Paket[]): NomorDipakai[] =>
-  paket
-    .filter((p) => p.alur === "Kwitansi")
-    .map((p) => ({ id: p.id, sebutan: `paket ${p.id}`, dana: p.dana, tahun: p.tahun, nomor: Object.values(nomorDokumen(p)).filter(Boolean) }));
+  paket.map((p) => ({ id: p.id, sebutan: `paket ${p.id}`, dana: p.dana, tahun: p.tahun, nomor: Object.values(nomorDokumen(p)).filter(Boolean) }));
 
 /**
- * Nomor tengah otomatis untuk dokumen bertanggal `iso`: bulan + tanggal + urutan berikutnya pada tanggal itu (RM dan BLU
- * dihitung sendiri-sendiri). Satu kegiatan memakai satu nomor urut per tanggal, jadi dokumen bertanggal sama bernomor sama.
- * `idSendiri`: paket yang sedang dikerjakan; nomor yang sudah dipakainya pada tanggal itu dipertahankan.
+ * Nomor tengah otomatis untuk dokumen bertanggal `iso`: bulan + tanggal + urutan berikutnya pada tanggal itu (RM dan BLU,
+ * Kwitansi dan SPK dihitung sendiri-sendiri). Satu kegiatan memakai satu nomor urut per tanggal, jadi dokumen bertanggal sama
+ * bernomor sama. `idSendiri`: paket yang sedang dikerjakan; nomor yang sudah dipakainya pada tanggal itu dipertahankan.
  */
-export function nomorOtomatis(dipakai: NomorDipakai[], dana: string, iso: string, idSendiri?: string): string {
+export function nomorOtomatis(dipakai: NomorDipakai[], dana: string, iso: string, idSendiri?: string, alur: AlurPaket = "Kwitansi"): string {
   const depan = bulanTanggal(iso);
   if (!depan) return "";
-  const pola = new RegExp(`^PL\\.102/[A-Z]+/PPK-${dana}/KW/${depan}(\\d{2})/PIP\\.MKS-${tahunDari(iso)}$`);
+  const pola = polaRegex(`(?:[A-Z.]+/)?PPK?-${dana}/${JALUR[alur]}`, `${depan}(\\d{2})`, String(tahunDari(iso)));
   const terpakai = new Set<number>();
   for (const p of dipakai) {
     if (p.dana !== dana) continue;
@@ -328,27 +370,40 @@ export function nomorOtomatis(dipakai: NomorDipakai[], dana: string, iso: string
 }
 
 const rapikan = (nomor: string) => nomor.toUpperCase().replace(/\s+/g, "");
-/** Bagian yang harus unik antarkegiatan: nomor urut + sumber dana + tahun (tanpa kode dokumen); pola lain = nomornya sendiri */
-const kunciNomor = (nomor: string) => rapikan(nomor).replace(/^PL\.102\/[A-Z]+\/(PPK-(?:RM|BLU)\/KW\/[^/]+\/PIP\.MKS-\d{4})$/, "$1");
+/** Bagian yang harus unik antarkegiatan: sumber dana, KW/KO, nomor urut, tahun (tanpa kode dokumen); pola lain = nomornya sendiri */
+const kunciNomor = (nomor: string) => rapikan(nomor).replace(/^PL\.102\/(?:[A-Z.]+\/)?PPK?-(RM|BLU)\/(KW|KO)\/([^/]+)\/PIP\.MKS-(\d{4})$/, "$1/$2/$3/$4");
 
 /**
- * Nomor dokumen Kwitansi tidak boleh kembar, otomatis maupun manual; aturan yang sama ada di database
+ * Nomor dokumen tidak boleh kembar, otomatis maupun manual; aturan yang sama ada di database
  * (app.cegah_nomor_kwitansi_ganda). `sendiri`: paket yang sedang diubah; nomornya yang tidak berubah tidak diperiksa.
  */
-export function nomorGanda(baru: NomorDokumen, dipakai: NomorDipakai[], tahun: number, sendiri?: Paket): { jenis: JenisNomor; pesan: string } | null {
+export function nomorGanda(
+  baru: NomorDokumen,
+  dipakai: NomorDipakai[],
+  tahun: number,
+  sendiri?: Paket,
+  alur: AlurPaket = sendiri?.alur ?? "Kwitansi",
+): { jenis: JenisNomor; pesan: string } | null {
   const lama = sendiri ? nomorDokumen(sendiri) : {};
   const semua: NomorDokumen = { ...lama, ...baru };
+  const nama = (j: JenisNomor) => DOKUMEN_BERNOMOR[alur][j]?.nama ?? j;
   for (const jenis of Object.keys(baru) as JenisNomor[]) {
     const nomor = baru[jenis];
     if (!nomor || nomor === lama[jenis]) continue;
     const kembar = (Object.keys(semua) as JenisNomor[]).find((j) => j !== jenis && rapikan(semua[j] ?? "") === rapikan(nomor));
-    if (kembar) return { jenis, pesan: `Nomor ${nomor} dipakai untuk ${NAMA_DOKUMEN[jenis]} dan ${NAMA_DOKUMEN[kembar]}. Tulis nomor yang berbeda.` };
+    if (kembar) return { jenis, pesan: `Nomor ${nomor} dipakai untuk ${nama(jenis)} dan ${nama(kembar)}. Tulis nomor yang berbeda.` };
     const kunci = kunciNomor(nomor);
     const lain = dipakai.find((d) => d.tahun === tahun && d.id !== sendiri?.id && d.nomor.some((n) => kunciNomor(n) === kunci));
-    const urut = /^PPK-(RM|BLU)\/KW\/([^/]+)\//.exec(kunci);
-    if (lain) return { jenis, pesan: `Nomor ${urut ? `${urut[2]} (${urut[1]})` : nomor} sudah dipakai ${lain.sebutan}. Tulis nomor lain.` };
+    const urut = /^(RM|BLU)\/(KW|KO)\/([^/]+)\//.exec(kunci);
+    if (lain) return { jenis, pesan: `Nomor ${urut ? `${urut[3]} (${urut[2] === "KO" ? "SPK " : ""}${urut[1]})` : nomor} sudah dipakai ${lain.sebutan}. Tulis nomor lain.` };
   }
   return null;
+}
+
+/** Tanggal keempat berita acara evaluasi SPK; paket sebelum v91 memakai satu tanggal untuk semuanya */
+export function tanggalEvaluasi(e?: { tanggal: string; baepTanggal?: string; baktnTanggal?: string; bahplTanggal?: string }) {
+  const bapp = e?.tanggal ?? "";
+  return { bapp, baep: e?.baepTanggal ?? bapp, baktn: e?.baktnTanggal ?? bapp, bahpl: e?.bahplTanggal ?? bapp };
 }
 
 /** Peringatan untuk nomor tengah yang ditulis sendiri tetapi tidak berbentuk bulan-tanggal-urut; null = sesuai atau nomor lengkap */

@@ -33,6 +33,7 @@ import {
   nipCetak,
   nomorItem,
   pisahJudul,
+  tanggalEvaluasi,
   tanggalSelesai,
   tanggalSk,
   tanggalSurat,
@@ -480,16 +481,17 @@ function Jadwal(d: D) {
   const { p, k } = d;
   const u = k.undangan;
   const jangka = k.nd?.jangkaHari ?? 0;
-  const buka = k.evaluasi?.tanggal ?? u?.bukaTanggal ?? "";
+  const buka = u?.bukaTanggal ?? "";
+  const eva = k.evaluasi ? tanggalEvaluasi(k.evaluasi) : { bapp: buka, baep: buka, baktn: buka, bahpl: buka };
   const mulai = k.spk?.spTanggal ?? u?.spkTanggal ?? "";
   const baris: [string, string][] = [
     ["Dokumen Pengadaan", u?.dokTanggal ?? ""],
     ["Undangan/Permintaan Penawaran", u?.tanggal ?? ""],
     ["Surat Penawaran (Rekanan)", k.penawaran?.tanggal ?? u?.masukTanggal ?? ""],
-    ["BA. Pembukaan Penawaran", buka],
-    ["B.A. Evaluasi Dokumen Penawaran", buka],
-    ["BA. Klarifikasi Teknis dan Negosiasi", buka],
-    ["B A H P L", buka],
+    ["BA. Pembukaan Penawaran", eva.bapp],
+    ["B.A. Evaluasi Dokumen Penawaran", eva.baep],
+    ["BA. Klarifikasi Teknis dan Negosiasi", eva.baktn],
+    ["B A H P L", eva.bahpl],
     ["Surat Perintah Kerja (SPK) / Surat Pesanan", k.spk?.tanggal ?? u?.spkTanggal ?? ""],
   ];
   const kolom = [...new Set(baris.map((b) => b[1]).filter(Boolean))].sort();
@@ -1008,7 +1010,7 @@ function BaPembukaan(d: D) {
 
 function BaEvaluasi(d: D) {
   const { p, k, peny } = d;
-  const ht = hariTanggalKata(k.evaluasi?.tanggal);
+  const ht = hariTanggalKata(tanggalEvaluasi(k.evaluasi).baep);
   const m = k.evaluasi?.memenuhi !== false;
   const M = m ? "M" : "TM";
   // Evaluasi harga dihitung dari penawaran & HPS
@@ -1091,7 +1093,7 @@ function BaEvaluasi(d: D) {
 
 function BaNegosiasi(d: D) {
   const { p, k, peny } = d;
-  const ht = hariTanggalKata(k.evaluasi?.tanggal);
+  const ht = hariTanggalKata(tanggalEvaluasi(k.evaluasi).baktn);
   const ppnTeks = p.ppn ? "(termasuk PPN 11%)" : "(tanpa PPN)";
   return (
     <section className="dok-hal ada-kaki kt-padat">
@@ -1252,7 +1254,7 @@ function LampiranNegosiasi(d: D) {
         className="lamp-kv"
         baris={[
           ["Nomor", k.evaluasi?.baktnNomor],
-          ["Tanggal", tgl(k.evaluasi?.tanggal)],
+          ["Tanggal", tgl(tanggalEvaluasi(k.evaluasi).baktn)],
         ]}
       />
       <table className="dok-tabel kt-tabel-harga kt-kecil">
@@ -1301,7 +1303,7 @@ function LampiranNegosiasi(d: D) {
 
 function Bahpl(d: D) {
   const { p, k, peny } = d;
-  const ht = hariTanggalKata(k.evaluasi?.tanggal);
+  const ht = hariTanggalKata(tanggalEvaluasi(k.evaluasi).bahpl);
   return (
     <section className="dok-hal ada-kaki kt-padat">
       <Kop />
@@ -1319,7 +1321,7 @@ function Bahpl(d: D) {
       <p className="rata jarak">
         Pada hari ini {ht.hari} tanggal {ht.tanggal} kami yang bertanda tangan di bawah ini Pejabat Pengadaan Barang dan Jasa pada {INSTANSI} berdasarkan Keputusan Direktur{" "}
         {INSTANSI}, Nomor. {d.pp.skNomor || KOSONG} Tanggal {tanggalSk(d.pp.skTanggal)}, telah melaksanakan Proses Pengadaan Langsung mulai dari tanggal{" "}
-        {tgl(k.undangan?.dokTanggal)} s/d {tgl(k.evaluasi?.tanggal)} dan dapat disimpulkan sebagai berikut :
+        {tgl(k.undangan?.dokTanggal)} s/d {tgl(tanggalEvaluasi(k.evaluasi).bahpl)} dan dapat disimpulkan sebagai berikut :
       </p>
       <p className="jarak">A. Nama Penyedia Barang/Jasa dan Harga Penawaran/Penawaran Terkoreksi sebagai berikut :</p>
       <table className="dok-tabel kt-tabel-ringkas">
@@ -1436,7 +1438,7 @@ function Spk(d: D) {
           </tr>
           <tr>
             <td>
-              NOMOR DAN TANGGAL BERITA ACARA HASIL PENGADAAN LANGSUNG : {k.evaluasi?.bahplNomor} TANGGAL {tgl(k.evaluasi?.tanggal)}
+              NOMOR DAN TANGGAL BERITA ACARA HASIL PENGADAAN LANGSUNG : {k.evaluasi?.bahplNomor} TANGGAL {tgl(tanggalEvaluasi(k.evaluasi).bahpl)}
             </td>
           </tr>
           <tr>
