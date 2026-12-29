@@ -736,6 +736,7 @@ function DetailKontrak({ p, onClose, onForm, onCetak }: { p: Paket; onClose: () 
         <Langkah no={7} p={p} pelaku="PPK">
           {p.tahap === 7 && ko.bayar ? (
             <dl className="rinci">
+              <div><dt>Permohonan Pembayaran</dt><dd className="mono">{[ko.bayar.mohonNomor || "belum diisi", ko.bayar.mohonTanggal && tanggal(ko.bayar.mohonTanggal)].filter(Boolean).join(" · ")}</dd></div>
               <div><dt>BA Pembayaran</dt><dd className="mono">{ko.bayar.bapNomor} · {tanggal(ko.bayar.bapTanggal)}</dd></div>
               <div><dt>Kuitansi</dt><dd className="mono">{ko.bayar.kwNomor || "tanpa nomor"} · {tanggal(ko.bayar.kwTanggal)}</dd></div>
               {p.pengajuanId && (
@@ -1512,6 +1513,8 @@ function FormPembayaran({ p, onClose, onAturDipa }: { p: Paket; onClose: () => v
   const dok = useDokumen(p, { bayar: { nomor: b?.bapNomor, tanggal: b?.bapTanggal }, kw: { nomor: b?.kwNomor, tanggal: b?.kwTanggal } });
   const kwTgl = dok.tgl("kw");
   const bapTgl = dok.tgl("bayar");
+  const [mohonNomor, setMohonNomor] = useState(b?.mohonNomor ?? "");
+  const [mohonTgl, setMohonTgl] = useState(b?.mohonTanggal ?? "");
   const penyedia = dataPenyedia(referensi.penyedia.find((x) => x.id === p.penyediaId));
   const kurangPeny = kurangPenyedia(penyedia);
   const dipa = pengaturanDokumen.find((x) => x.tahun === p.tahun && x.dipaNomor && x.kpaNama);
@@ -1520,11 +1523,15 @@ function FormPembayaran({ p, onClose, onAturDipa }: { p: Paket; onClose: () => v
 
   const simpan = async () => {
     const salah = urutanSalah([
-      ["Tanggal BA pembayaran", bapTgl, minimal, "tanggal BAST"],
+      ...(mohonTgl ? ([["Tanggal permohonan pembayaran", mohonTgl, minimal, "tanggal BAST"]] as [string, string, string, string][]) : []),
+      ["Tanggal BA pembayaran", bapTgl, mohonTgl || minimal, mohonTgl ? "tanggal permohonan pembayaran" : "tanggal BAST"],
       ["Tanggal kuitansi", kwTgl, minimal, "tanggal BAST"],
     ]) ?? dok.salah({ bayar: "BA pembayaran", kw: "kuitansi" });
     if (salah) return toast(salah);
+    if (mohonNomor.trim() && mohonNomor.trim().length < 3) return toast("Isi nomor permohonan pembayaran minimal 3 karakter, atau kosongkan");
     const r = await simpanTahapKontrak(p.id, 7, {
+      mohonNomor: mohonNomor.trim(),
+      mohonTanggal: mohonTgl,
       kwNomor: dok.no("kw"),
       kwTanggal: kwTgl,
       bapNomor: dok.no("bayar"),
@@ -1577,7 +1584,18 @@ function FormPembayaran({ p, onClose, onAturDipa }: { p: Paket; onClose: () => v
           Pekerjaan terlambat {telat.hari} hari: denda {rupiah(telat.denda)} (1‰ per hari dari nilai SPK tanpa PPN) dipotong saat pembayaran / disetor ke kas negara.
         </p>
       )}
-      {dok.kolom("bayar", "BA Pembayaran", minimal)}
+      <IsianSurat
+        dok="Permohonan Pembayaran"
+        tanggal={mohonTgl}
+        onTanggal={setMohonTgl}
+        min={minimal}
+        max={bapTgl || undefined}
+        nomor={mohonNomor}
+        onNomor={setMohonNomor}
+        contoh="nomor dari penyedia"
+        catatan="Surat dari penyedia; nomornya dicetak di BA Pembayaran. Boleh dikosongkan: tercetak titik-titik untuk ditulis tangan."
+      />
+      {dok.kolom("bayar", "BA Pembayaran", mohonTgl || minimal)}
       {dok.kolom("kw", "Kuitansi", minimal)}
     </Modal>
   );

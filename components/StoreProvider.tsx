@@ -233,6 +233,8 @@ interface StoreValue {
   hapusBarisBelanja: (id: string) => Promise<boolean>;
   /** terbitkan semua tahap sekaligus (semua atau tidak sama sekali); `idBaris`: baris yang tadinya menunggu HPS */
   terbitkanBelanja: (alur: Paket["alur"], tahap: Record<string, unknown>[], idBaris?: string) => Promise<HasilPaket>;
+  /** lanjutkan SPK mulai tahap `dari`, satu atau beberapa tahap sekaligus (semua atau tidak sama sekali) */
+  lanjutkanBelanja: (id: string, dari: number, tahap: Record<string, unknown>[]) => Promise<HasilPaket>;
   hapusPaket: (id: string, alasan: string) => Promise<boolean>;
   /** PPK / Pejabat Pengadaan memvalidasi paket yang dokumennya lengkap; yang validasinya lengkap masuk Pencairan */
   validasiPaket: (ids: string[]) => Promise<{ paket: Paket[]; masuk: number } | null>;
@@ -927,6 +929,10 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
     if (r && idBaris) setBarisBelanja((prev) => prev.filter((b) => b.id !== idBaris));
     return terimaNota(tahap[0] as unknown as IsianNotaDinas, r);
   };
+  const lanjutkanBelanja: StoreValue["lanjutkanBelanja"] = async (id, dari, tahap) => {
+    if (!wajib("pengadaan.ppk", "mencatat belanja satu baris") || !wajib("pengadaan.pp", "mencatat belanja satu baris")) return null;
+    return terimaPaket(await rpc<BalasanPaket>("lanjutkan_belanja", { p_id: id, p_dari: dari, p_tahap: tahap }));
+  };
   const simpanPengaturanDokumen: StoreValue["simpanPengaturanDokumen"] = async (tahun, data) => {
     if (!wajib("referensi.kelola", "mengubah data KPA & DIPA")) return null;
     const r = await rpc<{ berubah: number; pengaturan: Record<string, unknown> | null; aktivitas: Aktivitas[] }>("simpan_pengaturan_dokumen", { p_tahun: tahun, p_data: data });
@@ -1207,6 +1213,7 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
     simpanBarisBelanja,
     hapusBarisBelanja,
     terbitkanBelanja,
+    lanjutkanBelanja,
     hapusPaket,
     validasiPaket,
     kembalikanPaket,

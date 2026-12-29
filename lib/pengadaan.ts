@@ -314,7 +314,8 @@ export function tengahNomor(jenis: JenisNomor, nomor: string, alur: AlurPaket = 
 }
 
 export type NomorDokumen = Partial<Record<JenisNomor, string>>;
-const nomorDokumen = (p: Paket): NomorDokumen => {
+/** Nomor semua dokumen satu paket yang sudah pernah disimpan */
+export const nomorDokumen = (p: Paket): NomorDokumen => {
   if (p.alur !== "Kontrak") return { nd: p.nd.nomor, sp: p.sp?.nomor, nota: p.nota?.nomor, bap: p.bap?.nomor, bast: p.bast?.nomor, kw: p.kwitansi?.nomor };
   const { undangan, evaluasi, spk, terima, bayar } = p.kontrak ?? {};
   return {

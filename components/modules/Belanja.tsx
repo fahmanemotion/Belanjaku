@@ -2,7 +2,8 @@
 
 /**
  * Modul Belanja — jalan pintas mencatat Kwitansi & SPK (sejak v85): satu baris untuk satu kegiatan.
- *  1. Baris isian (components/BarisBelanja.tsx): semua tahap terbit sekaligus begitu HPS diunggah.
+ *  1. Baris isian (components/BarisBelanja.tsx): Kwitansi terbit sekaligus begitu HPS diunggah; SPK disimpan dalam tiga tahap
+ *     (Persiapan, Pelaksanaan, Pembayaran) dan bisa dilanjutkan kapan saja dari tabelnya (components/TahapSpk.tsx).
  *  2. Menunggu HPS: baris yang sudah disimpan tetapi HPS-nya menyusul; juga tampil di menu Kwitansi & Kontrak.
  *  3. Tabel semua paket satu sumber dana: posisinya di alur dan tindakan berikutnya, memakai jendela, form, dan hak akses kedua
  *     menu itu (useJendelaKwitansi & useJendelaKontrak).
@@ -17,6 +18,7 @@ import { AKSI_TAHAP, useHakKontrak, useJendelaKontrak } from "@/components/modul
 import { useHakPaket, useJendelaKwitansi } from "@/components/modules/Pengadaan";
 import PilihTahun, { DiTahunLain } from "@/components/PilihTahun";
 import { useStore } from "@/components/StoreProvider";
+import { LanjutanSpk } from "@/components/TahapSpk";
 import { TandaMakBelumAda } from "@/components/TandaMak";
 import { useMakBelumAda } from "@/components/usePokTahun";
 import { BarValidasi, KepalaCentang, SelCentang, StatusValidasi, useCentangValidasi } from "@/components/ValidasiPaket";
@@ -38,7 +40,7 @@ import {
 import { adalahLangsung, cairOtomatis, diTahun, sudahDicairkan, tujuanBelanja, type Dana } from "@/lib/data";
 import { rupiah, rupiahSingkat, tanggal } from "@/lib/format";
 import { TAHAP, TAHAP_KONTRAK, belumTervalidasi, dokumenTahap, nilaiPaket } from "@/lib/pengadaan";
-import type { BarisBelanja } from "@/lib/satuBaris";
+import { kelompokSpk, sampaiTahap, type BarisBelanja, type KetikanDokumen } from "@/lib/satuBaris";
 import type { Kegiatan, Paket, StatusBelanja, TahapKontrak, TahapPaket } from "@/lib/types";
 
 /** Posisi paket di alur: dokumen dikerjakan → divalidasi → menjadi dokumen belanja (status belanjanya) */
@@ -75,6 +77,7 @@ export default function Belanja() {
     pilihDana,
     tahunAktif: tahun,
     pilihTahun,
+    pengaturanDokumen,
   } = useStore();
   const hakKw = useHakPaket();
   const hakKo = useHakKontrak();
@@ -84,7 +87,7 @@ export default function Belanja() {
   const [saya, setSaya] = useState<"Semua" | "Saya">("Semua");
   const [cari, setCari] = useState("");
   /** baris isian: `ke` bertambah supaya barisnya kosong lagi setelah disimpan */
-  const [isian, setIsian] = useState<{ ke: number; unit: string; baris?: BarisBelanja }>({ ke: 0, unit: "" });
+  const [isian, setIsian] = useState<{ ke: number; unit: string; baris?: BarisBelanja; lanjut?: { id: string; bawaan?: KetikanDokumen } }>({ ke: 0, unit: "" });
   const [terbit, setTerbit] = useState<Paket | null>(null);
   const semuaPosisi = () => setPosisi("Semua");
   const kw = useJendelaKwitansi(semuaPosisi);
@@ -104,10 +107,21 @@ export default function Belanja() {
   }, [kegiatan]);
   const namaPenyedia = (p: Paket) => p.arsip?.penyedia?.nama ?? referensi.penyedia.find((x) => x.id === p.penyediaId)?.nama;
 
+  /** SPK yang Persiapannya sudah tersimpan dilanjutkan di baris isian; yang masih di tengah Persiapan lewat form per tahap */
+  const bisaLanjut = (p: Paket) => bisaBaris && p.alur === "Kontrak" && p.tahap >= 4 && p.tahap < sampaiTahap("Kontrak", p.tahun, pengaturanDokumen);
+  const keBarisIsian = () => document.querySelector(".baris-isian")?.scrollIntoView({ behavior: "smooth", block: "center" });
+  const bukaLanjutan = (p: Paket, bawaan?: KetikanDokumen) => {
+    setTerbit(null);
+    setIsian((v) => ({ ke: v.ke + 1, unit: p.unit, lanjut: { id: p.id, bawaan } }));
+    keBarisIsian();
+  };
+  const dilanjutkan = isian.lanjut && paketDana.find((p) => p.id === isian.lanjut?.id && bisaLanjut(p));
+
   /** Tindakan berikutnya yang menjadi tugas pengguna ini, dengan form yang sama seperti di menunya */
   const berikut = (p: Paket): { label: string; buka: () => void } | null => {
     if (p.alur === "Kontrak") {
       const t = hakKo.berikut(p);
+      if (t && bisaLanjut(p)) return { label: `Isi ${kelompokSpk(t).nama}`, buka: () => bukaLanjutan(p) };
       return t && { label: AKSI_TAHAP[t], buka: () => ko.bukaForm({ jenis: "tahap", id: p.id, tahap: t }) };
     }
     const b = hakKw.berikut(p);
@@ -164,9 +178,12 @@ export default function Belanja() {
   };
 
   const barisBaru = (unit = isian.unit, baris?: BarisBelanja) => setIsian((v) => ({ ke: v.ke + 1, unit, baris }));
-  const setelahTerbit = (p: Paket) => {
-    barisBaru(p.unit);
-    setTerbit(p);
+  const setelahTerbit = (p: Paket, bawaan?: KetikanDokumen) => {
+    if (bisaLanjut(p)) bukaLanjutan(p, bawaan);
+    else {
+      barisBaru(p.unit);
+      setTerbit(p);
+    }
     setPosisi("Semua");
     setAlur("Semua");
     setSaya("Semua");
@@ -208,7 +225,7 @@ export default function Belanja() {
         title="Belanja"
         subtitle={
           bisaBaris
-            ? "Jalan pintas mencatat Kwitansi dan SPK: isi satu baris untuk satu kegiatan, upload HPS-nya, dan semua dokumennya terbit. HPS juga bisa diunggah nanti dari menu Kwitansi atau Kontrak."
+            ? "Jalan pintas mencatat Kwitansi dan SPK: isi satu baris untuk satu kegiatan dan upload HPS-nya. Kwitansi terbit sekaligus, SPK disimpan dalam tiga tahap. HPS juga bisa diunggah nanti dari menu Kwitansi atau Kontrak."
             : "Semua Kwitansi dan SPK beserta posisinya. Honorarium, gaji, remunerasi, perjadin & invoice ada di menu Pencairan."
         }
         actions={
@@ -239,7 +256,17 @@ export default function Belanja() {
       />
       {lihatSaja && hakKw.danaSaya && <TabelLihatSaja dana={dana} milik={hakKw.danaSaya} peran={penggunaAktif.peran} onBuka={gantiDana} />}
 
-      {bisaBaris && (
+      {dilanjutkan ? (
+        <LanjutanSpk
+          key={isian.ke}
+          p={dilanjutkan}
+          bawaan={isian.lanjut?.bawaan}
+          onSelesai={setelahTerbit}
+          onTutup={() => barisBaru()}
+          onRincian={() => rincian(dilanjutkan)}
+          onCetak={() => cetak(dilanjutkan)}
+        />
+      ) : bisaBaris && (
         <BarisIsian
           key={isian.ke}
           dana={dana}
@@ -283,7 +310,7 @@ export default function Belanja() {
             ? (b) => {
                 setTerbit(null);
                 barisBaru(b.isian.unit, b);
-                document.querySelector(".baris-isian")?.scrollIntoView({ behavior: "smooth", block: "center" });
+                keBarisIsian();
               }
             : undefined
         }
@@ -474,7 +501,8 @@ function PosisiPaket({ p, k }: { p: Paket; k?: Kegiatan }) {
         <StatusValidasi p={p} />
       ) : lanjut ? (
         <span className="posisi-ket">
-          Berikutnya <b>{lanjut.nama}</b> ({lanjut.pelaku})
+          Berikutnya {p.alur === "Kontrak" && `${kelompokSpk(lanjut.tahap).nama}: `}
+          <b>{lanjut.nama}</b> ({lanjut.pelaku})
         </span>
       ) : (
         <span className="posisi-ket">

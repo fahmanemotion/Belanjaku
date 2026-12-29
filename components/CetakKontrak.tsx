@@ -2228,8 +2228,8 @@ function BaPembayaran(d: D) {
           <tr><td /><td>b. Nilai Kontrak</td><td>:</td><td><Uang n={d.nego.total} /></td></tr>
           <tr><td /><td>c. Pekerjaan</td><td>:</td><td className="rata">{p.pekerjaan}</td></tr>
           <tr><td /><td>d. Pengguna Jasa</td><td>:</td><td>{INSTANSI}</td></tr>
-          {/* surat dari penyedia, tidak dicatat di aplikasi: nomornya ditulis tangan */}
-          <tr><td>2</td><td>Permohonan Pembayaran Nomor</td><td>:</td><td>{KOSONG}</td></tr>
+          {/* surat dari penyedia; selama nomornya belum diisi: titik-titik untuk ditulis tangan */}
+          <tr><td>2</td><td>Permohonan Pembayaran Nomor</td><td>:</td><td>{b?.mohonNomor || KOSONG}</td></tr>
           <tr><td>3</td><td>Berita Acara Pemeriksaan Nomor</td><td>:</td><td>{k.terima?.bapNomor}</td></tr>
           <tr><td>4</td><td>Berita Acara Serah Terima Nomor</td><td>:</td><td>{k.terima?.bastNomor}</td></tr>
           <tr>

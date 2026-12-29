@@ -2231,7 +2231,35 @@ button.doc-chip:hover { background: color-mix(in srgb, var(--accent) 10%, var(--
 .bi-memenuhi input { width: 18px; height: 18px; flex: none; accent-color: var(--accent); }
 /* Kolom Tanggal & No. tiap dokumen: tanggal di atas, nomor di bawahnya; garis pemisahnya dari sela 1px */
 .bi-baris.bi-dok { margin-top: 8px; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 1px; background: var(--line); overflow: hidden; }
-.bi-baris.bi-dok-spk { grid-template-columns: repeat(8, minmax(0, 1fr)); row-gap: 3px; }
+/* SPK: tiga kelompok (Persiapan, Pelaksanaan, Pembayaran), masing-masing dengan tombol Simpan di kepalanya */
+.bi-tahapan { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 10px; margin-top: 10px; }
+.bi-tahap { grid-column: 1 / -1; display: flex; flex-direction: column; min-width: 0; border: 1.5px solid var(--ink); border-radius: 14px; overflow: hidden; background: var(--panel); }
+.bi-tahap-pelaksanaan { grid-column: span 2; }
+.bi-tahap-pembayaran { grid-column: span 6; }
+.bi-tahap > header { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; min-height: 50px; padding: 7px 8px 7px 12px; border-bottom: 1px solid var(--line); }
+.bi-tahap h4 { display: flex; align-items: center; gap: 8px; margin: 0; font-family: var(--f-display); font-size: 14.5px; font-weight: 700; }
+.bi-tahap h4 i { display: grid; place-items: center; width: 22px; height: 22px; flex: none; border-radius: 50%; background: var(--ink); color: var(--panel); font-size: 12px; font-style: normal; font-weight: 700; }
+.bi-tahap h4 i svg { width: 13px; height: 13px; }
+.bi-tahap > header small { font-size: 12px; color: var(--muted); }
+.bi-tahap > header > .btn { padding: 8px 12px; font-size: 12.5px; }
+.bi-tahap > header > :last-child { margin-left: auto; }
+.bi-tahap > .bi-dok { flex: 1; }
+.bi-tahap-pelaksanaan > header > small { display: none; } /* sempit; isinya terbaca dari kolomnya */
+.bi-tersimpan { padding: 4px 10px; border-radius: 999px; background: var(--good-bg); color: var(--good); font-size: 12px; font-weight: 700; }
+.bi-tahap.selesai h4 i { background: var(--good); }
+.bi-rencana { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; padding: 4px 10px; border: 1px solid var(--line); border-radius: 999px; font-size: 12px; font-weight: 700; color: var(--muted); }
+.bi-tahap > header > .bi-rencana + * { margin-left: 0; }
+.bi-rencana input { height: 24px; padding: 0; border: 0; background: transparent; font-size: 12.5px; font-weight: 600; color: var(--ink); outline: none; box-shadow: none; }
+.bi-rencana:focus-within { border-color: var(--accent); }
+.bi-rencana.salah { border-color: var(--bad); background: var(--bad-bg); color: var(--bad); }
+.bi-baris.bi-dok-spk { margin-top: 0; border: 0; border-radius: 0; row-gap: 3px; }
+.bi-kolom-8.bi-kolom-8 { grid-template-columns: repeat(8, minmax(0, 1fr)); }
+.bi-kolom-6.bi-kolom-6 { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.bi-kolom-3.bi-kolom-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.bi-kolom-2.bi-kolom-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.bi-baris.bi-dok .bi-tetap .bi-sel { background: color-mix(in srgb, var(--good) 5%, var(--panel)); }
+.bi-tetap input[type="date"]::-webkit-calendar-picker-indicator { display: none; }
+.aksi-lanjutan { display: flex; flex-wrap: wrap; gap: 8px; }
 .bi-pasang { display: grid; gap: 1px; min-width: 0; }
 .bi-baris.bi-dok .bi-sel { grid-column: auto; border: 0; border-radius: 0; background: var(--panel); }
 .bi-baris.bi-dok .bi-sel:focus-within { background: color-mix(in srgb, var(--accent) 6%, var(--panel)); }
@@ -2239,7 +2267,6 @@ button.doc-chip:hover { background: color-mix(in srgb, var(--accent) 10%, var(--
 /* tombol Otomatis / Tulis manual tiap nomor: di dalam selnya, sebelah kanan nomor */
 .bi-baris.bi-dok .bi-aksi { left: auto; right: 6px; top: auto; bottom: 11px; padding: 3px 7px; font-size: 10.5px; }
 .bi-baris.bi-dok .bi-no:has(.bi-aksi) > input { padding-right: 76px; }
-.bi-dok-spk .bi-pasang:nth-last-child(2):nth-child(8n + 5) { grid-column: span 4; } /* tanpa dokumen pembayaran: sisa barisnya terisi */
 .bi-sel > input:read-only:not([type="date"]) { color: color-mix(in srgb, var(--ink) 72%, var(--panel)); cursor: default; }
 /* Form per tahap di menu Kwitansi: kolom Tanggal & No. satu dokumen */
 .isian-dok { display: flex; flex-direction: column; gap: 6px; }
@@ -2282,8 +2309,13 @@ button.doc-chip:hover { background: color-mix(in srgb, var(--accent) 10%, var(--
   .bi-aksi { padding: 4px 6px; font-size: 11px; }
   .bi-baris.bi-spk { grid-template-columns: minmax(200px, 2fr) minmax(160px, 1fr) 110px minmax(240px, auto); }
 }
+@media (max-width: 1399px) {
+  .bi-tahap.bi-tahap { grid-column: 1 / -1; }
+  .bi-tahap-pelaksanaan > header > small { display: inline; }
+}
 @media (max-width: 1359px) {
-  .bi-baris.bi-dok-spk { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .bi-kolom-8.bi-kolom-8 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .bi-kolom-6.bi-kolom-6 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 /* Layar sempit: barisnya terlipat, urutan isian tetap */
 @media (max-width: 1279px) {
@@ -2317,10 +2349,11 @@ button.doc-chip:hover { background: color-mix(in srgb, var(--accent) 10%, var(--
 }
 @media (max-width: 767px) {
   .bi-baris .bi-sel.bi-sel { grid-column: 1 / -1; }
-  .bi-baris.bi-dok, .bi-baris.bi-dok-spk { grid-template-columns: minmax(0, 1fr); row-gap: 1px; }
+  .bi-baris.bi-dok, .bi-baris.bi-dok-spk.bi-dok-spk { grid-template-columns: minmax(0, 1fr); row-gap: 1px; }
+  .bi-tahap > header > .btn { width: 100%; justify-content: center; margin-left: 0; padding: 12px; font-size: 14px; }
+  .bi-rencana { margin-left: 0; }
   .bi-pasang { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .bi-baris .bi-pasang .bi-sel.bi-sel { grid-column: auto; }
-  .bi-dok-spk .bi-pasang:nth-last-child(2):nth-child(8n + 5) { grid-column: auto; }
   .isian-dok .bi-baris { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .isian-dok .bi-baris .bi-sel.bi-sel { grid-column: auto; }
   .bi-baris .bi-sel.bi-jenis { grid-column: span 5; }

@@ -304,7 +304,8 @@ export interface DataKontrak {
   };
   spk?: { nomor: string; tanggal: string; spNomor: string; spTanggal: string; selesai: string };
   terima?: { bapNomor: string; bapTanggal: string; centang: boolean; bastNomor: string; bastTanggal: string; bsthpNomor: string; bsthpTanggal: string };
-  bayar?: { kwNomor: string; kwTanggal: string; bapNomor: string; bapTanggal: string };
+  /** mohon…: surat permohonan pembayaran dari penyedia (boleh kosong); nomornya dicetak di BA Pembayaran */
+  bayar?: { mohonNomor?: string; mohonTanggal?: string; kwNomor: string; kwTanggal: string; bapNomor: string; bapTanggal: string };
 }
 
 /** Data KPA & DIPA per tahun anggaran (Referensi → KPA & DIPA), dicetak di dokumen Kontrak */
