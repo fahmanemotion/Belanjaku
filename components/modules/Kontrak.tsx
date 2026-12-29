@@ -9,7 +9,7 @@
  *   4. Pejabat Pengadaan : BA Pembukaan, BA Evaluasi, BA Klarifikasi & Negosiasi (harga ≤ penawaran), BAHPL
  *   5. PPK               : SPK & Surat Pesanan (batas selesai = tanggal SP + jangka waktu − 1)
  *   6. PPK               : BA Pemeriksaan, BAST, BA Serah Terima Hasil Pekerjaan ke KPA
- *   7. PPK               : Permohonan Pembayaran, Resume Kontrak, BA Pembayaran, Kwitansi
+ *   7. PPK               : Resume Kontrak, BA Pembayaran, Kwitansi
  *   8. Validasi          : Pejabat Pengadaan & PPK paket itu → dokumen belanja jenis Kontrak (nomor SPK) di Daftar Pencairan
  *                          (components/ValidasiPaket.tsx)
  * Tiap dokumen punya kolom Tanggal & No. sendiri (useDokumen): tanggalnya diisi masing-masing, nomornya otomatis atau manual.
@@ -736,7 +736,6 @@ function DetailKontrak({ p, onClose, onForm, onCetak }: { p: Paket; onClose: () 
         <Langkah no={7} p={p} pelaku="PPK">
           {p.tahap === 7 && ko.bayar ? (
             <dl className="rinci">
-              <div><dt>Permohonan</dt><dd className="mono">{ko.bayar.mohonNomor} · {tanggal(ko.bayar.mohonTanggal)}</dd></div>
               <div><dt>BA Pembayaran</dt><dd className="mono">{ko.bayar.bapNomor} · {tanggal(ko.bayar.bapTanggal)}</dd></div>
               <div><dt>Kuitansi</dt><dd className="mono">{ko.bayar.kwNomor || "tanpa nomor"} · {tanggal(ko.bayar.kwTanggal)}</dd></div>
               {p.pengajuanId && (
@@ -756,7 +755,7 @@ function DetailKontrak({ p, onClose, onForm, onCetak }: { p: Paket; onClose: () 
               )}
             </dl>
           ) : (
-            tunggu("Permohonan pembayaran, Resume Kontrak, BA Pembayaran, dan Kwitansi.")
+            tunggu("Resume Kontrak, BA Pembayaran, dan Kwitansi.")
           )}
           {aksi(7)}
           {p.tahap === 7 && k?.pencairan && tunggu("Kontrak sudah dicairkan sehingga dokumen pembayaran tidak bisa diubah atau dibatalkan.")}
@@ -1510,8 +1509,6 @@ function FormPembayaran({ p, onClose, onAturDipa }: { p: Paket; onClose: () => v
   const baru = p.tahap === 6;
   const b = p.kontrak?.bayar;
   const minimal = p.kontrak?.terima?.bastTanggal ?? "";
-  const [mohonNomor, setMohonNomor] = useState(b?.mohonNomor ?? "");
-  const [mohonTgl, setMohonTgl] = useState(b?.mohonTanggal ?? "");
   const dok = useDokumen(p, { bayar: { nomor: b?.bapNomor, tanggal: b?.bapTanggal }, kw: { nomor: b?.kwNomor, tanggal: b?.kwTanggal } });
   const kwTgl = dok.tgl("kw");
   const bapTgl = dok.tgl("bayar");
@@ -1522,16 +1519,12 @@ function FormPembayaran({ p, onClose, onAturDipa }: { p: Paket; onClose: () => v
   const telat = p.kontrak?.terima ? dendaTerlambat(p, p.kontrak.terima.bastTanggal) : { hari: 0, denda: 0 };
 
   const simpan = async () => {
-    if (mohonNomor.trim().length < 3) return toast("Isi nomor permohonan pembayaran");
     const salah = urutanSalah([
-      ["Tanggal permohonan", mohonTgl, minimal, "tanggal BAST"],
-      ["Tanggal BA pembayaran", bapTgl, mohonTgl, "tanggal permohonan"],
-      ["Tanggal kuitansi", kwTgl, mohonTgl, "tanggal permohonan"],
+      ["Tanggal BA pembayaran", bapTgl, minimal, "tanggal BAST"],
+      ["Tanggal kuitansi", kwTgl, minimal, "tanggal BAST"],
     ]) ?? dok.salah({ bayar: "BA pembayaran", kw: "kuitansi" });
     if (salah) return toast(salah);
     const r = await simpanTahapKontrak(p.id, 7, {
-      mohonNomor: mohonNomor.trim(),
-      mohonTanggal: mohonTgl,
       kwNomor: dok.no("kw"),
       kwTanggal: kwTgl,
       bapNomor: dok.no("bayar"),
@@ -1549,7 +1542,7 @@ function FormPembayaran({ p, onClose, onAturDipa }: { p: Paket; onClose: () => v
       title={baru ? "Dokumen Pembayaran" : `Ubah Dokumen Pembayaran ${p.id}`}
       description={
         baru
-          ? `Permohonan pembayaran, Resume Kontrak, BA Pembayaran, dan Kwitansi. Setelah disimpan, dokumennya menunggu validasi Pejabat Pengadaan dan PPK, lalu masuk ${tujuanBelanja(p.dana)}.`
+          ? `Resume Kontrak, BA Pembayaran, dan Kwitansi. Setelah disimpan, dokumennya menunggu validasi Pejabat Pengadaan dan PPK, lalu masuk ${tujuanBelanja(p.dana)}.`
           : p.pengajuanId
             ? "Perubahan tanggal BA pembayaran ikut diperbarui pada dokumen belanjanya. Data penyedia dan pejabat ikut diperbarui dari data terbaru."
             : "Data penyedia dan pejabat ikut diperbarui dari data terbaru. Dokumen yang diubah Operator Pengadaan harus divalidasi ulang."
@@ -1584,9 +1577,8 @@ function FormPembayaran({ p, onClose, onAturDipa }: { p: Paket; onClose: () => v
           Pekerjaan terlambat {telat.hari} hari: denda {rupiah(telat.denda)} (1‰ per hari dari nilai SPK tanpa PPN) dipotong saat pembayaran / disetor ke kas negara.
         </p>
       )}
-      <IsianSurat dok="Permohonan Pembayaran" tanggal={mohonTgl} onTanggal={setMohonTgl} min={minimal} nomor={mohonNomor} onNomor={setMohonNomor} contoh="PP-NO.030/SURVEY-MASYARAKAT/X/2026" catatan="Nomor dari penyedia." />
-      {dok.kolom("bayar", "BA Pembayaran", mohonTgl || minimal)}
-      {dok.kolom("kw", "Kuitansi", mohonTgl || minimal)}
+      {dok.kolom("bayar", "BA Pembayaran", minimal)}
+      {dok.kolom("kw", "Kuitansi", minimal)}
     </Modal>
   );
 }

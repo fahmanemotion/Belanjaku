@@ -21,7 +21,6 @@ import {
   NAMA_BULAN,
   jumlah,
   jenisBelanjaDariAkun,
-  sudahDicairkan,
   type Dana,
   type FilterDana,
   type JenisBelanja,
@@ -39,7 +38,8 @@ import {
   type BarisTarget as TBarisTarget,
   type DasarRealisasi,
 } from "@/lib/target";
-import type { JenisDokumen, StatusBelanja } from "@/lib/types";
+import { ringkasanDana } from "@/lib/ringkasan";
+import type { JenisDokumen } from "@/lib/types";
 import { JUMLAH_KOLOM_KEGIATAN, KepalaKegiatan, SelKegiatan } from "@/components/KolomKegiatan";
 import { desimal, hariIni, rupiah, rupiahSingkat, tanggalJam, tanggalPanjang } from "@/lib/format";
 import type { BarisPok, DataPok, InfoMak } from "@/lib/mak";
@@ -116,20 +116,14 @@ function Tile({
 }
 
 /**
- * Kartu belanja per sumber dana dari data aplikasi:
- * pagu dari Kertas Kerja POK (FA Detail), nilai pencairan & pengesahan dari rekap di modul Pencairan dan Pengesahan.
- * Total Belanja = belanja yang sudah dicairkan (termasuk yang sudah disahkan); belanja RM dianggap dicairkan sejak dicatat.
+ * Kartu belanja per sumber dana: pagu dari Kertas Kerja POK (FA Detail); total belanja, pencairan, dan pengesahan dari menu
+ * Belanja, Pencairan, dan Pengesahan (lib/ringkasan.ts), sehingga angkanya sama dengan yang tampil di menu itu.
  */
 function KartuDana({ dana, tahun, daftarMak }: { dana: Dana; tahun: number; daftarMak: InfoMak[] }) {
-  const { kegiatan, referensi } = useStore();
+  const { kegiatan, paket, referensi } = useStore();
   const namaDana = referensi.dana.find((d) => d.kode === dana)?.nama ?? (dana === "RM" ? "Rupiah Murni" : "PNBP BLU");
   const pagu = jumlah(daftarMak.filter((m) => m.dana === dana).map((m) => m.pagu));
-  const dok = kegiatan.filter((k) => k.dana === dana && diTahun(k.tanggal, tahun));
-  const nilai = (s: StatusBelanja) => jumlah(dok.filter((k) => k.status === s).map((k) => k.nilai));
-  const hitung = (s: StatusBelanja) => dok.filter((k) => k.status === s).length;
-  const pencairan = nilai("Dicairkan");
-  const pengesahan = nilai("Disahkan");
-  const total = pencairan + pengesahan;
+  const { total, pencairan, pengesahan } = useMemo(() => ringkasanDana(dana, tahun, kegiatan, paket), [dana, tahun, kegiatan, paket]);
   const persen = (a: number, b: number) => `${desimal(b ? (a / b) * 100 : 0)}%`;
 
   return (
@@ -148,23 +142,23 @@ function KartuDana({ dana, tahun, daftarMak }: { dana: Dana; tahun: number; daft
           variant={dana === "BLU" ? "hot" : "ink"}
           label="Total Belanja"
           icon="trend"
-          value={rupiahSingkat(total)}
-          delta={pagu ? persen(total, pagu) : undefined}
-          note={pagu ? "dari pagu" : "sudah dicairkan"}
+          value={rupiahSingkat(total.nilai)}
+          delta={pagu ? persen(total.nilai, pagu) : undefined}
+          note={pagu ? "dari pagu" : "semua belanja tercatat"}
         />
-        <Tile label="Nilai Pengesahan" icon="stamp" value={rupiahSingkat(pengesahan)} delta={persen(pengesahan, total)} deltaTone="plain" note="sudah disahkan" />
-        <Tile label="Nilai Pencairan" icon="wallet" value={rupiahSingkat(pencairan)} delta={persen(pencairan, total)} deltaTone="plain" note="belum disahkan" />
+        <Tile label="Nilai Pengesahan" icon="stamp" value={rupiahSingkat(pengesahan.nilai)} delta={persen(pengesahan.nilai, total.nilai)} deltaTone="plain" note="dari total belanja" />
+        <Tile label="Nilai Pencairan" icon="wallet" value={rupiahSingkat(pencairan.nilai)} delta={persen(pencairan.nilai, total.nilai)} deltaTone="plain" note="dari total belanja" />
         <Tile
           label="Total Kegiatan"
           icon="grid"
           value={
             <>
-              {jml(dok.length)} <small>kegiatan</small>
+              {jml(total.banyak)} <small>kegiatan</small>
             </>
           }
-          delta={`${jml(dok.filter(sudahDicairkan).length)} dicairkan`}
+          delta={`${jml(pencairan.banyak)} dicairkan`}
           deltaTone="plain"
-          delta2={{ teks: `${jml(hitung("Disahkan"))} disahkan`, tone: "up", title: "Kegiatan yang sudah disahkan (bagian dari yang dicairkan)" }}
+          delta2={{ teks: `${jml(pengesahan.banyak)} disahkan`, tone: "up", title: "Kegiatan yang sudah disahkan (bagian dari yang dicairkan)" }}
         />
       </div>
     </section>
@@ -475,7 +469,7 @@ function TabelKegiatan({ judul, tahun }: { judul: ReactNode; tahun: number }) {
         <div>
           {judul}
           <p className="sub">
-            TA {tahun} · {jml(baris.length)} kegiatan · total {rupiah(total)}
+            TA {tahun} · {jml(baris.length)} kegiatan masuk Pencairan · total {rupiah(total)}
             {sumber !== "Semua" && ` · ${sumber}`}
             {jenisBel !== "Semua" && ` · ${NAMA_JENIS_BELANJA[jenisBel]}`}
             {dok !== "Semua" && ` · ${dok}`}

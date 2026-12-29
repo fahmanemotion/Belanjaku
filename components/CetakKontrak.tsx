@@ -59,7 +59,7 @@ type KodeKontrak =
   | "bapp" | "baep" | "baktn" | "lampBaktn" | "bahpl"
   | "spk" | "ssuk" | "sp" | "ttDok"
   | "bapb" | "lampBapb" | "bast" | "lampBast" | "bsthp" | "ttBarang"
-  | "mohon" | "resume" | "bayar" | "kw" | "kwPeny" | "cek";
+  | "resume" | "bayar" | "kw" | "kwPeny" | "cek";
 
 /** Urutan dokumen mengikuti berkas contoh; tahap = tahap paket saat dokumen itu terbit */
 export const DOKUMEN: { kode: KodeKontrak; nama: string; tahap: TahapKontrak }[] = [
@@ -89,7 +89,6 @@ export const DOKUMEN: { kode: KodeKontrak; nama: string; tahap: TahapKontrak }[]
   { kode: "lampBast", nama: "Lampiran BAST", tahap: 6 },
   { kode: "bsthp", nama: "BA Serah Terima ke KPA", tahap: 6 },
   { kode: "ttBarang", nama: "Tanda Terima Barang", tahap: 6 },
-  { kode: "mohon", nama: "Permintaan Pembayaran", tahap: 7 },
   { kode: "resume", nama: "Resume Kontrak", tahap: 7 },
   { kode: "bayar", nama: "BA Pembayaran", tahap: 7 },
   { kode: "kw", nama: "Kwitansi (KPA)", tahap: 7 },
@@ -2210,45 +2209,6 @@ function TandaTerimaBarang(d: D) {
 /* =====================================================================
    Tahap 7 — Dokumen pembayaran
    ===================================================================== */
-function PermintaanPembayaran(d: D) {
-  const { p, k, peny } = d;
-  const b = k.bayar;
-  return (
-    <section className="dok-hal">
-      <KopPenyedia peny={peny} />
-      <Kv
-        className="kt-kv-surat"
-        baris={[
-          ["Nomor", b?.mohonNomor],
-          ["Lampiran", ""],
-        ]}
-      />
-      <div className="jarak">
-        <p>Kepada Yth.:</p>
-        <p>Pejabat Pembuat Komitmen pada {PIP}</p>
-        <p>di</p>
-        <p className="kt-tempat">MAKASSAR</p>
-      </div>
-      <p className="jarak">Dengan Hormat,</p>
-      <p className="rata menjorok jarak">
-        Mengacu dari Surat Perintah Kerja nomor : {k.spk?.nomor} tanggal {tgl(k.spk?.tanggal)} dan Berita Acara Serah Terima Pekerjaan (B.A.S.T) nomor : {k.terima?.bastNomor} tanggal :{" "}
-        {tgl(k.terima?.bastTanggal)} Pekerjaan {k.nd?.jenis ?? ""} ({p.pekerjaan}) maka dengan ini kami mengajukan permohonan pembayaran sekaligus (100%).
-      </p>
-      <p className="menjorok jarak">
-        Jumlah uang yang dibayarkan sebesar <b className="sela-kiri">Rp {angka(d.nego.total)}</b>
-      </p>
-      <p className="miring">{terbilangRupiah(d.nego.total)}</p>
-      <p className="rata menjorok jarak">
-        Agar kiranya tagihan tersebut dapat dibayarkan kepada kami melalui {peny.bank || KOSONG} dengan nomor rekening No. Rek: {peny.rekening || KOSONG}
-      </p>
-      <p className="menjorok jarak">Demikian surat permohonan ini , Atas perhatiannya kami ucapkan terima kasih.</p>
-      <div className="ttd-kanan">
-        <Ttd {...ttdPeny(d, [`Makassar, ${tgl(b?.mohonTanggal)}`])} />
-      </div>
-    </section>
-  );
-}
-
 function ResumeKontrak(d: D) {
   const { p, k, peny } = d;
   const b = k.bayar;
@@ -2355,7 +2315,8 @@ function BaPembayaran(d: D) {
           <tr><td /><td>b. Nilai Kontrak</td><td>:</td><td><Uang n={d.nego.total} /></td></tr>
           <tr><td /><td>c. Pekerjaan</td><td>:</td><td className="rata">{p.pekerjaan}</td></tr>
           <tr><td /><td>d. Pengguna Jasa</td><td>:</td><td>{INSTANSI}</td></tr>
-          <tr><td>2</td><td>Permohonan Pembayaran Nomor</td><td>:</td><td>{b?.mohonNomor}</td></tr>
+          {/* surat dari penyedia, tidak dicatat di aplikasi: nomornya ditulis tangan */}
+          <tr><td>2</td><td>Permohonan Pembayaran Nomor</td><td>:</td><td>{KOSONG}</td></tr>
           <tr><td>3</td><td>Berita Acara Pemeriksaan Nomor</td><td>:</td><td>{k.terima?.bapNomor}</td></tr>
           <tr><td>4</td><td>Berita Acara Serah Terima Nomor</td><td>:</td><td>{k.terima?.bastNomor}</td></tr>
           <tr>
@@ -2506,7 +2467,6 @@ export const HALAMAN: Record<KodeKontrak, (d: D) => ReactNode> = {
   lampBast: (d) => LampiranBast(d),
   bsthp: (d) => SerahTerimaKpa(d),
   ttBarang: (d) => TandaTerimaBarang(d),
-  mohon: (d) => PermintaanPembayaran(d),
   resume: (d) => ResumeKontrak(d),
   bayar: (d) => BaPembayaran(d),
   kw: (d) => KwitansiKontrak(d, true),

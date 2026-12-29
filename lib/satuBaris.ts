@@ -128,9 +128,8 @@ const DOKUMEN_SPK: DokumenBaris[] = [
   { kunci: "bap", tahap: 6, nama: "BA Pemeriksaan", pola: ko("bap"), min: "sp" },
   { kunci: "bast", tahap: 6, nama: "BAST", pola: ko("bast"), min: "bap" },
   { kunci: "bsthp", tahap: 6, nama: "BAPHP", pola: ko("bsthp"), min: "bast" },
-  { kunci: "mohon", tahap: 7, nama: "Permohonan Pembayaran", kolom: "Permohonan", pola: "penyedia", min: "bast" },
-  { kunci: "bayar", tahap: 7, nama: "BA Pembayaran", pola: ko("bayar"), min: "mohon" },
-  { kunci: "kw", tahap: 7, nama: "Kuitansi", pola: ko("kw"), min: "mohon" },
+  { kunci: "bayar", tahap: 7, nama: "BA Pembayaran", pola: ko("bayar"), min: "bast" },
+  { kunci: "kw", tahap: 7, nama: "Kuitansi", pola: ko("kw"), min: "bast" },
 ];
 export const dokumenBaris = (alur: Paket["alur"], sampai = 7) => (alur === "Kontrak" ? DOKUMEN_SPK : DOKUMEN_KWITANSI).filter((d) => d.tahap <= sampai);
 
@@ -367,6 +366,6 @@ export function tahapBaris(x: IsianBaris, h: HargaBaris, penyedia: DataPenyedia,
     },
     { nomor: no("spk"), tanggal: tgl("spk"), spNomor: no("sp"), spTanggal: tgl("sp") },
     { bapNomor: no("bap"), bapTanggal: tgl("bap"), centang: true, bastNomor: no("bast"), bastTanggal: tgl("bast"), bsthpNomor: no("bsthp"), bsthpTanggal: tgl("bsthp") },
-    { mohonNomor: no("mohon"), mohonTanggal: tgl("mohon"), kwNomor: no("kw"), kwTanggal: tgl("kw"), bapNomor: no("bayar"), bapTanggal: tgl("bayar") },
+    { kwNomor: no("kw"), kwTanggal: tgl("kw"), bapNomor: no("bayar"), bapTanggal: tgl("bayar") },
   ].slice(0, sampai);
 }

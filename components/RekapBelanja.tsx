@@ -241,7 +241,7 @@ export default function RekapBelanja({ jenis }: { jenis: JenisRekap }) {
         cairOtomatis(dana)
           ? { lbl: "Dicairkan otomatis", xs: tungguSah.filter((k) => !k.pencairan), note: "belanja RM langsung dari pencatatan" }
           : { lbl: "Belum dicairkan", xs: belumCair, note: `${jml(belumCair.length)} kegiatan di Daftar Pencairan` },
-        { lbl: `Total belanja ${dana}`, xs: kegDana, note: `${jml(kegDana.length)} kegiatan` },
+        { lbl: `Masuk Pencairan · ${dana}`, xs: kegDana, note: `${jml(kegDana.length)} kegiatan` },
       ];
 
   // Ringkasan di tombol RM | BLU mengikuti tampilan yang akan dibuka: Daftar → menunggu, Riwayat → rekap

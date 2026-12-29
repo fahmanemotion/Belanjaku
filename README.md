@@ -41,7 +41,7 @@ perjadin & invoice ───────────────────┘ 
 1. **Belanja** — **jalan pintas: satu baris untuk satu kegiatan** (sejak v85; Operator Pengadaan & Administrator). Isi Dokumen (Kwitansi / SPK),
    Kegiatan, Unit, MAK, Penyedia, tanggal & nomor Nota Dinas, lalu **Upload HPS**: semua tahapnya terbit sekaligus dan menunggu validasi
    Pejabat Pengadaan & PPK. Kolom **Tgl & No. tiap dokumen** langsung tampil di
-   bawah barisnya (Kwitansi 5 dokumen, SPK 16). Nomornya sudah terisi dari awal (lihat *Nomor dokumen* di bawah): selama
+   bawah barisnya (Kwitansi 5 dokumen, SPK 15). Nomornya sudah terisi dari awal (lihat *Nomor dokumen* di bawah): selama
    tanggal dokumennya belum diisi memakai tanggal Nota Dinas, lalu menyesuaikan begitu tanggalnya diisi. Tombol **Tulis manual / Otomatis** ada
    di kolom nomor masing-masing dan pilihannya diingat di perangkat itu. Tanggal Kwitansi mengikuti aturan bawaan sampai diubah; tanggal SPK
    **diisi masing-masing**. Penanda tangan, batas pelaksanaan, dan jam pembukaan ada di **Rincian lain**; **Tulis manual** untuk MAK dan
@@ -226,13 +226,13 @@ tahap di kolom `kontrak`), tetapi tidak tampil di menu Kwitansi.
 | 4. Evaluasi, Negosiasi & BAHPL | **Pejabat Pengadaan** | Tanggal & nomor masing-masing BA Pembukaan / Evaluasi / Klarifikasi & Negosiasi / BAHPL, jam pembukaan, kelengkapan penawaran, harga hasil negosiasi (total ≤ penawaran) | BA Pembukaan, BA Evaluasi, BA Klarifikasi & Negosiasi + lampiran, BAHPL |
 | 5. SPK & Surat Pesanan | **PPK** | Nomor & tanggal SPK dan SP; batas selesai = tanggal SP + jangka waktu − 1 | SPK, Syarat Umum SPK, Surat Pesanan, Tanda Terima Dokumen |
 | 6. Pemeriksaan & Serah Terima | **PPK** | BA Pemeriksaan, BAST, BAPHP (serah terima hasil pekerjaan ke KPA). Keterlambatan & denda 1‰/hari (nilai SPK tanpa PPN) ditampilkan | BA Pemeriksaan + lampiran, BAST + lampiran, BA Serah Terima ke KPA, Tanda Terima Barang |
-| 7. Dokumen Pembayaran | **PPK** | Permohonan pembayaran, BA Pembayaran, nomor & tanggal kuitansi → **dokumen belanja jenis Kontrak** | Permintaan Pembayaran, Resume Kontrak, BA Pembayaran, Kwitansi (KPA & penyedia), Daftar Kelengkapan SPK |
+| 7. Dokumen Pembayaran | **PPK** | BA Pembayaran, nomor & tanggal kuitansi → **dokumen belanja jenis Kontrak**. Surat permohonan pembayaran dibuat penyedia dan tidak dicatat di aplikasi (sejak v97); nomornya di BA Pembayaran ditulis tangan | Resume Kontrak, BA Pembayaran, Kwitansi (KPA & penyedia), Daftar Kelengkapan SPK |
 
 - **Nomor dokumen SPK** (sejak v91) memakai `KO`: `PL.102/<KODE>/<PPK|PP>-<RM|BLU>/KO/<BBTTUU>/PIP.MKS-<tahun>`, mis.
   `PL.102/SPK/PPK-BLU/KO/122902/PIP.MKS-2026`. Kode PPK: Nota Dinas `HPS`, SPK `SPK`, Surat Pesanan `SP`, BA Pemeriksaan `BAPP`, BAST `BAST`,
   BAPHP `BAPHP`, BA Pembayaran `BAP`, Kuitansi `KW` (sejak v92; `PL.102/KW/PPK-BLU/KO/…`, dibedakan dari Kwitansi oleh `KO`). Kode Pejabat Pengadaan (`PP`): Undangan `PNW`, BA Pembukaan `PBK`, BA Evaluasi `BA.EV`, BA Klarifikasi &
   Negosiasi `BA.KTN`, BAHPL `BAHPL`; Dokumen Pengadaan tanpa kode (`PL.102/PP-BLU/KO/…`). Aturan enam angka, Otomatis / Tulis manual, dan
-  larangan nomor kembar sama dengan Kwitansi, tetapi nomor urutnya dihitung sendiri. Surat penawaran dan permohonan pembayaran memakai nomor
+  larangan nomor kembar sama dengan Kwitansi, tetapi nomor urutnya dihitung sendiri. Surat penawaran memakai nomor
   dari penyedia. Nomor yang sudah terbit dengan pola lama tetap apa adanya.
 - **Tanggal dokumen SPK** diisi masing-masing (aturan bawaannya belum ditetapkan); yang diperiksa hanya urutannya dan tahun anggarannya.
 - **Halaman melintang**: Jadwal Pengadaan dan Lampiran BA Klarifikasi & Negosiasi dicetak A4 *landscape* (seperti berkas contoh);
@@ -393,6 +393,8 @@ barunya di-push:
 - `20261230190000_invoice_penerima.sql` (v96): jenis dokumen **Invoice** (dicatat langsung di Pencairan), daftar **Penerima** terpisah dari Penyedia
   (`penyedia.kelompok`), izin **referensi.penerima** (Administrator, kedua bendahara, Operator Pencairan). Jalankan sebelum menerbitkan versinya.
   Aman dijalankan ulang; dokumen yang sudah ada tidak berubah.
+- `20261230210000_tanpa_permohonan_pembayaran.sql` (v97): tahap 7 SPK tidak lagi meminta nomor & tanggal surat permohonan pembayaran
+  (`simpan_tahap_kontrak`). Jalankan sebelum menerbitkan versinya. Aman dijalankan ulang; paket yang sudah ada tidak berubah.
 
 ### Langkah pertama (sekali saja, di dashboard Supabase)
 
@@ -579,9 +581,10 @@ kode satker 287494). Setelah **Terapkan data**:
 ### Cara angka di kartu dihitung
 
 - **Pagu Belanja (RM + BLU)** = jumlah pagu, blokir, dan realisasi per jenis belanja (51 Pegawai, 52 Barang, 53 Modal) dari FA Detail aktif.
-- **Kartu BLU & RM**: pagu dari FA Detail aktif; **Nilai Pencairan** = belanja yang sudah dicairkan tetapi belum disahkan;
-  **Nilai Pengesahan** = belanja yang sudah disahkan; **Total Belanja** = Nilai Pencairan + Nilai Pengesahan (persen dari pagu);
-  **Total Kegiatan** = jumlah dokumen belanja dana tersebut.
+- **Kartu BLU & RM**: pagu dari FA Detail aktif; sejak v97 angkanya sama dengan menunya (`lib/ringkasan.ts`).
+  **Total Belanja** = semua paket di menu Belanja + honorarium, gaji, remunerasi, perjadin & invoice yang dicatat di Pencairan (persen dari pagu);
+  **Nilai Pencairan** = *Sudah dicairkan* di menu Pencairan (belanja RM dicairkan otomatis; tetap dihitung setelah disahkan);
+  **Nilai Pengesahan** = *Sudah disahkan* di menu Pengesahan; **Total Kegiatan** = banyaknya kegiatan dalam Total Belanja.
 
 ## Database
 
