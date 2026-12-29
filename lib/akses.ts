@@ -20,7 +20,8 @@
  *                         Ketiganya juga mencatat honorarium, gaji, remunerasi & perjadin langsung di menu Pencairan (tanpa pengadaan)
  *   Operator Pengesahan : (membantu bendahara) mencentang belanja yang sudah dicairkan → Sahkan    (→ Disahkan)        — satu akun aktif
  *   Manajemen           : memantau seluruh modul (mis. KPA & PPSPM bila ingin ikut melihat)
- *   Perencanaan         : target penarikan dana per jenis belanja per bulan (Hal. III DIPA) & unggah FA Detail SAKTI
+ *   Perencanaan         : target penarikan dana per jenis belanja per bulan (Hal. III DIPA) & unggah FA Detail SAKTI;
+ *                         menu Perencanaan hanya untuk peran ini & Administrator
  *   Administrator       : kelola pengguna & referensi; boleh menjalankan semua tahap
  *
  * Login memakai Supabase Auth. Izin aksi yang SAMA juga tersimpan di database (tabel izin_peran)
@@ -92,7 +93,7 @@ export const AKSES: Record<Peran, AturanPeran> = {
     tugas: "Isi target penarikan dana per jenis belanja per bulan (Hal. III DIPA) dan unggah FA Detail SAKTI",
   },
   "Operator Pengadaan": {
-    modul: ["dashboard", "perencanaan", "pengadaan", "kontrak", "belanja", "aktivitas", "referensi"],
+    modul: ["dashboard", "pengadaan", "kontrak", "belanja", "aktivitas", "referensi"],
     izin: ["belanja.buat", "belanja.lihatSemua", "pok.unggah", "pengadaan.ppk", "pengadaan.pp"],
     tugas: "Kerjakan semua dokumen Kwitansi & Kontrak, RM maupun BLU, untuk divalidasi PPK & Pejabat Pengadaan; unggah FA Detail",
   },
