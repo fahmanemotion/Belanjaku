@@ -463,6 +463,8 @@ Font (Bricolage Grotesque, Onest, JetBrains Mono) dimuat dari Google Fonts; tanp
 
 - Aturan tampilan ada di **`lib/akses.ts`** (tabel `AKSES`); aturan yang sama tersimpan di database (tabel **`izin_peran`**)
   dan dipakai RLS serta fungsi RPC. Bila pembagian tugas berubah, ubah **keduanya**.
+- **Daftar pengguna** (sejak v95) berupa tabel: Pengguna, Peran, NIP & Pangkat, Kata Sandi, Status, Aksi; disaring lewat combobox peran (dengan jumlah
+  akunnya) dan status, serta pencarian nama, email, atau NIP. Tugas peran tampil di atas tabel saat satu peran dipilih.
 - Kata sandi pengguna dikelola Administrator di modul **Pengguna**:
   - **Ubah** (ikon gembok): ketik kata sandi baru atau pakai yang acak (mis. `Lq7T-JPkh-B7Ps`). Bila dicentang
     *Wajib membuat kata sandi baru saat masuk berikutnya*, pengguna harus membuat kata sandi baru sebelum bisa

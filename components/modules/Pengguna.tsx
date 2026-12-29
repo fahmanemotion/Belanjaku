@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Combobox, { type OpsiCombo } from "@/components/Combobox";
 import Icon from "@/components/Icon";
 import { useStore } from "@/components/StoreProvider";
-import { Badge, Field, Modal, PageHead, SearchBox, Status, type Tone } from "@/components/ui";
+import { Badge, EmptyRow, Field, Modal, PageHead, Paginasi, Saring, SearchBox, Status, useHalaman, type Tone } from "@/components/ui";
 import { AKSES } from "@/lib/akses";
 import { PERAN, PERAN_SATU_AKUN, adalahPengelola, adalahPp, adalahPpk } from "@/lib/data";
 import { inisial, tanggalJam } from "@/lib/format";
@@ -58,16 +58,31 @@ export default function Pengguna() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [semua.length]);
   const [cari, setCari] = useState("");
-  const [peran, setPeran] = useState<Peran | null>(null);
+  const [peran, setPeran] = useState<"Semua" | Peran>("Semua");
+  const [status, setStatus] = useState<"Semua" | "aktif" | "nonaktif">("Semua");
   const [tambah, setTambah] = useState(false);
   const [proses, setProses] = useState<string | null>(null);
 
   // profil yang sudah dihapus hanya disimpan untuk riwayat, tidak ditampilkan di sini
   const pengguna = semua.filter((u) => !u.dihapus);
-  const q = cari.toLowerCase();
+  const q = cari.trim().toLowerCase();
   const daftar = pengguna.filter(
-    (u) => (peran === null || u.peran === peran) && (u.nama + u.email).toLowerCase().includes(q),
+    (u) =>
+      (peran === "Semua" || u.peran === peran) &&
+      (status === "Semua" || u.aktif === (status === "aktif")) &&
+      `${u.nama} ${u.email} ${u.nip ?? ""}`.toLowerCase().includes(q),
   );
+  const hal = useHalaman(daftar);
+  const adaFilter = Boolean(q) || peran !== "Semua" || status !== "Semua";
+  const jumlahAktif = pengguna.filter((u) => u.aktif).length;
+  const jumlahNonaktif = pengguna.length - jumlahAktif;
+  /** "2 akun", "belum ada akun", atau "1 akun · 1 nonaktif" (angka utama = akun aktif) */
+  const jumlahPeran = (r: Peran) => {
+    const milik = pengguna.filter((u) => u.peran === r);
+    const nyala = milik.filter((u) => u.aktif).length;
+    if (!milik.length) return "belum ada akun";
+    return `${nyala} akun${milik.length > nyala ? ` · ${milik.length - nyala} nonaktif` : ""}`;
+  };
 
   return (
     <>
@@ -75,125 +90,163 @@ export default function Pengguna() {
         title="Pengguna"
         subtitle="Kelola akun dan peran pengelola keuangan yang dapat mengakses aplikasi."
         actions={
-          <>
-            <SearchBox id="user-cari" value={cari} onChange={setCari} placeholder="Cari nama atau email" />
-            <button type="button" className="btn acc" onClick={() => setTambah(true)}>
-              <Icon name="plus" />
-              Tambah Pengguna
-            </button>
-          </>
+          <button type="button" className="btn acc" onClick={() => setTambah(true)}>
+            <Icon name="plus" />
+            Tambah Pengguna
+          </button>
         }
       />
 
-      <div className="roles">
-        {PERAN.map((r) => (
-          <button
-            key={r}
-            type="button"
-            className="role"
-            onClick={() => setPeran(peran === r ? null : r)}
-            aria-pressed={peran === r}
-            style={{ textAlign: "left", outline: peran === r ? "2px solid var(--accent)" : undefined }}
-          >
-            {/* angka = akun aktif; akun nonaktif disebut terpisah */}
-            <b className="num">{pengguna.filter((u) => u.peran === r && u.aktif).length}</b>
-            <p>{r}</p>
-            {(() => {
-              const nonaktif = pengguna.filter((u) => u.peran === r && !u.aktif).length;
-              const catatan = [satuAkun(r) && "Hanya 1 akun aktif", nonaktif > 0 && `${nonaktif} nonaktif`].filter(Boolean).join(" · ");
-              return catatan ? <small className={`role-catatan ${satuAkun(r) ? "" : "netral"}`}>{catatan}</small> : null;
-            })()}
-          </button>
-        ))}
-      </div>
-
-      <div className="users">
-        {daftar.map((u, i) => (
-          <article className="ucard" key={u.id}>
-            <div className="top2">
-              <div className={`av ${i % 3 === 1 ? "o" : ""}`}>{inisial(u.nama)}</div>
-              <div style={{ minWidth: 0 }}>
-                <b>{u.nama}</b>
-                <div className="em">{u.email}</div>
-              </div>
-            </div>
-            <div className="meta">
-              <Badge tone={TONE_PERAN[u.peran] ?? ""}>{u.peran}</Badge>
-              <Status tone={u.aktif ? "g" : "m"}>{u.aktif ? "Aktif" : "Nonaktif"}</Status>
-            </div>
-            <p className="tugas-peran">{AKSES[u.peran]?.tugas}</p>
-            {(penandaTangan(u.peran) || adalahPengelola(u.peran)) && (
-              <p className={`data-pejabat ${u.nip ? "" : "kurang"}`}>
-                {u.nip ? `NIP ${u.nip}` : "NIP belum diisi"}
-                {u.pangkat ? ` · ${u.pangkat}` : ""}
-                {penandaTangan(u.peran) && !u.skNomor ? " · SK belum diisi" : ""}
-              </p>
-            )}
-            {u.id !== ID_AKUN_SAYA && <KeteranganSandi s={statusSandi[u.id]} />}
-            <div className="uaksi">
-              <div className="uaksi-baris">
-                <button type="button" className="btn soft sm" onClick={() => setAkanDiedit(u)} title={`Edit data ${u.nama}`}>
-                  <Icon name="edit" />
-                  Edit
-                </button>
-                <button
-                  type="button"
-                  className="btn soft sm"
-                  disabled={u.id === ID_AKUN_SAYA || proses === u.id}
-                  title={u.id === ID_AKUN_SAYA ? "Akun Anda sendiri tidak bisa dinonaktifkan" : undefined}
-                  onClick={async () => {
-                    setProses(u.id);
-                    if (await toggleAktifPengguna(u.id)) toast(`${u.nama} ${u.aktif ? "dinonaktifkan" : "diaktifkan"}`);
-                    setProses(null);
-                  }}
-                >
-                  {proses === u.id ? "Memproses…" : u.aktif ? "Nonaktifkan" : "Aktifkan"}
-                </button>
-              </div>
-              <div className="uaksi-baris">
-                <span className="uaksi-label">Kata sandi</span>
-                <button
-                  type="button"
-                  className="btn soft sm ikon"
-                  onClick={() => setAkanLihat(u)}
-                  disabled={u.id === ID_AKUN_SAYA || !statusSandi[u.id]?.bisaDilihat}
-                  title={
-                    u.id === ID_AKUN_SAYA
-                      ? "Kata sandi Anda sendiri tidak ditampilkan"
-                      : statusSandi[u.id]?.bisaDilihat
-                        ? `Lihat kata sandi ${u.nama}`
-                        : "Kata sandi lama belum tersimpan — ubah kata sandinya lebih dulu agar bisa dilihat"
-                  }
-                  aria-label={`Lihat kata sandi ${u.nama}`}
-                >
-                  <Icon name="eye" />
-                </button>
-                <button
-                  type="button"
-                  className="btn soft sm ikon"
-                  onClick={() => setAkanReset(u)}
-                  disabled={u.id === ID_AKUN_SAYA}
-                  title={u.id === ID_AKUN_SAYA ? "Ganti kata sandi Anda lewat menu akun" : `Ubah kata sandi ${u.nama}`}
-                  aria-label={`Ubah kata sandi ${u.nama}`}
-                >
-                  <Icon name="lock" />
-                </button>
-                <button
-                  type="button"
-                  className="btn danger sm ikon hapus"
-                  onClick={() => setAkanDihapus(u)}
-                  disabled={u.id === ID_AKUN_SAYA}
-                  title={u.id === ID_AKUN_SAYA ? "Akun Anda sendiri tidak bisa dihapus" : `Hapus ${u.nama}`}
-                  aria-label={`Hapus ${u.nama}`}
-                >
-                  <Icon name="trash" />
-                </button>
-              </div>
-            </div>
-          </article>
-        ))}
-        {daftar.length === 0 && <p className="note">Tidak ada pengguna yang cocok.</p>}
-      </div>
+      <section className="panel ada-paginasi" ref={hal.ref}>
+        <div className="ph">
+          <div>
+            <h3>Daftar pengguna</h3>
+            <p className="sub">
+              {jumlahAktif} akun aktif{jumlahNonaktif > 0 ? ` · ${jumlahNonaktif} nonaktif` : ""}
+              {adaFilter ? ` · ${daftar.length} sesuai filter` : ""}
+            </p>
+          </div>
+          <div className="tbar filter-kegiatan">
+            <Saring<"Semua" | Peran>
+              label="Peran"
+              value={peran}
+              onChange={(v) => { setPeran(v); hal.awal(); }}
+              opsi={[{ value: "Semua", label: "Semua peran" }, ...PERAN.map((r) => ({ value: r, label: r, info: jumlahPeran(r) }))]}
+            />
+            <Saring<"Semua" | "aktif" | "nonaktif">
+              label="Status akun"
+              value={status}
+              onChange={(v) => { setStatus(v); hal.awal(); }}
+              opsi={[
+                { value: "Semua", label: "Semua status" },
+                { value: "aktif", label: "Aktif" },
+                { value: "nonaktif", label: "Nonaktif" },
+              ]}
+            />
+            <SearchBox id="user-cari" value={cari} onChange={(v) => { setCari(v); hal.awal(); }} placeholder="Cari nama, email, atau NIP" />
+          </div>
+        </div>
+        {peran !== "Semua" && (
+          <p className="info-akses">
+            <Icon name="info" />
+            <span>
+              <b>{peran}</b>: {AKSES[peran]?.tugas}
+              {satuAkun(peran) ? " · hanya boleh 1 akun aktif" : ""}
+            </span>
+          </p>
+        )}
+        <div className="tw stack">
+          <table className="tabel-pengguna">
+            <thead>
+              <tr>
+                <th>Pengguna</th>
+                <th>Peran</th>
+                <th>NIP &amp; Pangkat</th>
+                <th>Kata Sandi</th>
+                <th>Status</th>
+                <th className="r">Aksi</th>
+              </tr>
+            </thead>
+            <tbody>
+              {hal.tampil.map((u) => {
+                const saya = u.id === ID_AKUN_SAYA;
+                const sandi = statusSandi[u.id];
+                return (
+                  <tr key={u.id} className={u.aktif ? undefined : "nonaktif"}>
+                    <td className="main">
+                      <div className="sel-orang">
+                        <span className="av" aria-hidden="true">{inisial(u.nama)}</span>
+                        <div>
+                          <b>{u.nama}</b>
+                          {saya && <span className="tanda-saya">Akun Anda</span>}
+                          <div className="note">{u.email}</div>
+                        </div>
+                      </div>
+                    </td>
+                    <td data-label="Peran" className="full">
+                      <span title={AKSES[u.peran]?.tugas}>
+                        <Badge tone={TONE_PERAN[u.peran] ?? ""}>{u.peran}</Badge>
+                      </span>
+                    </td>
+                    <td data-label="NIP & Pangkat">
+                      <DataPejabat u={u} />
+                    </td>
+                    <td data-label="Kata Sandi" className="full">
+                      <div className="sel-sandi">
+                        <KeteranganSandi s={sandi} saya={saya} />
+                        <span className="ikon-aksi">
+                          <button
+                            type="button"
+                            className="ib-aksi"
+                            onClick={() => setAkanLihat(u)}
+                            disabled={saya || !sandi?.bisaDilihat}
+                            title={
+                              saya
+                                ? "Kata sandi Anda sendiri tidak ditampilkan"
+                                : sandi?.bisaDilihat
+                                  ? `Lihat kata sandi ${u.nama}`
+                                  : "Kata sandi lama belum tersimpan — ubah kata sandinya lebih dulu agar bisa dilihat"
+                            }
+                            aria-label={`Lihat kata sandi ${u.nama}`}
+                          >
+                            <Icon name="eye" />
+                          </button>
+                          <button
+                            type="button"
+                            className="ib-aksi"
+                            onClick={() => setAkanReset(u)}
+                            disabled={saya}
+                            title={saya ? "Ganti kata sandi Anda lewat menu akun" : `Ubah kata sandi ${u.nama}`}
+                            aria-label={`Ubah kata sandi ${u.nama}`}
+                          >
+                            <Icon name="lock" />
+                          </button>
+                        </span>
+                      </div>
+                    </td>
+                    <td data-label="Status" className="sel-status">
+                      <Status tone={u.aktif ? "g" : "m"}>{u.aktif ? "Aktif" : "Nonaktif"}</Status>
+                    </td>
+                    <td className="aksi-pengguna full">
+                      <div>
+                        <button
+                          type="button"
+                          className="btn soft sm"
+                          disabled={saya || proses === u.id}
+                          title={saya ? "Akun Anda sendiri tidak bisa dinonaktifkan" : undefined}
+                          aria-label={`${u.aktif ? "Nonaktifkan" : "Aktifkan"} ${u.nama}`}
+                          onClick={async () => {
+                            setProses(u.id);
+                            if (await toggleAktifPengguna(u.id)) toast(`${u.nama} ${u.aktif ? "dinonaktifkan" : "diaktifkan"}`);
+                            setProses(null);
+                          }}
+                        >
+                          {proses === u.id ? "Memproses…" : u.aktif ? "Nonaktifkan" : "Aktifkan"}
+                        </button>
+                        <button type="button" className="ib-aksi" onClick={() => setAkanDiedit(u)} title={`Edit data ${u.nama}`} aria-label={`Edit data ${u.nama}`}>
+                          <Icon name="edit" />
+                        </button>
+                        <button
+                          type="button"
+                          className="ib-aksi bahaya"
+                          onClick={() => setAkanDihapus(u)}
+                          disabled={saya}
+                          title={saya ? "Akun Anda sendiri tidak bisa dihapus" : `Hapus ${u.nama}`}
+                          aria-label={`Hapus ${u.nama}`}
+                        >
+                          <Icon name="trash" />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+              {daftar.length === 0 && <EmptyRow cols={6}>Tidak ada pengguna yang cocok.</EmptyRow>}
+            </tbody>
+          </table>
+        </div>
+        <Paginasi halaman={hal.halaman} jumlahHalaman={hal.jumlahHalaman} total={daftar.length} ukuran={hal.ukuran} satuan="pengguna" onPindah={hal.pindah} />
+      </section>
 
       {tambah && <FormPengguna onClose={() => setTambah(false)} />}
       {akanDiedit && <FormPengguna awal={akanDiedit} onClose={() => setAkanDiedit(null)} />}
@@ -396,23 +449,36 @@ function FormPengguna({ onClose, awal }: { onClose: () => void; awal?: TPengguna
   );
 }
 
-/** Satu baris keterangan kata sandi di kartu pengguna */
-function KeteranganSandi({ s }: { s?: StatusSandi }) {
-  if (!s) return null;
-  if (s.bisaDilihat) {
-    const oleh = s.digantiPenggunaPada ? "dibuat sendiri oleh pengguna" : `diatur ${s.diaturOleh ?? "Administrator"}`;
+/** Isi kolom NIP & Pangkat: penanda tangan dokumen dan pengelola anggaran; peran lain tidak memerlukannya */
+function DataPejabat({ u }: { u: TPengguna }) {
+  if (!penandaTangan(u.peran) && !adalahPengelola(u.peran)) return <span className="note">—</span>;
+  return (
+    <>
+      {u.nip ? <span className="mono nip">{u.nip}</span> : <span className="kurang">NIP belum diisi</span>}
+      {u.pangkat && <div className="note">{u.pangkat}</div>}
+      {penandaTangan(u.peran) && !u.skNomor && <div className="kurang">SK belum diisi</div>}
+    </>
+  );
+}
+
+/** Keterangan kata sandi di kolom Kata Sandi: siapa yang mengatur dan kapan */
+function KeteranganSandi({ s, saya }: { s?: StatusSandi; saya: boolean }) {
+  if (saya) return <span className="note">Ganti lewat menu akun</span>;
+  if (!s) return <span className="note">—</span>;
+  if (!s.bisaDilihat) {
     return (
-      <p className={`sandi-status ${s.menungguGanti ? "tunggu" : "ada"}`}>
-        Kata sandi {oleh}
-        {s.diaturPada ? ` · ${tanggalJam(s.diaturPada)}` : ""}
-        {s.menungguGanti ? " · menunggu diganti pengguna" : ""}
-      </p>
+      <div>
+        {s.menungguGanti ? "Belum dibuat" : "Belum tersimpan"}
+        <div className="note">{s.menungguGanti ? "Menunggu pengguna" : "Ubah agar bisa dilihat"}</div>
+      </div>
     );
   }
   return (
-    <p className="sandi-status">
-      {s.menungguGanti ? "Menunggu pengguna membuat kata sandi baru" : "Kata sandi lama belum tersimpan — ubah agar bisa dilihat"}
-    </p>
+    <div>
+      {s.digantiPenggunaPada ? "Dibuat sendiri" : `Diatur ${s.diaturOleh ?? "Administrator"}`}
+      {s.diaturPada && <div className="note">{tanggalJam(s.diaturPada)}</div>}
+      {s.menungguGanti && <div className="kurang">Menunggu diganti</div>}
+    </div>
   );
 }
 
@@ -482,7 +548,7 @@ function AturUlangSandi({ u, onClose }: { u: TPengguna; onClose: () => void }) {
         <TampilSandi label="Kata sandi baru" sandi={hasil.sandi} />
         <p className="hint">
           {hasil.tersimpan
-            ? "Kata sandi ini bisa Anda lihat lagi kapan saja lewat ikon mata di kartu pengguna."
+            ? "Kata sandi ini bisa Anda lihat lagi kapan saja lewat ikon mata di tabel pengguna."
             : "Catatan: salinan kata sandi gagal disimpan, jadi tidak bisa dilihat lagi nanti. Catat sekarang."}
         </p>
       </Modal>
