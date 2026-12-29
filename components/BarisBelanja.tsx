@@ -340,10 +340,15 @@ export default function BarisIsian({
 
         <div className="bi-baris bi-utama">
           <Sel nama="jenis" label="Dokumen">
-            <select value={k.alur} onChange={(e) => gantiAlur(e.target.value as Alur)}>
-              <option value="Kwitansi">Kwitansi</option>
-              <option value="Kontrak">SPK</option>
-            </select>
+            <Combobox
+              value={k.alur}
+              onChange={(alur) => alur !== k.alur && gantiAlur(alur as Alur)}
+              opsi={[
+                { value: "Kwitansi", label: "Kwitansi", keterangan: "sampai Rp50 juta" },
+                { value: "Kontrak", label: "SPK", keterangan: "di atas Rp50 juta" },
+              ]}
+              tanpaPapanKetik
+            />
           </Sel>
           <Sel nama="pekerjaan" label="Kegiatan" salah={merah("pekerjaan")}>
             <input value={k.pekerjaan} onChange={isi("pekerjaan")} placeholder="Nama pekerjaan / belanja" title={k.pekerjaan || undefined} aria-invalid={merah("pekerjaan") || undefined} />

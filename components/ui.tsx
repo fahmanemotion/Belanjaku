@@ -12,6 +12,7 @@ import {
   type KeyboardEvent as KeyboardReact,
   type ReactNode,
 } from "react";
+import Combobox from "./Combobox";
 import Icon from "./Icon";
 import { DAFTAR_DANA, NAMA_DANA, type Dana } from "@/lib/data";
 import { desimal } from "@/lib/format";
@@ -572,7 +573,37 @@ export function InputDesimal({
   );
 }
 
-/* ---------- Dropdown penyaring ringkas (nilai "Semua" = tidak menyaring) ---------- */
+/* ---------- Pilihan ringkas model combobox: filter, tahun, bulan, judul tabel ---------- */
+/** Lebarnya mengikuti pilihan terpanjang (data-ukur, lihat .sel-combo di globals.css), jadi tidak berubah saat pilihannya diganti */
+export function PilihCombo<T extends string>({
+  label,
+  value,
+  onChange,
+  opsi,
+  kelas = "",
+  ikon,
+  title,
+  disabled,
+}: {
+  label: string;
+  value: T;
+  onChange: (v: T) => void;
+  opsi: { value: T; label: string }[];
+  kelas?: string;
+  ikon?: ReactNode;
+  title?: string;
+  disabled?: boolean;
+}) {
+  const ukur = opsi.reduce((a, o) => (o.label.length > a.length ? o.label : a), "");
+  return (
+    <span className={`sel sel-combo ${kelas}`} data-ukur={ukur} title={title}>
+      {ikon}
+      <Combobox label={label} value={value} onChange={(v) => v !== value && onChange(v as T)} opsi={opsi} disabled={disabled} tanpaPapanKetik={opsi.length <= 12} />
+    </span>
+  );
+}
+
+/* ---------- Penyaring ringkas (nilai "Semua" = tidak menyaring) ---------- */
 export function Saring<T extends string>({
   label,
   value,
@@ -584,16 +615,7 @@ export function Saring<T extends string>({
   onChange: (v: T) => void;
   opsi: { value: T; label: string }[];
 }) {
-  return (
-    <label className={`sel saring ${value !== "Semua" ? "aktif" : ""}`}>
-      <span className="sr">{label}</span>
-      <select value={value} onChange={(e) => onChange(e.target.value as T)} aria-label={label}>
-        {opsi.map((o) => (
-          <option key={o.value} value={o.value}>{o.label}</option>
-        ))}
-      </select>
-    </label>
-  );
+  return <PilihCombo label={label} value={value} onChange={onChange} opsi={opsi} kelas={`saring ${value !== "Semua" ? "aktif" : ""}`} />;
 }
 
 /* ---------- Pagination tabel ---------- */

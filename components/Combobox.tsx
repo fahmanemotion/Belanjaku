@@ -33,13 +33,22 @@ interface Props {
   disabled?: boolean;
   /** teks saat tidak ada pilihan yang cocok */
   kosong?: string;
+  /** nama isian bagi pembaca layar, bila tidak ada <label> yang tampil */
+  label?: string;
+  /** daftar pendek: di HP cukup ketuk pilihannya, papan ketik tidak perlu muncul */
+  tanpaPapanKetik?: boolean;
 }
 
-export default function Combobox({ id, value, onChange, opsi, placeholder = "Pilih…", disabled = false, kosong = "Tidak ada pilihan yang cocok" }: Props) {
+/** lebar terbesar daftar filter (lihat .sel-combo .combo-list di globals.css) */
+const LEBAR_DAFTAR = 320;
+
+export default function Combobox({ id, value, onChange, opsi, placeholder = "Pilih…", disabled = false, kosong = "Tidak ada pilihan yang cocok", label, tanpaPapanKetik = false }: Props) {
   const listId = useId();
   const wrap = useRef<HTMLDivElement>(null);
   const [buka, setBuka] = useState(false);
   const [keAtas, setKeAtas] = useState(false);
+  /** daftar yang lebih lebar dari kotaknya dirapatkan ke kanan agar tidak keluar layar */
+  const [keKanan, setKeKanan] = useState(false);
   const [tinggi, setTinggi] = useState(260);
   const [cari, setCari] = useState("");
   const [aktif, setAktif] = useState(0);
@@ -79,6 +88,7 @@ export default function Combobox({ id, value, onChange, opsi, placeholder = "Pil
       const ruangAtas = r.top - atas - 10;
       const naik = ruangBawah < 200 && ruangAtas > ruangBawah;
       setKeAtas(naik);
+      setKeKanan(r.left + LEBAR_DAFTAR > window.innerWidth - 8);
       setTinggi(Math.max(140, Math.min(260, naik ? ruangAtas : ruangBawah)));
     }
     setBuka(true);
@@ -128,11 +138,13 @@ export default function Combobox({ id, value, onChange, opsi, placeholder = "Pil
   };
 
   return (
-    <div ref={wrap} className={`combo ${buka ? "buka" : ""} ${keAtas ? "atas" : ""} ${disabled ? "mati" : ""}`}>
+    <div ref={wrap} className={`combo ${buka ? "buka" : ""} ${keAtas ? "atas" : ""} ${keKanan ? "kanan" : ""} ${disabled ? "mati" : ""}`}>
       <div className="combo-input">
         <input
           id={id}
           role="combobox"
+          aria-label={label}
+          inputMode={tanpaPapanKetik ? "none" : undefined}
           aria-expanded={buka}
           aria-controls={listId}
           aria-autocomplete="list"

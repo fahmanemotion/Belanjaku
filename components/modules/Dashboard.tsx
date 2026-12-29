@@ -8,7 +8,7 @@ import PilihTahun from "@/components/PilihTahun";
 import { useStore } from "@/components/StoreProvider";
 import UnggahFaDetail from "@/components/UnggahFaDetail";
 import { usePokTahun, type PokTahun } from "@/components/usePokTahun";
-import { BadgeDana, EmptyRow, PageHead, Paginasi, Saring, SearchBox, Status, TONE_BELANJA, useHalaman } from "@/components/ui";
+import { BadgeDana, EmptyRow, PageHead, Paginasi, PilihCombo, Saring, SearchBox, Status, TONE_BELANJA, useHalaman } from "@/components/ui";
 import {
   BULAN_12,
   FILTER_DANA,
@@ -331,13 +331,15 @@ function PanelGrafik({
             ))}
           </div>
 
-          <label className="sel">
-            <span className="sr">Dasar realisasi</span>
-            <select value={dasar} onChange={(e) => onDasar(e.target.value as DasarRealisasi)}>
-              <option value="pencairan">Realisasi: pencairan</option>
-              <option value="pengesahan">Realisasi: pengesahan</option>
-            </select>
-          </label>
+          <PilihCombo<DasarRealisasi>
+            label="Dasar realisasi"
+            value={dasar}
+            onChange={onDasar}
+            opsi={[
+              { value: "pencairan", label: "Realisasi: pencairan" },
+              { value: "pengesahan", label: "Realisasi: pengesahan" },
+            ]}
+          />
 
           <div className="seg seg-sm seg-ic" role="group" aria-label="Jenis grafik">
             <button type="button" className={jenis === "batang" ? "on" : ""} aria-pressed={jenis === "batang"} onClick={() => setJenis("batang")}>
@@ -883,12 +885,16 @@ function PanelTabel({ tahun, pok }: { tahun: number; pok: PokTahun }) {
   };
   const judul = (
     <h3 className="judul-tabel">
-      <span className="judul-pilih">
-        <select value={tabel} onChange={(e) => ganti(e.target.value as JenisTabel)} aria-label="Pilih tabel">
-          <option value="kegiatan">Kegiatan Belanja</option>
-          <option value="pok">Kertas Kerja POK</option>
-        </select>
-      </span>
+      <PilihCombo<JenisTabel>
+        label="Pilih tabel"
+        kelas="judul-pilih"
+        value={tabel}
+        onChange={ganti}
+        opsi={[
+          { value: "kegiatan", label: "Kegiatan Belanja" },
+          { value: "pok", label: "Kertas Kerja POK" },
+        ]}
+      />
     </h3>
   );
   return tabel === "pok" ? <TabelPok judul={judul} tahun={tahun} pok={pok} /> : <TabelKegiatan judul={judul} tahun={tahun} />;
@@ -989,17 +995,13 @@ export default function Dashboard() {
         actions={
           <>
             <PilihTahun />
-            <label className="sel sel-bulan sel-bulan-saja">
-              <span className="sr">Bulan untuk kartu target</span>
-              <select value={bulan} onChange={(e) => setBulan(Number(e.target.value))}>
-                {NAMA_BULAN.map((b, i) => (
-                  <option key={b} value={i + 1}>
-                    {b} {tahun}
-                    {berjalan(i + 1) ? " (berjalan)" : ""}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <PilihCombo
+              label="Bulan untuk kartu target"
+              kelas="sel-bulan sel-bulan-saja"
+              value={String(bulan)}
+              onChange={(b) => setBulan(Number(b))}
+              opsi={NAMA_BULAN.map((b, i) => ({ value: String(i + 1), label: `${b} ${tahun}${berjalan(i + 1) ? " (berjalan)" : ""}` }))}
+            />
           </>
         }
       />

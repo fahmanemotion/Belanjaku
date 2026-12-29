@@ -265,11 +265,25 @@ main { min-width: 0; }
   border-radius: 999px; padding: 8px 32px 8px 14px; font-size: 13px; font-weight: 600; cursor: pointer; width: 100%;
 }
 .sel::after { content: ""; position: absolute; right: 13px; top: 50%; width: 7px; height: 7px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: translateY(-70%) rotate(45deg); pointer-events: none; }
-/* Dropdown filter tabel kegiatan */
+/* Pilihan ringkas model combobox (filter, tahun, bulan, judul tabel). ::before tak terlihat: menahan lebar sesuai pilihan terpanjang */
+.sel-combo { --isi: 8px 36px 8px 14px; --huruf: 13px; display: inline-block; vertical-align: middle; max-width: 100%; }
+.sel-combo::before {
+  content: attr(data-ukur); display: block; visibility: hidden; overflow: hidden; white-space: nowrap;
+  border: 1px solid transparent; padding: var(--isi); font-size: var(--huruf); font-weight: 700; line-height: 1.5;
+}
+.sel-combo::after { content: none; }
+.sel-combo .combo { position: absolute; inset: 0; }
+.sel-combo .combo-input { height: 100%; }
+.sel-combo .combo-input input {
+  width: 100%; height: 100%; min-width: 0; padding: var(--isi); border: 1px solid var(--line); border-radius: 999px; outline: none;
+  background: var(--panel); color: var(--ink); font-size: var(--huruf); font-weight: 600;
+}
+.sel-combo .combo-input input:disabled { opacity: 0.6; }
+.sel-combo .combo-list { right: auto; width: max-content; min-width: 100%; max-width: min(320px, calc(100vw - 32px)); font-size: 13.5px; }
+.sel-combo .combo.kanan .combo-list { left: auto; right: 0; }
 .filter-kegiatan { justify-content: flex-end; }
-.sel.saring select { padding: 8px 32px 8px 14px; font-size: 13px; }
-.sel.saring.aktif select { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, var(--panel)); }
-.sel.saring.aktif::after { border-color: var(--accent); }
+.sel.saring.aktif .combo:not(.buka) .combo-input input { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, var(--panel)); }
+.sel.saring.aktif .combo-input svg { color: var(--accent); }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 /* Panel grafik mengisi tinggi baris; gambar menyesuaikan tinggi wadahnya */
@@ -474,12 +488,13 @@ tfoot td { background: var(--sub); font-weight: 700; border-top: 1px solid var(-
 
 /* Filter bulan di judul halaman */
 .sel-bulan { align-items: center; }
-.sel-bulan svg { position: absolute; left: 13px; width: 16px; height: 16px; color: var(--accent); pointer-events: none; }
-.sel-bulan select { padding: 10px 36px 10px 38px; font-size: 13.5px; box-shadow: var(--shadow); }
-.sel-bulan.sel-bulan-saja select { padding-left: 16px; }
-.sel-tahun select { font-weight: 700; }
+.sel-bulan > svg { position: absolute; z-index: 1; left: 13px; top: 50%; width: 16px; height: 16px; margin-top: -8px; color: var(--accent); pointer-events: none; }
+.sel-bulan.sel-combo { --isi: 10px 38px 10px 38px; --huruf: 13.5px; }
+.sel-bulan.sel-bulan-saja { --isi: 10px 38px 10px 16px; }
+.sel-bulan .combo:not(.buka) .combo-input input { box-shadow: var(--shadow); }
+.sel-tahun .combo-input input { font-weight: 700; }
 /* tahun selain tahun berjalan: disorot agar pengguna sadar sedang melihat data tahun lain */
-.sel-tahun.lain select { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 9%, var(--panel)); color: var(--accent); }
+.sel-tahun.lain .combo:not(.buka) .combo-input input { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 9%, var(--panel)); color: var(--accent); }
 
 /* ---------- Tabel & kontrol ---------- */
 .tbar { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
@@ -983,7 +998,6 @@ button.doc-chip:hover { background: color-mix(in srgb, var(--accent) 10%, var(--
   .filter-kegiatan .saring { flex: 1 1 calc(50% - 5px); min-width: 0; }
   .filter-kegiatan .btn { flex: 1 1 calc(50% - 5px); order: 5; }
   .filter-kegiatan .search { flex: 1 1 100%; order: 10; }
-  .filter-kegiatan .saring select { text-overflow: ellipsis; }
   .ph .search input { width: 100%; }
   .panel { padding: 16px; border-radius: 18px; }
 
@@ -1149,16 +1163,14 @@ button.doc-chip:hover { background: color-mix(in srgb, var(--accent) 10%, var(--
 
 /* ---------- Dashboard: judul tabel berupa dropdown (Kegiatan Belanja ⇄ Kertas Kerja POK) ---------- */
 .judul-tabel { display: flex; }
-.judul-pilih { position: relative; display: inline-flex; align-items: center; max-width: 100%; }
-.judul-pilih select {
-  appearance: none; -webkit-appearance: none; border: 0; margin: 0; background: transparent; color: var(--ink);
-  font: inherit; letter-spacing: inherit; padding: 2px 34px 2px 0; border-radius: 8px; cursor: pointer; max-width: 100%; text-overflow: ellipsis;
-}
-.judul-pilih select option { font-family: var(--f-sans); font-size: 14px; font-weight: 600; color: var(--ink); background: var(--panel); }
-.judul-pilih::before { content: ""; position: absolute; right: 0; top: 50%; width: 24px; height: 24px; margin-top: -12px; border-radius: 50%; background: var(--sub); pointer-events: none; transition: background 0.15s; }
-.judul-pilih::after { content: ""; position: absolute; right: 9px; top: 50%; width: 6px; height: 6px; border-right: 2px solid var(--ink); border-bottom: 2px solid var(--ink); transform: translateY(-70%) rotate(45deg); pointer-events: none; }
-.judul-pilih:hover::before { background: var(--line); }
-.judul-pilih select:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.judul-pilih.sel-combo { --isi: 2px 34px 2px 0; --huruf: inherit; }
+.judul-pilih.sel-combo::before { letter-spacing: inherit; }
+.judul-pilih .combo-input input { border: 0; border-radius: 8px; background: transparent; font: inherit; letter-spacing: inherit; }
+.judul-pilih .combo.buka .combo-input input { background: transparent; box-shadow: none; }
+.judul-pilih .combo-input svg { right: 0; width: 24px; height: 24px; padding: 5px; border-radius: 50%; background: var(--sub); color: var(--ink); }
+.judul-pilih:hover .combo-input svg { background: var(--line); }
+.judul-pilih .combo-list { font-family: var(--f-sans); letter-spacing: normal; font-weight: 500; }
+.judul-pilih .combo-input input:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 
 /* ---------- Tabel Kertas Kerja POK (FA Detail SAKTI) ---------- */
 .info-pok { display: flex; align-items: flex-start; gap: 8px; margin: -6px 0 12px; font-size: 12.5px; line-height: 1.45; color: var(--muted); }
@@ -1447,7 +1459,6 @@ button.doc-chip:hover { background: color-mix(in srgb, var(--accent) 10%, var(--
 @media (min-width: 768px) {
   /* nama unit kerja panjang: dropdown filter dibatasi agar kolom cari tetap lega */
   .filter-kegiatan .sel.saring { max-width: 220px; }
-  .filter-kegiatan .sel.saring select { text-overflow: ellipsis; }
 }
 @media (max-width: 767px) {
   .filter-kegiatan .tabs { flex: 1 1 100%; }
@@ -2248,7 +2259,7 @@ button.doc-chip:hover { background: color-mix(in srgb, var(--accent) 10%, var(--
 .daftar-hps li.diubah { background: color-mix(in srgb, var(--accent) 6%, transparent); }
 
 @media (max-width: 1400px) {
-  .bi-baris { grid-template-columns: 90px minmax(150px, 1fr) 112px 158px 138px 130px 92px 132px auto; }
+  .bi-baris { grid-template-columns: 102px minmax(140px, 1fr) 112px 156px 136px 130px 92px 132px auto; }
   .bi-spk { grid-template-columns: minmax(170px, 1.4fr) minmax(140px, 1fr) 90px minmax(140px, 1fr) minmax(140px, 1fr) minmax(170px, auto); }
   .bi-sel { padding-left: 8px; padding-right: 8px; }
   .bi-simpan .btn { padding: 12px 14px; }
@@ -2295,8 +2306,7 @@ button.doc-chip:hover { background: color-mix(in srgb, var(--accent) 10%, var(--
   .bi-baris .bi-sel.bi-unit { grid-column: span 7; border-radius: 0 13px 0 0; }
   .bi-baris .bi-sel.bi-pekerjaan { order: 1; }
   .bi-baris .bi-sel:not(.bi-jenis):not(.bi-unit):not(.bi-pekerjaan) { order: 2; }
-  .bi-baris .bi-sel.bi-tanggal { grid-column: span 7; }
-  .bi-baris .bi-sel.bi-nomor { grid-column: span 5; }
+  .bi-baris .bi-sel.bi-tanggal, .bi-baris .bi-sel.bi-nomor { grid-column: span 6; }
   .baris-isian:not(.spk):not(.manual) .bi-sel.bi-hps { border-radius: 0; }
   .bi-baris .bi-sel.bi-simpan { border-radius: 0 0 13px 13px; }
   .bi-baris .bi-sel > input:not([type="checkbox"]), .bi-baris .bi-sel > select, .bi-baris .bi-sel .combo-input input { font-size: 16px; }

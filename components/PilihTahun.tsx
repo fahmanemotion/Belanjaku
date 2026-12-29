@@ -9,6 +9,7 @@
 import { useMemo } from "react";
 import Icon from "@/components/Icon";
 import { useStore } from "@/components/StoreProvider";
+import { PilihCombo } from "@/components/ui";
 import { tahunBerjalan, tahunTanggal } from "@/lib/data";
 import { pilihanTahun } from "@/lib/target";
 
@@ -27,25 +28,19 @@ export default function PilihTahun({ terkunci, onGanti }: { /** alasan tidak bis
     [tahunIni, tahunAktif, target, kegiatan, paket, pengaturanDokumen],
   );
   return (
-    <label className={`sel sel-bulan sel-tahun ${tahunAktif !== tahunIni ? "lain" : ""}`} title={terkunci ?? "Tahun anggaran — berlaku di semua menu"}>
-      <Icon name="calendar" />
-      <span className="sr">Tahun anggaran</span>
-      <select
-        value={tahunAktif}
-        disabled={!!terkunci}
-        onChange={(e) => {
-          pilihTahun(Number(e.target.value));
-          onGanti?.();
-        }}
-      >
-        {opsi.map((t) => (
-          <option key={t} value={t}>
-            TA {t}
-            {t === tahunIni ? " (berjalan)" : ""}
-          </option>
-        ))}
-      </select>
-    </label>
+    <PilihCombo
+      label="Tahun anggaran"
+      title={terkunci ?? "Tahun anggaran — berlaku di semua menu"}
+      kelas={`sel-bulan sel-tahun ${tahunAktif !== tahunIni ? "lain" : ""}`}
+      ikon={<Icon name="calendar" />}
+      value={String(tahunAktif)}
+      disabled={!!terkunci}
+      onChange={(t) => {
+        pilihTahun(Number(t));
+        onGanti?.();
+      }}
+      opsi={opsi.map((t) => ({ value: String(t), label: `TA ${t}${t === tahunIni ? " (berjalan)" : ""}` }))}
+    />
   );
 }
 
