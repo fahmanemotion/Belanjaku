@@ -41,7 +41,8 @@ perjadin ───────────────────────�
 1. **Belanja** — **jalan pintas: satu baris untuk satu kegiatan** (sejak v85; Operator Pengadaan & Administrator). Isi Dokumen (Kwitansi / SPK),
    Kegiatan, Unit, MAK, Penyedia, tanggal & nomor Nota Dinas, lalu **Upload HPS**: semua tahapnya terbit sekaligus dan menunggu validasi
    Pejabat Pengadaan & PPK. Kolom **Tgl & No. tiap dokumen** langsung tampil di
-   bawah barisnya (Kwitansi 5 dokumen, SPK 16). Nomornya disusun otomatis (lihat *Nomor dokumen* di bawah); tombol **Tulis manual / Otomatis** ada
+   bawah barisnya (Kwitansi 5 dokumen, SPK 16). Nomornya sudah terisi dari awal (lihat *Nomor dokumen* di bawah): selama
+   tanggal dokumennya belum diisi memakai tanggal Nota Dinas, lalu menyesuaikan begitu tanggalnya diisi. Tombol **Tulis manual / Otomatis** ada
    di kolom nomor masing-masing dan pilihannya diingat di perangkat itu. Tanggal Kwitansi mengikuti aturan bawaan sampai diubah; tanggal SPK
    **diisi masing-masing**. Penanda tangan, batas pelaksanaan, dan jam pembukaan ada di **Rincian lain**; **Tulis manual** untuk MAK dan
    **Ketik manual** untuk HPS ada di atas kolomnya. SPK menambah satu baris isian (bidang penyedia, pagu, jangka waktu). HPS di atas Rp50 juta memindahkan
@@ -221,11 +222,11 @@ tahap di kolom `kontrak`), tetapi tidak tampil di menu Kwitansi.
 | 4. Evaluasi, Negosiasi & BAHPL | **Pejabat Pengadaan** | Tanggal & nomor masing-masing BA Pembukaan / Evaluasi / Klarifikasi & Negosiasi / BAHPL, jam pembukaan, kelengkapan penawaran, harga hasil negosiasi (total ≤ penawaran) | BA Pembukaan, BA Evaluasi, BA Klarifikasi & Negosiasi + lampiran, BAHPL |
 | 5. SPK & Surat Pesanan | **PPK** | Nomor & tanggal SPK dan SP; batas selesai = tanggal SP + jangka waktu − 1 | SPK, Syarat Umum SPK, Surat Pesanan, Tanda Terima Dokumen |
 | 6. Pemeriksaan & Serah Terima | **PPK** | BA Pemeriksaan, BAST, BAPHP (serah terima hasil pekerjaan ke KPA). Keterlambatan & denda 1‰/hari (nilai SPK tanpa PPN) ditampilkan | BA Pemeriksaan + lampiran, BAST + lampiran, BA Serah Terima ke KPA, Tanda Terima Barang |
-| 7. Dokumen Pembayaran | **PPK** | Permohonan pembayaran, nomor SPTJB/kuitansi (opsional), BA Pembayaran → **dokumen belanja jenis Kontrak** | Permintaan Pembayaran, Resume Kontrak, BA Pembayaran, Kwitansi (KPA & penyedia), Daftar Kelengkapan SPK |
+| 7. Dokumen Pembayaran | **PPK** | Permohonan pembayaran, BA Pembayaran, nomor & tanggal kuitansi → **dokumen belanja jenis Kontrak** | Permintaan Pembayaran, Resume Kontrak, BA Pembayaran, Kwitansi (KPA & penyedia), Daftar Kelengkapan SPK |
 
 - **Nomor dokumen SPK** (sejak v91) memakai `KO`: `PL.102/<KODE>/<PPK|PP>-<RM|BLU>/KO/<BBTTUU>/PIP.MKS-<tahun>`, mis.
   `PL.102/SPK/PPK-BLU/KO/122902/PIP.MKS-2026`. Kode PPK: Nota Dinas `HPS`, SPK `SPK`, Surat Pesanan `SP`, BA Pemeriksaan `BAPP`, BAST `BAST`,
-  BAPHP `BAPHP`, BA Pembayaran `BAP`. Kode Pejabat Pengadaan (`PP`): Undangan `PNW`, BA Pembukaan `PBK`, BA Evaluasi `BA.EV`, BA Klarifikasi &
+  BAPHP `BAPHP`, BA Pembayaran `BAP`, Kuitansi `KW` (sejak v92; `PL.102/KW/PPK-BLU/KO/…`, dibedakan dari Kwitansi oleh `KO`). Kode Pejabat Pengadaan (`PP`): Undangan `PNW`, BA Pembukaan `PBK`, BA Evaluasi `BA.EV`, BA Klarifikasi &
   Negosiasi `BA.KTN`, BAHPL `BAHPL`; Dokumen Pengadaan tanpa kode (`PL.102/PP-BLU/KO/…`). Aturan enam angka, Otomatis / Tulis manual, dan
   larangan nomor kembar sama dengan Kwitansi, tetapi nomor urutnya dihitung sendiri. Surat penawaran dan permohonan pembayaran memakai nomor
   dari penyedia. Nomor yang sudah terbit dengan pola lama tetap apa adanya.
@@ -381,6 +382,8 @@ barunya di-push:
 - `20261230170000_nomor_dokumen_spk.sql` (v91): larangan nomor kembar juga untuk dokumen SPK (`app.nomor_paket`), dan
   `simpan_tahap_kontrak` menyimpan tanggal BA evaluasi, BA klarifikasi & negosiasi, dan BAHPL sendiri-sendiri. Paket lama tetap memakai
   satu tanggal untuk keempat berita acaranya.
+- `20261230180000_nomor_kuitansi_spk.sql` (v92): nomor kuitansi SPK ikut larangan nomor kembar (`app.nomor_paket`). Yang sudah tersimpan,
+  termasuk yang kosong, tidak berubah.
 
 ### Langkah pertama (sekali saja, di dashboard Supabase)
 

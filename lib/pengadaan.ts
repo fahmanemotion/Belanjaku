@@ -285,6 +285,7 @@ export const DOKUMEN_BERNOMOR: Record<AlurPaket, Partial<Record<JenisNomor, { na
     bast: { nama: "BAST", kode: "BAST/PPK" },
     bsthp: { nama: "BAPHP", kode: "BAPHP/PPK" },
     bayar: { nama: "BA Pembayaran", kode: "BAP/PPK" },
+    kw: { nama: "Kuitansi", kode: "KW/PPK" },
   },
 };
 const JALUR: Record<AlurPaket, string> = { Kwitansi: "KW", Kontrak: "KO" };
@@ -330,6 +331,7 @@ const nomorDokumen = (p: Paket): NomorDokumen => {
     bast: terima?.bastNomor,
     bsthp: terima?.bsthpNomor,
     bayar: bayar?.bapNomor,
+    kw: bayar?.kwNomor,
   };
 };
 

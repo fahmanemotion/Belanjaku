@@ -36,19 +36,22 @@ export interface NilaiNomor {
   manual: boolean;
   /** yang diketik (mode manual): bagian tengah, atau nomor lengkap bila memuat garis miring */
   isi: string;
+  /** nomor tersimpan yang polanya lain (mis. 339): selama tidak diubah, disimpan kembali apa adanya */
+  asli?: string;
 }
 
 /** Nilai awal dari nomor tersimpan. Nomor yang bukan buatan aplikasi (termasuk pola lama) dibuka apa adanya, jadi tidak ikut berubah. */
 export function nomorAwal(jenis: JenisNomor, nomor: string | undefined, otomatis: string, alur: AlurPaket = "Kwitansi"): NilaiNomor {
   if (!nomor) return { manual: false, isi: "" };
   const t = tengahNomor(jenis, nomor, alur);
-  return t === otomatis ? { manual: false, isi: "" } : { manual: true, isi: t ?? nomor };
+  if (t === null) return { manual: true, isi: nomor, asli: nomor };
+  return t === otomatis ? { manual: false, isi: "" } : { manual: true, isi: t };
 }
 
 /** Nomor lengkap yang akan disimpan ("" bila belum diisi) */
 export function nomorLengkap(nilai: NilaiNomor, jenis: JenisNomor, dana: string, tanggal: string, otomatis: string, alur: AlurPaket = "Kwitansi"): string {
   const t = nilai.manual ? nilai.isi.trim() : otomatis;
-  if (!t || t.includes("/")) return t;
+  if (!t || t.includes("/") || (nilai.manual && t === nilai.asli)) return t;
   if (!tanggal) return ""; // tahun pada nomornya diambil dari tanggal dokumen
   const { awal, akhir } = polaNomor(jenis, dana, tanggal, alur);
   return awal + t + akhir;
@@ -80,14 +83,14 @@ export default function IsianDokumen({
   acuan?: { nama: string; tanggal: string };
   nilai: NilaiNomor;
   onChange: (n: NilaiNomor) => void;
-  /** bagian tengah nomor otomatis untuk tanggal ini */
+  /** bagian tengah nomor otomatis untuk tanggal ini; selama tanggalnya kosong: nomor sementara */
   otomatis: string;
   /** pesan bila nomornya sudah dipakai dokumen lain */
   kembar?: string | null;
   alur?: AlurPaket;
 }) {
   const lengkap = nomorLengkap(nilai, jenis, dana, tanggal, otomatis, alur);
-  const janggal = nilai.manual ? bentukNomor(nilai.isi.trim(), tanggal) : null;
+  const janggal = nilai.manual && nilai.isi.trim() !== nilai.asli ? bentukNomor(nilai.isi.trim(), tanggal) : null;
   return (
     <div className="full isian-dok">
       <div className="bi-baris">
@@ -106,7 +109,7 @@ export default function IsianDokumen({
             nilai.manual ? (
               <TombolKolom teks="Otomatis" ket="nomor disusun aplikasi dari bulan, tanggal, dan nomor urut" onClick={() => onChange({ ...nilai, manual: false })} />
             ) : (
-              <TombolKolom teks="Tulis manual" ket="ketik nomornya sendiri" onClick={() => onChange({ manual: true, isi: nilai.isi || otomatis })} />
+              <TombolKolom teks="Tulis manual" ket="ketik nomornya sendiri" onClick={() => onChange({ ...nilai, manual: true, isi: nilai.isi || otomatis })} />
             )
           }
         >
@@ -114,7 +117,7 @@ export default function IsianDokumen({
             className="mono"
             value={nilai.manual ? nilai.isi : otomatis}
             readOnly={!nilai.manual}
-            onChange={(e) => onChange({ manual: true, isi: e.target.value })}
+            onChange={(e) => onChange({ ...nilai, manual: true, isi: e.target.value })}
             placeholder={otomatis || (tanggal ? "pilih sumber dana dulu" : "isi tanggalnya dulu")}
             title={lengkap || undefined}
             spellCheck={false}
@@ -130,7 +133,7 @@ export default function IsianDokumen({
         ) : tanggal ? (
           "Ketik 6 angka tengahnya (bulan, tanggal, nomor urut) atau nomor lengkap."
         ) : (
-          `Isi tanggal ${dok}; nomornya mengikuti tanggal itu.`
+          `Isi tanggal ${dok}; nomornya menyesuaikan tanggal itu.`
         )}
       </small>
       {kembar && <small className="teks-galat">{kembar}</small>}

@@ -738,6 +738,7 @@ function DetailKontrak({ p, onClose, onForm, onCetak }: { p: Paket; onClose: () 
             <dl className="rinci">
               <div><dt>Permohonan</dt><dd className="mono">{ko.bayar.mohonNomor} · {tanggal(ko.bayar.mohonTanggal)}</dd></div>
               <div><dt>BA Pembayaran</dt><dd className="mono">{ko.bayar.bapNomor} · {tanggal(ko.bayar.bapTanggal)}</dd></div>
+              <div><dt>Kuitansi</dt><dd className="mono">{ko.bayar.kwNomor || "tanpa nomor"} · {tanggal(ko.bayar.kwTanggal)}</dd></div>
               {p.pengajuanId && (
                 <div>
                   <dt>Dokumen belanja</dt>
@@ -843,7 +844,10 @@ function Teks({ label, value, onChange, placeholder }: { label: string; value: s
   );
 }
 
-/** Tanggal & nomor dokumen satu tahap SPK. Yang belum pernah disimpan mulai kosong: tanggal tiap dokumen diisi masing-masing. */
+/**
+ * Tanggal & nomor dokumen satu tahap SPK. Tanggal yang belum pernah disimpan mulai kosong dan diisi masing-masing; sampai
+ * diisi, kolom nomornya menampilkan nomor dengan tanggal Nota Dinas.
+ */
 function useDokumen(p: Paket, awal: Partial<Record<JenisNomor, { nomor?: string; tanggal?: string }>>) {
   const { nomorDipakai } = useStore();
   const otomatis = (t: string) => nomorOtomatis(nomorDipakai, p.dana, t, p.id, "Kontrak");
@@ -875,7 +879,7 @@ function useDokumen(p: Paket, awal: Partial<Record<JenisNomor, { nomor?: string;
         min={min || undefined}
         nilai={nilai(j)}
         onChange={(n) => ubah(j, { nilai: n })}
-        otomatis={otomatis(tgl(j))}
+        otomatis={otomatis(tgl(j) || p.nd.tanggal)}
         kembar={ganda?.jenis === j ? ganda.pesan : null}
       />
     ),
@@ -1508,9 +1512,8 @@ function FormPembayaran({ p, onClose, onAturDipa }: { p: Paket; onClose: () => v
   const minimal = p.kontrak?.terima?.bastTanggal ?? "";
   const [mohonNomor, setMohonNomor] = useState(b?.mohonNomor ?? "");
   const [mohonTgl, setMohonTgl] = useState(b?.mohonTanggal ?? "");
-  const [kwNomor, setKwNomor] = useState(b?.kwNomor ?? "");
-  const [kwTgl, setKwTgl] = useState(b?.kwTanggal ?? "");
-  const dok = useDokumen(p, { bayar: { nomor: b?.bapNomor, tanggal: b?.bapTanggal } });
+  const dok = useDokumen(p, { bayar: { nomor: b?.bapNomor, tanggal: b?.bapTanggal }, kw: { nomor: b?.kwNomor, tanggal: b?.kwTanggal } });
+  const kwTgl = dok.tgl("kw");
   const bapTgl = dok.tgl("bayar");
   const penyedia = dataPenyedia(referensi.penyedia.find((x) => x.id === p.penyediaId));
   const kurangPeny = kurangPenyedia(penyedia);
@@ -1524,12 +1527,12 @@ function FormPembayaran({ p, onClose, onAturDipa }: { p: Paket; onClose: () => v
       ["Tanggal permohonan", mohonTgl, minimal, "tanggal BAST"],
       ["Tanggal BA pembayaran", bapTgl, mohonTgl, "tanggal permohonan"],
       ["Tanggal kuitansi", kwTgl, mohonTgl, "tanggal permohonan"],
-    ]) ?? dok.salah({ bayar: "BA pembayaran" });
+    ]) ?? dok.salah({ bayar: "BA pembayaran", kw: "kuitansi" });
     if (salah) return toast(salah);
     const r = await simpanTahapKontrak(p.id, 7, {
       mohonNomor: mohonNomor.trim(),
       mohonTanggal: mohonTgl,
-      kwNomor: kwNomor.trim(),
+      kwNomor: dok.no("kw"),
       kwTanggal: kwTgl,
       bapNomor: dok.no("bayar"),
       bapTanggal: bapTgl,
@@ -1583,7 +1586,7 @@ function FormPembayaran({ p, onClose, onAturDipa }: { p: Paket; onClose: () => v
       )}
       <IsianSurat dok="Permohonan Pembayaran" tanggal={mohonTgl} onTanggal={setMohonTgl} min={minimal} nomor={mohonNomor} onNomor={setMohonNomor} contoh="PP-NO.030/SURVEY-MASYARAKAT/X/2026" catatan="Nomor dari penyedia." />
       {dok.kolom("bayar", "BA Pembayaran", mohonTgl || minimal)}
-      <IsianSurat dok="Kuitansi" tanggal={kwTgl} onTanggal={setKwTgl} min={mohonTgl || minimal} nomor={kwNomor} onNomor={setKwNomor} contoh="339" catatan="Nomor SPTJB/kuitansi boleh kosong." />
+      {dok.kolom("kw", "Kuitansi", mohonTgl || minimal)}
     </Modal>
   );
 }
