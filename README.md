@@ -201,10 +201,13 @@ Mengikuti berkas `NODIN_KWITANSI.xlsx` (sheet pertama s.d. terakhir). Satu **pak
 - **PPK per sumber dana**: paket RM ditangani **PPK RM**, paket BLU ditangani **PPK BLU**. Pilihan PPK di Nota Dinas mengikuti sumber dana,
   PPK hanya bisa membuat Nota Dinas untuk sumber dananya, dan cetak dokumen belanja menawarkan PPK sesuai sumber dana dokumen.
   (Sejak 20 Des 2026 menggantikan peran tunggal "PPK"; akun PPK lama dipindah ke PPK BLU — migrasi `20261220180000_ppk_rm_blu.sql`.)
-- **Cetak**: tombol cetak pada tiap tahap atau *Cetak semua* di rincian paket; pilih dokumen di bar atas pratinjau. Kertas A4, satu dokumen per
-  halaman. Di jendela cetak browser pilih ukuran **A4**, skala **100% / Default**, dan margin **Default**. Di Chrome & Edge
-  tanggal, judul, dan alamat web dari browser otomatis tidak ikut tercetak (halaman pertama dicetak tanpa margin atas/bawah
-  browser, jaraknya diganti padding lembar); di Safari / Firefox matikan **Header dan footer** di jendela cetak.
+- **Cetak**: tombol cetak pada tiap tahap atau *Cetak semua* di rincian paket; pilih dokumen di bar atas pratinjau. Kertas A4. Sejak v93
+  pratinjau sudah berupa lembar A4 yang sama dengan hasil cetaknya (`components/LembarDokumen.tsx`, `lib/lembar.ts`): dokumen yang
+  panjang dibagi menjadi beberapa lembar, **kop surat dan kaki halaman hanya di lembar pertama** (kakinya selalu di dasar kertas), dan
+  judul kolom tabel diulang di lembar berikutnya. Baris jumlah tidak dipisah dari barang terakhir, tanda tangan tidak berdiri sendiri.
+  SPK, BAHPL, dan dokumen padat lain dirapatkan bila hanya lewat sedikit dari satu halaman. Tanggal, judul, dan alamat web dari browser
+  tidak ikut tercetak. Di jendela cetak browser pilih ukuran **A4** dan margin **Default**; di Chrome & Edge ukurannya tetap A4 walau
+  *Scale* bukan 100%, di browser lain pilih skala **100%**.
   Kop surat & logo kaki halaman **tertanam di kode** (`lib/gambarDokumen.ts`, data URI) sehingga tidak ada file gambar
   terpisah yang perlu diunggah; motto kaki halaman memakai huruf *Brush Script MT* (tersedia di Windows & macOS).
 

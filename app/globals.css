@@ -1627,8 +1627,10 @@ button.doc-chip:hover { background: color-mix(in srgb, var(--accent) 10%, var(--
 .pratinjau-kosong { margin: 40px auto; text-align: center; color: #fff; font-weight: 600; }
 .pratinjau-dok { background: rgba(10, 10, 12, 0.84); }
 
-/* ---------- Halaman dokumen A4 (format berkas Excel; margin = @page di CetakPengadaan) ---------- */
+/* ---------- Halaman dokumen A4 (format berkas Excel; satu .dok-hal = satu lembar kertas, dibagi oleh lib/lembar.ts) ---------- */
 .dok-tumpuk { display: grid; justify-content: center; gap: 24px; }
+/* dokumen utuh sebelum dibagi menjadi lembar: hanya untuk diukur */
+.dok-sumber { position: absolute; top: 0; left: 0; width: 0; height: 0; overflow: hidden; visibility: hidden; }
 .dok-hal {
   position: relative; box-sizing: border-box; width: 210mm; min-height: 297mm; margin: 0 auto;
   padding: 12mm 15mm 12mm 18mm; background: #fff; color: #000; color-scheme: light;
@@ -1652,7 +1654,7 @@ button.doc-chip:hover { background: color-mix(in srgb, var(--accent) 10%, var(--
 .dok-hal th, .dok-hal td { padding: 0; border: 0; background: none; color: #000; font-size: inherit; font-weight: 400; white-space: normal; text-align: left; vertical-align: top; }
 .dok-hal tbody tr:hover td { background: none; }
 .dok-kop { display: block; width: 100%; height: auto; margin-bottom: 5mm; }
-.dok-kaki { margin-top: auto; padding-top: 6mm; display: flex; align-items: center; gap: 4mm; break-inside: avoid; }
+.dok-kaki { margin-top: auto; padding-top: 6mm; flex: none; display: flex; align-items: center; gap: 4mm; break-inside: avoid; }
 .kaki-kan { width: 20mm; height: auto; flex: none; }
 .kaki-moto { flex: 1; min-width: 0; height: 9mm; }
 .kaki-moto text { font-family: "Brush Script MT", "Brush Script Std", "Segoe Script", cursive; font-style: italic; font-size: 80px; fill: #000; }
@@ -1682,6 +1684,8 @@ button.doc-chip:hover { background: color-mix(in srgb, var(--accent) 10%, var(--
 .dok-tabel { margin-top: 4mm; table-layout: fixed; }
 .dok-tabel th, .dok-tabel td { border: 0.8pt solid #000; padding: 0.7mm 1.5mm; vertical-align: middle; overflow-wrap: anywhere; }
 .dok-tabel th { text-align: center; line-height: 1.15; }
+/* kolom "No." sempit: judul & angkanya tetap satu baris */
+.dok-tabel thead tr:first-child > th:first-child, .dok-tabel .baris-item td:first-child { padding-left: 0.3mm; padding-right: 0.3mm; white-space: nowrap; }
 .dok-tabel th.kecil { font-size: 10pt; }
 .dok-tabel .baris-judul td, .dok-hal tr.baris-judul > td { font-weight: 700; }
 /* volume & harga satuan berpecahan panjang: tetap satu baris (143,255 · 9.034.088,40) */
@@ -1691,6 +1695,8 @@ button.doc-chip:hover { background: color-mix(in srgb, var(--accent) 10%, var(--
 .dok-tabel .rp.angka-rapat.kecil { font-size: 0.72em; }
 .dok-tabel .baris-item td:first-child, .dok-tabel .baris-item td:nth-child(3), .dok-tabel .baris-item td:nth-child(4) { text-align: center; }
 .tabel-hps .baris-item td:nth-child(5), .tabel-hps .baris-item td:nth-child(6) { text-align: right; }
+.dok-tabel .baris-item td:nth-child(4) { padding-left: 0.3mm; padding-right: 0.3mm; }
+.dok-tabel .baris-item td.satuan-panjang { font-size: 0.8em; }
 .dok-tabel .baris-kosong td { height: 5mm; }
 .dok-tabel .baris-tipis td { height: 2.5mm; }
 .dok-tabel .baris-total td.tengah { text-align: center; }
@@ -1699,6 +1705,8 @@ button.doc-chip:hover { background: color-mix(in srgb, var(--accent) 10%, var(--
 .tabel-blok tbody td { border-top: 0; border-bottom: 0; vertical-align: top; }
 .tabel-blok tbody .blok-jarak td { height: 7mm; }
 .tabel-blok tbody .blok-akhir td { border-bottom: 0.8pt solid #000; }
+/* tabel yang bersambung ke lembar berikutnya ditutup garis bawah */
+.tabel-blok.putus > tbody > tr:last-child > td { border-bottom: 0.8pt solid #000; }
 .tabel-blok tbody .baris-total td { border: 0.8pt solid #000; vertical-align: middle; }
 .tabel-lamp-bap .baris-item td:nth-child(5) { text-align: center; font-family: "Segoe UI Symbol", "DejaVu Sans", sans-serif; }
 
@@ -1721,7 +1729,7 @@ button.doc-chip:hover { background: color-mix(in srgb, var(--accent) 10%, var(--
 /* Kwitansi */
 .kw-kotak { border: 1pt solid #000; padding: 4mm 3mm 0; font-size: 11pt; }
 .kw-judul { margin-bottom: 8mm; }
-.kw-kepala { width: auto; margin-left: 29%; margin-bottom: 10mm; }
+.dok-hal .kw-kepala { width: 71%; margin-left: 29%; margin-bottom: 10mm; }
 .kw-kepala td:first-child { width: 33mm; }
 .kw-isi td:first-child { width: 33mm; }
 .kw-isi td:nth-child(2) { width: 3mm; }
@@ -1769,15 +1777,14 @@ button.doc-chip:hover { background: color-mix(in srgb, var(--accent) 10%, var(--
   /* latar gelap pratinjau tidak ikut tercetak (mis. bila opsi "Grafik latar" dinyalakan) */
   .pratinjau.pratinjau-dok { background: none; }
   .pratinjau-dok .pratinjau-bar { display: none; }
+  .pratinjau-dok .dok-sumber { display: none; }
   body.ada-cetak .pratinjau-dok .dok-tumpuk { display: block; zoom: 1 !important; }
-  .pratinjau-dok .dok-hal { width: auto; min-height: 0; margin: 0; padding: 0; box-shadow: none; }
+  /* Chrome/Edge: 100vw = lebar kertas setelah "Scale" di jendela cetak; kebalikannya mengembalikan ukuran ke A4 */
+  body.ada-cetak .cetak-chromium .dok-tumpuk { zoom: calc(100vw / 210mm) !important; }
+  body.ada-cetak .cetak-chromium .dok-tumpuk:has(> .lanskap:first-child) { zoom: calc(100vw / 297mm) !important; }
+  /* satu lembar = satu halaman; 1 mm lebih pendek dari kertas supaya pembulatan tidak menambah halaman kosong */
+  .pratinjau-dok .dok-hal { margin: 0; min-height: 296mm; padding-bottom: 11mm; box-shadow: none; }
   .pratinjau-dok .dok-hal + .dok-hal { break-before: page; }
-  /* tinggi area cetak A4 dikurangi margin atas & bawah (12 mm + 12 mm) → kaki halaman di dasar kertas */
-  .pratinjau-dok .dok-hal.ada-kaki { min-height: 272mm; }
-  /* Chrome/Edge: halaman pertama tanpa margin atas & bawah (@page :first di CetakPengadaan) supaya tanggal, judul,
-     dan URL dari browser tidak ikut tercetak; jarak 12 mm-nya dipindah menjadi padding lembar pertama */
-  .pratinjau-dok.tanpa-header-browser .dok-hal:first-child { padding-top: 12mm; padding-bottom: 12mm; }
-  .pratinjau-dok.tanpa-header-browser .dok-hal.ada-kaki:first-child { min-height: 296mm; }
   .dok-hal img { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .dok-tabel tr, .ttd-blok, .ttd-dua { break-inside: avoid; }
 }
@@ -2098,7 +2105,7 @@ button.doc-chip:hover { background: color-mix(in srgb, var(--accent) 10%, var(--
 .kt-tabel-eval { font-size: 9.5pt; }
 .kt-tabel-eval th.kecil { font-size: 8pt; font-weight: 400; }
 .kt-tabel-eval th:first-child { width: 7%; }
-.kt-tabel-eval th:nth-child(2) { width: 22%; }
+.kt-tabel-eval th:nth-child(2) { width: 20%; }
 .kt-legenda { margin: 1.5mm 0 0 8mm; font-size: 9.5pt; line-height: 1.25; }
 .kt-hasil { width: auto; margin-top: 1mm; }
 .kt-hasil td { padding: 0 3mm 0 0; white-space: nowrap; }
@@ -2146,10 +2153,21 @@ button.doc-chip:hover { background: color-mix(in srgb, var(--accent) 10%, var(--
 .dok-hal.kt-padat .ttd-kanan, .dok-hal.kt-padat .ttd-dua { margin-top: 4mm; }
 .dok-hal.kt-padat .tabel-blok tbody .blok-jarak td { height: 3mm; }
 .dok-hal.kt-padat .kt-butir > li { margin-top: 0.2em; }
-.kt-surat-atas { grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); }
+/* nomor surat 6 angka cukup satu baris */
+.kt-surat-atas { grid-template-columns: minmax(0, 1fr) 62mm; column-gap: 3mm; }
+.kt-kv-surat td:first-child { width: 18mm; }
+.kt-kepada { margin-left: 0; }
+/* tingkat paling rapat: dokumen yang lewat sedikit dari satu halaman tetap satu halaman */
+.dok-hal.kt-rapat { line-height: 1.1; }
+.dok-hal.kt-rapat .jarak { margin-top: 0.4em; }
+.dok-hal.kt-rapat .ttd-ruang { height: 13mm; }
+.dok-hal.kt-rapat .kt-tabel-ringkas td { height: 7mm; }
+.dok-hal.kt-rapat .kt-spk { margin-top: 1.5mm; font-size: 8.6pt; line-height: 1.08; }
+.dok-hal.kt-rapat .kt-spk > tbody > tr > td { padding-top: 0.7mm; padding-bottom: 0.7mm; }
+.dok-hal.kt-rapat .kt-spk > tbody > tr > td.kt-spk-isi { padding: 0; }
 .kt-kv-paket.kt-kv-sedang td:first-child { width: 40mm; }
 .kt-spk .kt-spk-isi .dok-tabel { border-style: hidden; }
-.kt-tabel-eval th.kecil { font-size: 7.5pt; overflow-wrap: normal; word-break: normal; hyphens: auto; }
+.kt-tabel-eval th.kecil { font-size: 7.5pt; padding-left: 0.4mm; padding-right: 0.4mm; overflow-wrap: normal; word-break: normal; hyphens: manual; }
 .dok-kv.kt-resume td:nth-child(2) { text-align: left; }
 .dok-kv.kt-resume td:nth-child(3) { width: 4mm; text-align: center; }
 .dok-kv.kt-resume td[colspan] { text-align: justify; }
@@ -2163,8 +2181,7 @@ button.doc-chip:hover { background: color-mix(in srgb, var(--accent) 10%, var(--
 /* Halaman melintang (Jadwal Pengadaan & Lampiran BA Negosiasi): A4 landscape lewat halaman bernama "lanskap" */
 .dok-hal.lanskap { width: 297mm; min-height: 210mm; padding: 12mm 15mm; }
 @media print {
-  .pratinjau-dok .dok-hal.lanskap { page: lanskap; width: auto; min-height: 0; padding: 0; }
-  .pratinjau-dok.tanpa-header-browser .dok-hal.lanskap:first-child { padding-top: 12mm; padding-bottom: 12mm; }
+  .pratinjau-dok .dok-hal.lanskap { page: lanskap; min-height: 209mm; }
 }
 
 /* ---------- Menu Belanja: tabel Kwitansi & SPK ---------- */

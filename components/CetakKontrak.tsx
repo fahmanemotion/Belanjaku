@@ -11,6 +11,7 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import Icon from "./Icon";
+import LembarDokumen from "./LembarDokumen";
 import PilihDokumen from "./PilihDokumen";
 import { useStore } from "./StoreProvider";
 import { INSTANSI, KOSONG, LEBAR_A4, Kaki, Kop, Kv, Rp, RpSatuan, Ttd, TtdDua, barisItem, bawahPejabat, bawahPenyedia, browserChromium } from "./CetakPengadaan";
@@ -177,9 +178,7 @@ export default function CetakKontrak({ p, tahap, onClose }: { p: Paket; tahap?: 
   };
 
   return createPortal(
-    <div className={`pratinjau pratinjau-dok${chromium ? " tanpa-header-browser" : ""}`} role="dialog" aria-modal="true" aria-label={`Pratinjau dokumen ${p.id}`}>
-      {/* Jadwal & Lampiran BA Negosiasi dicetak melintang (halaman bernama "lanskap"), seperti berkas contoh */}
-      <style>{`@page { size: A4; margin: 12mm 15mm 12mm 18mm; } @page lanskap { size: A4 landscape; margin: 12mm 15mm; }${chromium ? " @page :first { margin-top: 0; margin-bottom: 0; } @page lanskap:first { margin-top: 0; margin-bottom: 0; }" : ""}`}</style>
+    <div className={`pratinjau pratinjau-dok${chromium ? " cetak-chromium" : ""}`} role="dialog" aria-modal="true" aria-label={`Pratinjau dokumen ${p.id}`}>
       <div className="pratinjau-bar">
         <div>
           <b>Dokumen kontrak</b>
@@ -212,11 +211,11 @@ export default function CetakKontrak({ p, tahap, onClose }: { p: Paket; tahap?: 
         {dicetak.length === 0 ? (
           <p className="pratinjau-kosong">Pilih dokumen yang akan dicetak.</p>
         ) : (
-          <div className="dok-tumpuk" style={{ zoom: skala }}>
+          <LembarDokumen skala={skala}>
             {dicetak.map((x) => (
               <Fragment key={x.kode}>{HALAMAN[x.kode](d)}</Fragment>
             ))}
-          </div>
+          </LembarDokumen>
         )}
       </div>
     </div>,
@@ -328,9 +327,12 @@ function TabelBarang({ item, kepala, isi, lebar, kelas = "" }: { item: ItemPaket
       </colgroup>
       <thead>
         <tr>
-          {kepala.map((h, i) => (
-            <th key={i}>{h}</th>
-          ))}
+          {/* kolom satuan tanpa judul: judul Volume melebar ke atasnya */}
+          {kepala.map((h, i) => (h === "" ? null : (
+            <th key={i} colSpan={kepala[i + 1] === "" ? 2 : undefined}>
+              {h}
+            </th>
+          )))}
         </tr>
       </thead>
       <tbody>
@@ -444,7 +446,7 @@ function Hps(d: D) {
           <col style={{ width: "5%" }} />
           <col />
           <col style={{ width: "9%" }} />
-          <col style={{ width: "8%" }} />
+          <col style={{ width: "10.5%" }} />
           <col style={{ width: "14%" }} />
           <col style={{ width: "19%" }} />
         </colgroup>
@@ -623,7 +625,7 @@ function KotakSpesifikasi({ item }: { item: ItemPaket[] }) {
                 <td className="kt-satuan">{x.satuan}</td>
               </tr>
               {x.spesifikasi.map((s, j) => (
-                <tr key={j}>
+                <tr key={j} className="baris-spek">
                   <td />
                   <td colSpan={3}>{barisSpesifikasi(s)}</td>
                 </tr>
@@ -653,7 +655,7 @@ function TabelDkh({ item, harga, total, ppn }: { item: ItemPaket[]; harga: (x: I
         <col style={{ width: "6%" }} />
         <col />
         <col style={{ width: "9%" }} />
-        <col style={{ width: "8%" }} />
+        <col style={{ width: "10.5%" }} />
         <col style={{ width: "16%" }} />
         <col style={{ width: "19%" }} />
       </colgroup>
@@ -1076,7 +1078,7 @@ function BaEvaluasi(d: D) {
         ], isi: [M, M, M, M, M, M, M] })}
       {tabel({ judul: "B. Evaluasi Teknis", kepala: ["Surat Penawaran ditandatangani oleh pihak sebagaimana ketentuan 6.2", "Mencantumkan Penawaran Harga", "Jangka waktu berlakunya surat penawaran tidak kurang dari waktu sebagaimana tercantum dalam LDP", "Hasil Evaluasi", "Ket."], isi: [M, M, M, M, M] })}
       {tabel({ judul: "C. Evaluasi Harga", kepala: ["Harga Penawaran < 80% HPS (Ya/Tidak)", "Harga Satuan Penawaran > 110% HPS (Ya/Tidak)", "Harga Penawaran Terkoreksi > Nilai Total HPS (Ya/Tidak)", "Catatan Evaluasi", "Ket."], isi: [yt(kurang80), yt(satuanLebih), yt(lebihHps), M, M] })}
-      {tabel({ judul: "D. Evaluasi Kualifikasi", kepala: ["SIUP", "SITU", "TDP", "Akta", "NPWP", "Lap. Pajak Tahunan", "Lap. Bulanan /SKF", "Data Pengalaman", "Data Pek. yg sedang dilaksanakan", "Catatan Evaluasi", "Ket."], isi: [M, M, M, M, M, M, M, M, M, M, M] })}
+      {tabel({ judul: "D. Evaluasi Kualifikasi", kepala: ["SIUP", "SITU", "TDP", "Akta", "NPWP", "Lap. Pajak Tahunan", "Lap. Bulanan /SKF", "Data Penga\u00ADlaman", "Data Pek. yg sedang dilak\u00ADsana\u00ADkan", "Catatan Evaluasi", "Ket."], isi: [M, M, M, M, M, M, M, M, M, M, M] })}
       <div className="kt-legenda miring">
         <p>Keterangan :</p>
         <p>M : Memenuhi</p>
@@ -1197,7 +1199,7 @@ function BaNegosiasi(d: D) {
           </div>
         </li>
       </ol>
-      <p className="jarak">KESIMPULAN</p>
+      <p className="jarak judul-bagian">KESIMPULAN</p>
       <p className="rata">
         Sebagai hasil Klarifikasi Teknis dan Negosiasi harga penawaran yang telah disetujui bersama antara Peserta Pengadaan tersebut di bawah ini dan Pejabat Pengadaan {PIP} untuk
         pekerjaan tersebut diatas, berkesimpulan bahwa hasil negosiasi merupakan harga yang bisa dipertanggungjawabkan dan memenuhi syarat. Maka Pejabat Pengadaan {PIP} mengusulkan
@@ -1262,7 +1264,7 @@ function LampiranNegosiasi(d: D) {
           <col style={{ width: "5%" }} />
           <col />
           <col style={{ width: "7%" }} />
-          <col style={{ width: "6%" }} />
+          <col style={{ width: "7%" }} />
           <col style={{ width: "12.5%" }} />
           <col style={{ width: "14.5%" }} />
           <col style={{ width: "12.5%" }} />
@@ -1348,7 +1350,7 @@ function Bahpl(d: D) {
       </table>
       <p className="jarak">B. Metode Pengadaan Langsung</p>
       <p className="kt-menjorok">Metode Pengadaan Langsung yang digunakan berdasarkan Perpres No. 12 Tahun 2021</p>
-      <p className="jarak">C. Unsur-unsur</p>
+      <p className="jarak judul-bagian">C. Unsur-unsur</p>
       <p className="kt-menjorok">Klarifikasi Teknis dan Negosiasi Harga/Biaya</p>
       <table className="dok-tabel kt-tabel-ringkas">
         <thead>
@@ -1401,7 +1403,7 @@ function Spk(d: D) {
   const s = k.spk;
   const jangka = k.nd?.jangkaHari ?? 0;
   return (
-    <section className="dok-hal kt-padat">
+    <section className="dok-hal ada-kaki kt-padat">
       <Kop />
       <table className="kt-spk">
         <colgroup>
@@ -1527,6 +1529,7 @@ function Spk(d: D) {
           </tr>
         </tbody>
       </table>
+      <Kaki />
     </section>
   );
 }
@@ -1870,7 +1873,7 @@ function SuratPesanan(d: D) {
               item={p.item}
               kelas="kt-tabel-harga"
               kepala={["No.", "Jenis Barang", "Volume", "", "Harga Satuan", "Total Harga"]}
-              lebar={["6%", "", "8%", "7%", "17%", "19%"]}
+              lebar={["6%", "", "8%", "10%", "17%", "18%"]}
               isi={(x, no) => [no, x.uraian, angkaVolume(x.jumlah), x.satuan, <RpSatuan key="h" n={x.harga ?? 0} />, <Rp key="j" n={nilaiBaris(x.jumlah, x.harga ?? 0)} />]}
             />
           </div>
@@ -1926,9 +1929,9 @@ function TandaTerimaDokumen(d: D) {
       <table className="dok-tabel kt-tabel-dokumen jarak">
         <colgroup>
           <col style={{ width: "6%" }} />
-          <col style={{ width: "36%" }} />
+          <col style={{ width: "32%" }} />
           <col />
-          <col style={{ width: "12%" }} />
+          <col style={{ width: "14%" }} />
           <col style={{ width: "7%" }} />
         </colgroup>
         <thead>
@@ -2032,7 +2035,7 @@ function LampiranPemeriksaan(d: D) {
           <col style={{ width: "6%" }} />
           <col />
           <col style={{ width: "9%" }} />
-          <col style={{ width: "8%" }} />
+          <col style={{ width: "10.5%" }} />
           <col style={{ width: "15%" }} />
           <col style={{ width: "15%" }} />
         </colgroup>
@@ -2129,7 +2132,7 @@ function LampiranBast(d: D) {
       <TabelBarang
         item={p.item}
         kepala={["No.", "Nama Barang", "Volume", "", "Keterangan"]}
-        lebar={["6%", "", "10%", "9%", "22%"]}
+        lebar={["6%", "", "10%", "10.5%", "22%"]}
         isi={(x, no) => [no, x.uraian, angkaVolume(x.jumlah), x.satuan, x.ket]}
       />
       <TtdDua kiri={{ atas: ["", "PIHAK PERTAMA"], nama: ppk.nama, bawah: bawahPejabat(ppk) }} kanan={{ atas: [`Makassar, ${tgl(t?.bastTanggal)}`, "PIHAK KEDUA"], nama: peny.pimpinan, bawah: bawahPenyedia(peny) }} />

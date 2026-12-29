@@ -8,13 +8,13 @@
  * data penyedia & pejabat diambil dari arsip paket (salinan saat kwitansi terbit) agar cetakan ulang tetap sama
  * walau referensi diubah. Setiap kali tombol Cetak ditekan, aksinya dicatat di Riwayat Aktivitas.
  *
- * Cetak tanpa tanggal/judul/URL dari browser: halaman pertama diberi margin atas & bawah 0 (@page :first) dan
- * jaraknya diganti padding pada lembar pertama (globals.css). Chrome hanya menambahkan header & footer bila
- * halaman pertama punya ruang margin untuknya, jadi header & footer browser tidak tercetak di semua halaman.
+ * Dokumen yang lebih panjang dari satu kertas dibagi menjadi beberapa lembar A4; kop & kaki halaman hanya di lembar
+ * pertama (LembarDokumen & lib/lembar.ts).
  */
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import Icon from "./Icon";
+import LembarDokumen from "./LembarDokumen";
 import PilihDokumen from "./PilihDokumen";
 import { useStore } from "./StoreProvider";
 import {
@@ -50,8 +50,8 @@ export const INSTANSI = "Politeknik Ilmu Pelayaran Makassar";
 export const KOSONG = "…………………………";
 
 /**
- * Chrome, Edge, dan browser Chromium lain hanya menambahkan header & footer browser (tanggal, judul, URL) bila halaman
- * pertama punya margin atas/bawah — pengaturan itu dipakai untuk semua halaman. Browser lain tetap memakai margin biasa.
+ * Chrome, Edge, dan browser Chromium lain: ukuran cetak dikunci ke A4 walau "Scale" di jendela cetaknya bukan 100%
+ * (kelas .cetak-chromium di globals.css). Browser lain mencetak mengikuti pilihannya sendiri.
  */
 export function browserChromium(): boolean {
   if (typeof navigator === "undefined") return false;
@@ -134,14 +134,11 @@ export default function CetakPengadaan({ p, awal, onClose }: { p: Paket; awal: K
 
   return createPortal(
     <div
-      className={`pratinjau pratinjau-dok${chromium ? " tanpa-header-browser" : ""}`}
+      className={`pratinjau pratinjau-dok${chromium ? " cetak-chromium" : ""}`}
       role="dialog"
       aria-modal="true"
       aria-label={`Pratinjau dokumen ${p.id}`}
     >
-      {/* margin halaman cetak = margin kertas dokumen (lihat .dok-hal di globals.css). Di Chrome/Edge halaman pertama
-          tanpa margin atas & bawah (diganti padding lembar pertama) agar browser tidak mencetak tanggal, judul, dan URL. */}
-      <style>{`@page { size: A4; margin: 12mm 15mm 12mm 18mm; }${chromium ? " @page :first { margin-top: 0; margin-bottom: 0; }" : ""}`}</style>
       <div className="pratinjau-bar">
         <div>
           <b>Dokumen pengadaan</b>
@@ -176,11 +173,11 @@ export default function CetakPengadaan({ p, awal, onClose }: { p: Paket; awal: K
         {dicetak.length === 0 ? (
           <p className="pratinjau-kosong">Pilih dokumen yang akan dicetak.</p>
         ) : (
-          <div className="dok-tumpuk" style={{ zoom: skala }}>
+          <LembarDokumen skala={skala}>
             {dicetak.map((x) => (
               <Fragment key={x.kode}>{HALAMAN[x.kode](d)}</Fragment>
             ))}
-          </div>
+          </LembarDokumen>
         )}
       </div>
     </div>,
@@ -193,14 +190,14 @@ export default function CetakPengadaan({ p, awal, onClose }: { p: Paket; awal: K
    ===================================================================== */
 export function Kop() {
   // eslint-disable-next-line @next/next/no-img-element
-  return <img className="dok-kop" src={KOP_PIP} alt="Kop surat Politeknik Ilmu Pelayaran Makassar" />;
+  return <img className="dok-kop" src={KOP_PIP} width={814} height={187} alt="Kop surat Politeknik Ilmu Pelayaran Makassar" />;
 }
 
 export function Kaki() {
   return (
     <div className="dok-kaki">
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img className="kaki-kan" src={LOGO_KAN} alt="Komite Akreditasi Nasional" />
+      <img className="kaki-kan" src={LOGO_KAN} width={173} height={97} alt="Komite Akreditasi Nasional" />
       {/* motto selebar aslinya (11,9 cm) apa pun hurufnya: textLength memaksa lebar teks */}
       <svg className="kaki-moto" viewBox="0 0 1185 92" role="img" aria-label="Commited to the excellence of seafarer competence">
         <text x="0" y="70" textLength="1185" lengthAdjust="spacingAndGlyphs">
@@ -209,9 +206,9 @@ export function Kaki() {
       </svg>
       <span className="kaki-sgs">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={LOGO_SGS_9001} alt="SGS ISO 9001" />
+        <img src={LOGO_SGS_9001} width={127} height={120} alt="SGS ISO 9001" />
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={LOGO_SGS_21001} alt="SGS ISO 21001" />
+        <img src={LOGO_SGS_21001} width={120} height={120} alt="SGS ISO 21001" />
       </span>
     </div>
   );
@@ -275,6 +272,11 @@ function kelasAngka(teks: ReactNode, rapat: number, kecil: number): string | und
   return teks.length > kecil ? "angka-rapat kecil" : "angka-rapat";
 }
 
+/** Kata satuan yang panjang (mis. "Eksemplar") dicetak lebih kecil supaya tidak patah di tengah kata */
+function kelasSatuan(teks: ReactNode): string | undefined {
+  return typeof teks === "string" && teks.split(/[\s/-]+/).some((k) => k.length > 8) ? "satuan-panjang" : undefined;
+}
+
 /** Tabel kunci : nilai */
 export function Kv({ baris, className = "" }: { baris: [ReactNode, ReactNode][]; className?: string }) {
   return (
@@ -308,8 +310,8 @@ export function barisItem(item: ItemPaket[], sel: (x: ItemPaket, no: string) => 
       ) : (
         <tr className="baris-item">
           {sel(x, nomor[i]).map((s, j) => (
-            <td key={j} className={j === 2 ? kelasAngka(s, 6, 8) : j === 4 ? kelasAngka(s, 11, 12) : undefined}>
-              {s}
+            <td key={j} className={j === 2 ? kelasAngka(s, 6, 8) : j === 4 ? kelasAngka(s, 11, 12) : j === 3 ? kelasSatuan(s) : undefined}>
+              {j === 3 && typeof s === "string" ? s.replaceAll("/", "/\u200B") : s}
             </td>
           ))}
         </tr>
@@ -663,7 +665,7 @@ function LampiranKwitansi({ p, ppk, penyedia }: Data) {
           <col />
           <col style={{ width: "11.5%" }} />
           <col style={{ width: "11.5%" }} />
-          <col style={{ width: "15%" }} />
+          <col style={{ width: "17%" }} />
           <col style={{ width: "18%" }} />
         </colgroup>
         <thead>
@@ -760,7 +762,7 @@ function LampiranBap({ p, ppk, penyedia }: Data) {
           <col style={{ width: "6%" }} />
           <col />
           <col style={{ width: "9%" }} />
-          <col style={{ width: "9%" }} />
+          <col style={{ width: "10%" }} />
           <col style={{ width: "13%" }} />
           <col style={{ width: "17.5%" }} />
         </colgroup>
