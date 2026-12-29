@@ -55,13 +55,16 @@ const PIP = "PIP Makassar";
 type KodeKontrak =
   | "nd" | "hps"
   | "ldp" | "jadwal" | "spek" | "dkh" | "und"
-  | "tterima" | "sph" | "spekPeny" | "dkhPeny"
+  | "tterima"
   | "bapp" | "baep" | "baktn" | "lampBaktn" | "bahpl"
   | "spk" | "ssuk" | "sp" | "ttDok"
   | "bapb" | "lampBapb" | "bast" | "lampBast" | "bsthp" | "ttBarang"
-  | "resume" | "bayar" | "kw" | "kwPeny" | "cek";
+  | "resume" | "bayar" | "kw" | "cek";
 
-/** Urutan dokumen mengikuti berkas contoh; tahap = tahap paket saat dokumen itu terbit */
+/**
+ * Dokumen yang dibuat penyedia (surat penawaran beserta spesifikasi & daftar harganya, permohonan pembayaran, kwitansi penyedia)
+ * tidak dicetak dari sini: berkasnya dari penyedia.
+ * Urutan dokumen mengikuti berkas contoh; tahap = tahap paket saat dokumen itu terbit */
 export const DOKUMEN: { kode: KodeKontrak; nama: string; tahap: TahapKontrak }[] = [
   { kode: "nd", nama: "Nota Dinas", tahap: 1 },
   { kode: "hps", nama: "HPS", tahap: 1 },
@@ -71,9 +74,6 @@ export const DOKUMEN: { kode: KodeKontrak; nama: string; tahap: TahapKontrak }[]
   { kode: "dkh", nama: "Daftar Kuantitas & Harga", tahap: 2 },
   { kode: "und", nama: "Undangan", tahap: 2 },
   { kode: "tterima", nama: "Tanda Terima Penawaran", tahap: 3 },
-  { kode: "sph", nama: "Surat Penawaran", tahap: 3 },
-  { kode: "spekPeny", nama: "Spesifikasi (penyedia)", tahap: 3 },
-  { kode: "dkhPeny", nama: "Daftar Harga (penyedia)", tahap: 3 },
   { kode: "bapp", nama: "BA Pembukaan", tahap: 4 },
   { kode: "baep", nama: "BA Evaluasi", tahap: 4 },
   { kode: "baktn", nama: "BA Klarifikasi & Negosiasi", tahap: 4 },
@@ -91,8 +91,7 @@ export const DOKUMEN: { kode: KodeKontrak; nama: string; tahap: TahapKontrak }[]
   { kode: "ttBarang", nama: "Tanda Terima Barang", tahap: 6 },
   { kode: "resume", nama: "Resume Kontrak", tahap: 7 },
   { kode: "bayar", nama: "BA Pembayaran", tahap: 7 },
-  { kode: "kw", nama: "Kwitansi (KPA)", tahap: 7 },
-  { kode: "kwPeny", nama: "Kwitansi Penyedia", tahap: 7 },
+  { kode: "kw", nama: "Kwitansi", tahap: 7 },
   { kode: "cek", nama: "Daftar Kelengkapan SPK", tahap: 7 },
 ];
 /** Dokumen yang dicetak melintang (A4 landscape, lebar 297 mm ≈ 1123 px) */
@@ -259,19 +258,6 @@ function Judul({ teks, nomor }: { teks: ReactNode; nomor?: string }) {
         </p>
       )}
     </>
-  );
-}
-
-/** Kop surat penyedia (tanpa logo): nama perusahaan & alamat */
-function KopPenyedia({ peny }: { peny: DataPenyedia }) {
-  return (
-    <div className="kt-kop-peny">
-      <b>{peny.nama}</b>
-      <span>
-        {peny.alamat || KOSONG}
-        {peny.kota ? `, ${peny.kota}` : ""}
-      </span>
-    </div>
   );
 }
 
@@ -650,7 +636,7 @@ function Spesifikasi(d: D) {
 }
 
 /** Daftar kuantitas & harga; harga kosong (diisi penyedia) sampai penawaran tercatat */
-function TabelDkh({ item, harga, total, ppn }: { item: ItemPaket[]; harga: (x: ItemPaket) => number | undefined; total?: Total; ppn: boolean }) {
+function TabelDkh({ item, harga }: { item: ItemPaket[]; harga: (x: ItemPaket) => number | undefined }) {
   return (
     <table className="dok-tabel tabel-blok kt-tabel-harga jarak">
       <colgroup>
@@ -681,7 +667,6 @@ function TabelDkh({ item, harga, total, ppn }: { item: ItemPaket[]; harga: (x: I
           4,
         )}
         <tr className="blok-jarak blok-akhir">{kosong(6)}</tr>
-        {total && barisTotal(total, ppn, ["TOTAL", "PPN 11%", "JUMLAH"])}
       </tbody>
     </table>
   );
@@ -692,7 +677,7 @@ function DaftarKuantitas(d: D) {
   return (
     <section className="dok-hal">
       <p className="tengah">DAFTAR KUANTITAS DAN HARGA</p>
-      <TabelDkh item={d.p.item} harga={(x) => (ada ? x.hargaTawar : undefined)} ppn={d.p.ppn} />
+      <TabelDkh item={d.p.item} harga={(x) => (ada ? x.hargaTawar : undefined)} />
     </section>
   );
 }
@@ -869,78 +854,6 @@ function TandaTerimaPenawaran(d: D) {
         </tbody>
       </table>
       <Kaki />
-    </section>
-  );
-}
-
-function SuratPenawaran(d: D) {
-  const { p, k, peny } = d;
-  const w = k.penawaran;
-  const berlaku = k.undangan?.berlakuHari ?? 0;
-  return (
-    <section className="dok-hal">
-      <KopPenyedia peny={peny} />
-      <div className="kt-surat-atas">
-        <Kv
-          className="kt-kv-surat"
-          baris={[
-            ["Nomor", w?.nomor],
-            ["Lampiran", "1 (Satu) Lembar"],
-            ["Perihal", p.pekerjaan],
-          ]}
-        />
-        <p className="kanan">Makassar, {tgl(w?.tanggal)}</p>
-      </div>
-      <div className="jarak">
-        <p>Kepada Yth.:</p>
-        <p>Pejabat Pengadaan Barang dan Jasa pada {INSTANSI}</p>
-        <p>di</p>
-        <p className="kt-tempat">MAKASSAR</p>
-      </div>
-      <p className="rata menjorok jarak">
-        Sehubungan dengan Undangan Pengadaan Langsung nomor : {k.undangan?.nomor} tanggal {tgl(k.undangan?.tanggal)} dan setelah kami pelajari dengan seksama Dokumen
-        Pengadaan, dengan ini kami mengajukan penawaran untuk pekerjaan {p.pekerjaan} T.A. {p.tahun} sebesar :
-      </p>
-      <p className="kt-nilai">
-        <i>Rp {angka(d.tawar.total)}</i>
-        <i>{terbilangRupiah(d.tawar.total)}</i>
-      </p>
-      <p className="rata menjorok jarak">Penawaran ini sudah memperhatikan ketentuan dan persyaratan yang tercantum dalam Dokumen Pengadaan Langsung untuk melaksanakan pekerjaan tersebut di atas.</p>
-      <p className="rata menjorok jarak">Kami akan melaksanakan pekerjaan tersebut dalam jangka waktu pelaksanaan pekerjaan selama {w?.hari ?? "…"} hari kalender</p>
-      <p className="rata menjorok jarak">
-        Penawaran ini berlaku selama {berlaku ? angkaKata(berlaku).toLowerCase() : "…"} hari kalender sejak tanggal surat penawaran ini. Surat Penawaran beserta lampirannya kami
-        sampaikan sebanyak 1 ( satu ) rangkap dokumen asli.
-      </p>
-      <p className="rata menjorok jarak">Dengan disampaikannya Surat Penawaran ini, maka kami menyatakan sanggup dan akan tunduk pada semua ketentuan yang tercantum dalam Dokumen Pengadaan.</p>
-      <div className="ttd-kanan">
-        <Ttd {...ttdPeny(d)} />
-      </div>
-    </section>
-  );
-}
-
-function SpesifikasiPenyedia(d: D) {
-  return (
-    <section className="dok-hal">
-      <KopPenyedia peny={d.peny} />
-      <p className="tengah">SPESIFIKASI TEKNIS</p>
-      <KotakSpesifikasi item={d.p.item} />
-      <div className="ttd-kanan">
-        <Ttd {...ttdPeny(d, [`Makassar, ${tgl(d.k.penawaran?.tanggal)}`])} />
-      </div>
-    </section>
-  );
-}
-
-function DaftarHargaPenyedia(d: D) {
-  return (
-    <section className="dok-hal">
-      <KopPenyedia peny={d.peny} />
-      <p className="tengah">DAFTAR KUANTITAS DAN HARGA</p>
-      <TabelDkh item={d.p.item} harga={(x) => x.hargaTawar} total={d.tawar} ppn={d.p.ppn} />
-      <div className="ttd-kanan">
-        <Ttd {...ttdPeny(d, [`Makassar, ${tgl(d.k.penawaran?.tanggal)}`])} />
-      </div>
     </section>
   );
 }
@@ -2351,14 +2264,14 @@ function BaPembayaran(d: D) {
   );
 }
 
-function KwitansiKontrak(d: D, denganKpa: boolean) {
+function KwitansiKontrak(d: D) {
   const { p, k, peny, kpa } = d;
   const b = k.bayar;
-  const untuk = `${denganKpa ? "" : "Pekerjaan "}${p.pekerjaan}${denganKpa ? "," : ""} pada ${INSTANSI}, sesuai Surat Perintah Kerja No. ${k.spk?.nomor ?? KOSONG} Tanggal, ${tgl(k.spk?.tanggal)}`;
+  const untuk = `${p.pekerjaan}, pada ${INSTANSI}, sesuai Surat Perintah Kerja No. ${k.spk?.nomor ?? KOSONG} Tanggal, ${tgl(k.spk?.tanggal)}`;
   return (
     <section className="dok-hal">
       <p className="tengah kt-judul-kw">
-        {denganKpa ? "K W I T A N S I" : <u>K W I T A N S I</u>}
+        K W I T A N S I
       </p>
       {b?.kwNomor && <p className="tengah kt-kecil">Nomor : {b.kwNomor}</p>}
       <Kv
@@ -2377,16 +2290,10 @@ function KwitansiKontrak(d: D, denganKpa: boolean) {
           <i>{angka(d.nego.total)}</i>
         </span>
       </div>
-      {denganKpa ? (
-        <TtdDua
-          kiri={{ atas: ["", "Setuju dibayar :", "KUASA PENGGUNA ANGGARAN", ""], nama: kpa.nama, bawah: bawahPejabat(kpa) }}
-          kanan={{ atas: [`Makassar, ${tgl(b?.kwTanggal)}`, "Yang Menerima", peny.nama, <small key="m" className="kt-materai">Materai</small>], nama: peny.pimpinan, bawah: bawahPenyedia(peny) }}
-        />
-      ) : (
-        <div className="ttd-kanan">
-          <Ttd atas={[`Makassar, ${tgl(b?.kwTanggal)}`, "Yang Menerima", peny.nama]} nama={peny.pimpinan} bawah={bawahPenyedia(peny)} />
-        </div>
-      )}
+      <TtdDua
+        kiri={{ atas: ["", "Setuju dibayar :", "KUASA PENGGUNA ANGGARAN", ""], nama: kpa.nama, bawah: bawahPejabat(kpa) }}
+        kanan={{ atas: [`Makassar, ${tgl(b?.kwTanggal)}`, "Yang Menerima", peny.nama, <small key="m" className="kt-materai">Materai</small>], nama: peny.pimpinan, bawah: bawahPenyedia(peny) }}
+      />
     </section>
   );
 }
@@ -2449,9 +2356,6 @@ export const HALAMAN: Record<KodeKontrak, (d: D) => ReactNode> = {
   dkh: (d) => DaftarKuantitas(d),
   und: (d) => Undangan(d),
   tterima: (d) => TandaTerimaPenawaran(d),
-  sph: (d) => SuratPenawaran(d),
-  spekPeny: (d) => SpesifikasiPenyedia(d),
-  dkhPeny: (d) => DaftarHargaPenyedia(d),
   bapp: (d) => BaPembukaan(d),
   baep: (d) => BaEvaluasi(d),
   baktn: (d) => BaNegosiasi(d),
@@ -2469,7 +2373,6 @@ export const HALAMAN: Record<KodeKontrak, (d: D) => ReactNode> = {
   ttBarang: (d) => TandaTerimaBarang(d),
   resume: (d) => ResumeKontrak(d),
   bayar: (d) => BaPembayaran(d),
-  kw: (d) => KwitansiKontrak(d, true),
-  kwPeny: (d) => KwitansiKontrak(d, false),
+  kw: (d) => KwitansiKontrak(d),
   cek: (d) => DaftarKelengkapan(d),
 };

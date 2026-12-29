@@ -2090,14 +2090,9 @@ button.doc-chip:hover { background: color-mix(in srgb, var(--accent) 10%, var(--
 .kt-kotak-spek table td { padding: 1mm 0; }
 .kt-kotak-spek .kt-satuan { padding-left: 4mm; }
 .kt-kota { padding-left: 8mm; letter-spacing: 0.35em; }
-.kt-tempat { padding-left: 6mm; }
 .kt-tabel-jadwal td:first-child { text-align: center; }
 .kt-tabel-jadwal td { vertical-align: top; }
 .kt-tabel-ttd td { height: 22mm; vertical-align: middle; }
-.kt-kop-peny { display: flex; flex-direction: column; gap: 1mm; padding-bottom: 2mm; margin-bottom: 5mm; border-bottom: 1.5pt solid #000; }
-.kt-kop-peny b { font-family: Arial, "Liberation Sans", sans-serif; font-size: 20pt; letter-spacing: 0.08em; }
-.kt-kop-peny span { font-size: 9.5pt; text-align: right; }
-.kt-nilai { display: flex; gap: 5mm; margin-top: 3mm; }
 .kt-tabel-cek td { padding: 0.6mm 2mm; }
 .kt-centang { font-family: "Segoe UI Symbol", "DejaVu Sans", sans-serif; }
 .kt-catatan-kecil { font-size: 10pt; margin-top: 1mm; }

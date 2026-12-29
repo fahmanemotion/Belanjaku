@@ -222,11 +222,11 @@ tahap di kolom `kontrak`), tetapi tidak tampil di menu Kwitansi.
 |---|---|---|---|
 | 1. Nota Dinas & HPS | **PPK** | Seperti alur Kwitansi + nama kegiatan, jenis pengadaan, pagu, jangka waktu (hari kalender), bidang/sub bidang penyedia. HPS tidak boleh melebihi pagu | Nota Dinas HPS, HPS |
 | 2. Dokumen Pengadaan & Undangan | **Pejabat Pengadaan** | Penyedia + data pembayarannya, nomor & tanggal dokumen pengadaan dan undangan, jadwal pemasukan / pembukaan / SPK, masa berlaku penawaran | Jadwal, Lembar Data Pengadaan, Spesifikasi Teknis, Daftar Kuantitas & Harga, Undangan |
-| 3. Penawaran | **Pejabat Pengadaan** | Nomor & tanggal surat penawaran, waktu pelaksanaan ditawarkan, harga satuan penawaran (total ≤ HPS) | Tanda Terima Penawaran, Surat Penawaran, Spesifikasi & Daftar Harga penyedia |
+| 3. Penawaran | **Pejabat Pengadaan** | Nomor & tanggal surat penawaran, waktu pelaksanaan ditawarkan, harga satuan penawaran (total ≤ HPS) | Tanda Terima Penawaran |
 | 4. Evaluasi, Negosiasi & BAHPL | **Pejabat Pengadaan** | Tanggal & nomor masing-masing BA Pembukaan / Evaluasi / Klarifikasi & Negosiasi / BAHPL, jam pembukaan, kelengkapan penawaran, harga hasil negosiasi (total ≤ penawaran) | BA Pembukaan, BA Evaluasi, BA Klarifikasi & Negosiasi + lampiran, BAHPL |
 | 5. SPK & Surat Pesanan | **PPK** | Nomor & tanggal SPK dan SP; batas selesai = tanggal SP + jangka waktu − 1 | SPK, Syarat Umum SPK, Surat Pesanan, Tanda Terima Dokumen |
 | 6. Pemeriksaan & Serah Terima | **PPK** | BA Pemeriksaan, BAST, BAPHP (serah terima hasil pekerjaan ke KPA). Keterlambatan & denda 1‰/hari (nilai SPK tanpa PPN) ditampilkan | BA Pemeriksaan + lampiran, BAST + lampiran, BA Serah Terima ke KPA, Tanda Terima Barang |
-| 7. Dokumen Pembayaran | **PPK** | BA Pembayaran, nomor & tanggal kuitansi → **dokumen belanja jenis Kontrak**. Surat permohonan pembayaran dibuat penyedia dan tidak dicatat di aplikasi (sejak v97); nomornya di BA Pembayaran ditulis tangan | Resume Kontrak, BA Pembayaran, Kwitansi (KPA & penyedia), Daftar Kelengkapan SPK |
+| 7. Dokumen Pembayaran | **PPK** | BA Pembayaran, nomor & tanggal kuitansi → **dokumen belanja jenis Kontrak**. Surat permohonan pembayaran dibuat penyedia dan tidak dicatat di aplikasi (sejak v97); nomornya di BA Pembayaran ditulis tangan | Resume Kontrak, BA Pembayaran, Kwitansi, Daftar Kelengkapan SPK |
 
 - **Nomor dokumen SPK** (sejak v91) memakai `KO`: `PL.102/<KODE>/<PPK|PP>-<RM|BLU>/KO/<BBTTUU>/PIP.MKS-<tahun>`, mis.
   `PL.102/SPK/PPK-BLU/KO/122902/PIP.MKS-2026`. Kode PPK: Nota Dinas `HPS`, SPK `SPK`, Surat Pesanan `SP`, BA Pemeriksaan `BAPP`, BAST `BAST`,
@@ -234,10 +234,13 @@ tahap di kolom `kontrak`), tetapi tidak tampil di menu Kwitansi.
   Negosiasi `BA.KTN`, BAHPL `BAHPL`; Dokumen Pengadaan tanpa kode (`PL.102/PP-BLU/KO/…`). Aturan enam angka, Otomatis / Tulis manual, dan
   larangan nomor kembar sama dengan Kwitansi, tetapi nomor urutnya dihitung sendiri. Surat penawaran memakai nomor
   dari penyedia. Nomor yang sudah terbit dengan pola lama tetap apa adanya.
+- **Dokumen dari penyedia tidak dicetak dari aplikasi** (sejak v97): surat penawaran beserta spesifikasi & daftar harganya, surat permohonan
+  pembayaran, dan kwitansi penyedia. Nomor, tanggal, dan harga penawarannya tetap dicatat di tahap 3 karena dipakai BA Pembukaan, BA Evaluasi, BA
+  Negosiasi, dan BAHPL.
 - **Tanggal dokumen SPK** diisi masing-masing (aturan bawaannya belum ditetapkan); yang diperiksa hanya urutannya dan tahun anggarannya.
 - **Halaman melintang**: Jadwal Pengadaan dan Lampiran BA Klarifikasi & Negosiasi dicetak A4 *landscape* (seperti berkas contoh);
   dokumen lain tegak.
-- **Terbilang** (sejak v94) di SPK, HPS, Daftar Kuantitas & Harga penyedia, dan Lampiran BA Negosiasi dicetak di kotak gabungan kolom No. sampai
+- **Terbilang** (sejak v94) di SPK, HPS, dan Lampiran BA Negosiasi dicetak di kotak gabungan kolom No. sampai
   satuan, di kiri baris Jumlah / PPN / Nilai (bukan baris tersendiri). Di Lampiran BA Negosiasi yang ditulis adalah harga negosiasinya.
 - **KPA & DIPA**: nomor & tanggal DIPA, nama/pangkat/NIP KPA, dan pembuat dokumen per tahun anggaran diisi Administrator di
   **Referensi → KPA & DIPA** (atau tombol *KPA & DIPA* di menu Kontrak). Dicetak di SPK, Lembar Data Pengadaan, BA Serah Terima, Kwitansi;
@@ -506,7 +509,7 @@ Font (Bricolage Grotesque, Onest, JetBrains Mono) dimuat dari Google Fonts; tanp
 
 | Route         | Isi |
 |---------------|-----|
-| `/kontrak`    | Alur Kontrak (SPK) 7 tahap: tombol **RM \| BLU**, kartu tahap & tabel kontrak, rincian per tahap, form tiap tahap, cetak 32 dokumen (Nota Dinas HPS s.d. Kwitansi & BA Pembayaran) |
+| `/kontrak`    | Alur Kontrak (SPK) 7 tahap: tombol **RM \| BLU**, kartu tahap & tabel kontrak, rincian per tahap, form tiap tahap, cetak 27 dokumen (Nota Dinas HPS s.d. Kwitansi & BA Pembayaran) |
 | `/pengadaan`  | Alur dokumen Kwitansi: tombol **RM \| BLU**, kartu 4 tahap & tabel paket per sumber dana (filter tahap, *Perlu tindakan saya*), rincian paket per tahap, form tiap tahap, cetak 10 dokumen sesuai format Excel |
 | `/dashboard`  | Pagu & jenis belanja dari FA Detail (filter **Gabung / RM / BLU**), kartu BLU & RM, grafik Target vs Realisasi, target per jenis belanja, tabel **Kegiatan Belanja / Kertas Kerja POK** (pilih lewat judul tabel) |
 | `/belanja`    | **Baris isian** satu kegiatan (Kwitansi / SPK) + Upload HPS → semua tahap terbit sekaligus; daftar **Menunggu HPS**; tabel Kwitansi & SPK (tombol **RM \| BLU**) dengan bilah tahap, tombol tahap berikutnya, rincian & cetak, filter posisi, jenis dokumen & tugas saya |
