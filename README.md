@@ -228,11 +228,13 @@ tahap di kolom `kontrak`), tetapi tidak tampil di menu Kwitansi.
 
 ### Peringatan isian (tidak memblokir)
 
-- **Kwitansi**: total HPS / nilai kwitansi di atas **Rp50 juta** (bentuk kuitansi paling banyak Rp50 juta — gunakan menu Kontrak);
-  HPS melebihi sisa anggaran MAK; nota pembelian melewati batas Surat Pesanan; kwitansi bertanggal sebelum BAP/BAST.
+- **Kwitansi**: HPS melebihi sisa anggaran MAK; nota pembelian melewati batas Surat Pesanan; kwitansi bertanggal sebelum BAP/BAST.
 - **Kontrak**: HPS di bawah Rp50 juta (cukup alur Kwitansi) atau di atas Rp200 juta (surat perjanjian); keterlambatan serah terima & dendanya.
-- **Belanja**: nomor dokumen yang sudah dipakai dokumen lain, Kwitansi di atas Rp50 juta, FA Detail tahun dokumen belum diunggah.
+- **Pencairan** (honorarium, gaji, remunerasi & perjadin): nomor dokumen yang sudah dipakai dokumen lain, FA Detail tahun dokumen belum diunggah.
 - **Nomor kembar** juga diperingatkan pada nomor Kwitansi (menu Kwitansi) dan nomor SPK (Kontrak).
+
+**Ditolak** (di form dan di database): Kwitansi dengan total HPS di atas **Rp50 juta** termasuk PPN (Perpres 16/2018 jo. 12/2021 Pasal 28) —
+buat sebagai SPK; HPS SPK di atas pagu; pembelian/penawaran di atas HPS; negosiasi di atas penawaran.
 
 ### Sisa anggaran saat pengesahan
 
@@ -351,6 +353,8 @@ barunya di-push:
   baris per paket. Jalankan sebelum menerbitkan versinya. Aman dijalankan ulang; paket yang sudah ada dan nilainya tidak berubah.
 - `20261229230000_belanja_lewat_paket.sql` (v83): **Kwitansi & SPK baru hanya lewat paket dan validasi**; pencatatan langsung ditolak kecuali
   honorarium, gaji, remunerasi & perjadin. Dokumen lama tetap ada. Aman dijalankan ulang; tidak mengubah data.
+- `20261230000000_batas_kwitansi_unggah_fa.sql` (v84): **Kwitansi di atas Rp50 juta ditolak**, dan **upload FA Detail** hanya untuk Perencanaan &
+  Administrator. Aman dijalankan ulang; data paket tidak berubah.
 
 ### Langkah pertama (sekali saja, di dashboard Supabase)
 
@@ -413,7 +417,7 @@ Font (Bricolage Grotesque, Onest, JetBrains Mono) dimuat dari Google Fonts; tanp
 | Bendahara Pengeluaran | boleh banyak | Semua kecuali Pengguna | **Pencairan dan Pengesahan**: catat honorarium, gaji, remunerasi & perjadin; cairkan, sahkan, ganti MAK saat pengesahan, batalkan rekapnya |
 | Bendahara Pengeluaran Pembantu | boleh banyak | Semua kecuali Pengguna | Sama dengan Bendahara Pengeluaran |
 | Perencanaan | boleh banyak | Dashboard, Perencanaan, Belanja, Aktivitas, Pencairan, Pengesahan, Referensi | **Isi target penarikan dana** per jenis belanja per bulan (Halaman III DIPA) di menu Perencanaan; **upload FA Detail**; selebihnya memantau |
-| Operator Pengadaan | boleh banyak | Dashboard, Kwitansi, Kontrak, Belanja, Aktivitas, Referensi | Kerjakan **semua dokumen Kwitansi & Kontrak**, RM maupun BLU menurut tabel yang dibuka, untuk **unit kerja mana pun**; perbaiki yang dikembalikan; tidak bisa memvalidasi; **upload FA Detail**; melihat aktivitas semua dokumen belanja & pengadaan |
+| Operator Pengadaan | boleh banyak | Dashboard, Kwitansi, Kontrak, Belanja, Aktivitas, Referensi | Kerjakan **semua dokumen Kwitansi & Kontrak**, RM maupun BLU menurut tabel yang dibuka, untuk **unit kerja mana pun**; perbaiki yang dikembalikan; tidak bisa memvalidasi; melihat aktivitas semua dokumen belanja & pengadaan |
 | Operator Pencairan | **1 akun aktif** | Semua kecuali Pengguna | Membantu bendahara. **Pencairan**: catat honorarium, gaji, remunerasi & perjadin; centang kegiatan → Cairkan; batalkan rekap pencairan |
 | Operator Pengesahan | **1 akun aktif** | Semua kecuali Pengguna | Membantu bendahara. **Pengesahan**: centang kegiatan yang sudah dicairkan → Sahkan; batalkan rekap pengesahan |
 | Manajemen | boleh banyak | Semua kecuali Pengguna | Memantau & mencetak (hanya melihat); dipakai juga untuk KPA & PPSPM bila ingin ikut memantau |
@@ -519,7 +523,7 @@ tahun itu belum diunggah, kartu menampilkan "FA Detail TA … belum diunggah". P
   menampilkan peringatan agar FA Detail terbaru diunggah.
 - Tabel dibagi per halaman, **30 baris per halaman**. Warna sumber dana: **RM gelap**, **BLU oranye**.
 
-**Upload FA Detail** (Administrator & Operator Pengadaan): unduh dari SAKTI *Laporan Realisasi SP2D — FA Detail 16 Segmen*
+**Upload FA Detail** (Perencanaan & Administrator): unduh dari SAKTI *Laporan Realisasi SP2D — FA Detail 16 Segmen*
 per Program sampai **Item** (atau sampai Akun) dalam format **Excel (.xlsx)**, klik **Upload FA Detail**, pilih / seret filenya.
 **Hanya basis SP2D yang diterima** (judul `LAPORAN REALISASI SP2D TA …`). Berkas basis akrual (`LAPORAN KETERSEDIAAN DANA DETAIL TA …`),
 berjudul lain, tanpa judul, atau bukan .xlsx **ditolak** sebelum bisa diterapkan.

@@ -51,7 +51,7 @@ export type Izin =
   | "pengguna.kelola"
   /** melihat seluruh riwayat aktivitas (tanpa izin ini: aktivitas sendiri & aktivitas dokumen belanja) */
   | "aktivitas.semua"
-  /** mengunggah FA Detail SAKTI untuk memperbarui Kertas Kerja POK */
+  /** mengunggah FA Detail SAKTI untuk memperbarui Kertas Kerja POK (Perencanaan & Administrator) */
   | "pok.unggah"
   /** mengisi target penarikan dana per jenis belanja per bulan (Halaman III DIPA) */
   | "target.kelola"
@@ -96,8 +96,8 @@ export const AKSES: Record<Peran, AturanPeran> = {
   },
   "Operator Pengadaan": {
     modul: ["dashboard", "pengadaan", "kontrak", "belanja", "aktivitas", "referensi"],
-    izin: ["belanja.buat", "belanja.lihatSemua", "pok.unggah", "pengadaan.ppk", "pengadaan.pp"],
-    tugas: "Kerjakan semua dokumen Kwitansi & Kontrak, RM maupun BLU, untuk divalidasi PPK & Pejabat Pengadaan; unggah FA Detail",
+    izin: ["belanja.buat", "belanja.lihatSemua", "pengadaan.ppk", "pengadaan.pp"],
+    tugas: "Kerjakan semua dokumen Kwitansi & Kontrak, RM maupun BLU, untuk divalidasi PPK & Pejabat Pengadaan",
   },
   "Operator Pencairan": {
     modul: ["dashboard", "pengadaan", "kontrak", "belanja", "aktivitas", "pencairan", "pengesahan", "referensi"],

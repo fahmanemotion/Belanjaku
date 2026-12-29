@@ -666,7 +666,7 @@ function PokKosong({ judul, tahun, bisaUnggah }: { judul: ReactNode; tahun: numb
             Upload FA Detail
           </button>
         ) : (
-          <span className="note">Upload dilakukan oleh Perencanaan, Operator Pengadaan, atau Administrator.</span>
+          <span className="note">Upload dilakukan oleh Perencanaan atau Administrator.</span>
         )}
       </div>
       {unggah && <UnggahFaDetail onClose={() => setUnggah(false)} onTersimpan={pilihTahun} />}
@@ -956,7 +956,7 @@ function BarisTarget({ b, bulan, dasar, tahun }: { b: TBarisTarget; bulan: numbe
    Halaman Dashboard
    ========================================================= */
 export default function Dashboard() {
-  const { penggunaAktif, tahunAktif: tahun } = useStore();
+  const { penggunaAktif, tahunAktif: tahun, boleh } = useStore();
   const [salam, setSalam] = useState("Selamat datang");
   const [filter, setFilter] = useState<FilterDana>("Gabung");
   const tahunIni = tahunBerjalan();
@@ -1018,11 +1018,11 @@ export default function Dashboard() {
               ? `memuat FA Detail TA ${tahun}…`
               : dataPok
                 ? `TA ${tahun} · terealisasi s.d. ${periodeFa || "periode FA Detail"} · FA Detail SAKTI`
-                : `FA Detail TA ${tahun} belum diunggah — unggah lewat tabel Kertas Kerja POK`}
+                : `FA Detail TA ${tahun} belum diunggah${boleh("pok.unggah") ? " — unggah lewat tabel Kertas Kerja POK" : ""}`}
           </span>
           {faUsang && (
             <span className="note fa-usang" role="status">
-              FA Detail masih periode {periodeFa}. Upload FA Detail terbaru agar pagu, blokir, dan realisasi sesuai hari ini.
+              FA Detail masih periode {periodeFa}. {boleh("pok.unggah") ? "Upload" : "Minta Perencanaan mengunggah"} FA Detail terbaru agar pagu, blokir, dan realisasi sesuai hari ini.
             </span>
           )}
 

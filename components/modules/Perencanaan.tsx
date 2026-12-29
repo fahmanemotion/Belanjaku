@@ -6,7 +6,7 @@
  *   langsung di sel tabel atau lewat Draft Excel → Upload Excel.
  * - Aturan RPD: target baru bisa diisi setelah FA Detail tahun anggaran yang sama diunggah, dan total target
  *   per jenis belanja tidak boleh melebihi pagu FA Detail (baris merah + notifikasi; diperiksa juga di server); kurang dari pagu ditandai kuning.
- * - FA Detail: diunggah Perencanaan, Operator Pengadaan, atau Administrator (izin pok.unggah).
+ * - FA Detail: diunggah Perencanaan atau Administrator (izin pok.unggah).
  * - Blokir anggaran manual per detail (KRO → … → Detail): components/BlokirAnggaran.tsx (izin target.kelola).
  * Target dipakai Dashboard (grafik Target vs Realisasi & Target per Jenis Belanja).
  */

@@ -42,6 +42,7 @@ import { hariIni, rupiah, rupiahSingkat, tanggal, tanggalBaru } from "@/lib/form
 import { akunDariMak } from "@/lib/mak";
 import {
   BATAS_KWITANSI,
+  lebihBatasKwitansi,
   TAHAP,
   angkaVolume,
   belumTervalidasi,
@@ -846,7 +847,7 @@ function FormNotaDinas({
     setPpn(v);
     setDiubah(true);
   };
-  // total HPS dari baris yang sudah lengkap — untuk peringatan batas kuitansi & sisa anggaran
+  // total HPS dari baris yang sudah lengkap — untuk batas kwitansi (ditolak, sama dengan database) & peringatan sisa anggaran
   const terisi = barang.filter(barisTerisi);
   const hpsIsian = terisi.some((b) => !b.judul) && terisi.every((b) => salahBarang(b).length === 0) ? hitungTotal(itemDariBaris(barang), "hargaHps", ppn).total : 0;
 
@@ -867,6 +868,8 @@ function FormNotaDinas({
       setCoba((c) => c + 1);
       return toast(salahTabel);
     }
+    const lebih = lebihBatasKwitansi(hpsIsian);
+    if (lebih) return toast(lebih);
     const r = await simpanNotaDinas(awal?.id ?? null, {
       pekerjaan: pekerjaan.trim(),
       unit,
@@ -925,9 +928,12 @@ function FormNotaDinas({
       </Field>
       <TabelHps nilai={barang} onChange={gantiBarang} ppn={ppn} onPpn={gantiPpn} coba={coba} onInfo={toast} />
       {hpsIsian > BATAS_KWITANSI && (
-        <p className="full peringatan-isian">
-          Total HPS {rupiah(hpsIsian)} di atas Rp50 juta. Bentuk kontrak kuitansi paling banyak Rp50 juta (Perpres 16/2018 jo. 12/2021 Pasal 28); paket ini
-          sebaiknya dibuat lewat menu <b>Kontrak (SPK)</b>.
+        <p className="full unggah-galat" role="status">
+          <Icon name="info" />
+          <span>
+            Total HPS {rupiah(hpsIsian)} di atas Rp50 juta, jadi tidak bisa disimpan sebagai Kwitansi (Perpres 16/2018 jo. 12/2021 Pasal 28). Buat paket ini
+            lewat <b>Buat SPK</b> di menu Belanja atau menu Kontrak.
+          </span>
         </p>
       )}
       {infoMak && hpsIsian > infoMak.sisa && <p className="full peringatan-isian">Total HPS melebihi sisa anggaran MAK di FA Detail ({rupiah(infoMak.sisa)}).</p>}

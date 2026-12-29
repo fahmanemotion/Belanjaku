@@ -32,6 +32,7 @@ import {
   TAHAP,
   TAHAP_KONTRAK,
   hitungTotal,
+  lebihBatasKwitansi,
   nomorKembar,
   polaNomor,
   tambahHari,
@@ -191,6 +192,10 @@ export default function IsianCepat({
   const danaTetap = adalahOperator(penggunaAktif.peran);
   const opsiDana: OpsiCombo[] = referensi.dana.filter((d) => (d.kode === "RM" || d.kode === "BLU") && (!danaTetap || d.kode === danaAwal)).map((d) => ({ value: d.kode, label: d.kode }));
   const opsiUnit: OpsiCombo[] = referensi.unit.map((u) => ({ value: u.kode, label: u.nama }));
+  const gantiAlur = (a: Alur) => {
+    setAlur(a);
+    setSampai(0);
+  };
   const gantiDana = (d: string) => {
     setDana(d);
     if (isianMak.mak && !akunSesuaiDana(akunDariMak(isianMak.mak), d)) isianMak.setMak("");
@@ -244,6 +249,8 @@ export default function IsianCepat({
         setCoba((c) => c + 1);
         return salahTabel;
       }
+      const lebih = spk ? null : lebihBatasKwitansi(nHps);
+      if (lebih) return lebih;
       if (spk && nHps > nPagu) return `Total HPS ${rupiah(nHps)} melebihi pagu anggaran ${rupiah(nPagu)}`;
     }
     if (perlu(2) && penyedia.salah) return penyedia.salah;
@@ -362,7 +369,6 @@ export default function IsianCepat({
   const nomorBelanja = nomor(spk ? "spk" : "kw");
   const kembar = nomorBelanja ? nomorKembar(nomorBelanja, belanja, semuaPaket, { paket: tersimpan?.id }) : null;
   const peringatan = [
-    !spk && nHps > BATAS_KWITANSI && `Total HPS ${rupiah(nHps)} di atas Rp50 juta. Kwitansi paling banyak Rp50 juta; di atasnya memakai SPK.`,
     spk && nHps > 0 && nHps <= BATAS_KWITANSI && `Total HPS ${rupiah(nHps)} tidak lebih dari Rp50 juta: cukup memakai Kwitansi.`,
     spk && nHps > BATAS_SPK && `Total HPS ${rupiah(nHps)} di atas Rp200 juta: bentuk kontraknya surat perjanjian, bukan SPK. Pastikan sesuai ketentuan.`,
     isianMak.diFa && nHps > isianMak.diFa.sisa && `Total HPS melebihi sisa anggaran MAK di FA Detail (${rupiah(isianMak.diFa.sisa)}).`,
@@ -410,10 +416,7 @@ export default function IsianCepat({
             className={a === alur ? "on" : ""}
             aria-pressed={a === alur}
             disabled={!!tersimpan}
-            onClick={() => {
-              setAlur(a);
-              setSampai(0);
-            }}
+            onClick={() => gantiAlur(a)}
           >
             {a === "Kwitansi" ? "Kwitansi (sampai Rp50 juta)" : "SPK (di atas Rp50 juta)"}
           </button>
@@ -476,6 +479,18 @@ export default function IsianCepat({
       <fieldset className="full bagian" disabled={terkunci(1)}>
         <legend>Barang/jasa &amp; HPS</legend>
         <TabelHps nilai={barang} onChange={setBarang} ppn={ppn} onPpn={setPpn} coba={coba} onInfo={toast} />
+        {!spk && nHps > BATAS_KWITANSI && (
+          <p className="full unggah-galat" role="status">
+            <Icon name="info" />
+            <span>
+              {lebihBatasKwitansi(nHps)}{" "}
+              <button type="button" className="tautan" onClick={() => gantiAlur("Kontrak")}>
+                Pindah ke SPK
+              </button>{" "}
+              (isian yang sudah ada tetap).
+            </span>
+          </p>
+        )}
       </fieldset>
 
       {sampai >= 2 && (

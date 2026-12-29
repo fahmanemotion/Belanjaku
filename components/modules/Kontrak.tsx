@@ -876,7 +876,9 @@ function FormNdKontrak({ awal, danaAwal, onClose, onSaved }: { awal?: Paket; dan
   const pilihPpk = !adalahPpk(penggunaAktif.peran);
   const nd = awal?.kontrak?.nd;
   const [pekerjaan, setPekerjaan] = useState(awal?.pekerjaan ?? "");
-  const [kegiatan, setKegiatan] = useState(nd?.kegiatan ?? "");
+  /** null: mengikuti nama pekerjaan sampai diubah sendiri (sama dengan Isian Cepat) */
+  const [kegiatanIsi, setKegiatan] = useState<string | null>(nd && nd.kegiatan !== awal?.pekerjaan ? nd.kegiatan : null);
+  const kegiatan = kegiatanIsi ?? pekerjaan;
   const [jenis, setJenis] = useState(nd?.jenis ?? "Belanja Barang");
   const [unit, setUnit] = useState(awal?.unit ?? "");
   /** PPK hanya menangani sumber dananya sendiri; Operator Pengadaan: sumber dana tabel yang sedang dibuka */
@@ -970,6 +972,7 @@ function FormNdKontrak({ awal, danaAwal, onClose, onSaved }: { awal?: Paket; dan
       </Field>
       <Field label="Nama kegiatan" full>
         <input value={kegiatan} onChange={(e) => setKegiatan(e.target.value)} placeholder="mis. Dokumen Hasil Evaluasi Pasca Diklat Transportasi Laut" />
+        <small className="isian-catatan">Mengikuti nama pekerjaan; ubah bila berbeda. Dicetak di Nota Dinas.</small>
       </Field>
       <Field label="Jenis pengadaan">
         <input value={jenis} onChange={(e) => setJenis(e.target.value)} placeholder="mis. Belanja Bahan" />
