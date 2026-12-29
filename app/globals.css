@@ -2163,7 +2163,7 @@ button.doc-chip:hover { background: color-mix(in srgb, var(--accent) 10%, var(--
 .baris-isian .ph { margin-bottom: 12px; }
 .bi-baris {
   display: grid; align-items: stretch;
-  grid-template-columns: 100px minmax(200px, 1fr) 130px 178px 156px 134px 92px 138px auto;
+  grid-template-columns: 100px minmax(200px, 1fr) 130px 172px 154px 134px 104px 138px auto;
   border: 1px solid var(--line); border-radius: 14px; background: var(--panel);
 }
 .bi-sel { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 8px 10px 6px; border-right: 1px solid var(--line); position: relative; }
@@ -2205,13 +2205,19 @@ button.doc-chip:hover { background: color-mix(in srgb, var(--accent) 10%, var(--
 .bi-baris.bi-manual .bi-sel:focus-within { background: color-mix(in srgb, var(--accent) 6%, var(--panel)); }
 .bi-baris.bi-manual .bi-sel.salah { background: var(--bad-bg); }
 .bi-baris.bi-manual .bi-no:nth-last-child(2):nth-child(odd) { grid-column: span 2; }
-.bi-cara { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; }
-.bi-cara .seg.seg-sm button { padding: 5px 12px; font-size: 12.5px; }
+/* Tombol di atas kolomnya masing-masing; di layar sempit pindah ke pojok kanan atas selnya */
+.bi-utama { margin-top: 38px; }
+.bi-aksi {
+  position: absolute; left: 0; bottom: calc(100% + 6px); padding: 4px 9px; border-radius: 999px; white-space: nowrap;
+  font-size: 11.5px; font-weight: 700; line-height: 1.3; color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--panel));
+  transition: background 0.15s ease;
+}
+.bi-aksi:hover { background: color-mix(in srgb, var(--accent) 20%, var(--panel)); }
+.bi-aksi:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .bi-ket { display: grid; gap: 4px; margin-top: 10px; font-size: 12.5px; color: var(--muted); }
 .bi-ket p { margin: 0; line-height: 1.55; }
 .bi-ket p:empty { display: none; }
 .bi-ket b { color: var(--ink); }
-.bi-ket .tautan { margin-right: 14px; }
 .bi-nomor span { display: inline-block; margin-right: 10px; }
 .bi-nomor span.diubah b { color: var(--accent); }
 .bi-tambahan { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
@@ -2242,16 +2248,19 @@ button.doc-chip:hover { background: color-mix(in srgb, var(--accent) 10%, var(--
 .daftar-hps li.diubah { background: color-mix(in srgb, var(--accent) 6%, transparent); }
 
 @media (max-width: 1400px) {
-  .bi-baris { grid-template-columns: 90px minmax(170px, 1fr) 112px 160px 140px 130px 82px 132px auto; }
+  .bi-baris { grid-template-columns: 90px minmax(150px, 1fr) 112px 158px 138px 130px 92px 132px auto; }
   .bi-spk { grid-template-columns: minmax(170px, 1.4fr) minmax(140px, 1fr) 90px minmax(140px, 1fr) minmax(140px, 1fr) minmax(170px, auto); }
   .bi-sel { padding-left: 8px; padding-right: 8px; }
   .bi-simpan .btn { padding: 12px 14px; }
+  .bi-aksi { padding: 4px 6px; font-size: 11px; }
 }
 /* Layar sempit: barisnya terlipat, urutan isian tetap */
-@media (max-width: 1240px) {
+@media (max-width: 1279px) {
   .bi-baris { grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 1px; background: var(--line); overflow: visible; }
   .bi-baris .bi-sel { border-right: 0; border-radius: 0; background: var(--panel); grid-column: span 3; }
   .bi-baris .bi-sel.salah { background: var(--bad-bg); }
+  .bi-utama { margin-top: 0; }
+  .bi-aksi { left: auto; right: 6px; bottom: auto; top: 4px; padding: 3px 7px; }
   .bi-baris .bi-jenis { grid-column: span 2; border-top-left-radius: 13px; }
   .bi-baris .bi-pekerjaan { grid-column: span 7; }
   .bi-baris .bi-unit { border-top-right-radius: 13px; }

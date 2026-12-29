@@ -4,6 +4,7 @@
  * Baris isian menu Belanja: satu baris untuk satu kegiatan (Kwitansi atau SPK).
  *  - Dokumen lain (nomor, tanggal, penanda tangan) terisi dari baris ini dan bisa diubah di "Nomor & tanggal".
  *  - Nomor dokumen : Otomatis (melanjutkan No. surat) atau Tulis manual (satu kotak per dokumen). Pilihannya diingat di perangkat ini.
+ *  - Tombol cara lain (Tulis manual, Ubah tanggal, Ketik manual) ada di atas kolomnya masing-masing.
  *  - Dengan HPS    : semua tahap terbit sekaligus, lalu menunggu validasi Pejabat Pengadaan & PPK.
  *  - Tanpa HPS     : baris disimpan dulu; HPS diunggah kemudian dari daftar Menunggu HPS di menu Belanja, Kwitansi, atau Kontrak.
  *  - HPS > Rp50 juta: barisnya pindah ke SPK.
@@ -120,13 +121,23 @@ function useTerbitkan() {
   };
 }
 
-/** Satu sel baris isian */
-function Sel({ nama, label, salah, children }: { nama: string; label: string; salah?: boolean; children: ReactNode }) {
+/** Satu sel baris isian; `aksi` = tombol di atas kolomnya */
+function Sel({ nama, label, salah, aksi, children }: { nama: string; label: string; salah?: boolean; aksi?: ReactNode; children: ReactNode }) {
   return (
     <label className={`bi-sel bi-${nama}${salah ? " salah" : ""}`}>
       <span className="bi-label">{label}</span>
       {children}
+      {aksi}
     </label>
+  );
+}
+
+/** Tombol kecil di atas satu kolom. Di dalam <label> letaknya setelah isian, supaya label tetap milik isiannya. */
+function TombolKolom({ teks, ket, buka, onClick }: { teks: string; ket: string; buka?: boolean; onClick: () => void }) {
+  return (
+    <button type="button" className="bi-aksi" title={ket} aria-label={`${teks}: ${ket}`} aria-expanded={buka} onClick={onClick}>
+      {teks}
+    </button>
   );
 }
 
@@ -327,7 +338,7 @@ export default function BarisIsian({
           )}
         </div>
 
-        <div className="bi-baris">
+        <div className="bi-baris bi-utama">
           <Sel nama="jenis" label="Dokumen">
             <select value={k.alur} onChange={(e) => gantiAlur(e.target.value as Alur)}>
               <option value="Kwitansi">Kwitansi</option>
@@ -340,7 +351,18 @@ export default function BarisIsian({
           <Sel nama="unit" label="Unit" salah={merah("unit")}>
             <Combobox value={k.unit} onChange={(unit) => ubah({ unit })} opsi={referensi.unit.map((u) => ({ value: u.kode, label: u.nama }))} placeholder="Pilih unit" />
           </Sel>
-          <Sel nama="mak" label="MAK" salah={merah("mak")}>
+          <Sel
+            nama="mak"
+            label="MAK"
+            salah={merah("mak")}
+            aksi={
+              mak.manual ? (
+                <TombolKolom teks="Pilih dari FA" ket="pilih MAK dari daftar FA Detail" onClick={mak.pakaiDaftar} />
+              ) : (
+                <TombolKolom teks="Tulis manual" ket="untuk MAK yang belum ada di FA Detail" onClick={mak.pakaiManual} />
+              )
+            }
+          >
             {mak.manual ? (
               <input
                 className="mono"
@@ -358,10 +380,26 @@ export default function BarisIsian({
           <Sel nama="penyedia" label="Penyedia" salah={merah("penyedia")}>
             <Combobox value={penyedia.pilih} onChange={penyedia.ganti} opsi={penyedia.opsi} placeholder="Pilih penyedia" />
           </Sel>
-          <Sel nama="tanggal" label="Tanggal" salah={merah("tanggal")}>
+          <Sel
+            nama="tanggal"
+            label="Tanggal"
+            salah={merah("tanggal")}
+            aksi={<TombolKolom teks={rincian ? "Tutup rincian" : "Ubah tanggal"} ket="tanggal, nomor & penanda tangan tiap dokumen" buka={rincian} onClick={() => setRincian((v) => !v)} />}
+          >
             <input type="date" value={tanggal} onChange={(e) => ubah({ tanggal: e.target.value })} />
           </Sel>
-          <Sel nama="nomor" label={k.nomorManual ? "No. ND" : "No. surat"} salah={merah("nomor")}>
+          <Sel
+            nama="nomor"
+            label={k.nomorManual ? "No. ND" : "No. surat"}
+            salah={merah("nomor")}
+            aksi={
+              k.nomorManual ? (
+                <TombolKolom teks="Otomatis" ket="nomor dokumen lain melanjutkan No. surat" onClick={() => gantiCaraNomor(false)} />
+              ) : (
+                <TombolKolom teks="Tulis manual" ket="ketik nomor tiap dokumen sendiri" onClick={() => gantiCaraNomor(true)} />
+              )
+            }
+          >
             <input
               className="mono"
               value={k.nomor}
@@ -379,7 +417,10 @@ export default function BarisIsian({
                 <small>{banyakHps(hps)} barang/jasa</small>
               </button>
             ) : (
-              <TombolHps onPilih={(berkas) => setJendela({ berkas })} />
+              <>
+                <TombolHps onPilih={(berkas) => setJendela({ berkas })} />
+                <TombolKolom teks="Ketik manual" ket="isi HPS tanpa berkas" onClick={() => setJendela({})} />
+              </>
             )}
           </div>
           {tombolSimpan}
@@ -433,17 +474,6 @@ export default function BarisIsian({
         )}
 
         <div className="bi-ket">
-          <div className="bi-cara">
-            <span id="cara-nomor">Nomor dokumen</span>
-            <div className="seg seg-sm" role="group" aria-labelledby="cara-nomor">
-              <button type="button" className={k.nomorManual ? "" : "on"} aria-pressed={!k.nomorManual} onClick={() => gantiCaraNomor(false)}>
-                Otomatis
-              </button>
-              <button type="button" className={k.nomorManual ? "on" : ""} aria-pressed={!!k.nomorManual} onClick={() => gantiCaraNomor(true)}>
-                Tulis manual
-              </button>
-            </div>
-          </div>
           <p className="bi-nomor">
             {k.nomorManual ? (
               "Ketik nomor agendanya saja (mis. 100143), atau nomor lengkap bila polanya berbeda."
@@ -458,10 +488,7 @@ export default function BarisIsian({
               </>
             ) : (
               "Nomor dan tanggal dokumen lain mengikuti baris ini."
-            )}{" "}
-            <button type="button" className="tautan" aria-expanded={rincian} onClick={() => setRincian((v) => !v)}>
-              {rincian ? "Tutup nomor & tanggal" : "Ubah nomor & tanggal"}
-            </button>
+            )}
           </p>
           <p>
             {mak.diFa && (
@@ -469,28 +496,7 @@ export default function BarisIsian({
                 MAK: {mak.diFa.akunUraian}, sisa <b className="num">{rupiah(mak.diFa.sisa)}</b>.{" "}
               </>
             )}
-            {mak.manual ? (
-              <>
-                {mak.mak && !mak.salah && !mak.diFa && !makTahun.memuat && "MAK ini belum ada di FA Detail: bisa dicairkan, tetapi baru bisa disahkan setelah revisinya diunggah. "}
-                <button type="button" className="tautan" onClick={mak.pakaiDaftar}>
-                  Pilih MAK dari FA Detail
-                </button>
-              </>
-            ) : (
-              !mak.mak && (
-                <button type="button" className="tautan" onClick={mak.pakaiManual}>
-                  MAK belum ada di FA Detail? Tulis manual
-                </button>
-              )
-            )}
-            {!hps && (
-              <>
-                {" "}
-                <button type="button" className="tautan" onClick={() => setJendela({})}>
-                  Ketik HPS tanpa berkas
-                </button>
-              </>
-            )}
+            {mak.manual && mak.mak && !mak.salah && !mak.diFa && !makTahun.memuat && "MAK ini belum ada di FA Detail: bisa dicairkan, tetapi baru bisa disahkan setelah revisinya diunggah."}
           </p>
           {mak.manual && mak.mak && mak.salah && <p className="teks-peringatan">{mak.salah}</p>}
           <CatatanMakTahun mak={mak.manual ? "" : makCocok} info={makTahun} />
@@ -516,7 +522,7 @@ export default function BarisIsian({
         )}
         {rincian && (
           <div className="form bi-tambahan">
-            <p className="full bi-judul">Nomor &amp; tanggal dokumen</p>
+            <p className="full bi-judul">Tanggal, nomor &amp; penanda tangan dokumen</p>
             <p className="full isian-catatan">
               Ketik nomor agendanya saja, atau nomor lengkap bila polanya berbeda.
               {!k.nomorManual && " Dokumen sesudahnya melanjutkan nomor yang diubah."}
