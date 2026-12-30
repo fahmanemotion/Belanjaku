@@ -1514,7 +1514,7 @@ function FormSerahTerima({ p, onClose }: { p: Paket; onClose: () => void }) {
       {dok.kolom("bap", "BA Pemeriksaan", minimal)}
       <label className="full cek-baris">
         <input type="checkbox" checked={centang} onChange={(e) => setCentang(e.target.checked)} />
-        Tanda √ kolom Memenuhi di lampiran
+        Tanda √ otomatis di Lampiran BA Pemeriksaan (Memenuhi) dan Lampiran BAST (Keterangan). Kosongkan bila diisi tangan.
       </label>
       {dok.kolom("bast", "BAST", bapTgl || minimal)}
       {dok.kolom("bsthp", "BAPHP", bastTgl || minimal)}

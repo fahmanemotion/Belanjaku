@@ -1258,7 +1258,7 @@ function FormKwitansi({ p, onClose }: { p: Paket; onClose: () => void }) {
       <TabelLampiran judul="Lampiran Kwitansi, BAP & BAST" item={p.item} harga="beli" ppn={p.nota?.ppn ?? p.ppn} centang={centang} onInfo={toast} />
       <label className="full cek-baris">
         <input type="checkbox" checked={centang} onChange={(e) => setCentang(e.target.checked)} />
-        Beri tanda √ pada kolom MEMENUHI di Lampiran BAP (kosongkan bila diisi tangan)
+        Tanda √ otomatis di Lampiran BAP (MEMENUHI) dan Lampiran BAST (Keterangan). Kosongkan bila diisi tangan.
       </label>
     </Modal>
   );

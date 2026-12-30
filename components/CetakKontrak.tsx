@@ -14,7 +14,7 @@ import Icon from "./Icon";
 import LembarDokumen from "./LembarDokumen";
 import PilihDokumen from "./PilihDokumen";
 import { useStore } from "./StoreProvider";
-import { INSTANSI, KOSONG, LEBAR_A4, Kaki, Kop, Kv, Rp, RpSatuan, Ttd, TtdDua, barisItem, bawahPejabat, bawahPenyedia, browserChromium } from "./CetakPengadaan";
+import { INSTANSI, KOSONG, LEBAR_A4, Kaki, Kop, Kv, LembarKelengkapan, Rp, RpSatuan, Ttd, TtdDua, barisItem, bawahPejabat, bawahPenyedia, browserChromium, tandaTerima } from "./CetakPengadaan";
 import {
   KELENGKAPAN_PENAWARAN,
   TAHAP_KONTRAK,
@@ -1410,7 +1410,8 @@ function Spk(d: D) {
           </tr>
         </tbody>
       </table>
-      <table className="kt-spk jarak-kecil">
+      {/* menyambung dengan tabel di atasnya; tabel terpisah supaya halamannya bisa dibagi */}
+      <table className="kt-spk kt-spk-sambung">
         <tbody>
           <tr>
             <td colSpan={2}>
@@ -1807,7 +1808,7 @@ function LampiranBast(d: D) {
         item={p.item}
         kepala={["No.", "Nama Barang", "Volume", "", "Keterangan"]}
         lebar={["6%", "", "10%", "10.5%", "22%"]}
-        isi={(x, no) => [no, x.uraian, angkaVolume(x.jumlah), x.satuan, x.ket]}
+        isi={(x, no) => [no, x.uraian, angkaVolume(x.jumlah), x.satuan, x.ket || tandaTerima(t?.centang)]}
       />
       <TtdDua kiri={{ atas: ["", "PIHAK PERTAMA"], nama: ppk.nama, bawah: bawahPejabat(ppk) }} kanan={{ atas: [`Makassar, ${tgl(t?.bastTanggal)}`, "PIHAK KEDUA"], nama: peny.pimpinan, bawah: bawahPenyedia(peny) }} />
     </section>
@@ -1866,19 +1867,37 @@ function SerahTerimaKpa(d: D) {
 function TandaTerimaBarang(d: D) {
   const { p, k, ppk } = d;
   return (
-    <section className="dok-hal">
+    <section className="dok-hal kt-tt">
       <p className="tengah">TANDA TERIMA BARANG</p>
-      <p className="tengah">{p.pekerjaan}</p>
-      <TabelBarang
-        item={p.item}
-        kepala={["No", "Nama Barang", "Volume", "Satuan", "Keterangan"]}
-        lebar={["6%", "", "10%", "12%", "17%"]}
-        isi={(x, no) => [no, x.uraian, angkaVolume(x.jumlah), x.satuan, x.ket]}
-      />
-      <TtdDua
-        kiri={{ atas: ["", "PIHAK PERTAMA", ""], nama: ppk.nama, bawah: bawahPejabat(ppk) }}
-        kanan={{ atas: [`Makassar, ${tgl(k.terima?.bastTanggal)}`, "PIHAK KEDUA", "UNIT PENGGUNA"], nama: "", bawah: [] }}
-      />
+      <p className="tengah kt-tt-pekerjaan">{p.pekerjaan}</p>
+      <table className="dok-tabel kt-tabel-tt">
+        <colgroup>
+          <col style={{ width: "7.6%" }} />
+          <col />
+          <col style={{ width: "10.8%" }} />
+          <col style={{ width: "10.8%" }} />
+          <col style={{ width: "18%" }} />
+        </colgroup>
+        <thead>
+          <tr>
+            <th>NO</th>
+            <th>Nama Barang</th>
+            <th>Volume</th>
+            <th>Satuan</th>
+            <th>Keterangan</th>
+          </tr>
+        </thead>
+        <tbody>{barisItem(p.item, (x, no) => [no, x.uraian, angkaVolume(x.jumlah), x.satuan, x.ket], 3)}</tbody>
+      </table>
+      {/* satu blok supaya ketiga tanda tangan tidak terpisah halaman */}
+      <div className="ttd-dua kt-tt-ttd">
+        <p className="kt-tt-tgl">Makassar, {tgl(k.terima?.bastTanggal)}</p>
+        <p className="kt-tt-kiri">Yang Menerima</p>
+        <p className="kt-tt-kanan">Yang Menyerahkan</p>
+        <div className="kt-tt-tahu">
+          <Ttd atas={["Yang Mengetahui"]} nama={ppk.nama} bawah={bawahPejabat(ppk)} />
+        </div>
+      </div>
     </section>
   );
 }
@@ -2062,52 +2081,23 @@ function KwitansiKontrak(d: D) {
   );
 }
 
-function DaftarKelengkapan(d: D) {
-  const daftar = [
-    "KWITANSI DIREKTUR",
-    "SURAT PERINTAH KERJA",
-    "BERITA ACARA PEMERIKSAAN BARANG",
-    "LAMPIRAN BERITA ACARA PEMERIKSAAN BARANG",
-    "BERITA ACARA SERAH TERIMA BARANG",
-    "LAMPIRAN BERITA ACARA SERAH TERIMA BARANG",
-    "SURAT PEMBAYARAN KEPADA PIP",
-  ];
+function DaftarKelengkapan({ p, k, pembuat }: D) {
+  const [bap, bast] = [!!k.terima?.bapNomor, !!k.terima?.bastNomor];
   return (
-    <section className="dok-hal dok-arial">
-      <p>DOKUMEN SPK : {d.p.pekerjaan}</p>
-      <table className="dok-tabel kt-tabel-cek kt-kelengkapan jarak">
-        <colgroup>
-          <col style={{ width: "7%" }} />
-          <col />
-          <col style={{ width: "11%" }} />
-          <col style={{ width: "12%" }} />
-          <col style={{ width: "11%" }} />
-        </colgroup>
-        <thead>
-          <tr>
-            <th>NO</th>
-            <th>URAIAN</th>
-            <th>ADA</th>
-            <th>TIDAK ADA</th>
-            <th>KET</th>
-          </tr>
-        </thead>
-        <tbody>
-          {daftar.map((x, i) => (
-            <tr key={x}>
-              <td className="tengah">{i + 1}</td>
-              <td>{x}</td>
-              <td />
-              <td />
-              <td />
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      <div className="ttd-kanan">
-        <Ttd atas={["PEMBUAT DOKUMEN"]} nama={d.pembuat} bawah={[]} />
-      </div>
-    </section>
+    <LembarKelengkapan
+      judul={`DOKUMEN SPK : ${p.pekerjaan}`}
+      daftar={[
+        ["KWITANSI DIREKTUR", !!k.bayar?.kwNomor],
+        ["SURAT PERINTAH KERJA", !!k.spk?.nomor],
+        ["BERITA ACARA PEMERIKSAAN BARANG", bap],
+        ["LAMPIRAN BERITA ACARA PEMERIKSAAN BARANG", bap],
+        ["BERITA ACARA SERAH TERIMA BARANG", bast],
+        ["LAMPIRAN BERITA ACARA SERAH TERIMA BARANG", bast],
+        // surat dari penyedia: tercentang bila nomornya sudah dicatat di tahap Pembayaran
+        ["SURAT PEMBAYARAN KEPADA PIP", !!k.bayar?.mohonNomor],
+      ]}
+      pembuat={pembuat}
+    />
   );
 }
 

@@ -295,6 +295,9 @@ export function Kv({ baris, className = "" }: { baris: [ReactNode, ReactNode][];
 }
 
 /** Baris uraian barang + baris spesifikasi "- …" */
+/** Kolom Keterangan Lampiran BAST: √ = barang diterima (barang yang punya keterangan sendiri memakai keterangannya) */
+export const tandaTerima = (centang?: boolean) => (centang ? <span className="tanda-cek">√</span> : "");
+
 export function barisItem(item: ItemPaket[], sel: (x: ItemPaket, no: string) => ReactNode[], kosong: number) {
   const nomor = nomorItem(item);
   return item.map((x, i) => (
@@ -929,7 +932,7 @@ function LampiranBast({ p, ppk, penyedia }: Data) {
         </thead>
         <tbody>
           <tr className="blok-jarak">{Array.from({ length: 5 }, (_, i) => <td key={i} />)}</tr>
-          {barisItem(p.item, (x, no) => [no, x.uraian, angkaVolume(x.jumlah), x.satuan, x.ket], 3)}
+          {barisItem(p.item, (x, no) => [no, x.uraian, angkaVolume(x.jumlah), x.satuan, x.ket || tandaTerima(p.bap?.centang)], 3)}
           <tr className="blok-jarak blok-akhir">{Array.from({ length: 5 }, (_, i) => <td key={i} />)}</tr>
         </tbody>
       </table>
@@ -987,17 +990,28 @@ function TandaTerima({ p, ppk, penyedia }: Data) {
    12. Daftar Kelengkapan dokumen kwitansi (DOKUMEN KW)
    ===================================================================== */
 function DaftarKelengkapanKw({ p, pembuat }: Data) {
-  const daftar = [
-    "KWITANSI DIREKTUR",
-    "LAMPIRAN KWITANSI",
-    "BERITA ACARA PEMERIKSAAN BARANG",
-    "LAMPIRAN BERITA ACARA PEMERIKSAAN BARANG",
-    "BERITA ACARA SERAH TERIMA BARANG",
-    "LAMPIRAN BERITA ACARA SERAH TERIMA BARANG",
-  ];
+  const [kw, bap, bast] = [p.kwitansi, p.bap, p.bast].map((x) => !!x?.nomor);
+  return (
+    <LembarKelengkapan
+      judul={`DOKUMEN KW : ${p.pekerjaan}`}
+      daftar={[
+        ["KWITANSI DIREKTUR", kw],
+        ["LAMPIRAN KWITANSI", kw],
+        ["BERITA ACARA PEMERIKSAAN BARANG", bap],
+        ["LAMPIRAN BERITA ACARA PEMERIKSAAN BARANG", bap],
+        ["BERITA ACARA SERAH TERIMA BARANG", bast],
+        ["LAMPIRAN BERITA ACARA SERAH TERIMA BARANG", bast],
+      ]}
+      pembuat={pembuat}
+    />
+  );
+}
+
+/** Daftar Kelengkapan (Kwitansi & SPK): dokumen yang sudah terbit tercentang di kolom ADA; selebihnya dikosongkan untuk ditulis tangan */
+export function LembarKelengkapan({ judul, daftar, pembuat }: { judul: string; daftar: [nama: string, ada: boolean][]; pembuat: string }) {
   return (
     <section className="dok-hal dok-arial">
-      <p>DOKUMEN KW : {p.pekerjaan}</p>
+      <p>{judul}</p>
       <table className="dok-tabel kt-tabel-cek kt-kelengkapan jarak">
         <colgroup>
           <col style={{ width: "7%" }} />
@@ -1016,11 +1030,11 @@ function DaftarKelengkapanKw({ p, pembuat }: Data) {
           </tr>
         </thead>
         <tbody>
-          {daftar.map((x, i) => (
-            <tr key={x}>
+          {daftar.map(([nama, ada], i) => (
+            <tr key={nama}>
               <td className="tengah">{i + 1}</td>
-              <td>{x}</td>
-              <td />
+              <td>{nama}</td>
+              <td className="tengah kt-centang">{ada ? "√" : ""}</td>
               <td />
               <td />
             </tr>

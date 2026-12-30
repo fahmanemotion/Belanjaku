@@ -118,7 +118,7 @@ Mengikuti berkas `NODIN_KWITANSI.xlsx` (sheet pertama s.d. terakhir). Satu **pak
 | 1. Nota Dinas & HPS | **PPK** | Pekerjaan, unit kerja, sumber dana, MAK (dari FA Detail atau **ditulis manual**), nomor & tanggal Nota Dinas, **tabel HPS bergaya Excel** (uraian, jumlah, satuan, harga satuan, keterangan — satu baris satu barang/jasa), PPN 11% | Nota Dinas *Perintah Pengadaan Barang/Jasa*, HPS (*Daftar Paket Pekerjaan*) |
 | 2. Surat Pesanan | **Pejabat Pengadaan** | Penyedia (pilih dari Referensi atau tambah baru) + data pembayarannya, nomor & tanggal SP, batas waktu (hari); tabel barang yang dipesan tampil di bawahnya | Surat Pesanan |
 | 3. Nota Pembelian | **Pejabat Pengadaan** | Nomor & tanggal nota, **tabel harga** satuan pembelian per barang (bawaan = HPS; total tidak boleh melebihi HPS), PPN 11% | Nota / Bukti Pembelian |
-| 4. Kwitansi, BAP & BAST | **PPK** | Nomor & tanggal Kwitansi, BAP, BAST; tanda √ kolom *MEMENUHI* di Lampiran BAP; tabel lampiran tampil di bawahnya | Kwitansi + Lampiran, BAP + Lampiran, BAST + Lampiran, Tanda Terima (unit pengguna), Daftar Kelengkapan *DOKUMEN KW* |
+| 4. Kwitansi, BAP & BAST | **PPK** | Nomor & tanggal Kwitansi, BAP, BAST; tanda √ otomatis di Lampiran BAP (*MEMENUHI*) dan Lampiran BAST (*Keterangan*, bila barangnya tidak punya keterangan sendiri); tabel lampiran tampil di bawahnya | Kwitansi + Lampiran, BAP + Lampiran, BAST + Lampiran, Tanda Terima (unit pengguna), Daftar Kelengkapan *DOKUMEN KW* |
 
 - **Isian barang/jasa bergaya Excel** (form Nota Dinas & HPS dan Nota Pembelian). Kolomnya sama dengan sheet HPS
   (No · Uraian · Jumlah · Satuan · Harga Satuan · Total Jumlah · Ket), lalu baris JUMLAH, PPN 11% (kotak centang), TOTAL JUMLAH,
@@ -249,9 +249,11 @@ tahap di kolom `kontrak`), tetapi tidak tampil di menu Kwitansi.
 | 3. Penawaran | **Pejabat Pengadaan** | Nomor & tanggal surat penawaran, waktu pelaksanaan ditawarkan, harga satuan penawaran (total ≤ HPS) | Tanda Terima Penawaran |
 | 4. Evaluasi, Negosiasi & BAHPL | **Pejabat Pengadaan** | Tanggal & nomor masing-masing BA Pembukaan / Evaluasi / Klarifikasi & Negosiasi / BAHPL, jam pembukaan, kelengkapan penawaran, harga hasil negosiasi (total ≤ penawaran) | BA Pembukaan, BA Evaluasi, BA Klarifikasi & Negosiasi + lampiran, BAHPL |
 | 5. SPK & Surat Pesanan | **PPK** | Nomor & tanggal SPK dan SP; batas selesai = tanggal SP + jangka waktu − 1 | SPK, Syarat Umum SPK, Surat Pesanan, Tanda Terima Dokumen |
-| 6. Pemeriksaan & Serah Terima | **PPK** | BA Pemeriksaan, BAST, BAPHP (serah terima hasil pekerjaan ke KPA). Keterlambatan & denda 1‰/hari (nilai SPK tanpa PPN) ditampilkan | BA Pemeriksaan + lampiran, BAST + lampiran, BA Serah Terima ke KPA, Tanda Terima Barang |
+| 6. Pemeriksaan & Serah Terima | **PPK** | BA Pemeriksaan, BAST, BAPHP (serah terima hasil pekerjaan ke KPA). Keterlambatan & denda 1‰/hari (nilai SPK tanpa PPN) ditampilkan | BA Pemeriksaan + lampiran, BAST + lampiran, BA Serah Terima ke KPA, Tanda Terima Barang (Yang Menerima, Yang Menyerahkan, Yang Mengetahui = PPK) |
 | 7. Dokumen Pembayaran | **PPK** | BA Pembayaran, nomor & tanggal kuitansi → **dokumen belanja jenis Kontrak**. Nomor & tanggal surat permohonan pembayaran dari penyedia boleh diisi (sejak v99): nomornya dicetak di BA Pembayaran, bila kosong tercetak titik-titik | Resume Kontrak, BA Pembayaran, Kwitansi, Daftar Kelengkapan SPK |
 
+- **Tanda √ otomatis** (sejak v111): Lampiran BA Pemeriksaan, Lampiran BAST, dan Daftar Kelengkapan kolom *ADA* (dokumen yang sudah terbit;
+  *Surat Pembayaran kepada PIP* tercentang bila nomor suratnya sudah dicatat di tahap Pembayaran).
 - **Nomor dokumen SPK** (sejak v91) memakai `KO`: `PL.102/<KODE>/<PPK|PP>-<RM|BLU>/KO/<BBTTUU>/PIP.MKS-<tahun>`, mis.
   `PL.102/SPK/PPK-BLU/KO/122902/PIP.MKS-2026`. Kode PPK: Nota Dinas `HPS`, SPK `SPK`, Surat Pesanan `SP`, BA Pemeriksaan `BAPP`, BAST `BAST`,
   BAPHP `BAPHP`, BA Pembayaran `BAP`, Kuitansi `KW` (sejak v92; `PL.102/KW/PPK-BLU/KO/…`, dibedakan dari Kwitansi oleh `KO`). Kode Pejabat Pengadaan (`PP`): Undangan `PNW`, BA Pembukaan `PBK`, BA Evaluasi `BA.EV`, BA Klarifikasi &

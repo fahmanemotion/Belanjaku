@@ -365,6 +365,7 @@ export interface Paket {
   /** nomor kosong pada nota yang dicatat sebelum v90 */
   nota?: { nomor?: string; tanggal: string; ppn: boolean };
   kwitansi?: { nomor: string; tanggal: string };
+  /** centang: tanda √ otomatis di Lampiran BAP dan Lampiran BAST */
   bap?: { nomor: string; tanggal: string; centang: boolean };
   bast?: { nomor: string; tanggal: string };
   /** dokumen belanja (BLJ-…): terbit setelah tahap akhir divalidasi PPK & Pejabat Pengadaan */
