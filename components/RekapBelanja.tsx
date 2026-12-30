@@ -60,6 +60,8 @@ import {
 import { desimal, hariIni, rupiah, rupiahSingkat, tanggal, tanggalJam } from "@/lib/format";
 import type { AnggaranMak, JenisDokumen, JenisPencairan, JenisRekap, Kegiatan, Rekap } from "@/lib/types";
 import { buatXlsx } from "@/lib/xlsx";
+import { PesanGanda } from "@/components/IsianDokumen";
+import { referensiGanda } from "@/lib/pengadaan";
 
 type Tampilan = "daftar" | "riwayat";
 type FilterDok = "Semua" | JenisDokumen;
@@ -727,7 +729,7 @@ function FormRekap({
 }) {
   const K = KONFIG[jenis];
   const cair = jenis === "pencairan";
-  const { buatRekap, cekAnggaran, gantiMak, toast, kegiatan, boleh } = useStore();
+  const { buatRekap, cekAnggaran, gantiMak, toast, kegiatan, boleh, rekap } = useStore();
   // Data terbaru kegiatan terpilih (MAK bisa diganti dari modal rincian saat pengesahan)
   const isiKini = useMemo(() => isi.map((k) => kegiatan.find((x) => x.id === k.id) ?? k), [isi, kegiatan]);
   const grup = DAFTAR_DANA.map((d) => ({ dana: d, isi: isiKini.filter((k) => k.dana === d) })).filter((g) => g.isi.length > 0);
@@ -780,10 +782,21 @@ function FormRekap({
   const contohCatatan = cair ? `mis. Pencairan Honor ${danaContoh} ${blnSingkat} / Pencairan ${danaContoh} Barang ${blnSingkat}` : K.contohCatatan;
   const [catatan, setCatatan] = useState("");
   const atur = (d: Dana, ubah: Partial<IsianDana>) => setIsian((prev) => ({ ...prev, [d]: { ...prev[d], ...ubah } }));
+  /** No. dokumen yang sudah dipakai rekap lain, atau sama dengan rekap sumber dana sebelumnya di form ini */
+  const refGanda = (d: Dana) => {
+    const i = grup.findIndex((g) => g.dana === d);
+    const sebelum = grup.slice(0, i).map((g) => ({ nomor: `${g.dana} di atas`, referensi: isian[g.dana].referensi, tanggal: tgl }));
+    return referensiGanda(isian[d].referensi, tgl, [...rekap, ...sebelum]);
+  };
 
   const simpan = async () => {
     if (!tgl) {
       toast(`Isi ${K.labelTanggal.toLowerCase()}`);
+      return;
+    }
+    const ganda = grup.map((g) => refGanda(g.dana)).find(Boolean);
+    if (ganda) {
+      toast(ganda);
       return;
     }
     if (minTanggal && tgl < minTanggal) {
@@ -817,9 +830,15 @@ function FormRekap({
   const isianJenis = () => (
     <input className="isian-tetap" value="LS — Langsung ke penyedia" readOnly tabIndex={-1} aria-readonly="true" title="Pencairan selalu LS (langsung ke penyedia)" />
   );
-  const isianRef = (d: Dana) => (
-    <input value={isian[d].referensi} maxLength={100} onChange={(e) => atur(d, { referensi: e.target.value })} placeholder={contohRef(d)} />
-  );
+  const isianRef = (d: Dana) => {
+    const ganda = refGanda(d);
+    return (
+      <>
+        <input value={isian[d].referensi} maxLength={100} onChange={(e) => atur(d, { referensi: e.target.value })} placeholder={contohRef(d)} aria-invalid={!!ganda || undefined} />
+        <PesanGanda pesan={ganda ? [ganda] : []} />
+      </>
+    );
+  };
 
   const judulForm = `${K.tombol} ${jml(isi.length)} kegiatan${banyak ? "" : ` ${grup[0].dana}`}`;
   // Sahkan belanja RM (dicairkan otomatis): rekap pencairannya dibuat mengikuti pengesahan ini

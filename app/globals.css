@@ -2262,7 +2262,7 @@ button.doc-chip:hover { background: color-mix(in srgb, var(--accent) 10%, var(--
 .bi-baris.bi-dok .bi-tetap .bi-sel { background: color-mix(in srgb, var(--good) 5%, var(--panel)); }
 .bi-tetap input[type="date"]::-webkit-calendar-picker-indicator { display: none; }
 .aksi-lanjutan { display: flex; flex-wrap: wrap; gap: 8px; }
-.bi-pasang { display: grid; gap: 1px; min-width: 0; }
+.bi-pasang { display: grid; grid-template-rows: auto 1fr; gap: 1px; min-width: 0; }
 .bi-baris.bi-dok .bi-sel { grid-column: auto; border: 0; border-radius: 0; background: var(--panel); }
 .bi-baris.bi-dok .bi-sel:focus-within { background: color-mix(in srgb, var(--accent) 6%, var(--panel)); }
 .bi-baris.bi-dok .bi-sel.salah { background: var(--bad-bg); }
@@ -2270,6 +2270,13 @@ button.doc-chip:hover { background: color-mix(in srgb, var(--accent) 10%, var(--
 .bi-baris.bi-dok .bi-aksi { left: auto; right: 6px; top: auto; bottom: 11px; padding: 3px 7px; font-size: 10.5px; }
 .bi-baris.bi-dok .bi-no:has(.bi-aksi) > input { padding-right: 76px; }
 .bi-sel > input:read-only:not([type="date"]) { color: color-mix(in srgb, var(--ink) 72%, var(--panel)); cursor: default; }
+/* Nomor ganda: keterangan di dalam kolomnya dan kotak merah berisi penjelasannya */
+.bi-pesan { font-size: 11px; font-weight: 700; line-height: 1.3; color: var(--bad); overflow-wrap: anywhere; }
+.bi-baris.bi-dok .bi-sel:has(.bi-pesan) { justify-content: flex-start; }
+.bi-baris.bi-dok .bi-sel:has(.bi-pesan) .bi-aksi { top: 26px; bottom: auto; }
+.pesan-ganda { display: flex; align-items: flex-start; gap: 10px; margin: 6px 0; padding: 10px 14px; border: 1.5px solid var(--bad); border-radius: 12px; background: var(--bad-bg); color: var(--bad); font-size: 13px; }
+.pesan-ganda svg { flex: none; width: 18px; height: 18px; margin-top: 1px; }
+.pesan-ganda p { margin: 2px 0 0; font-weight: 500; color: var(--ink); overflow-wrap: anywhere; }
 /* Form per tahap di menu Kwitansi: kolom Tanggal & No. satu dokumen */
 .isian-dok { display: flex; flex-direction: column; gap: 6px; }
 .isian-dok .bi-baris { grid-template-columns: 190px minmax(0, 1fr); margin-top: 28px; }
@@ -2354,7 +2361,7 @@ button.doc-chip:hover { background: color-mix(in srgb, var(--accent) 10%, var(--
   .bi-baris.bi-dok, .bi-baris.bi-dok-spk.bi-dok-spk { grid-template-columns: minmax(0, 1fr); row-gap: 1px; }
   .bi-tahap > header > .btn { width: 100%; justify-content: center; margin-left: 0; padding: 12px; font-size: 14px; }
   .bi-rencana { margin-left: 0; }
-  .bi-pasang { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .bi-pasang { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: auto; }
   .bi-baris .bi-pasang .bi-sel.bi-sel { grid-column: auto; }
   .isian-dok .bi-baris { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .isian-dok .bi-baris .bi-sel.bi-sel { grid-column: auto; }

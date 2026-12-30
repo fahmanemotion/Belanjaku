@@ -13,7 +13,7 @@
  */
 import { useState, type ReactNode } from "react";
 import Icon from "@/components/Icon";
-import { Sel, TombolKolom } from "@/components/IsianDokumen";
+import { PesanGanda, Sel, TombolKolom } from "@/components/IsianDokumen";
 import { useStore } from "@/components/StoreProvider";
 import { rupiah, tanggal as tglIndo } from "@/lib/format";
 import { bentukNomor, nilaiPaket, nomorGanda, nomorOtomatis, tanggalSelesai } from "@/lib/pengadaan";
@@ -78,6 +78,8 @@ export interface IsianKolom {
   /** kunci kolom nomor yang sedang bisa diketik */
   manual: string[];
   merah: (nama: string) => boolean;
+  /** kunci dokumen → keterangan singkat nomornya yang ganda */
+  ganda?: Record<string, string>;
   onTanggal: (kunci: string, iso: string) => void;
   onNomor: (kunci: string, isi: string) => void;
   onCara: (kunci: string, ketik: boolean) => void;
@@ -88,7 +90,7 @@ export interface IsianKolom {
 }
 
 /** Pasangan kolom Tanggal (atas) & No. (bawah) untuk beberapa dokumen */
-export function KolomDokumen({ dokumen, isian: { x, nomor, manual, merah, onTanggal, onNomor, onCara, onJam, tersimpan = 0 } }: { dokumen: DokumenBaris[]; isian: IsianKolom }) {
+export function KolomDokumen({ dokumen, isian: { x, nomor, manual, merah, ganda, onTanggal, onNomor, onCara, onJam, tersimpan = 0 } }: { dokumen: DokumenBaris[]; isian: IsianKolom }) {
   return dokumen.map((d) => {
     const n = nomor[d.kunci];
     const disusun = typeof d.pola === "function";
@@ -108,7 +110,7 @@ export function KolomDokumen({ dokumen, isian: { x, nomor, manual, merah, onTang
           />
         </Sel>
         {n ? (
-          <Sel nama="no" label={`No. ${nama}`} salah={merah(`no-${d.kunci}`)} aksi={disusun && !tetap && <CaraNomor manual={manual.includes(d.kunci)} nama={d.nama} onCara={(ketik) => onCara(d.kunci, ketik)} />}>
+          <Sel nama="no" label={`No. ${nama}`} salah={merah(`no-${d.kunci}`)} pesan={ganda?.[d.kunci]} aksi={disusun && !tetap && <CaraNomor manual={manual.includes(d.kunci)} nama={d.nama} onCara={(ketik) => onCara(d.kunci, ketik)} />}>
             <input
               className="mono"
               value={n.ketik}
@@ -116,7 +118,7 @@ export function KolomDokumen({ dokumen, isian: { x, nomor, manual, merah, onTang
               onChange={(e) => onNomor(d.kunci, e.target.value)}
               placeholder={disusun ? "ketik" : d.opsional ? "boleh kosong" : TANPA_NOMOR}
               title={n.lengkap || (d.opsional ? `Nomor surat ${d.nama} dari penyedia` : undefined)}
-              aria-invalid={merah(`no-${d.kunci}`) || undefined}
+              aria-invalid={merah(`no-${d.kunci}`) || !!ganda?.[d.kunci] || undefined}
               spellCheck={false}
               autoComplete="off"
             />
@@ -215,9 +217,9 @@ export function LanjutanSpk({
   const nomor = { ...nomorBaris(x, otomatis), ...nomorTersimpan(p) };
   const belum = dokumenBaris("Kontrak", sampai).filter((d) => d.tahap > p.tahap);
   const manual = k.manual.filter((kunci) => k.nomorLain[kunci] !== undefined && belum.some((d) => d.kunci === kunci));
-  const ganda = manual.length ? nomorGanda(nomorTercatat("Kontrak", nomor, sampai, p.tahap), nomorDipakai, p.tahun, p, "Kontrak") : null;
+  const ganda = nomorGanda(nomorTercatat("Kontrak", nomor, sampai, p.tahap), nomorDipakai, p.tahun, p, "Kontrak");
   const salah = ditandai > p.tahap ? periksaDokumen(x, p.tahap, ditandai, otomatis, nomorDipakai, p) : null;
-  const merah = (nama: string) => !!salah?.di.includes(nama) || (!!ganda && nama === `no-${ganda.jenis}`);
+  const merah = (nama: string) => !!salah?.di.includes(nama);
   const selesai = p.kontrak?.spk && p.tahap >= 5 ? p.kontrak.spk.selesai : tanggalSelesai(tanggalDokumen(x, "sp"), Number(x.jangka));
   const bast = tanggalDokumen(x, "bast");
   const janggal = belum.map((d) => manual.includes(d.kunci) && typeof d.pola === "function" && bentukNomor(nomor[d.kunci].ketik, tanggalDokumen(x, d.kunci))).find(Boolean);
@@ -282,6 +284,7 @@ export function LanjutanSpk({
           nomor,
           manual: k.manual,
           merah,
+          ganda: Object.fromEntries(ganda.map((g) => [g.jenis, g.singkat])),
           onTanggal: (kunci, v) => setK((y) => ({ ...y, tanggalLain: { ...y.tanggalLain, [kunci]: v } })),
           onNomor: (kunci, v) => setK((y) => ({ ...y, nomorLain: { ...y.nomorLain, [kunci]: v } })),
           onCara: ganti,
@@ -302,7 +305,7 @@ export function LanjutanSpk({
         </p>
         {selesai && bast > selesai && <p className="teks-peringatan">BAST melewati batas penyelesaian: denda keterlambatannya dicetak di BA Pembayaran.</p>}
         {sampai < 7 && <p className="teks-peringatan">Data KPA & DIPA TA {p.tahun} belum diisi, jadi BA Pembayaran dan Kuitansi belum bisa disimpan. Administrator mengisinya di Referensi.</p>}
-        {ganda && <p className="teks-galat">{ganda.pesan}</p>}
+        <PesanGanda pesan={ganda.map((g) => g.pesan)} />
         {janggal && <p className="teks-peringatan">{janggal}</p>}
       </div>
     </section>

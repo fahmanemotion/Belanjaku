@@ -18,7 +18,7 @@ import type { Dana } from "@/lib/data";
 import { akunSesuaiDana } from "@/lib/data";
 import { rupiah, tanggal as tglIndo } from "@/lib/format";
 import { akunDariMak, salahMak } from "@/lib/mak";
-import { ADA_BAWAAN, BATAS_KWITANSI, bulanTanggal, hitungTotal, kurangPenyedia, lebihBatasKwitansi, nomorDokumen, nomorGanda, polaNomor, salahPenyedia, tanggalEvaluasi, tengahNomor, type JenisNomor, type NomorDipakai, type NomorDokumen } from "@/lib/pengadaan";
+import { ADA_BAWAAN, BATAS_KWITANSI, bulanTanggal, hitungTotal, kurangPenyedia, lebihBatasKwitansi, nomorDokumen, nomorGanda, polaNomor, salahPenyedia, tanggalEvaluasi, tengahNomor, type JenisNomor, type NomorDipakai } from "@/lib/pengadaan";
 import type { DataPenyedia, ItemPaket, Paket, PengaturanDokumen } from "@/lib/types";
 
 /** Isi satu baris; bentuk ini juga yang disimpan bila HPS-nya menyusul */
@@ -193,21 +193,28 @@ export function nomorBaris(x: IsianBaris, otomatis: Otomatis): Record<string, No
   return hasil;
 }
 
-/** Nomor yang tidak boleh kembar: semua kecuali surat milik penyedia */
-export const nomorTercatat = (alur: Paket["alur"], nomor: Record<string, NomorBaris>, sampai = 7, dari = 0): NomorDokumen =>
-  Object.fromEntries(dokumenBaris(alur, sampai).filter((d) => d.tahap > dari && typeof d.pola === "function").map((d) => [d.kunci, nomor[d.kunci].lengkap]));
+const adalahSurat = (d: DokumenBaris) => d.pola === "penyedia";
+/** Nomor yang diperiksa agar tidak ganda: semua dokumen bernomor, termasuk surat dari penyedia */
+export const nomorTercatat = (alur: Paket["alur"], nomor: Record<string, NomorBaris>, sampai = 7, dari = 0): Parameters<typeof nomorGanda>[0] =>
+  Object.fromEntries(dokumenBaris(alur, sampai).filter((d) => d.tahap > dari && d.pola).map((d) => [d.kunci, nomor[d.kunci].lengkap]));
+/** Penyedia satu baris; undefined = penyedia baru, jadi belum punya surat lain */
+export const idPenyediaBaris = (x: IsianBaris) => (x.penyedia ? x.penyedia.id : x.penyediaId) || undefined;
 
 /** Nomor yang sudah ditulis manual di baris Menunggu HPS; dokumennya belum terbit, tetapi nomornya sudah terpakai */
 export const nomorMenunggu = (baris: BarisBelanja[]): NomorDipakai[] =>
-  baris
-    .filter((b) => kolomManual(b.isian).length > 0)
-    .map((b) => ({
+  baris.map((b) => {
+    const nomor = nomorBaris(b.isian, () => "");
+    const pilih = (surat: boolean) => dokumenBaris(b.alur).filter((d) => d.pola && adalahSurat(d) === surat && nomor[d.kunci].ketik).map((d) => nomor[d.kunci].lengkap);
+    const penyediaId = idPenyediaBaris(b.isian);
+    return {
       id: b.id,
       sebutan: `baris Menunggu HPS "${b.pekerjaan}"`,
       dana: b.dana,
       tahun: b.tahun,
-      nomor: Object.values(nomorTercatat(b.alur, nomorBaris(b.isian, () => ""))).filter(Boolean),
-    }));
+      nomor: pilih(false),
+      penyedia: penyediaId ? { id: penyediaId, nomor: pilih(true) } : undefined,
+    };
+  });
 
 /** Tiga tahap simpan SPK di menu Belanja beserta tahap alurnya */
 export const KELOMPOK_SPK = [
@@ -300,9 +307,8 @@ export function periksaDokumen(x: IsianBaris, dari: number, sampai: number, otom
     if (d.min && t < tanggalDokumen(x, d.min)) return satu(`Tanggal ${d.nama} tidak boleh sebelum ${acuan(d.min)} (${tglIndo(tanggalDokumen(x, d.min))})`, diTgl);
     if (d.maks && t > tanggalDokumen(x, d.maks)) return satu(`Tanggal ${d.nama} melewati ${acuan(d.maks)} (${tglIndo(tanggalDokumen(x, d.maks))})`, diTgl);
   }
-  const ganda = kolomManual(x).length ? nomorGanda(nomorTercatat(x.alur, nomor, sampai, dari), dipakai, Number(tahun), sendiri, x.alur) : null;
-  if (ganda) return satu(ganda.pesan, ganda.jenis === "nd" ? "nomor" : `no-${ganda.jenis}`);
-  return null;
+  const ganda = nomorGanda(nomorTercatat(x.alur, nomor, sampai, dari), dipakai, Number(tahun), sendiri, x.alur, idPenyediaBaris(x));
+  return ganda.length ? { pesan: ganda[0].pesan, di: ganda.map((g) => (g.jenis === "nd" ? "nomor" : `no-${g.jenis}`)) } : null;
 }
 
 /** Total HPS, pembelian/penawaran, dan nilai akhir (kwitansi atau hasil negosiasi) */
@@ -470,6 +476,8 @@ export function ketikanLanjutan(p: Paket, otomatis: Otomatis, bawaan?: KetikanDo
 export function isianPaket(p: Paket, k: KetikanDokumen): IsianBaris {
   const lama = dokumenPaket(p);
   const sudah = dokumenBaris("Kontrak", p.tahap).filter((d) => d.kunci !== "nd");
+  // ketikan di kolom yang sudah dikembalikan ke Otomatis tidak dipakai
+  const ketik = dokumenBaris("Kontrak").filter((d) => k.nomorLain[d.kunci] !== undefined && (d.pola === "penyedia" || k.manual.includes(d.kunci)));
   const ambil = (x: Record<string, string | undefined>) => Object.fromEntries(sudah.filter((d) => x[d.kunci]).map((d) => [d.kunci, x[d.kunci] as string]));
   return {
     alur: "Kontrak",
@@ -481,7 +489,7 @@ export function isianPaket(p: Paket, k: KetikanDokumen): IsianBaris {
     tanggal: p.nd.tanggal,
     nomor: p.nd.nomor,
     manual: ["nd", ...sudah.filter((d) => typeof d.pola === "function").map((d) => d.kunci), ...k.manual.filter((kunci) => k.nomorLain[kunci] !== undefined)],
-    nomorLain: { ...k.nomorLain, ...ambil(lama.nomor) },
+    nomorLain: { ...Object.fromEntries(ketik.map((d) => [d.kunci, k.nomorLain[d.kunci]])), ...ambil(lama.nomor) },
     tanggalLain: { ...k.tanggalLain, ...ambil(lama.tanggal) },
     ppkId: p.ppkId,
     ppId: p.ppId ?? "",

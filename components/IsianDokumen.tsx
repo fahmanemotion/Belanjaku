@@ -9,15 +9,21 @@
  *  - IsianSurat: surat milik penyedia, nomornya selalu diketik.
  */
 import type { MouseEvent, ReactNode } from "react";
+import Icon from "@/components/Icon";
 import { bentukNomor, polaNomor, tengahNomor, type JenisNomor } from "@/lib/pengadaan";
 import type { AlurPaket } from "@/lib/types";
 
-/** Satu sel baris isian; `aksi` = tombol di atas kolomnya */
-export function Sel({ nama, label, salah, aksi, children }: { nama: string; label: string; salah?: boolean; aksi?: ReactNode; children: ReactNode }) {
+/** Satu sel baris isian; `aksi` = tombol di atas kolomnya, `pesan` = peringatan di bawah isiannya (mis. nomor ganda) */
+export function Sel({ nama, label, salah, pesan, aksi, children }: { nama: string; label: string; salah?: boolean; pesan?: string; aksi?: ReactNode; children: ReactNode }) {
   return (
-    <label className={`bi-sel bi-${nama}${salah ? " salah" : ""}`}>
+    <label className={`bi-sel bi-${nama}${salah || pesan ? " salah" : ""}`}>
       <span className="bi-label">{label}</span>
       {children}
+      {pesan && (
+        <small className="bi-pesan" role="alert">
+          {pesan}
+        </small>
+      )}
       {aksi}
     </label>
   );
@@ -29,6 +35,22 @@ export function TombolKolom({ teks, ket, buka, onClick }: { teks: string; ket: s
     <button type="button" className="bi-aksi" title={ket} aria-label={`${teks}: ${ket}`} aria-expanded={buka} onClick={onClick}>
       {teks}
     </button>
+  );
+}
+
+/** Peringatan nomor ganda: langsung tampil saat nomornya diketik */
+export function PesanGanda({ pesan }: { pesan: string[] }) {
+  if (!pesan.length) return null;
+  return (
+    <div className="full pesan-ganda" role="alert">
+      <Icon name="info" />
+      <div>
+        <b>Nomor ganda, belum bisa disimpan</b>
+        {[...new Set(pesan)].map((p) => (
+          <p key={p}>{p}</p>
+        ))}
+      </div>
+    </div>
   );
 }
 
@@ -136,25 +158,26 @@ export default function IsianDokumen({
           `Isi tanggal ${dok}; nomornya menyesuaikan tanggal itu.`
         )}
       </small>
-      {kembar && <small className="teks-galat">{kembar}</small>}
+      {kembar && <PesanGanda pesan={[kembar]} />}
       {janggal && <small className="teks-peringatan">{janggal}</small>}
     </div>
   );
 }
 
 /** Kolom Tanggal & No. untuk surat dari penyedia: nomornya diketik sesuai suratnya */
-export function IsianSurat({ dok, tanggal, onTanggal, min, max, nomor, onNomor, contoh, catatan }: { dok: string; tanggal: string; onTanggal: (iso: string) => void; min?: string; max?: string; nomor: string; onNomor: (v: string) => void; contoh?: string; catatan?: string }) {
+export function IsianSurat({ dok, tanggal, onTanggal, min, max, nomor, onNomor, kembar, contoh, catatan }: { dok: string; tanggal: string; onTanggal: (iso: string) => void; min?: string; max?: string; nomor: string; onNomor: (v: string) => void; kembar?: string | null; contoh?: string; catatan?: string }) {
   return (
     <div className="full isian-dok">
       <div className="bi-baris">
         <Sel nama="tgl" label={`Tgl ${dok}`}>
           <input type="date" value={tanggal} min={min} max={max} onChange={(e) => onTanggal(e.target.value)} />
         </Sel>
-        <Sel nama="no" label={`No. ${dok}`}>
+        <Sel nama="no" label={`No. ${dok}`} salah={!!kembar}>
           <input className="mono" value={nomor} onChange={(e) => onNomor(e.target.value)} placeholder={contoh} spellCheck={false} autoComplete="off" />
         </Sel>
       </div>
       {catatan && <small className="isian-catatan">{catatan}</small>}
+      {kembar && <PesanGanda pesan={[kembar]} />}
     </div>
   );
 }

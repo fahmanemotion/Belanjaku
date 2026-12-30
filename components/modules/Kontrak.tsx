@@ -55,7 +55,6 @@ import {
   nilaiKontrak,
   nomorGanda,
   nomorItem,
-  nomorKembar,
   nomorOtomatis,
   pisahJudul,
   rupiahHarga,
@@ -866,7 +865,7 @@ function useDokumen(p: Paket, awal: Partial<Record<JenisNomor, { nomor?: string;
     /** nama dokumen yang nomornya belum diisi, lalu nomor yang kembar; null = siap */
     salah: (nama: Partial<Record<JenisNomor, string>>) => {
       const kosong = daftar.filter((j) => (nomor[j] ?? "").length < 3).map((j) => nama[j] ?? j);
-      return kosong.length ? `Isi nomor ${kosong.join(", ")}` : (ganda?.pesan ?? null);
+      return kosong.length ? `Isi nomor ${kosong.join(", ")}` : (ganda[0]?.pesan ?? null);
     },
     kolom: (j: JenisNomor, dok: string, min?: string) => (
       <IsianDokumen
@@ -880,7 +879,7 @@ function useDokumen(p: Paket, awal: Partial<Record<JenisNomor, { nomor?: string;
         nilai={nilai(j)}
         onChange={(n) => ubah(j, { nilai: n })}
         otomatis={otomatis(tgl(j) || p.nd.tanggal)}
-        kembar={ganda?.jenis === j ? ganda.pesan : null}
+        kembar={ganda.find((g) => g.jenis === j)?.pesan}
       />
     ),
   };
@@ -993,7 +992,7 @@ function FormNdKontrak({ awal, danaAwal, onClose, onSaved }: { awal?: Paket; dan
     ].filter(Boolean);
     if (kurang.length) return toast(`Lengkapi ${kurang.join(", ")}`);
     if (isianMak.salah) return toast(isianMak.salah);
-    if (ganda) return toast(ganda.pesan);
+    if (ganda.length) return toast(ganda[0].pesan);
     const salahTabel = pesanBarang(barang);
     if (salahTabel) {
       setCoba((c) => c + 1);
@@ -1068,7 +1067,7 @@ function FormNdKontrak({ awal, danaAwal, onClose, onSaved }: { awal?: Paket; dan
           </select>
         </Field>
       )}
-      <IsianDokumen dok="Nota Dinas" jenis="nd" alur="Kontrak" dana={dana} tanggal={tgl} onTanggal={setTgl} nilai={nomor} onChange={setNomor} otomatis={otomatis} kembar={ganda?.pesan} />
+      <IsianDokumen dok="Nota Dinas" jenis="nd" alur="Kontrak" dana={dana} tanggal={tgl} onTanggal={setTgl} nilai={nomor} onChange={setNomor} otomatis={otomatis} kembar={ganda[0]?.pesan} />
       <Field label="Nilai pagu anggaran (Rp)">
         <InputRupiah value={pagu} onChange={setPagu} />
       </Field>
@@ -1199,7 +1198,7 @@ function FormUndangan({ p, onClose }: { p: Paket; onClose: () => void }) {
    Tahap 3 — Penawaran penyedia (Pejabat Pengadaan)
    ===================================================================== */
 function FormPenawaran({ p, onClose }: { p: Paket; onClose: () => void }) {
-  const { simpanTahapKontrak, toast } = useStore();
+  const { nomorDipakai, simpanTahapKontrak, toast } = useStore();
   const baru = p.tahap === 2;
   const u = p.kontrak?.undangan;
   const w = p.kontrak?.penawaran;
@@ -1212,9 +1211,11 @@ function FormPenawaran({ p, onClose }: { p: Paket; onClose: () => void }) {
   const tawar = hitungTotal(p.item.map((x, i) => ({ jumlah: x.jumlah, hargaHps: x.hargaHps, harga: Number(harga[i]) || 0 })), "harga", p.ppn);
   const hps = totalHps(p);
   const lebih = tawar.total > hps.total;
+  const ganda = nomorGanda({ penawaran: nomor.trim() }, nomorDipakai, p.tahun, p)[0]?.pesan;
 
   const simpan = async () => {
     if (nomor.trim().length < 3) return toast("Isi nomor surat penawaran");
+    if (ganda) return toast(ganda);
     const salah = urutanSalah([["Tanggal surat penawaran", tgl, u?.tanggal ?? "", "tanggal undangan"]]);
     if (salah) return toast(salah);
     if (u?.masukTanggal && tgl > u.masukTanggal) return toast(`Tanggal surat penawaran melewati batas pemasukan (${tanggal(u.masukTanggal)})`);
@@ -1248,6 +1249,7 @@ function FormPenawaran({ p, onClose }: { p: Paket; onClose: () => void }) {
         max={u?.masukTanggal}
         nomor={nomor}
         onNomor={setNomor}
+        kembar={ganda}
         contoh="SP-NO.027/CV.SA/SURVEY-MASYARAKAT/X/2026"
         catatan={`Nomor dari penyedia${u?.masukTanggal ? `; suratnya paling lambat ${tanggal(u.masukTanggal)}` : ""}.`}
       />
@@ -1386,7 +1388,7 @@ function FormEvaluasi({ p, onClose }: { p: Paket; onClose: () => void }) {
    Tahap 5 — SPK & Surat Pesanan (PPK)
    ===================================================================== */
 function FormSpk({ p, onClose }: { p: Paket; onClose: () => void }) {
-  const { kegiatan, paket, simpanTahapKontrak, toast } = useStore();
+  const { simpanTahapKontrak, toast } = useStore();
   const baru = p.tahap === 4;
   const s = p.kontrak?.spk;
   const minimal = tanggalEvaluasi(p.kontrak?.evaluasi).bahpl;
@@ -1396,8 +1398,6 @@ function FormSpk({ p, onClose }: { p: Paket; onClose: () => void }) {
   const tgl = dok.tgl("spk");
   const spTgl = dok.tgl("sp");
   const selesai = tanggalSelesai(spTgl, jangka);
-  // nomor SPK menjadi nomor dokumen belanja
-  const spkKembar = nomorKembar(dok.no("spk"), kegiatan, paket, { paket: p.id });
 
   const simpan = async () => {
     const salah = urutanSalah([
@@ -1422,7 +1422,6 @@ function FormSpk({ p, onClose }: { p: Paket; onClose: () => void }) {
     >
       <Ringkas p={p} nilai={totalNego(p).total} label="Nilai SPK" />
       {dok.kolom("spk", "SPK", minimal)}
-      {spkKembar && <p className="full peringatan-isian">Nomor SPK ini sudah dipakai {spkKembar} — periksa agar tidak tercatat dua kali.</p>}
       {dok.kolom("sp", "Surat Pesanan", tgl || minimal)}
       <p className="full peringatan-isian netral">
         Pelaksanaan {jangka} hari kalender{spTgl ? <>: {tanggal(spTgl)} s.d. <b>{tanggal(selesai)}</b></> : " sejak tanggal surat pesanan"}. Keterlambatan dikenakan denda 1‰ per hari dari nilai SPK tanpa PPN.
@@ -1506,7 +1505,7 @@ function FormSerahTerima({ p, onClose }: { p: Paket; onClose: () => void }) {
    Tahap 7 — Dokumen pembayaran (PPK) → Daftar Pencairan
    ===================================================================== */
 function FormPembayaran({ p, onClose, onAturDipa }: { p: Paket; onClose: () => void; onAturDipa: () => void }) {
-  const { referensi, pengaturanDokumen, boleh, simpanTahapKontrak, toast } = useStore();
+  const { nomorDipakai, referensi, pengaturanDokumen, boleh, simpanTahapKontrak, toast } = useStore();
   const baru = p.tahap === 6;
   const b = p.kontrak?.bayar;
   const minimal = p.kontrak?.terima?.bastTanggal ?? "";
@@ -1515,6 +1514,7 @@ function FormPembayaran({ p, onClose, onAturDipa }: { p: Paket; onClose: () => v
   const bapTgl = dok.tgl("bayar");
   const [mohonNomor, setMohonNomor] = useState(b?.mohonNomor ?? "");
   const [mohonTgl, setMohonTgl] = useState(b?.mohonTanggal ?? "");
+  const mohonGanda = nomorGanda({ mohon: mohonNomor.trim() }, nomorDipakai, p.tahun, p)[0]?.pesan;
   const penyedia = dataPenyedia(referensi.penyedia.find((x) => x.id === p.penyediaId));
   const kurangPeny = kurangPenyedia(penyedia);
   const dipa = pengaturanDokumen.find((x) => x.tahun === p.tahun && x.dipaNomor && x.kpaNama);
@@ -1529,6 +1529,7 @@ function FormPembayaran({ p, onClose, onAturDipa }: { p: Paket; onClose: () => v
     ]) ?? dok.salah({ bayar: "BA pembayaran", kw: "kuitansi" });
     if (salah) return toast(salah);
     if (mohonNomor.trim() && mohonNomor.trim().length < 3) return toast("Isi nomor permohonan pembayaran minimal 3 karakter, atau kosongkan");
+    if (mohonGanda) return toast(mohonGanda);
     const r = await simpanTahapKontrak(p.id, 7, {
       mohonNomor: mohonNomor.trim(),
       mohonTanggal: mohonTgl,
@@ -1592,6 +1593,7 @@ function FormPembayaran({ p, onClose, onAturDipa }: { p: Paket; onClose: () => v
         max={bapTgl || undefined}
         nomor={mohonNomor}
         onNomor={setMohonNomor}
+        kembar={mohonGanda}
         contoh="nomor dari penyedia"
         catatan="Surat dari penyedia; nomornya dicetak di BA Pembayaran. Boleh dikosongkan: tercetak titik-titik untuk ditulis tangan."
       />

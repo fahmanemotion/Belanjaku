@@ -4,7 +4,7 @@
  * (app.jumlah_item, app.total_ppn di supabase/migrations/20261020090000_pengadaan_kwitansi.sql).
  */
 import { rupiah, terbilang } from "./format";
-import type { AlurPaket, BagianValidasi, DataPejabat, DataPenyedia, ItemPaket, Kegiatan, Paket, Pengguna, RefPenyedia, TahapKontrak, TahapPaket } from "./types";
+import type { AlurPaket, BagianValidasi, DataPejabat, DataPenyedia, ItemPaket, Kegiatan, Paket, Pengguna, Rekap, RefPenyedia, TahapKontrak, TahapPaket } from "./types";
 
 /* ---------- Tahap ---------- */
 export const TAHAP: { tahap: TahapPaket; nama: string; singkat: string; pelaku: "PPK" | "Pejabat Pengadaan"; dokumen: string }[] = [
@@ -124,20 +124,6 @@ export const totalNego = (p: Paket) => hitungTotal(p.item, "harga", p.ppn);
 /** Nilai kontrak terkini: hasil negosiasi (≥ tahap 4), penawaran (tahap 3), atau HPS */
 export function nilaiKontrak(p: Paket): number {
   return p.tahap >= 4 ? totalNego(p).total : p.tahap >= 3 ? totalTawar(p).total : totalHps(p).total;
-}
-
-/**
- * Dokumen lain yang sudah memakai nomor ini (belanja, kwitansi, atau SPK) — hanya untuk peringatan, tidak memblokir.
- * `kecuali`: dokumen belanja / paket yang sedang diisi.
- */
-export function nomorKembar(nomor: string, kegiatan: Kegiatan[], paket: Paket[], kecuali: { kegiatan?: string; paket?: string }): string | null {
-  const rapi = (s?: string) => (s ?? "").trim().toLowerCase();
-  const n = rapi(nomor);
-  if (!n) return null;
-  const k = kegiatan.find((x) => x.id !== kecuali.kegiatan && (!kecuali.paket || x.paketId !== kecuali.paket) && rapi(x.noDokumen) === n);
-  if (k) return `${k.id} (${k.status.toLowerCase()})`;
-  const p = paket.find((x) => x.id !== kecuali.paket && (!kecuali.kegiatan || x.pengajuanId !== kecuali.kegiatan) && [x.kwitansi?.nomor, x.kontrak?.spk?.nomor].some((y) => rapi(y) === n));
-  return p ? `paket ${p.id}` : null;
 }
 
 /** Batas nilai bentuk kontrak kuitansi (Perpres 16/2018 jo. 12/2021 Pasal 28): di atasnya memakai SPK */
@@ -336,7 +322,12 @@ export const nomorDokumen = (p: Paket): NomorDokumen => {
   };
 };
 
-/** Nomor yang sudah dipakai satu kegiatan: paket, atau baris Menunggu HPS yang nomornya ditulis manual */
+/** Surat dari penyedia di satu SPK: nomornya ketikan sesuai suratnya */
+export type JenisSurat = "penawaran" | "mohon";
+const NAMA_SURAT: Record<JenisSurat, string> = { penawaran: "Surat Penawaran", mohon: "Permohonan Pembayaran" };
+const suratPenyedia = (p: Paket): Partial<Record<JenisSurat, string>> => ({ penawaran: p.kontrak?.penawaran?.nomor, mohon: p.kontrak?.bayar?.mohonNomor });
+
+/** Nomor yang sudah dipakai satu kegiatan: paket, dokumen tanpa paket, atau baris Menunggu HPS yang nomornya ditulis manual */
 export interface NomorDipakai {
   id: string;
   /** untuk pesan, mis. "paket PKT-2026-0001" */
@@ -344,9 +335,30 @@ export interface NomorDipakai {
   dana: string;
   tahun: number;
   nomor: string[];
+  /** surat & invoice bernomor dari penyedia: hanya tidak boleh sama dengan nomor lain dari penyedia yang sama */
+  penyedia?: { id: string; nomor: string[] };
 }
+const terisi = (xs: (string | undefined)[]) => xs.filter((n): n is string => !!n);
 export const nomorPaket = (paket: Paket[]): NomorDipakai[] =>
-  paket.map((p) => ({ id: p.id, sebutan: `paket ${p.id}`, dana: p.dana, tahun: p.tahun, nomor: Object.values(nomorDokumen(p)).filter(Boolean) }));
+  paket.map((p) => ({
+    id: p.id,
+    sebutan: `paket ${p.id}`,
+    dana: p.dana,
+    tahun: p.tahun,
+    nomor: terisi(Object.values(nomorDokumen(p))),
+    penyedia: p.penyediaId ? { id: p.penyediaId, nomor: terisi(Object.values(suratPenyedia(p))) } : undefined,
+  }));
+/** Honorarium, gaji, remunerasi, perjadin & invoice: dokumen tanpa paket */
+export const nomorLangsung = (kegiatan: Kegiatan[]): NomorDipakai[] =>
+  kegiatan
+    .filter((k) => !k.paketId)
+    .map((k) => ({
+      id: k.id,
+      sebutan: `dokumen ${k.id}`,
+      dana: k.dana,
+      tahun: tahunDari(k.tanggal),
+      ...(k.jenisDokumen === "Invoice" ? { nomor: [], penyedia: { id: k.penyediaId, nomor: [k.noDokumen] } } : { nomor: [k.noDokumen] }),
+    }));
 
 /**
  * Nomor tengah otomatis untuk dokumen bertanggal `iso`: bulan + tanggal + urutan berikutnya pada tanggal itu (RM dan BLU,
@@ -376,31 +388,89 @@ const rapikan = (nomor: string) => nomor.toUpperCase().replace(/\s+/g, "");
 /** Bagian yang harus unik antarkegiatan: sumber dana, KW/KO, nomor urut, tahun (tanpa kode dokumen); pola lain = nomornya sendiri */
 const kunciNomor = (nomor: string) => rapikan(nomor).replace(/^PL\.102\/(?:[A-Z.]+\/)?PPK?-(RM|BLU)\/(KW|KO)\/([^/]+)\/PIP\.MKS-(\d{4})$/, "$1/$2/$3/$4");
 
+/** Isian tanpa angka (mis. "Tanpa nomor") bukan nomor, jadi boleh berulang */
+const bernomor = (nomor?: string) => /\d/.test(nomor ?? "");
+
+/** Nomor satu kegiatan yang dibandingkan: surat dari penyedia tertentu, atau (null) nomor dokumen sendiri */
+const nomorDi = (d: NomorDipakai, penyediaId: string | null | undefined): string[] =>
+  penyediaId === null ? d.nomor : penyediaId && d.penyedia?.id === penyediaId ? d.penyedia.nomor : [];
+
+export interface NomorGanda {
+  /** kolom yang nomornya ganda */
+  jenis: JenisNomor | JenisSurat;
+  pesan: string;
+  /** untuk di dalam kolomnya, mis. "Dipakai PKT-2026-0001" */
+  singkat: string;
+}
+
 /**
- * Nomor dokumen tidak boleh kembar, otomatis maupun manual; aturan yang sama ada di database
- * (app.cegah_nomor_kwitansi_ganda). `sendiri`: paket yang sedang diubah; nomornya yang tidak berubah tidak diperiksa.
+ * Nomor dokumen tidak boleh ganda, otomatis maupun manual; aturan yang sama ada di database (app.cegah_nomor_kwitansi_ganda).
+ * `sendiri`: paket yang sedang diubah; nomornya yang tidak berubah tidak diperiksa. Hasilnya semua kolom yang ganda.
  */
 export function nomorGanda(
-  baru: NomorDokumen,
+  baru: NomorDokumen & Partial<Record<JenisSurat, string>>,
   dipakai: NomorDipakai[],
   tahun: number,
   sendiri?: Paket,
   alur: AlurPaket = sendiri?.alur ?? "Kwitansi",
-): { jenis: JenisNomor; pesan: string } | null {
-  const lama = sendiri ? nomorDokumen(sendiri) : {};
-  const semua: NomorDokumen = { ...lama, ...baru };
-  const nama = (j: JenisNomor) => DOKUMEN_BERNOMOR[alur][j]?.nama ?? j;
-  for (const jenis of Object.keys(baru) as JenisNomor[]) {
+  penyediaId = sendiri?.penyediaId,
+): NomorGanda[] {
+  type Kolom = NomorGanda["jenis"];
+  const lama: Partial<Record<Kolom, string>> = sendiri ? { ...nomorDokumen(sendiri), ...suratPenyedia(sendiri) } : {};
+  const semua = { ...lama, ...baru };
+  const surat = (j: Kolom): j is JenisSurat => j in NAMA_SURAT;
+  const nama = (j: Kolom) => (surat(j) ? NAMA_SURAT[j] : (DOKUMEN_BERNOMOR[alur][j]?.nama ?? j));
+  const lainnya = dipakai.filter((d) => d.tahun === tahun && d.id !== sendiri?.id);
+  const hasil: NomorGanda[] = [];
+  for (const jenis of Object.keys(baru) as Kolom[]) {
     const nomor = baru[jenis];
-    if (!nomor || nomor === lama[jenis]) continue;
-    const kembar = (Object.keys(semua) as JenisNomor[]).find((j) => j !== jenis && rapikan(semua[j] ?? "") === rapikan(nomor));
-    if (kembar) return { jenis, pesan: `Nomor ${nomor} dipakai untuk ${nama(jenis)} dan ${nama(kembar)}. Tulis nomor yang berbeda.` };
+    if (!nomor || nomor === lama[jenis] || (surat(jenis) && !bernomor(nomor))) continue;
+    const kembar = (Object.keys(semua) as Kolom[]).find((j) => j !== jenis && surat(j) === surat(jenis) && rapikan(semua[j] ?? "") === rapikan(nomor));
+    if (kembar) {
+      // urutannya tetap, supaya kedua kolom menghasilkan kalimat yang sama dan ditulis sekali saja
+      const urut = Object.keys(semua) as Kolom[];
+      const [satu, dua] = [jenis, kembar].sort((x, y) => urut.indexOf(x) - urut.indexOf(y));
+      hasil.push({ jenis, pesan: `Nomor ${semua[satu]} dipakai untuk ${nama(satu)} dan ${nama(dua)}. Tulis nomor yang berbeda.`, singkat: `Sama dengan ${nama(kembar)}` });
+      continue;
+    }
     const kunci = kunciNomor(nomor);
-    const lain = dipakai.find((d) => d.tahun === tahun && d.id !== sendiri?.id && d.nomor.some((n) => kunciNomor(n) === kunci));
-    const urut = /^(RM|BLU)\/(KW|KO)\/([^/]+)\//.exec(kunci);
-    if (lain) return { jenis, pesan: `Nomor ${urut ? `${urut[3]} (${urut[2] === "KO" ? "SPK " : ""}${urut[1]})` : nomor} sudah dipakai ${lain.sebutan}. Tulis nomor lain.` };
+    const lain = lainnya.find((d) => nomorDi(d, surat(jenis) ? penyediaId : null).some((n) => kunciNomor(n) === kunci));
+    if (!lain) continue;
+    const singkat = `Dipakai ${/^[A-Z]{3}-/.test(lain.id) ? lain.id : "baris Menunggu HPS"}`;
+    if (surat(jenis)) {
+      hasil.push({ jenis, pesan: `Nomor ${nama(jenis)} ${nomor} dari penyedia ini sudah dipakai ${lain.sebutan}. Tulis nomor yang sesuai suratnya.`, singkat });
+      continue;
+    }
+    const [, dana, jalur, tengah] = /^(RM|BLU)\/(KW|KO)\/([^/]+)\//.exec(kunci) ?? [];
+    const [, bulan, hari] = /^(\d{2})(\d{2})\d{2}$/.exec(tengah ?? "") ?? [];
+    const kosong = bulan && nomorOtomatis(dipakai, dana, `${tahun}-${bulan}-${hari}`, sendiri?.id, jalur === "KO" ? "Kontrak" : "Kwitansi");
+    hasil.push({
+      jenis,
+      pesan: `Nomor ${tengah ? `${tengah} (${jalur === "KO" ? "SPK " : ""}${dana})` : nomor} sudah dipakai ${lain.sebutan}. ${kosong ? `Yang masih kosong: ${kosong}.` : "Tulis nomor lain."}`,
+      singkat,
+    });
   }
-  return null;
+  return hasil;
+}
+
+/** Nomor honorarium, gaji, remunerasi, perjadin, atau invoice yang ganda (app.cegah_nomor_belanja_ganda); null = boleh dipakai */
+export function nomorBelanjaGanda(isi: Pick<Kegiatan, "noDokumen" | "tanggal" | "penyediaId"> & { jenisDokumen: string }, dipakai: NomorDipakai[], awal?: Kegiatan): string | null {
+  const kunci = kunciNomor(isi.noDokumen);
+  const invoice = isi.jenisDokumen === "Invoice";
+  if (!bernomor(kunci)) return null;
+  const tetap = awal && kunci === kunciNomor(awal.noDokumen) && invoice === (awal.jenisDokumen === "Invoice") && (!invoice || isi.penyediaId === awal.penyediaId) && tahunDari(isi.tanggal) === tahunDari(awal.tanggal);
+  if (tetap) return null;
+  const lain = dipakai.find(
+    (d) => d.id !== awal?.id && d.tahun === tahunDari(isi.tanggal) && nomorDi(d, invoice ? isi.penyediaId : null).some((n) => kunciNomor(n) === kunci),
+  );
+  return lain ? `Nomor ${isi.noDokumen.trim()}${invoice ? " dari penyedia ini" : ""} sudah dipakai ${lain.sebutan}. Tulis nomor lain.` : null;
+}
+
+/** No. dokumen pencairan / pengesahan yang sudah dipakai rekap lain (app.cegah_referensi_ganda); null = boleh dipakai */
+export function referensiGanda(referensi: string, tanggalIso: string, rekap: Pick<Rekap, "nomor" | "referensi" | "tanggal">[]): string | null {
+  if (!bernomor(referensi)) return null;
+  const lain = rekap.find((r) => r.referensi && kunciNomor(r.referensi) === kunciNomor(referensi) && tahunDari(r.tanggal) === tahunDari(tanggalIso));
+  return lain ? `No. dokumen ini sudah dipakai rekap ${lain.nomor}. Tulis nomor lain, atau kosongkan.` : null;
 }
 
 /** Tanggal keempat berita acara evaluasi SPK; paket sebelum v91 memakai satu tanggal untuk semuanya */

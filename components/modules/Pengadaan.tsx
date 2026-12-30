@@ -58,7 +58,6 @@ import {
   nilaiPaket,
   nomorItem,
   nomorGanda,
-  nomorKembar,
   pisahJudul,
   nomorOtomatis,
   rupiahHarga,
@@ -879,7 +878,7 @@ function FormNotaDinas({
     ].filter(Boolean);
     if (kurang.length) return toast(`Lengkapi ${kurang.join(", ")}`);
     if (isianMak.salah) return toast(isianMak.salah);
-    if (ganda) return toast(ganda.pesan);
+    if (ganda.length) return toast(ganda[0].pesan);
     const salahTabel = pesanBarang(barang);
     if (salahTabel) {
       setCoba((c) => c + 1);
@@ -939,7 +938,7 @@ function FormNotaDinas({
           )}
         </Field>
       )}
-      <IsianDokumen dok="Nota Dinas" jenis="nd" dana={dana} tanggal={tgl} onTanggal={setTgl} nilai={nomor} onChange={setNomor} otomatis={otomatis} kembar={ganda?.pesan} />
+      <IsianDokumen dok="Nota Dinas" jenis="nd" dana={dana} tanggal={tgl} onTanggal={setTgl} nilai={nomor} onChange={setNomor} otomatis={otomatis} kembar={ganda[0]?.pesan} />
       <TabelHps nilai={barang} onChange={gantiBarang} ppn={ppn} onPpn={gantiPpn} coba={coba} onInfo={toast} />
       {hpsIsian > BATAS_KWITANSI && (
         <p className="full unggah-galat" role="status">
@@ -985,7 +984,7 @@ function FormPesanan({ p, onClose }: { p: Paket; onClose: () => void }) {
     ].filter(Boolean);
     if (kurang.length) return toast(`Lengkapi ${kurang.join(", ")}`);
     if (penyedia.salah) return toast(penyedia.salah);
-    if (ganda) return toast(ganda.pesan);
+    if (ganda.length) return toast(ganda[0].pesan);
     if (tgl < p.nd.tanggal) return toast(`Tanggal surat pesanan tidak boleh sebelum tanggal nota dinas (${tanggal(p.nd.tanggal)})`);
     const r = await simpanPesanan(p.id, {
       spNomor,
@@ -1042,7 +1041,7 @@ function FormPesanan({ p, onClose }: { p: Paket; onClose: () => void }) {
         nilai={nomor}
         onChange={setNomor}
         otomatis={otomatis}
-        kembar={ganda?.pesan}
+        kembar={ganda[0]?.pesan}
       />
       <Field label="Dilaksanakan paling lambat (hari)">
         <input inputMode="numeric" className="num" value={batas} onChange={(e) => setBatas(e.target.value.replace(/\D/g, "").slice(0, 3))} />
@@ -1084,7 +1083,7 @@ function FormPembelian({ p, onClose }: { p: Paket; onClose: () => void }) {
   const simpan = async () => {
     if (!tgl) return toast("Isi tanggal nota pembelian");
     if (!notaNomor) return toast("Isi nomor nota pembelian");
-    if (ganda) return toast(ganda.pesan);
+    if (ganda.length) return toast(ganda[0].pesan);
     if (tgl < minimal) return toast(`Tanggal nota tidak boleh sebelum tanggal surat pesanan (${tanggal(minimal)})`);
     const i = p.item.findIndex((x, k) => !x.judul && !(Number(harga[k]) > 0));
     if (i >= 0) return toast(`Isi harga satuan barang/jasa ${p.item[i].uraian} (sel bertanda merah)`);
@@ -1107,7 +1106,7 @@ function FormPembelian({ p, onClose }: { p: Paket; onClose: () => void }) {
       onClose={onClose}
       nonaktif={lebih}
     >
-      <IsianDokumen dok="Nota Pembelian" jenis="nota" dana={p.dana} tanggal={tgl} onTanggal={setTgl} min={minimal} nilai={nomor} onChange={setNomor} otomatis={otomatis} kembar={ganda?.pesan} />
+      <IsianDokumen dok="Nota Pembelian" jenis="nota" dana={p.dana} tanggal={tgl} onTanggal={setTgl} min={minimal} nilai={nomor} onChange={setNomor} otomatis={otomatis} kembar={ganda[0]?.pesan} />
       <TabelBeli
         item={p.item}
         harga={harga}
@@ -1138,7 +1137,7 @@ function FormPembelian({ p, onClose }: { p: Paket; onClose: () => void }) {
    Tahap 4 — Kwitansi, BAP & BAST (PPK) → Daftar Pencairan
    ===================================================================== */
 function FormKwitansi({ p, onClose }: { p: Paket; onClose: () => void }) {
-  const { referensi, pengguna, kegiatan, paket, nomorDipakai, simpanKwitansi, toast } = useStore();
+  const { referensi, pengguna, nomorDipakai, simpanKwitansi, toast } = useStore();
   const baru = p.tahap === 3;
   const minimal = p.nota?.tanggal ?? p.nd.tanggal;
   // BA Pemeriksaan & BAST mengikuti tanggal nota, Kwitansi mengikuti BAST; semuanya bisa diubah sendiri
@@ -1163,12 +1162,11 @@ function FormKwitansi({ p, onClose }: { p: Paket; onClose: () => void }) {
   const kurangPpk = kurangPejabat(ppk, true);
 
   const ganda = nomorGanda(nomor, nomorDipakai, p.tahun, p);
-  const kwKembar = ganda ? null : nomorKembar(nomor.kw, kegiatan, paket, { paket: p.id });
 
   const simpan = async () => {
     const kurang = [!nomor.kw && "nomor kwitansi", !nomor.bap && "nomor BAP", !nomor.bast && "nomor BAST", !kwTgl && "tanggal kwitansi", !bapTgl && "tanggal BAP", !bastTgl && "tanggal BAST"].filter(Boolean);
     if (kurang.length) return toast(`Lengkapi ${kurang.join(", ")}`);
-    if (ganda) return toast(ganda.pesan);
+    if (ganda.length) return toast(ganda[0].pesan);
     if ([kwTgl, bapTgl, bastTgl].some((t) => t < minimal)) return toast(`Tanggal kwitansi, BAP, dan BAST tidak boleh sebelum tanggal nota (${tanggal(minimal)})`);
     const r = await simpanKwitansi(p.id, {
       kwNomor: nomor.kw,
@@ -1218,7 +1216,6 @@ function FormKwitansi({ p, onClose }: { p: Paket; onClose: () => void }) {
           Data penanda tangan PPK belum lengkap ({kurangPpk.join(", ")}); bagian itu tercetak titik-titik. PPK melengkapinya lewat tombol Data penanda tangan di akunnya.
         </p>
       )}
-      {kwKembar && <p className="full peringatan-isian">Nomor kwitansi ini sudah dipakai {kwKembar} — periksa agar tidak tercatat dua kali.</p>}
       {kwTgl && (kwTgl < bapTgl || kwTgl < bastTgl) && (
         <p className="full peringatan-isian">
           Tanggal kwitansi lebih awal dari BAP/BAST: pembayaran tercatat sebelum barang diperiksa dan diserahterimakan. Biasanya kwitansi bertanggal sama atau
@@ -1236,7 +1233,7 @@ function FormKwitansi({ p, onClose }: { p: Paket; onClose: () => void }) {
           ["Kwitansi", "kw", kwTgl, setKwTgl, kw, setKw, { nama: "BAST", tanggal: bastTgl }],
         ] as const
       ).map(([dok, jenis, tgl, setTgl, nilai, setNilai, acuan]) => (
-        <IsianDokumen key={jenis} dok={dok} jenis={jenis} dana={p.dana} tanggal={tgl} onTanggal={setTgl} min={minimal} acuan={acuan} nilai={nilai} onChange={setNilai} otomatis={otomatis(tgl)} kembar={ganda?.jenis === jenis ? ganda.pesan : null} />
+        <IsianDokumen key={jenis} dok={dok} jenis={jenis} dana={p.dana} tanggal={tgl} onTanggal={setTgl} min={minimal} acuan={acuan} nilai={nilai} onChange={setNilai} otomatis={otomatis(tgl)} kembar={ganda.find((g) => g.jenis === jenis)?.pesan} />
       ))}
       <TabelLampiran judul="Lampiran Kwitansi, BAP & BAST" item={p.item} harga="beli" ppn={p.nota?.ppn ?? p.ppn} centang={centang} onInfo={toast} />
       <label className="full cek-baris">

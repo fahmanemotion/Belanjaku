@@ -15,7 +15,8 @@ import { Field, InputRupiah, Modal } from "@/components/ui";
 import { JENIS_DOKUMEN, adalahLangsung, akunSesuaiDana, cairOtomatis, infoJenisDokumen, memakaiPenerima, tahunTanggal, type Dana } from "@/lib/data";
 import { rupiah, tanggalBaru, terbilang } from "@/lib/format";
 import { akunDariMak } from "@/lib/mak";
-import { BATAS_KWITANSI, nomorKembar } from "@/lib/pengadaan";
+import { PesanGanda } from "@/components/IsianDokumen";
+import { BATAS_KWITANSI, nomorBelanjaGanda } from "@/lib/pengadaan";
 import type { JenisDokumen, Kegiatan, SumberDana } from "@/lib/types";
 
 /** Penerima bawaan pencatatan langsung: daftar nominatif (dari data awal Referensi → Penerima) */
@@ -75,7 +76,7 @@ export default function FormBelanja({
   /** dipanggil dengan sumber dana dokumen yang tersimpan */
   onSaved: (dana: SumberDana) => void;
 }) {
-  const { referensi, kegiatan, paket, tambahKegiatan, editKegiatan, boleh, tahunAktif, pilihTahun, toast } = useStore();
+  const { referensi, nomorDipakai, tambahKegiatan, editKegiatan, boleh, tahunAktif, pilihTahun, toast } = useStore();
   const [uraian, setUraian] = useState(awal?.uraian ?? "");
   const [jenisDokumen, setJenisDokumen] = useState<JenisDokumen | "">(awal?.jenisDokumen ?? (langsung ? "Honorarium" : "Kwitansi"));
   const [noDokumen, setNoDokumen] = useState(awal?.noDokumen ?? "");
@@ -117,8 +118,8 @@ export default function FormBelanja({
   // Nilai tidak dibatasi sisa anggaran MAK (sisa anggaran baru berlaku saat pengesahan)
   const n = Number(nilai);
   const kalimatNilai = n > 0 ? terbilang(n) : "";
-  // Peringatan (tidak memblokir): nomor dokumen sudah dipakai, kuitansi di atas Rp50 juta
-  const noKembar = nomorKembar(noDokumen, kegiatan, paket, { kegiatan: awal?.id });
+  // nomor yang sudah dipakai dokumen lain langsung diperingatkan dan tidak bisa disimpan
+  const ganda = nomorBelanjaGanda({ noDokumen, jenisDokumen, penyediaId: penyedia, tanggal: tgl }, nomorDipakai, awal);
 
   const gantiDana = (d: string) => {
     setDana(d as SumberDana);
@@ -145,6 +146,7 @@ export default function FormBelanja({
       toast(`MAK ${mak} tidak sesuai untuk sumber dana ${dana}`);
       return;
     }
+    if (ganda) return toast(ganda);
     const data = {
       uraian: uraian.trim(),
       unit,
@@ -209,13 +211,9 @@ export default function FormBelanja({
         <Combobox value={jenisDokumen} onChange={gantiJenis} opsi={opsiDokumen} placeholder="Pilih jenis dokumen" />
       </Field>
       <Field label="No. dokumen">
-        <input value={noDokumen} onChange={(e) => setNoDokumen(e.target.value)} placeholder={infoJenisDokumen(jenisDokumen || "Kwitansi").contohNo} />
-        {noKembar && (
-          <small className="isian-catatan teks-peringatan">
-            Nomor ini sudah dipakai {noKembar} — periksa agar tidak tercatat dua kali.
-          </small>
-        )}
+        <input value={noDokumen} onChange={(e) => setNoDokumen(e.target.value)} placeholder={infoJenisDokumen(jenisDokumen || "Kwitansi").contohNo} aria-invalid={!!ganda || undefined} />
       </Field>
+      <PesanGanda pesan={ganda ? [ganda] : []} />
       <Field label={kePenerima ? "Penerima" : "Penyedia"} full>
         <Combobox value={penyedia} onChange={setPenyedia} opsi={opsiPenyedia} placeholder={`Ketik untuk mencari ${kePenerima ? "penerima" : "penyedia"}`} />
         {kePenerima && (

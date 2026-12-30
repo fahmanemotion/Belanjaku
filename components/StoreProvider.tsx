@@ -40,7 +40,7 @@ import {
 import { susunBarisPok, susunDaftarMak, type BarisPok, type DataPok, type InfoMak } from "@/lib/mak";
 import { paguDariRpc, type PaguTarget } from "@/lib/target";
 import { terapkanBlokir } from "@/lib/blokir";
-import { nomorPaket, type NomorDipakai } from "@/lib/pengadaan";
+import { nomorLangsung, nomorPaket, type NomorDipakai } from "@/lib/pengadaan";
 import { nomorMenunggu, type BarisBelanja, type IsianBaris } from "@/lib/satuBaris";
 import { wajibGantiSandi as perluGantiSandi, type StatusSandi } from "@/lib/sandi";
 import { supabase, supabaseTerkonfigurasi } from "@/lib/supabase";
@@ -642,7 +642,10 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
   const rpc = async <T,>(fn: string, args: Record<string, unknown>): Promise<T | null> => {
     const { data, error } = await supabase().rpc(fn, args);
     if (error) {
-      toast(pesanGalat(error));
+      const pesan = pesanGalat(error);
+      toast(pesan);
+      // nomornya baru saja dipakai pengguna lain: daftarnya disegarkan supaya nomor otomatis maju dan kolomnya ditandai
+      if (/^No.*sudah dipakai/.test(pesan)) for (const f of [segarkan.paket, segarkan.kegiatan, segarkan.rekap]) f().catch(() => {});
       return null;
     }
     return data as T;
@@ -1127,7 +1130,7 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
   // Blokir manual menggantikan Lock Pagu detailnya → pagu/blokir/sisa di seluruh aplikasi memakai blokir efektif
   const dataPok = useMemo(() => (dataPokFa ? terapkanBlokir(dataPokFa, blokir) : null), [dataPokFa, blokir]);
   const daftarMak = useMemo(() => (dataPok ? susunDaftarMak(dataPok) : []), [dataPok]);
-  const nomorDipakai = useMemo(() => [...nomorPaket(paket), ...nomorMenunggu(barisBelanja)], [paket, barisBelanja]);
+  const nomorDipakai = useMemo(() => [...nomorPaket(paket), ...nomorMenunggu(barisBelanja), ...nomorLangsung(kegiatan)], [paket, barisBelanja, kegiatan]);
   const petaMak = useMemo(() => new Map(daftarMak.map((m) => [m.kode, m])), [daftarMak]);
   const barisPok = useMemo(() => (dataPok ? susunBarisPok(dataPok, daftarMak) : []), [dataPok, daftarMak]);
   const cariMak = useCallback((kode: string) => petaMak.get(kode), [petaMak]);

@@ -189,6 +189,17 @@ Mengikuti berkas `NODIN_KWITANSI.xlsx` (sheet pertama s.d. terakhir). Satu **pak
   **Nomor tidak boleh kembar**, otomatis maupun manual: satu nomor urut hanya milik satu kegiatan (RM dan BLU terpisah), nomor berpola lain
   tidak boleh sama dengan nomor paket lain, dan dua dokumen dalam satu paket tidak boleh bernomor sama. Form menolaknya (termasuk terhadap
   nomor di baris *Menunggu HPS*), begitu juga database. Nomor lama (`KO-`/`KW-` dengan bulan Romawi) tetap apa adanya.
+- **Nomor ganda diperingatkan saat diketik** (sejak v100): kolomnya merah dengan keterangan pemakainya (*Dipakai PKT-…* atau *Sama dengan BAST*),
+  dan kotak *Nomor ganda, belum bisa disimpan* menyebut nomor yang masih kosong. Larangannya kini berlaku untuk semua dokumen, di layar dan database:
+
+  | Nomor | Tidak boleh sama dengan |
+  | --- | --- |
+  | Dokumen Kwitansi & SPK, honorarium, gaji, remunerasi, perjadin | nomor dokumen lain pada tahun anggaran yang sama, apa pun jenis dan sumber dananya |
+  | Surat Penawaran, Surat Permohonan Pembayaran, invoice | surat lain dari **penyedia yang sama** pada tahun yang sama (penyedia lain boleh) |
+  | No. Dokumen di Pencairan & Pengesahan | rekap lain pada tahun yang sama; rekap RM yang pencairannya dibuat otomatis tetap memakai nomor pengesahannya |
+
+  Besar-kecil huruf dan spasi diabaikan. Isian tanpa angka (mis. *Tanpa nomor*) bukan nomor, jadi boleh berulang. Nomor dokumen yang dihapus atau
+  rekap yang dibatalkan bisa dipakai lagi. Dokumen yang sudah ada sebelum v100 tidak diubah; yang diperiksa hanya nomor yang baru ditulis atau diganti.
 - **Tanggal bawaan** (Kwitansi): Surat Pesanan = Nota Dinas; BA Pemeriksaan & BAST = Nota Pembelian; Kwitansi = BAST. Semuanya bisa diubah sendiri.
 - **Terbilang** (*… Rupiah.*), hari & tanggal dalam huruf di BAP/BAST (*Kamis tanggal Delapan Bulan Oktober Tahun Dua Ribu Dua Puluh Enam*),
   dan PPN 11% dihitung otomatis (PPN dibulatkan ke rupiah terdekat).
@@ -406,6 +417,8 @@ barunya di-push:
   (`simpan_tahap_kontrak`). Jalankan sebelum menerbitkan versinya. Aman dijalankan ulang; paket yang sudah ada tidak berubah.
 - `20261230220000_tahap_simpan_spk.sql` (v99): SPK dilanjutkan per tahap simpan dari menu Belanja (`lanjutkan_belanja`, baru); nomor & tanggal surat
   permohonan pembayaran bisa dicatat lagi di tahap 7 SPK, boleh kosong (`simpan_tahap_kontrak`). Jalankan sebelum menerbitkan versinya. Aman dijalankan ulang; paket yang sudah ada tidak berubah.
+- `20261230230000_nomor_tidak_ganda_semua.sql` (v100): nomor tidak boleh ganda di semua dokumen (Kwitansi, SPK, surat penyedia, honorarium, gaji,
+  remunerasi, perjadin, invoice, pencairan, pengesahan). Jalankan sebelum menerbitkan versinya. Aman dijalankan ulang; data yang sudah ada tidak berubah.
 
 ### Langkah pertama (sekali saja, di dashboard Supabase)
 
