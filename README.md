@@ -555,6 +555,10 @@ Font (Bricolage Grotesque, Onest, JetBrains Mono) dimuat dari Google Fonts; tanp
 - Catatan "mengganti kata sandi sendiri" di Riwayat Aktivitas butuh migrasi `20261220120000_catat_ganti_sandi.sql`
   (jalankan sekali di SQL Editor). Tanpa migrasi itu ganti kata sandi tetap berjalan, hanya tidak tercatat.
 - Pengguna yang **dinonaktifkan** tidak bisa masuk dan langsung keluar bila sedang membuka aplikasi.
+- **Keluar otomatis** (sejak v106): 3 menit tanpa aktivitas (gerak mouse, klik, ketikan, gulir, sentuhan) sesi di browser itu ditutup. 30 detik sebelumnya
+  tampil hitung mundur dengan tombol **Tetap masuk**. Aktivitas di tab Belanjaku lain ikut dihitung; komputer yang tidur atau browser yang ditutup lebih dari
+  3 menit juga harus masuk ulang. Perangkat lain dengan akun yang sama tidak ikut keluar. Isian yang belum disimpan hilang. Batasnya diatur di
+  `lib/sesiDiam.ts` (`MENIT_DIAM`), jendelanya di `components/KeluarOtomatis.tsx`.
   Pengguna yang **dihapus** akun loginnya dihapus, tetapi namanya tetap tampil di riwayat dan dokumen buatannya.
 
 ## Modul

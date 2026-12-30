@@ -14,6 +14,7 @@
  * - Realtime: perubahan oleh pengguna lain langsung dimuat ulang; saat tab kembali aktif data disegarkan.
  */
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import KeluarOtomatis from "./KeluarOtomatis";
 import { bolehModul, type Izin, type Modul } from "@/lib/akses";
 import { adalahLangsung, danaPeran, tahunBerjalan, type Dana } from "@/lib/data";
 import {
@@ -45,6 +46,7 @@ import type { AturanPajak, AturanPajakTahun, IsianPajak, PajakBelanja } from "@/
 import { nomorLangsung, nomorPaket, type NomorDipakai } from "@/lib/pengadaan";
 import { nomorMenunggu, type BarisBelanja, type IsianBaris } from "@/lib/satuBaris";
 import { wajibGantiSandi as perluGantiSandi, type StatusSandi } from "@/lib/sandi";
+import { lamaDiam, pencatatKeluar, sudahHabis, tandaiAktif } from "@/lib/sesiDiam";
 import { supabase, supabaseTerkonfigurasi } from "@/lib/supabase";
 import type {
   Aktivitas,
@@ -199,6 +201,8 @@ interface StoreValue {
   wajibGantiSandi: boolean;
   masuk: (email: string, sandi: string) => Promise<Hasil>;
   keluar: () => Promise<void>;
+  /** baru saja keluar otomatis karena tidak ada aktivitas: keterangannya tampil di halaman login */
+  keluarOtomatis: boolean;
   /** ganti kata sandi sendiri lewat API server (sekaligus menghapus tanda wajib ganti) */
   gantiSandi: (lama: string, baru: string) => Promise<Hasil>;
   boleh: (izin: Izin) => boolean;
@@ -362,6 +366,7 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
   const [siap, setSiap] = useState(false);
   const [memuat, setMemuat] = useState(false);
   const [wajibGanti, setWajibGanti] = useState(false);
+  const [keluarOtomatis, setKeluarOtomatis] = useState(false);
   const profilRef = useRef<Pengguna | null>(null);
   profilRef.current = profil;
 
@@ -537,7 +542,19 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
     let batal = false;
     (async () => {
       const { data } = await sb.auth.getSession();
+      if (!batal && data.session && sudahHabis()) {
+        // browser ditutup atau komputer tidur melewati batas tanpa aktivitas → masuk ulang
+        const pernahAktif = lamaDiam() !== null;
+        await sb.auth.signOut({ scope: "local" });
+        if (!batal) {
+          if (pernahAktif) setKeluarOtomatis(true);
+          else toast("Sesi berakhir. Silakan masuk kembali.");
+          setSiap(true);
+        }
+        return;
+      }
       if (!batal && data.session) {
+        tandaiAktif();
         // getUser() membaca data terbaru dari server Auth, jadi tanda "wajib ganti kata sandi"
         // yang dipasang Administrator saat sesi masih terbuka langsung berlaku
         const { data: segar, error: eSegar } = await sb.auth.getUser();
@@ -557,7 +574,11 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
       if (!batal) setSiap(true);
     })();
     const { data: langganan } = sb.auth.onAuthStateChange((event, sesi) => {
-      if (event === "SIGNED_OUT") bersihkan();
+      if (event === "SIGNED_OUT") {
+        // tab lain yang keluar otomatis: keterangannya sama di tab ini
+        if (profilRef.current && sudahHabis()) setKeluarOtomatis(true);
+        bersihkan();
+      }
       else if ((event === "TOKEN_REFRESHED" || event === "USER_UPDATED") && sesi) setWajibGanti(perluGantiSandi(sesi.user));
     });
     return () => {
@@ -635,6 +656,8 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
     const sb = supabase();
     const { data, error } = await sb.auth.signInWithPassword({ email: email.trim().toLowerCase(), password: sandi });
     if (error || !data.user) return { ok: false, pesan: pesanLogin(error ?? { message: "Gagal masuk" }) };
+    tandaiAktif();
+    setKeluarOtomatis(false);
     return mulaiSesi(data.user, true);
   };
 
@@ -646,6 +669,18 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
       /* tetap keluar walau log gagal */
     }
     await sb.auth.signOut();
+    bersihkan();
+  };
+
+  /** Tidak ada aktivitas sampai batasnya: hanya browser ini yang keluar, perangkat lain dengan akun yang sama tetap masuk */
+  const keluarKarenaDiam = async () => {
+    const sb = supabase();
+    // jaringan terputus tidak boleh menahan data tetap terlihat di layar
+    const paling = (janji: PromiseLike<unknown>) =>
+      Promise.race([Promise.resolve(janji).catch(() => undefined), new Promise((selesai) => setTimeout(selesai, 4000))]);
+    if (pencatatKeluar()) await paling(sb.rpc("catat_aktivitas", { p_jenis: "Sesi", p_aksi: "keluar dari aplikasi" }));
+    await paling(sb.auth.signOut({ scope: "local" }));
+    setKeluarOtomatis(true);
     bersihkan();
   };
 
@@ -1238,6 +1273,7 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
     wajibGantiSandi: wajibGanti,
     masuk,
     keluar,
+    keluarOtomatis,
     gantiSandi,
     boleh,
     bolehBuka,
@@ -1310,6 +1346,7 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
   return (
     <StoreContext.Provider value={value}>
       {children}
+      {sudahMasuk && <KeluarOtomatis onHabis={keluarKarenaDiam} />}
       {pesan && (
         <div className="toast" role="status" aria-live="polite">
           {pesan}

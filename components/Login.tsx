@@ -10,10 +10,11 @@ import Icon from "./Icon";
 import Logo, { Wordmark } from "./Logo";
 import PelabuhanSenja, { OmbakKaki } from "./PelabuhanSenja";
 import { tahunBerjalan } from "@/lib/data";
+import { MENIT_DIAM } from "@/lib/sesiDiam";
 import { useStore } from "./StoreProvider";
 
 export default function Login() {
-  const { masuk, toast } = useStore();
+  const { masuk, keluarOtomatis, toast } = useStore();
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [sandi, setSandi] = useState("");
@@ -74,6 +75,13 @@ export default function Login() {
           <form className="login-form" onSubmit={kirim} noValidate>
             <h2>Masuk</h2>
             <p className="sub">Gunakan email kantor dan kata sandi Anda.</p>
+
+            {keluarOtomatis && !galat && (
+              <p className="login-diam" role="status">
+                <Icon name="lock" />
+                Anda keluar otomatis karena tidak ada aktivitas selama {MENIT_DIAM} menit. Silakan masuk lagi.
+              </p>
+            )}
 
             <label className="login-field">
               <span>Email</span>
