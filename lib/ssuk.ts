@@ -297,15 +297,7 @@ const KONSTRUKSI: PasalSsuk[] = [
   },
   {
     judul: "UANG MUKA",
-    butir: [
-      "Uang muka dibayar untuk membiayai mobilisasi peralatan/tenaga kerja konstruksi, pembayaran uang tanda jadi kepada pemasok bahan/material dan/atau untuk persiapan teknis lain;",
-      "Untuk usaha kecil, uang muka dapat diberikan paling sedikit 50% (lima puluh perseratus) dari Harga Pekerjaan Konstruksi;",
-      "Dalam hal diberikan uang muka, maka Penyedia harus mengajukan permohonan pengambilan uang muka secara tertulis kepada Pejabat Penandatangan Kontrak disertai dengan rencana penggunaan uang muka untuk melaksanakan pekerjaan sesuai SPK dan rencana pengembaliannya;",
-      "Besaran uang muka ditentukan dalam SPK dan dibayar setelah Penyedia menyerahkan Jaminan Uang Muka paling sedikit sebesar uang muka yang diterima.",
-      "Masa berlakunya Jaminan Uang Muka paling kurang sejak tanggal persetujuan pemberian uang muka sampai dengan Tanggal Penyerahan Pertama Pekerjaan (Provisional Hand Over/PHO);",
-      "Pejabat Penandatangan Kontrak harus mengajukan Surat Permintaan Pembayaran (SPP) kepada Pejabat Penandatangan Surat Perintah Membayar (PPSPM) untuk permohonan tersebut pada huruf d, paling lambat 7 (tujuh) hari kerja setelah Jaminan Uang Muka diterima;",
-      "Pengembalian uang muka harus diperhitungkan berangsur-angsur secara proporsional pada setiap pembayaran prestasi pekerjaan dan paling lambat harus lunas pada saat pekerjaan mencapai prestasi 100% (seratus perseratus).",
-    ],
+    isi: "Dalam SPK ini tidak diberikan uang muka.",
   },
   {
     judul: "HAK DAN KEWAJIBAN PENYEDIA",
@@ -623,7 +615,6 @@ const KONSTRUKSI: PasalSsuk[] = [
       {
         t: "Dalam hal pemutusan SPK dilakukan pada Masa Pelaksanaan karena kesalahan Penyedia maka:",
         sub: [
-          "Sisa uang muka harus dilunasi oleh Penyedia atau Jaminan Uang Muka dicairkan terlebih dahulu (apabila diberikan);",
           "Penyedia membayar denda (apabila ada); dan",
           "Penyedia dikenakan Sanksi Daftar Hitam.",
         ],
@@ -653,7 +644,6 @@ const KONSTRUKSI: PasalSsuk[] = [
           {
             t: "Pembayaran harus memperhitungkan:",
             sub: [
-              "Angsuran uang muka;",
               "Denda dan/atau ganti rugi (apabila ada);",
               "Pajak; dan/atau",
               "Uang retensi.",
