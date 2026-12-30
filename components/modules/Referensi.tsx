@@ -4,6 +4,7 @@ import { useRef, useState, type ChangeEvent, type ReactNode } from "react";
 import FormPengaturanDokumen from "@/components/FormPengaturanDokumen";
 import Icon from "@/components/Icon";
 import { useStore, type JenisReferensi } from "@/components/StoreProvider";
+import Combobox from "@/components/Combobox";
 import { Badge, EmptyRow, Field, Modal, PageHead, Paginasi, SearchBox, Status, Tabs, useHalaman } from "@/components/ui";
 import { labelJenisAkun } from "@/lib/data";
 import { tanggal } from "@/lib/format";
@@ -580,10 +581,15 @@ function FormReferensi({ jenis, awal, onClose }: { jenis: Jenis; awal?: Baris; o
       {infoAkun && <p className="hint">Jenis belanja & sumber dana: <b>{infoAkun}</b> (ditentukan dari kode akun)</p>}
       {adalahPihak(jenis) && awal && (
         <Field label="Status" full>
-          <select value={aktif ? "aktif" : "nonaktif"} onChange={(e) => setAktif(e.target.value === "aktif")}>
-            <option value="aktif">Aktif — muncul di formulir pengajuan</option>
-            <option value="nonaktif">Tidak aktif — disembunyikan dari formulir</option>
-          </select>
+          <Combobox
+            value={aktif ? "aktif" : "nonaktif"}
+            onChange={(v) => setAktif(v === "aktif")}
+            opsi={[
+              { value: "aktif", label: "Aktif — muncul di formulir pengajuan" },
+              { value: "nonaktif", label: "Tidak aktif — disembunyikan dari formulir" },
+            ]}
+            tanpaPapanKetik
+          />
         </Field>
       )}
     </Modal>

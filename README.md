@@ -623,6 +623,8 @@ tahun itu belum diunggah, kartu menampilkan "FA Detail TA … belum diunggah". P
 - **Periode berjalan** (tahun anggaran & bulan berjalan di Dashboard) otomatis mengikuti tanggal hari ini di perangkat pengguna
   (`tahunBerjalan()`, `bulanBerjalan()` di `lib/data.ts`). Bila FA Detail aktif lebih lama dari bulan berjalan, kartu Pagu Belanja
   menampilkan peringatan agar FA Detail terbaru diunggah.
+- Semua filter dan kotak pilihan memakai satu komponen, `components/Combobox.tsx` (sejak v110): diklik membuka panel berisi kotak **Cari**, daftar setinggi
+  tetap yang digulir, dan jumlah pilihannya. Jangan memakai `<select>` untuk pilihan baru, kecuali di dalam lembar Tempel Excel dan nomor halaman di HP.
 - Semua tabel data dibagi per halaman, **paling banyak 25 baris** (sejak v107; `BARIS_PER_HALAMAN` di `components/ui.tsx`). Lembar isian barang (HPS, harga)
   tetap utuh supaya bisa ditempel dan diketik seperti Excel. Warna sumber dana: **RM gelap**, **BLU oranye**.
 

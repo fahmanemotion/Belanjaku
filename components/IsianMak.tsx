@@ -81,7 +81,8 @@ export default function IsianMak({
             onChange={isian.setMak}
             opsi={opsi}
             disabled={!dana}
-            placeholder={dana ? "Ketik kode MAK" : "Pilih sumber dana terlebih dahulu"}
+            placeholder={dana ? "Pilih MAK" : "Pilih sumber dana terlebih dahulu"}
+            teksCari="Cari kode MAK…"
             kosong={`Tidak ada MAK ${dana} yang cocok`}
           />
           {rinci}

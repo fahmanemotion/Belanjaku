@@ -215,7 +215,7 @@ export default function FormBelanja({
       </Field>
       <PesanGanda pesan={ganda ? [ganda] : []} />
       <Field label={kePenerima ? "Penerima" : "Penyedia"} full>
-        <Combobox value={penyedia} onChange={setPenyedia} opsi={opsiPenyedia} placeholder={`Ketik untuk mencari ${kePenerima ? "penerima" : "penyedia"}`} />
+        <Combobox value={penyedia} onChange={setPenyedia} opsi={opsiPenyedia} placeholder={`Pilih ${kePenerima ? "penerima" : "penyedia"}`} teksCari={`Cari ${kePenerima ? "penerima" : "penyedia"}…`} />
         {kePenerima && (
           <small className="isian-catatan">
             Untuk banyak orang pilih daftar nominatif; rincian per orang tetap di lampiran dokumennya. Penerima baru ditambahkan di Referensi → Penerima.
@@ -224,7 +224,7 @@ export default function FormBelanja({
         {jenisDokumen === "Invoice" && <small className="isian-catatan">Penyedia listrik, air, atau internet yang belum ada ditambahkan Administrator di Referensi → Penyedia.</small>}
       </Field>
       <Field label="Unit kerja">
-        <Combobox value={unit} onChange={setUnit} opsi={opsiUnit} placeholder="Pilih unit kerja" />
+        <Combobox value={unit} onChange={setUnit} opsi={opsiUnit} placeholder="Pilih unit kerja" teksCari="Cari unit kerja…" />
       </Field>
       <Field label="Sumber dana">
         <Combobox value={dana} onChange={gantiDana} opsi={opsiDana} placeholder="Pilih RM atau BLU" />
@@ -235,7 +235,8 @@ export default function FormBelanja({
           onChange={setMak}
           opsi={opsiMak}
           disabled={!dana}
-          placeholder={dana ? "Ketik kode MAK" : "Pilih sumber dana terlebih dahulu"}
+          placeholder={dana ? "Pilih MAK" : "Pilih sumber dana terlebih dahulu"}
+          teksCari="Cari kode MAK…"
           kosong={`Tidak ada MAK ${dana} yang cocok`}
         />
         <CatatanMakTahun mak={mak} info={makTahun} />

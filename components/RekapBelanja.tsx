@@ -1250,7 +1250,8 @@ function RincianKegiatan({
                                       value={makBaru}
                                       onChange={setMakBaru}
                                       opsi={opsiMak(k)}
-                                      placeholder="Ketik kode MAK atau uraian akun"
+                                      placeholder="Pilih MAK pengganti"
+                                      teksCari="Cari kode MAK atau uraian akun…"
                                       kosong={memuatMak ? "Memuat MAK…" : `Tidak ada MAK ${k.dana} lain di Kertas Kerja POK`}
                                     />
                                   </div>

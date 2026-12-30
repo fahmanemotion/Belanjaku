@@ -1071,7 +1071,7 @@ function FormNdKontrak({ awal, danaAwal, onClose, onSaved }: { awal?: Paket; dan
         <small className="isian-catatan">Menentukan syarat umum yang dicetak bersama SPK: {JNS_PKR[jnsPkr]}.</small>
       </Field>
       <Field label="Unit kerja pengguna">
-        <Combobox value={unit} onChange={setUnit} opsi={opsiUnit} placeholder="Pilih unit kerja" />
+        <Combobox value={unit} onChange={setUnit} opsi={opsiUnit} placeholder="Pilih unit kerja" teksCari="Cari unit kerja…" />
       </Field>
       <Field label="Sumber dana">
         <Combobox value={dana} onChange={gantiDana} opsi={opsiDana} placeholder="Pilih RM atau BLU" disabled={(awal?.tahap ?? 1) > 1} />
@@ -1090,14 +1090,13 @@ function FormNdKontrak({ awal, danaAwal, onClose, onSaved }: { awal?: Paket; dan
       />
       {pilihPpk && (
         <Field label={`${peranPpkDana} penanda tangan`} full>
-          <select value={ppkId} onChange={(e) => setPpkId(e.target.value)} disabled={!dana}>
-            <option value="">{dana ? `Pilih ${peranPpkDana}` : "Pilih sumber dana terlebih dahulu"}</option>
-            {daftarPpk.map((u) => (
-              <option key={u.id} value={u.id}>
-                {u.nama}
-              </option>
-            ))}
-          </select>
+          <Combobox
+            value={ppkId}
+            onChange={setPpkId}
+            opsi={daftarPpk.map((u) => ({ value: u.id, label: u.nama }))}
+            placeholder={dana ? `Pilih ${peranPpkDana}` : "Pilih sumber dana terlebih dahulu"}
+            disabled={!dana}
+          />
         </Field>
       )}
       <IsianDokumen dok="Nota Dinas" jenis="nd" alur="Kontrak" dana={dana} tanggal={tgl} onTanggal={setTgl} nilai={nomor} onChange={setNomor} otomatis={otomatis} kembar={ganda[0]?.pesan} />
@@ -1205,14 +1204,7 @@ function FormUndangan({ p, onClose }: { p: Paket; onClose: () => void }) {
       <Ringkas p={p} nilai={totalHps(p).total} label="Total HPS" />
       {pilihPp && (
         <Field label="Pejabat Pengadaan penanda tangan" full>
-          <select value={ppId} onChange={(e) => setPpId(e.target.value)}>
-            <option value="">Pilih Pejabat Pengadaan</option>
-            {daftarPp.map((x) => (
-              <option key={x.id} value={x.id}>
-                {x.nama}
-              </option>
-            ))}
-          </select>
+          <Combobox value={ppId} onChange={setPpId} opsi={daftarPp.map((u) => ({ value: u.id, label: u.nama }))} placeholder="Pilih Pejabat Pengadaan" />
         </Field>
       )}
       <IsianPenyedia isian={penyedia} label="Penyedia yang diundang" />

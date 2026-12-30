@@ -399,7 +399,7 @@ function FormPengguna({ onClose, awal }: { onClose: () => void; awal?: TPengguna
         <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="nama@pipmakassar.ac.id" required />
       </Field>
       <Field label="Peran" full>
-        <Combobox value={peran} onChange={(v) => setPeran(v as Peran)} opsi={opsiPeran} disabled={akunSendiri} placeholder="Ketik atau pilih peran" kosong="Tidak ada peran yang cocok" />
+        <Combobox value={peran} onChange={(v) => setPeran(v as Peran)} opsi={opsiPeran} disabled={akunSendiri} placeholder="Pilih peran" teksCari="Cari peran…" kosong="Tidak ada peran yang cocok" />
         <small className="isian-catatan">
           {AKSES[peran]?.tugas}
           {satuAkun(peran) ? " · peran ini hanya boleh satu akun aktif" : ""}
@@ -438,10 +438,16 @@ function FormPengguna({ onClose, awal }: { onClose: () => void; awal?: TPengguna
       )}
       {modeEdit && (
         <Field label="Status akun" full>
-          <select value={aktif ? "aktif" : "nonaktif"} onChange={(e) => setAktif(e.target.value === "aktif")} disabled={akunSendiri}>
-            <option value="aktif">Aktif</option>
-            <option value="nonaktif">Nonaktif</option>
-          </select>
+          <Combobox
+            value={aktif ? "aktif" : "nonaktif"}
+            onChange={(v) => setAktif(v === "aktif")}
+            opsi={[
+              { value: "aktif", label: "Aktif" },
+              { value: "nonaktif", label: "Nonaktif" },
+            ]}
+            disabled={akunSendiri}
+            tanpaPapanKetik
+          />
         </Field>
       )}
       {akunSendiri && <p className="hint">Peran dan status akun Anda sendiri tidak bisa diubah dari sini.</p>}

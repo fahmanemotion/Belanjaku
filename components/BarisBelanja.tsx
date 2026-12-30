@@ -293,14 +293,7 @@ export default function BarisIsian({
   const selesai = spk ? tanggalSelesai(tanggalDokumen(x, "sp"), Number(k.jangka)) : "";
   const pejabat = (label: string, id: string, xs: { id: string; nama: string }[], pilih: (id: string) => void) => (
     <Field label={`${label} penanda tangan`}>
-      <select value={id} onChange={(e) => pilih(e.target.value)}>
-        <option value="">Pilih {label}</option>
-        {xs.map((u) => (
-          <option key={u.id} value={u.id}>
-            {u.nama}
-          </option>
-        ))}
-      </select>
+      <Combobox value={id} onChange={pilih} opsi={xs.map((u) => ({ value: u.id, label: u.nama }))} placeholder={`Pilih ${label}`} />
       {xs.length === 0 && <small className="isian-catatan">Belum ada akun {label} aktif. Tambahkan di modul Pengguna.</small>}
     </Field>
   );
@@ -355,7 +348,7 @@ export default function BarisIsian({
             <input value={k.pekerjaan} onChange={isi("pekerjaan")} placeholder="Nama pekerjaan / belanja" title={k.pekerjaan || undefined} aria-invalid={merah("pekerjaan") || undefined} />
           </Sel>
           <Sel nama="unit" label="Unit" salah={merah("unit")}>
-            <Combobox value={k.unit} onChange={(unit) => ubah({ unit })} opsi={referensi.unit.map((u) => ({ value: u.kode, label: u.nama }))} placeholder="Pilih unit" />
+            <Combobox value={k.unit} onChange={(unit) => ubah({ unit })} opsi={referensi.unit.map((u) => ({ value: u.kode, label: u.nama }))} placeholder="Pilih unit" teksCari="Cari unit…" />
           </Sel>
           <Sel
             nama="mak"
@@ -380,11 +373,11 @@ export default function BarisIsian({
                 autoComplete="off"
               />
             ) : (
-              <Combobox value={makCocok} onChange={mak.setMak} opsi={opsiMak} placeholder="Ketik kode / nama" kosong={`Tidak ada MAK ${dana} yang cocok`} />
+              <Combobox value={makCocok} onChange={mak.setMak} opsi={opsiMak} placeholder="Pilih MAK" teksCari="Cari kode / nama…" kosong={`Tidak ada MAK ${dana} yang cocok`} />
             )}
           </Sel>
           <Sel nama="penyedia" label="Penyedia" salah={merah("penyedia")}>
-            <Combobox value={penyedia.pilih} onChange={penyedia.ganti} opsi={penyedia.opsi} placeholder="Pilih penyedia" />
+            <Combobox value={penyedia.pilih} onChange={penyedia.ganti} opsi={penyedia.opsi} placeholder="Pilih penyedia" teksCari="Cari penyedia…" />
           </Sel>
           <Sel
             nama="tanggal"

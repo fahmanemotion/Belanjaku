@@ -53,7 +53,7 @@ const keCombo = (o: Opsi): OpsiCombo => ({ value: o.kode, label: o.label, info: 
 
 /** Teks kotak pilihan: jumlah pilihan, atau tingkat di atasnya yang perlu dipilih dulu */
 const tempatTeks = (nama: string, n: number, induk?: string) =>
-  n ? `Ketik / pilih ${nama} (${n} pilihan)` : induk ? `Pilih ${induk} dulu` : "Tidak ada pilihan";
+  n ? `Pilih ${nama} (${n} pilihan)` : induk ? `Pilih ${induk} dulu` : "Tidak ada pilihan";
 
 export default function BlokirAnggaran({ tahun, pok }: { /** tahun anggaran terpilih */ tahun: number; pok: PokTahun }) {
   const { dataPok, dataFa: dataPokFa } = pok;
@@ -291,7 +291,7 @@ export default function BlokirAnggaran({ tahun, pok }: { /** tahun anggaran terp
             </div>
           ) : (
             <p className="note blokir-petunjuk">
-              Ketik kode atau nama untuk mencari. Pilih KRO, lalu RO, Komponen, Sub Komponen, Akun, sampai Detail — tingkat yang pilihannya hanya satu terisi
+              Pilih KRO, lalu RO, Komponen, Sub Komponen, Akun, sampai Detail; tiap daftar bisa dicari dengan kode atau nama. Tingkat yang pilihannya hanya satu terisi
               otomatis.
             </p>
           )}

@@ -10,6 +10,7 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import Icon from "./Icon";
 import { useStore } from "./StoreProvider";
+import { PilihCombo } from "./ui";
 import { JENIS_BELANJA, PERAN_PPK, adalahPpk, jenisBelanjaDariAkun } from "@/lib/data";
 import { hariIni, rupiah, sekarang, tanggal, tanggalJam, tanggalPanjang, terbilang } from "@/lib/format";
 import type { Aktivitas, Kegiatan } from "@/lib/types";
@@ -82,17 +83,15 @@ export default function CetakKegiatan({ k, onClose }: { k: Kegiatan; onClose: ()
         </div>
         <div className="tbar">
           {daftarPpk.length > 1 && (
-            <label className="pilih-ppk">
+            <div className="pilih-ppk">
               <span>PPK</span>
-              <select value={idPpk} onChange={(e) => setIdPpk(e.target.value)} aria-label="PPK penanda tangan">
-                {daftarPpk.map((u) => (
-                  <option key={u.id} value={u.id}>
-                    {u.nama}
-                  </option>
-                ))}
-                <option value="">Tanpa nama</option>
-              </select>
-            </label>
+              <PilihCombo
+                label="PPK penanda tangan"
+                value={idPpk}
+                onChange={setIdPpk}
+                opsi={[...daftarPpk.map((u) => ({ value: u.id, label: u.nama })), { value: "", label: "Tanpa nama" }]}
+              />
+            </div>
           )}
           <button type="button" className="btn soft sm" onClick={onClose}>
             Tutup

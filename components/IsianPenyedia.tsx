@@ -23,7 +23,7 @@ export function useIsianPenyedia(idAwal?: string, dataAwal?: DataPenyedia) {
   const baru = pilih === PENYEDIA_BARU;
   const opsi: OpsiCombo[] = [
     ...referensi.penyedia.filter((x) => x.aktif || x.id === idAwal).map((x) => ({ value: x.id, label: x.aktif ? x.nama : `${x.nama} (tidak aktif)` })),
-    { value: PENYEDIA_BARU, label: "+ Penyedia baru (belum ada di Referensi)" },
+    { value: PENYEDIA_BARU, label: "+ Penyedia baru (belum ada di Referensi)", tetap: true },
   ];
   /** keliru ketik diketahui sebelum dikirim */
   const salah =
@@ -65,7 +65,7 @@ export default function IsianPenyedia({
     <>
       {!dataSaja && (
         <Field label={label} full>
-          <Combobox value={pilih} onChange={ganti} opsi={opsi} placeholder="Ketik untuk mencari penyedia" />
+          <Combobox value={pilih} onChange={ganti} opsi={opsi} placeholder="Pilih penyedia" teksCari="Cari penyedia…" />
         </Field>
       )}
       {pilih && (

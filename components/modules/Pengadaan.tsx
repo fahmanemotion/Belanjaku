@@ -942,7 +942,7 @@ function FormNotaDinas({
         <input value={pekerjaan} onChange={(e) => setPekerjaan(e.target.value)} placeholder="mis. Belanja Kebutuhan Sosialisasi Penawaran Kerjasama Yaitu Cinderamata" />
       </Field>
       <Field label="Unit kerja pengguna">
-        <Combobox value={unit} onChange={setUnit} opsi={opsiUnit} placeholder="Pilih unit kerja" />
+        <Combobox value={unit} onChange={setUnit} opsi={opsiUnit} placeholder="Pilih unit kerja" teksCari="Cari unit kerja…" />
       </Field>
       <Field label="Sumber dana">
         <Combobox value={dana} onChange={gantiDana} opsi={opsiDana} placeholder="Pilih RM atau BLU" disabled={(awal?.tahap ?? 1) > 1} />
@@ -950,14 +950,13 @@ function FormNotaDinas({
       <IsianMak isian={isianMak} dana={dana} info={makTahun} />
       {pilihPpk && (
         <Field label={`${peranPpkDana} penanda tangan`} full>
-          <select value={ppkId} onChange={(e) => setPpkId(e.target.value)} disabled={!dana}>
-            <option value="">{dana ? `Pilih ${peranPpkDana}` : "Pilih sumber dana terlebih dahulu"}</option>
-            {daftarPpk.map((u) => (
-              <option key={u.id} value={u.id}>
-                {u.nama}
-              </option>
-            ))}
-          </select>
+          <Combobox
+            value={ppkId}
+            onChange={setPpkId}
+            opsi={daftarPpk.map((u) => ({ value: u.id, label: u.nama }))}
+            placeholder={dana ? `Pilih ${peranPpkDana}` : "Pilih sumber dana terlebih dahulu"}
+            disabled={!dana}
+          />
           {dana && daftarPpk.length === 0 && (
             <small className="isian-catatan">Belum ada akun {peranPpkDana} aktif. Tambahkan di modul Pengguna.</small>
           )}
@@ -1042,14 +1041,7 @@ function FormPesanan({ p, onClose }: { p: Paket; onClose: () => void }) {
       </div>
       {pilihPp && (
         <Field label="Pejabat Pengadaan penanda tangan" full>
-          <select value={ppId} onChange={(e) => setPpId(e.target.value)}>
-            <option value="">Pilih Pejabat Pengadaan</option>
-            {daftarPp.map((u) => (
-              <option key={u.id} value={u.id}>
-                {u.nama}
-              </option>
-            ))}
-          </select>
+          <Combobox value={ppId} onChange={setPpId} opsi={daftarPp.map((u) => ({ value: u.id, label: u.nama }))} placeholder="Pilih Pejabat Pengadaan" />
           {daftarPp.length === 0 && (
             <small className="isian-catatan">Belum ada akun {peranPp(p.dana)} aktif. Tambahkan di modul Pengguna.</small>
           )}

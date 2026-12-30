@@ -1,13 +1,14 @@
 "use client";
 
 /**
- * Combobox: kotak isian yang bisa diketik untuk mencari, dengan daftar pilihan di bawahnya.
- * - Ketik untuk menyaring, ↑ ↓ untuk berpindah, Enter untuk memilih, Esc untuk menutup
+ * Combobox: satu-satunya kotak pilihan di aplikasi (filter tabel, isian formulir, jendela cetak).
+ * - Diklik: terbuka panel berisi kotak Cari, daftar yang tingginya tetap (digulir), dan jumlah pilihannya
+ * - Ketik untuk menyaring (boleh beberapa kata), ↑ ↓ untuk berpindah, Enter untuk memilih, Esc untuk menutup
  * - Pilihan bisa dikelompokkan lewat `grup` (judul kelompok tampil di daftar)
- * - Daftar terbuka ke atas bila ruang di bawah tidak cukup
+ * - Panel terbuka ke atas bila ruang di bawah tidak cukup; kotak Cari selalu di sisi yang menempel pada kolomnya
  * - Pilih banyak: isi `dipilih`; daftar tetap terbuka dan tiap pilihan berkotak centang
  */
-import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type FocusEvent, type KeyboardEvent } from "react";
 import Icon from "./Icon";
 
 export interface OpsiCombo {
@@ -23,6 +24,8 @@ export interface OpsiCombo {
   mono?: boolean;
   /** tampil di daftar tetapi tidak bisa dipilih (alasannya ditulis di `info`) */
   mati?: boolean;
+  /** selalu tampil di akhir daftar walau tidak cocok dengan pencarian (mis. "+ Penyedia baru") */
+  tetap?: boolean;
 }
 
 interface Props {
@@ -36,23 +39,32 @@ interface Props {
   kosong?: string;
   /** nama isian bagi pembaca layar, bila tidak ada <label> yang tampil */
   label?: string;
+  /** teks samar di kotak Cari */
+  teksCari?: string;
   /** daftar pendek: di HP cukup ketuk pilihannya, papan ketik tidak perlu muncul */
   tanpaPapanKetik?: boolean;
   /** pilih banyak: semua nilai yang tercentang. `value` = teks ringkasan di kotak, `onChange` = nilai yang dicentang / dilepas */
   dipilih?: string[];
 }
 
-/** lebar terbesar daftar filter (lihat .sel-combo .combo-list di globals.css) */
+/** lebar terbesar panel filter (lihat .sel-combo .combo-list di globals.css) */
 const LEBAR_DAFTAR = 320;
+/** tinggi kotak Cari + baris jumlah pilihan */
+const TINGGI_TEPI = 78;
+/** daftar sependek ini terlihat semua, jadi jumlahnya tidak perlu ditulis */
+const DAFTAR_PENDEK = 5;
 
-export default function Combobox({ id, value, onChange, opsi, placeholder = "Pilih…", disabled = false, kosong = "Tidak ada pilihan yang cocok", label, tanpaPapanKetik = false, dipilih }: Props) {
+export default function Combobox({ id, value, onChange, opsi, placeholder = "Pilih…", disabled = false, kosong = "Tidak ada pilihan yang cocok", label, teksCari = "Cari…", tanpaPapanKetik = false, dipilih }: Props) {
   const listId = useId();
   const wrap = useRef<HTMLDivElement>(null);
+  const kotak = useRef<HTMLInputElement>(null);
+  const kotakCari = useRef<HTMLInputElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
   const [buka, setBuka] = useState(false);
   const [keAtas, setKeAtas] = useState(false);
   /** daftar yang lebih lebar dari kotaknya dirapatkan ke kanan agar tidak keluar layar */
   const [keKanan, setKeKanan] = useState(false);
-  const [tinggi, setTinggi] = useState(260);
+  const [tinggi, setTinggi] = useState(240);
   const [cari, setCari] = useState("");
   const [aktif, setAktif] = useState(0);
 
@@ -62,38 +74,55 @@ export default function Combobox({ id, value, onChange, opsi, placeholder = "Pil
   const saring = useMemo(() => {
     const q = cari.trim().toLowerCase();
     if (!q) return opsi;
-    return opsi.filter((o) => [o.label, o.info ?? "", o.value, o.grup ?? "", o.keterangan ?? ""].join(" ").toLowerCase().includes(q));
+    const cocok = (kata: string[]) =>
+      opsi.filter((o) => {
+        const isi = [o.label, o.info ?? "", o.value, o.grup ?? "", o.keterangan ?? ""].join(" ").toLowerCase();
+        return o.tetap || kata.every((k) => isi.includes(k));
+      });
+    // Yang memuat persis tulisannya didahulukan; bila tidak ada, cukup memuat semua katanya ("nautika 42")
+    const persis = cocok([q]);
+    return persis.some((o) => !o.tetap) ? persis : cocok(q.split(/\s+/));
   }, [opsi, cari]);
+  const banyak = (xs: OpsiCombo[]) => xs.filter((o) => !o.tetap).length;
 
   const tutup = () => {
     setBuka(false);
     setCari("");
   };
 
-  /** buka daftar; `awal` = teks yang sudah diketik (saat mengetik di kotak yang masih tertutup) */
+  /** tutup lewat keyboard atau setelah memilih: fokus kembali ke kolomnya, jadi Tab lanjut ke kolom berikutnya */
+  const kembali = () => {
+    kotak.current?.focus({ preventScroll: true });
+    tutup();
+  };
+
+  /** buka daftar; `awal` = teks yang sudah diketik (saat mengetik di kolom yang masih tertutup) */
   const bukaDaftar = (awal = "") => {
     if (disabled || buka) return;
-    // Hitung ruang kosong di dalam wadah yang bisa digulir (mis. modal) agar daftar tidak terpotong
+    // Hitung ruang kosong di dalam wadah yang bisa digulir (mis. modal) agar panel tidak terpotong
     const el = wrap.current;
     if (el) {
       const r = el.getBoundingClientRect();
       let atas = 0;
       let bawah = window.innerHeight;
+      let kanan = window.innerWidth;
       for (let p = el.parentElement; p; p = p.parentElement) {
         const oy = getComputedStyle(p).overflowY;
         if (oy === "auto" || oy === "scroll" || oy === "hidden") {
           const pr = p.getBoundingClientRect();
           atas = Math.max(atas, pr.top);
           bawah = Math.min(bawah, pr.bottom);
+          kanan = Math.min(kanan, pr.right);
           break;
         }
       }
       const ruangBawah = bawah - r.bottom - 10;
       const ruangAtas = r.top - atas - 10;
-      const naik = ruangBawah < 200 && ruangAtas > ruangBawah;
+      const maks = dipilih ? 320 : 240;
+      const naik = ruangBawah < TINGGI_TEPI + Math.min(maks, opsi.length * 40) && ruangAtas > ruangBawah;
       setKeAtas(naik);
-      setKeKanan(r.left + LEBAR_DAFTAR > window.innerWidth - 8);
-      setTinggi(Math.max(140, Math.min(dipilih ? 340 : 260, naik ? ruangAtas : ruangBawah)));
+      setKeKanan(r.left + LEBAR_DAFTAR > kanan - 8);
+      setTinggi(Math.max(100, Math.min(maks, (naik ? ruangAtas : ruangBawah) - TINGGI_TEPI)));
     }
     setBuka(true);
     setCari(awal);
@@ -103,8 +132,17 @@ export default function Combobox({ id, value, onChange, opsi, placeholder = "Pil
   const pilih = (o: OpsiCombo) => {
     if (o.mati) return;
     onChange(o.value);
-    if (!dipilih) tutup();
+    if (!dipilih) kembali();
   };
+
+  // Begitu terbuka: siap diketik, dan lebar panelnya dikunci supaya tidak berubah-ubah selama menyaring
+  useEffect(() => {
+    if (!buka) return;
+    if (panel.current) panel.current.style.minWidth = `${panel.current.offsetWidth}px`;
+    const el = kotakCari.current;
+    el?.focus({ preventScroll: true });
+    el?.setSelectionRange(el.value.length, el.value.length);
+  }, [buka]);
 
   // Tutup bila klik di luar komponen
   useEffect(() => {
@@ -125,57 +163,95 @@ export default function Combobox({ id, value, onChange, opsi, placeholder = "Pil
     if (e.key === "ArrowDown") {
       e.preventDefault();
       if (!buka) bukaDaftar();
-      else setAktif((a) => Math.min(saring.length - 1, a + 1));
+      else setAktif((a) => Math.max(0, Math.min(saring.length - 1, a + 1)));
     } else if (e.key === "ArrowUp") {
       e.preventDefault();
       setAktif((a) => Math.max(0, a - 1));
     } else if (e.key === "Enter") {
       e.preventDefault(); // jangan kirim form
-      if (buka && saring[aktif]) pilih(saring[aktif]);
-      else bukaDaftar();
+      if (!buka) bukaDaftar();
+      else if (saring[aktif]) pilih(saring[aktif]);
     } else if (e.key === "Escape" && buka) {
       e.stopPropagation(); // tutup daftar saja, bukan modalnya
-      tutup();
-    } else if (e.key === "Tab") {
-      tutup();
+      kembali();
+    } else if (e.key === "Tab" && buka) {
+      kembali();
     }
   };
 
+  /** kolomnya sendiri tidak bisa diketik; huruf pertama langsung membuka panel dan masuk ke kotak Cari */
+  const onKeyKolom = (e: KeyboardEvent<HTMLInputElement>) => {
+    if (!buka && e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      e.preventDefault();
+      bukaDaftar(e.key.trim());
+    } else onKey(e);
+  };
+
   return (
-    <div ref={wrap} className={`combo ${buka ? "buka" : ""} ${keAtas ? "atas" : ""} ${keKanan ? "kanan" : ""} ${disabled ? "mati" : ""}`}>
+    <div
+      ref={wrap}
+      className={`combo ${buka ? "buka" : ""} ${keAtas ? "atas" : ""} ${keKanan ? "kanan" : ""} ${disabled ? "mati" : ""}`}
+      onBlur={(e: FocusEvent<HTMLDivElement>) => {
+        if (!wrap.current?.contains(e.relatedTarget)) tutup();
+      }}
+    >
       <div className="combo-input">
         <input
+          ref={kotak}
           id={id}
           role="combobox"
           aria-label={label}
-          inputMode={tanpaPapanKetik ? "none" : undefined}
+          aria-haspopup="listbox"
           aria-expanded={buka}
           aria-controls={listId}
-          aria-autocomplete="list"
-          aria-activedescendant={buka && saring[aktif] ? `${listId}-${aktif}` : undefined}
           autoComplete="off"
+          readOnly
           disabled={disabled}
-          className={terpilih?.mono && !buka ? "isi-mono" : undefined}
-          placeholder={buka && terpilih ? terpilih.label : buka && dipilih ? value : placeholder}
-          value={buka ? cari : (terpilih?.label ?? value)}
-          onChange={(e) => {
-            if (!buka) return bukaDaftar(e.target.value);
-            setCari(e.target.value);
-            setAktif(0);
-          }}
-          onClick={() => bukaDaftar()}
-          onKeyDown={onKey}
-          onBlur={tutup}
+          className={terpilih?.mono ? "isi-mono" : undefined}
+          placeholder={placeholder}
+          value={terpilih?.label ?? value}
+          onClick={() => (buka ? kembali() : bukaDaftar())}
+          onKeyDown={onKeyKolom}
         />
         <Icon name="chevron" />
       </div>
 
       {buka && (
-        <ul id={listId} role="listbox" aria-multiselectable={dipilih ? true : undefined} className={`combo-list ${dipilih ? "centang" : ""}`} style={{ maxHeight: tinggi }} onMouseDown={(e) => e.preventDefault()}>
-          {saring.length === 0 ? (
-            <li className="combo-kosong" role="presentation">{kosong}</li>
-          ) : (
-            saring.map((o, i) => (
+        <div
+          ref={panel}
+          className={`combo-list ${dipilih ? "centang" : ""}`}
+          onMouseDown={(e) => {
+            if (e.target !== kotakCari.current) e.preventDefault(); // fokus tetap di kotak Cari
+          }}
+          onClick={(e) => e.preventDefault()} // cegah label pembungkus menekan kolomnya lagi
+        >
+          <div className="combo-cari">
+            <Icon name="search" />
+            <input
+              ref={kotakCari}
+              type="text"
+              role="searchbox"
+              aria-label={label ? `Cari ${label}` : "Cari pilihan"}
+              aria-controls={listId}
+              aria-activedescendant={saring[aktif] ? `${listId}-${aktif}` : undefined}
+              inputMode={tanpaPapanKetik ? "none" : undefined}
+              tabIndex={-1}
+              autoComplete="off"
+              spellCheck={false}
+              placeholder={teksCari}
+              value={cari}
+              onChange={(e) => {
+                setCari(e.target.value);
+                setAktif(0);
+              }}
+              onKeyDown={onKey}
+            />
+          </div>
+          <ul id={listId} role="listbox" aria-label={label} aria-multiselectable={dipilih ? true : undefined} className="combo-isi" style={{ maxHeight: tinggi }}>
+            {banyak(saring) === 0 && (
+              <li className="combo-kosong" role="presentation">{kosong}</li>
+            )}
+            {saring.map((o, i) => (
               <ComboItem
                 key={o.value}
                 o={o}
@@ -187,9 +263,14 @@ export default function Combobox({ id, value, onChange, opsi, placeholder = "Pil
                 onPilih={() => pilih(o)}
                 onSorot={() => setAktif(i)}
               />
-            ))
+            ))}
+          </ul>
+          {banyak(opsi) > DAFTAR_PENDEK && (
+            <div className="combo-jumlah" aria-live="polite">
+              {banyak(saring)} dari {banyak(opsi)} pilihan
+            </div>
           )}
-        </ul>
+        </div>
       )}
     </div>
   );
@@ -228,15 +309,18 @@ function ComboItem({
           e.preventDefault(); // fokus tetap di input
           onPilih();
         }}
-        onClick={(e) => e.preventDefault()} // cegah label pembungkus membuka ulang daftar
         onMouseEnter={onSorot}
+        title={o.keterangan}
       >
         {centang && <span className="combo-kotak">{dipilih && <Icon name="check" />}</span>}
         <span className="combo-teks">
-          <span className={o.mono ? "mono" : undefined}>{o.label}</span>
+          <span className={`combo-label ${o.mono ? "mono" : ""}`}>
+            {o.label}
+            {o.keterangan && o.info && <small>{o.info}</small>}
+          </span>
           {o.keterangan && <em>{o.keterangan}</em>}
         </span>
-        {o.info && <small>{o.info}</small>}
+        {!o.keterangan && o.info && <small>{o.info}</small>}
         {dipilih && !centang && <Icon name="check" />}
       </li>
     </>
