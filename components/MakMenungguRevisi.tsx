@@ -6,7 +6,7 @@
  */
 import { useMemo } from "react";
 import { useStore } from "@/components/StoreProvider";
-import { BadgeDana } from "@/components/ui";
+import { BadgeDana, Paginasi, useHalaman } from "@/components/ui";
 import { useMakBelumAda } from "@/components/usePokTahun";
 import { rupiah } from "@/lib/format";
 import { akunDariMak, danaDariAkun } from "@/lib/mak";
@@ -35,9 +35,11 @@ export default function MakMenungguRevisi({ tahun }: { tahun: number }) {
     return [...peta.values()].sort((a, b) => a.mak.localeCompare(b.mak));
   }, [kegiatan, paket, tahun, belumAda]);
 
+  const hal = useHalaman(baris, String(tahun));
+
   if (baris.length === 0) return null;
   return (
-    <section className="panel" aria-label="MAK menunggu revisi FA Detail">
+    <section className="panel ada-paginasi" ref={hal.ref} aria-label="MAK menunggu revisi FA Detail">
       <div className="ph">
         <div>
           <h3>MAK menunggu revisi FA Detail</h3>
@@ -57,7 +59,7 @@ export default function MakMenungguRevisi({ tahun }: { tahun: number }) {
             </tr>
           </thead>
           <tbody>
-            {baris.map((b) => (
+            {hal.tampil.map((b) => (
               <tr key={b.mak}>
                 <td className="main">
                   <div>
@@ -83,6 +85,7 @@ export default function MakMenungguRevisi({ tahun }: { tahun: number }) {
           </tbody>
         </table>
       </div>
+      {hal.jumlahHalaman > 1 && <Paginasi halaman={hal.halaman} jumlahHalaman={hal.jumlahHalaman} total={baris.length} ukuran={hal.ukuran} satuan="MAK" onPindah={hal.pindah} />}
     </section>
   );
 }

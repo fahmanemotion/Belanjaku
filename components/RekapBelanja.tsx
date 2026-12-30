@@ -442,7 +442,7 @@ function DaftarRekap({
     (!q || [k.id, k.uraian, k.noDokumen, k.penyedia, k.akun, k.mak, namaUnit(k.unit), k.pencairan?.nomor ?? ""].join(" ").toLowerCase().includes(q));
   const baris = menunggu.filter((k) => (unit === "Semua" || k.unit === unit) && cocokCari(k));
 
-  // 20 kegiatan per halaman; setiap filter berubah kembali ke halaman 1
+  // 25 kegiatan per halaman; setiap filter berubah kembali ke halaman 1
   const hal = useHalaman(baris);
   const saring =
     <T,>(set: (v: T) => void) =>
@@ -1079,7 +1079,11 @@ function RincianKegiatan({
       jumlahSemua: j.isi.length,
     })),
   );
-  const tampil = kelompok.reduce((n, x) => n + x.isi.length, 0);
+  const urut = kelompok.flatMap((x) => x.isi.map((k, i) => ({ k, no: i + 1, kunci: x.kunci })));
+  const tampil = urut.length;
+  const hal = useHalaman(urut, q);
+  /** halaman tempat kegiatan bertanda merah berada, supaya tidak terlewat */
+  const halamanKurang = [...new Set(urut.flatMap((x, i) => (kurangKegiatan(x.k) ? [Math.floor(i / hal.ukuran) + 1] : [])))];
   const KOLOM = 8;
 
   const unduh = () => {
@@ -1136,7 +1140,7 @@ function RincianKegiatan({
               <span>
                 <b>{jml(semua.filter(kurangKegiatan).length)} kegiatan</b> memakai {jml(makKurang.length)} MAK yang{" "}
                 {makTanpaFa === 0 ? "sisa anggarannya tidak mencukupi" : makTanpaFa === makKurang.length ? "belum ada di FA Detail" : "belum ada di FA Detail atau sisa anggarannya tidak mencukupi"}{" "}
-                (ditandai merah), sehingga belum bisa disahkan. {makTanpaFa > 0 && "Minta Perencanaan mengunggah revisi FA Detail yang memuat MAK itu. "}
+                (ditandai merah{hal.jumlahHalaman > 1 && halamanKurang.length > 0 && `, di halaman ${halamanKurang.join(", ")}`}), sehingga belum bisa disahkan. {makTanpaFa > 0 && "Minta Perencanaan mengunggah revisi FA Detail yang memuat MAK itu. "}
                 {onGantiMak ? "Ganti MAK-nya lewat tombol Ganti MAK, atau lepas centangnya dari Daftar Pengesahan." : "Lepas centangnya dari Daftar Pengesahan."}
               </span>
             </div>
@@ -1160,6 +1164,7 @@ function RincianKegiatan({
           </div>
           <SearchBox id="rincian-cari" value={cari} onChange={setCari} placeholder="Cari uraian, no. dokumen, unit, penyedia" />
         </div>
+        <section ref={hal.ref} aria-label="Daftar kegiatan">
         <div className="tw rincian-tw">
           <table className="rincian-tabel">
             <thead>
@@ -1177,7 +1182,8 @@ function RincianKegiatan({
             <tbody>
               {tampil === 0 && <EmptyRow cols={KOLOM}>Tidak ada kegiatan yang cocok dengan pencarian.</EmptyRow>}
               {kelompok
-                .filter((x) => x.isi.length > 0)
+                .map((x) => ({ ...x, baris: hal.tampil.filter((b) => b.kunci === x.kunci) }))
+                .filter((x) => x.baris.length > 0)
                 .map((x) => (
                   <Fragment key={x.kunci}>
                     <tr className="rincian-grup">
@@ -1186,13 +1192,13 @@ function RincianKegiatan({
                         {x.label} · {jml(x.jumlahSemua)} kegiatan
                       </td>
                     </tr>
-                    {x.isi.map((k, i) => {
+                    {x.baris.map(({ k, no }) => {
                       const a = statusMak(k);
                       const kurang = a ? !cukup(a) : false;
                       return (
                         <Fragment key={k.id}>
                           <tr className={kurang ? "kurang" : undefined}>
-                            <td className="r num">{i + 1}</td>
+                            <td className="r num">{no}</td>
                             <td className="rincian-uraian">{k.uraian}</td>
                             <td>
                               <span className="mono">{k.noDokumen || "-"}</span>
@@ -1261,10 +1267,13 @@ function RincianKegiatan({
                         </Fragment>
                       );
                     })}
-                    <tr className="rincian-sub">
-                      <td colSpan={KOLOM - 1}>Subtotal {x.label}</td>
-                      <td className="r num">{rupiah(totalNilai(x.isi))}</td>
-                    </tr>
+                    {/* subtotal di akhir kelompoknya, jadi hanya di halaman terakhir kelompok itu */}
+                    {x.baris.at(-1)?.no === x.isi.length && (
+                      <tr className="rincian-sub">
+                        <td colSpan={KOLOM - 1}>Subtotal {x.label}</td>
+                        <td className="r num">{rupiah(totalNilai(x.isi))}</td>
+                      </tr>
+                    )}
                   </Fragment>
                 ))}
             </tbody>
@@ -1279,6 +1288,8 @@ function RincianKegiatan({
             </tfoot>
           </table>
         </div>
+        {hal.jumlahHalaman > 1 && <Paginasi halaman={hal.halaman} jumlahHalaman={hal.jumlahHalaman} total={tampil} ukuran={hal.ukuran} satuan="kegiatan" onPindah={hal.pindah} />}
+        </section>
         <div className="mfoot">
           <button type="button" className="btn soft" onClick={unduh}>
             <Icon name="download" />
@@ -1724,6 +1735,7 @@ function DetailRekap({
   // Pengesahan RM: rekap pencairan otomatis yang mengikutinya
   const cairIkut = cair ? undefined : rekap.find((x) => x.jenisRekap === "pencairan" && x.dariPengesahan === r.nomor);
   const kolomAkhir = cair ? "Pengesahan" : "Pencairan";
+  const hal = useHalaman(dok, r.nomor);
 
   return (
     <>
@@ -1827,6 +1839,7 @@ function DetailRekap({
         </p>
       )}
 
+      <section className="ada-paginasi" ref={hal.ref} aria-label="Kegiatan dalam rekap">
       <div className="tw stack">
         <table className="tabel-kegiatan">
           <thead>
@@ -1839,7 +1852,7 @@ function DetailRekap({
             {dok.length === 0 ? (
               <EmptyRow cols={kolomKegiatan(true) + 1}>Rincian kegiatan rekap ini tidak ditemukan.</EmptyRow>
             ) : (
-              dok.map((k) => (
+              hal.tampil.map((k) => (
                 <tr key={k.id}>
                   <SelKegiatan k={k} tanpaDana />
                   <td data-label={kolomAkhir}>
@@ -1868,7 +1881,10 @@ function DetailRekap({
           {dok.length > 0 && (
             <tfoot>
               <tr>
-                <td colSpan={kolomKegiatan(true) - 1}>Total {jml(dok.length)} kegiatan</td>
+                <td colSpan={kolomKegiatan(true) - 1}>
+                  Total {jml(dok.length)} kegiatan
+                  {hal.jumlahHalaman > 1 && <span className="note"> (semua halaman)</span>}
+                </td>
                 <td className="r num">{rupiah(totalNilai(dok))}</td>
                 <td />
               </tr>
@@ -1876,6 +1892,8 @@ function DetailRekap({
           )}
         </table>
       </div>
+      <Paginasi halaman={hal.halaman} jumlahHalaman={hal.jumlahHalaman} total={dok.length} ukuran={hal.ukuran} satuan="kegiatan" onPindah={hal.pindah} />
+      </section>
       {dicetak && <CetakKegiatan k={dicetak} onClose={() => setDicetak(null)} />}
     </>
   );

@@ -45,7 +45,7 @@ import {
   pesanDiubah,
   useCentangValidasi,
 } from "@/components/ValidasiPaket";
-import { BadgeDana, Dialog, DiTabelLain, EmptyRow, Field, InputRupiah, Modal, PageHead, PilihDana, Saring, SearchBox, Status, TONE_BELANJA, TabelLihatSaja, Tabs, type Tone } from "@/components/ui";
+import { BadgeDana, Dialog, DiTabelLain, EmptyRow, Field, InputRupiah, Modal, PageHead, Paginasi, PilihDana, Saring, SearchBox, Status, TONE_BELANJA, TabelLihatSaja, Tabs, useHalaman, type Tone } from "@/components/ui";
 import { PERAN_PPK, adalahOperator, adalahPp, adalahPpk, akunSesuaiDana, danaPeran, danaPpk, peranPp, sudahDicairkan, tujuanBelanja, type Dana } from "@/lib/data";
 import { rupiah, rupiahSingkat, tanggal, tanggalBaru } from "@/lib/format";
 import { akunDariMak } from "@/lib/mak";
@@ -281,7 +281,10 @@ export default function Kontrak() {
     return [...xs.filter((p) => hak.periksa(p)), ...xs.filter((p) => !hak.periksa(p))];
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [paketDana, cocok]);
-  const centang = useCentangValidasi(baris);
+  // 25 baris per halaman; tabel, tahun, atau filter berganti → kembali ke halaman 1
+  const hal = useHalaman(baris, [dana, tahun, tab, saya, cari].join("|"));
+  // centang hanya untuk baris yang tampil di halaman ini, jadi tidak ada paket tersembunyi yang ikut divalidasi
+  const centang = useCentangValidasi(hal.tampil);
   const pakaiCentang = centang.siap.length > 0;
   /** paket yang menunggu tindakan pengguna ini: tahap berikutnya, validasi, atau perbaikan */
   const tugas = (p: Paket) => hak.berikut(p) !== null || hak.periksa(p) !== null;
@@ -432,7 +435,7 @@ export default function Kontrak() {
         })}
       </ol>
 
-      <section className="panel" aria-label={`Tabel kontrak ${dana}`}>
+      <section className="panel ada-paginasi" ref={hal.ref} aria-label={`Tabel kontrak ${dana}`}>
         <div className="ph">
           <Tabs<FilterTahap>
             label="Filter tahap"
@@ -504,7 +507,7 @@ export default function Kontrak() {
                     : `Tidak ada kontrak ${dana} yang cocok dengan filter.`}
                 </EmptyRow>
               ) : (
-                baris.map((x) => {
+                hal.tampil.map((x) => {
                   const k = belanjaDari(x);
                   const berikut = hak.berikut(x);
                   const periksa = hak.periksa(x);
@@ -591,6 +594,7 @@ export default function Kontrak() {
             </tbody>
           </table>
         </div>
+        <Paginasi halaman={hal.halaman} jumlahHalaman={hal.jumlahHalaman} total={baris.length} ukuran={hal.ukuran} satuan="kontrak" onPindah={hal.pindah} />
         <BarValidasi c={centang} dana={dana} satuan="kontrak" />
       </section>
 
@@ -614,6 +618,9 @@ function DetailKontrak({ p, onClose, onForm, onCetak }: { p: Paket; onClose: () 
   const tglEval = tanggalEvaluasi(ko.evaluasi);
   const hps = totalHps(p);
   const nomor = nomorItem(p.item);
+  const hal = useHalaman(p.item, p.id);
+  /** urutan barang pertama di halaman ini */
+  const mulai = (hal.halaman - 1) * hal.ukuran;
   const penyedia = p.arsip?.penyedia ?? dataPenyedia(referensi.penyedia.find((x) => x.id === p.penyediaId));
   const terlambat = ko.terima ? dendaTerlambat(p, ko.terima.bastTanggal) : null;
 
@@ -782,6 +789,7 @@ function DetailKontrak({ p, onClose, onForm, onCetak }: { p: Paket; onClose: () 
       </ol>
 
       <h4 className="judul-item">Daftar barang/jasa</h4>
+      <section ref={hal.ref} aria-label="Daftar barang/jasa">
       <div className="tw">
         <table className="tabel-item">
           <thead>
@@ -795,9 +803,9 @@ function DetailKontrak({ p, onClose, onForm, onCetak }: { p: Paket; onClose: () 
             </tr>
           </thead>
           <tbody>
-            {p.item.map((x, i) => (
-              <tr key={i} className={x.judul ? "baris-judul" : undefined}>
-                <td>{nomor[i]}</td>
+            {hal.tampil.map((x, i) => (
+              <tr key={mulai + i} className={x.judul ? "baris-judul" : undefined}>
+                <td>{nomor[mulai + i]}</td>
                 <td>
                   <b>{x.judul ? pisahJudul(x.uraian).teks : x.uraian}</b>
                   {x.spesifikasi.map((s, j) => (
@@ -827,6 +835,8 @@ function DetailKontrak({ p, onClose, onForm, onCetak }: { p: Paket; onClose: () 
           </tfoot>
         </table>
       </div>
+      {hal.jumlahHalaman > 1 && <Paginasi halaman={hal.halaman} jumlahHalaman={hal.jumlahHalaman} total={p.item.length} ukuran={hal.ukuran} satuan="baris" onPindah={hal.pindah} />}
+      </section>
     </Dialog>
   );
 }

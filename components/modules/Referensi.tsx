@@ -374,6 +374,7 @@ function PratinjauImpor({ jenis, nama, hasil, onClose }: { jenis: JenisImpor; na
   const label = LABEL_IMPOR[jenis];
   const kolom = KOLOM_IMPOR[jenis].slice(0, jenis === "penyedia" ? 4 : jenis === "penerima" ? 5 : 3);
   const { siap, sudahAda, salah } = hasil;
+  const hal = useHalaman(siap);
 
   const simpan = async () => {
     const r = await imporReferensi(jenis, siap);
@@ -416,7 +417,8 @@ function PratinjauImpor({ jenis, nama, hasil, onClose }: { jenis: JenisImpor; na
         </div>
       )}
       {siap.length > 0 && (
-        <div className="full tw impor-tabel">
+        <section className="full" ref={hal.ref} aria-label="Data yang akan ditambahkan">
+        <div className="tw impor-tabel">
           <table className="narrow">
             <thead>
               <tr>
@@ -427,7 +429,7 @@ function PratinjauImpor({ jenis, nama, hasil, onClose }: { jenis: JenisImpor; na
               </tr>
             </thead>
             <tbody>
-              {siap.slice(0, 100).map((r) => (
+              {hal.tampil.map((r) => (
                 <tr key={r.baris}>
                   <td className="r num">{r.baris}</td>
                   {kolom.map((k) => (
@@ -439,8 +441,9 @@ function PratinjauImpor({ jenis, nama, hasil, onClose }: { jenis: JenisImpor; na
               ))}
             </tbody>
           </table>
-          {siap.length > 100 && <p className="note">… dan {siap.length - 100} data lainnya</p>}
         </div>
+        {hal.jumlahHalaman > 1 && <Paginasi halaman={hal.halaman} jumlahHalaman={hal.jumlahHalaman} total={siap.length} ukuran={hal.ukuran} satuan="data" onPindah={hal.pindah} />}
+        </section>
       )}
       {sudahAda.length > 0 && (
         <p className="hint">

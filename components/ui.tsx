@@ -631,15 +631,22 @@ export function Saring<T extends string>({
 }
 
 /* ---------- Pagination tabel ---------- */
-export const BARIS_PER_HALAMAN = 20;
+export const BARIS_PER_HALAMAN = 25;
 
 /**
- * Membagi baris tabel per halaman (20 baris) agar daftar tidak memanjang ke bawah.
- * Panggil `awal()` saat filter berubah; halaman otomatis disesuaikan bila jumlah baris berkurang.
+ * Membagi baris tabel per halaman (25 baris) agar daftar tidak memanjang ke bawah.
+ * Halaman kembali ke 1 saat filter berubah: panggil `awal()`, atau isi `kunci` dengan gabungan nilai filternya.
+ * Halaman otomatis disesuaikan bila jumlah baris berkurang.
  * Pasang `ref` di panel tabel agar layar kembali ke judul tabel saat pindah halaman.
  */
-export function useHalaman<T>(baris: T[], ukuran = BARIS_PER_HALAMAN) {
+export function useHalaman<T>(baris: T[], kunci = "") {
+  const ukuran = BARIS_PER_HALAMAN;
   const [halaman, setHalaman] = useState(1);
+  const [kunciLama, setKunciLama] = useState(kunci);
+  if (kunci !== kunciLama) {
+    setKunciLama(kunci);
+    setHalaman(1);
+  }
   const ref = useRef<HTMLElement>(null);
   const jumlahHalaman = Math.max(1, Math.ceil(baris.length / ukuran));
   const aktif = Math.min(halaman, jumlahHalaman);
@@ -647,6 +654,8 @@ export function useHalaman<T>(baris: T[], ukuran = BARIS_PER_HALAMAN) {
   const pindah = (h: number) => {
     setHalaman(Math.min(Math.max(1, h), jumlahHalaman));
     const el = ref.current;
+    // tabel yang digulir di dalam kotaknya sendiri (mis. di jendela) kembali ke baris pertama
+    el?.querySelector(".tw")?.scrollTo?.({ top: 0 });
     if (el && el.getBoundingClientRect().top < 0) {
       const halus = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       el.scrollIntoView({ behavior: halus ? "smooth" : "auto", block: "start" });

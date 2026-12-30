@@ -11,7 +11,7 @@ import { useMemo, useRef, useState } from "react";
 import Combobox, { type OpsiCombo } from "@/components/Combobox";
 import Icon from "@/components/Icon";
 import { useStore } from "@/components/StoreProvider";
-import { EmptyRow, InputRupiah, Modal, Saring } from "@/components/ui";
+import { EmptyRow, InputRupiah, Modal, Paginasi, Saring, useHalaman } from "@/components/ui";
 import type { PokTahun } from "@/components/usePokTahun";
 import { TINGKAT, detailFa, opsiDetail, opsiTingkat, type Opsi } from "@/lib/blokir";
 import { akunSesuaiDana, jumlah, type Dana } from "@/lib/data";
@@ -134,6 +134,7 @@ export default function BlokirAnggaran({ tahun, pok }: { /** tahun anggaran terp
         .sort((a, b) => a.kodeMak.localeCompare(b.kodeMak) || a.noItem.localeCompare(b.noItem)),
     [blokir, tahun, dataPokFa],
   );
+  const hal = useHalaman(daftar, String(tahun));
   const totalManual = jumlah(daftar.filter((b) => b.fa).map((b) => b.nilai));
   const totalBlokir = jumlah((dataPok?.mak ?? []).map((m) => m[2]));
 
@@ -297,6 +298,7 @@ export default function BlokirAnggaran({ tahun, pok }: { /** tahun anggaran terp
         </div>
       )}
 
+      <section className="ada-paginasi" ref={hal.ref} aria-label="Daftar blokir manual">
       <div className="tw">
         <table className="narrow blokir-tabel">
           <thead>
@@ -311,7 +313,7 @@ export default function BlokirAnggaran({ tahun, pok }: { /** tahun anggaran terp
           </thead>
           <tbody>
             {daftar.length ? (
-              daftar.map((b) => (
+              hal.tampil.map((b) => (
                 <tr key={`${b.kodeMak}#${b.noItem}`}>
                   <td>
                     <b>{b.fa?.uraian ?? (b.uraian || "-")}</b>
@@ -345,6 +347,8 @@ export default function BlokirAnggaran({ tahun, pok }: { /** tahun anggaran terp
           </tbody>
         </table>
       </div>
+      {hal.jumlahHalaman > 1 && <Paginasi halaman={hal.halaman} jumlahHalaman={hal.jumlahHalaman} total={daftar.length} ukuran={hal.ukuran} satuan="detail" onPindah={hal.pindah} />}
+      </section>
 
       {akanHapus && <LepasBlokir b={akanHapus} onClose={() => setAkanHapus(null)} />}
     </section>

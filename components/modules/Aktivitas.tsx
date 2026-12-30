@@ -9,7 +9,7 @@
 import { Fragment, useEffect, useMemo, useState } from "react";
 import Icon from "@/components/Icon";
 import { useStore } from "@/components/StoreProvider";
-import { Badge, BadgeDana, PageHead, Saring, SearchBox, Status, TONE_BELANJA } from "@/components/ui";
+import { Badge, BadgeDana, PageHead, Paginasi, Saring, SearchBox, Status, TONE_BELANJA, useHalaman } from "@/components/ui";
 import { JENIS_AKTIVITAS, MODUL_AKTIVITAS, labelModul } from "@/lib/data";
 import { namaTahap } from "@/lib/pengadaan";
 import { hariIni, inisial, jam, rupiah, selisihHari, tanggal, tanggalJam, tanggalPanjang } from "@/lib/format";
@@ -19,7 +19,6 @@ type FilterJenis = "Semua" | JenisAktivitas;
 type FilterModul = "Semua" | ModulAktivitas;
 type FilterPeriode = "Semua" | "hari" | "7hari" | "bulan";
 
-const PER_HALAMAN = 50;
 /** jumlah kolom tabel aktivitas (untuk baris tanggal & baris rincian) */
 const KOLOM = 7;
 const infoJenis = (j: JenisAktivitas) => JENIS_AKTIVITAS.find((x) => x.value === j)!;
@@ -40,7 +39,6 @@ export default function Aktivitas() {
   const [lacak, setLacak] = useState<string | null>(null);
   /** riwayat lengkap dokumen yang dilacak, langsung dari database (tidak terbatas 1.000 aktivitas terbaru) */
   const [jejak, setJejak] = useState<TAktivitas[] | null>(null);
-  const [batas, setBatas] = useState(PER_HALAMAN);
   /** baris yang rinciannya dibuka; semuaRinci = buka semua */
   const [terbuka, setTerbuka] = useState<Set<string>>(new Set());
   const [semuaRinci, setSemuaRinci] = useState(false);
@@ -70,7 +68,6 @@ export default function Aktivitas() {
     setModul("Semua");
     setPeriode("Semua");
     setCari("");
-    setBatas(PER_HALAMAN);
   };
 
   /** Semua pelaku yang pernah tercatat + pengguna saat ini */
@@ -113,7 +110,15 @@ export default function Aktivitas() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [aktivitas, jejak, lacak, operator, jenis, modul, periode, cari, hari, infoPengguna]);
 
-  const tampil = lacak ? hasil : hasil.slice(0, batas);
+  // 25 aktivitas per halaman; saringan berubah atau mulai melacak dokumen → kembali ke halaman 1
+  const hal = useHalaman(hasil, [lacak, operator, jenis, modul, periode, cari].join("|"));
+  const tampil = hal.tampil;
+  /** jumlah aktivitas tiap tanggal dari semua halaman (satu tanggal bisa terbagi dua halaman) */
+  const perTanggal = useMemo(() => {
+    const n = new Map<string, number>();
+    for (const a of hasil) n.set(a.waktu.slice(0, 10), (n.get(a.waktu.slice(0, 10)) ?? 0) + 1);
+    return n;
+  }, [hasil]);
 
   /** Kelompokkan per tanggal (urutan tetap mengikuti hasil) */
   const kelompok = useMemo(() => {
@@ -221,7 +226,7 @@ export default function Aktivitas() {
         </div>
       </div>
 
-      <section className="panel">
+      <section className="panel ada-paginasi" ref={hal.ref}>
         {lacak ? (
           <div className="lacak">
             <div className="lacak-ikon">
@@ -281,25 +286,25 @@ export default function Aktivitas() {
               <Saring<string>
                 label="Operator"
                 value={operator}
-                onChange={(v) => { setOperator(v); setBatas(PER_HALAMAN); }}
+                onChange={setOperator}
                 opsi={[{ value: "Semua", label: "Semua operator" }, ...daftarOperator]}
               />
               <Saring<FilterJenis>
                 label="Jenis aktivitas"
                 value={jenis}
-                onChange={(v) => { setJenis(v); setBatas(PER_HALAMAN); }}
+                onChange={setJenis}
                 opsi={[{ value: "Semua", label: "Semua aktivitas" }, ...JENIS_AKTIVITAS.map((j) => ({ value: j.value, label: j.label }))]}
               />
               <Saring<FilterModul>
                 label="Modul"
                 value={modul}
-                onChange={(v) => { setModul(v); setBatas(PER_HALAMAN); }}
+                onChange={setModul}
                 opsi={[{ value: "Semua", label: "Semua modul" }, ...MODUL_AKTIVITAS.map((m) => ({ value: m, label: labelModul(m) }))]}
               />
               <Saring<FilterPeriode>
                 label="Periode"
                 value={periode}
-                onChange={(v) => { setPeriode(v); setBatas(PER_HALAMAN); }}
+                onChange={setPeriode}
                 opsi={[
                   { value: "Semua", label: "Semua waktu" },
                   { value: "hari", label: "Hari ini" },
@@ -307,7 +312,7 @@ export default function Aktivitas() {
                   { value: "bulan", label: "Bulan ini" },
                 ]}
               />
-              <SearchBox id="log-cari" value={cari} onChange={(v) => { setCari(v); setBatas(PER_HALAMAN); }} placeholder="Cari dokumen, operator, nilai" />
+              <SearchBox id="log-cari" value={cari} onChange={setCari} placeholder="Cari dokumen, operator, nilai" />
               {adaFilter && (
                 <button type="button" className="btn soft sm" onClick={reset}>
                   <Icon name="close" />
@@ -354,7 +359,7 @@ export default function Aktivitas() {
                     <tr className="log-tgl">
                       <th colSpan={KOLOM} scope="colgroup">
                         {judulTanggal(g.tgl)}
-                        <span>{g.isi.length} aktivitas</span>
+                        <span>{perTanggal.get(g.tgl)} aktivitas</span>
                       </th>
                     </tr>
                     {g.isi.map((a) => (
@@ -373,13 +378,7 @@ export default function Aktivitas() {
           </div>
         )}
 
-        {!lacak && hasil.length > batas && (
-          <div className="muat-lagi">
-            <button type="button" className="btn soft" onClick={() => setBatas((b) => b + PER_HALAMAN)}>
-              Tampilkan lebih banyak · {hasil.length - batas} lagi
-            </button>
-          </div>
-        )}
+        <Paginasi halaman={hal.halaman} jumlahHalaman={hal.jumlahHalaman} total={hasil.length} ukuran={hal.ukuran} satuan="aktivitas" onPindah={hal.pindah} />
       </section>
     </>
   );

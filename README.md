@@ -623,7 +623,8 @@ tahun itu belum diunggah, kartu menampilkan "FA Detail TA … belum diunggah". P
 - **Periode berjalan** (tahun anggaran & bulan berjalan di Dashboard) otomatis mengikuti tanggal hari ini di perangkat pengguna
   (`tahunBerjalan()`, `bulanBerjalan()` di `lib/data.ts`). Bila FA Detail aktif lebih lama dari bulan berjalan, kartu Pagu Belanja
   menampilkan peringatan agar FA Detail terbaru diunggah.
-- Tabel dibagi per halaman, **30 baris per halaman**. Warna sumber dana: **RM gelap**, **BLU oranye**.
+- Semua tabel data dibagi per halaman, **paling banyak 25 baris** (sejak v107; `BARIS_PER_HALAMAN` di `components/ui.tsx`). Lembar isian barang (HPS, harga)
+  tetap utuh supaya bisa ditempel dan diketik seperti Excel. Warna sumber dana: **RM gelap**, **BLU oranye**.
 
 **Upload FA Detail** (Perencanaan & Administrator): unduh dari SAKTI *Laporan Realisasi SP2D — FA Detail 16 Segmen*
 per Program sampai **Item** (atau sampai Akun) dalam format **Excel (.xlsx)**, klik **Upload FA Detail**, pilih / seret filenya.
