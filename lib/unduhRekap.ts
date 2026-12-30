@@ -57,12 +57,12 @@ export const opsiStatus = (menu: MenuRekap): { value: string; label: string }[] 
     ? (Object.keys(NAMA_POSISI) as Posisi[]).map((p) => ({ value: p, label: NAMA_POSISI[p] }))
     : menu === "pencairan"
       ? [
-          { value: "Tunggu", label: "Menunggu dicairkan" },
-          { value: "Sudah", label: "Sudah dicairkan" },
+          { value: "Sudah", label: "Sudah cair" },
+          { value: "Tunggu", label: "Outstanding" },
         ]
       : [
-          { value: "Tunggu", label: "Menunggu disahkan" },
           { value: "Sudah", label: "Sudah disahkan" },
+          { value: "Tunggu", label: "Outstanding" },
         ];
 
 /* ---------- Pilihan cepat periode ---------- */
@@ -134,7 +134,7 @@ const KOLOM: Record<MenuRekap, Kolom[]> = {
     { nama: "No. Dokumen Pencairan", lebar: 28 },
     { nama: "Cara Bayar", lebar: 9, jenis: "tengah" },
     NILAI,
-    { nama: "Status", lebar: 29 },
+    { nama: "Status", lebar: 16 },
   ],
   pengesahan: [
     ...KOLOM_KEGIATAN,
@@ -144,7 +144,7 @@ const KOLOM: Record<MenuRekap, Kolom[]> = {
     { nama: "Rekap Pengesahan", lebar: 17 },
     { nama: "No. Dokumen Pengesahan", lebar: 28 },
     NILAI,
-    { nama: "Status", lebar: 20 },
+    { nama: "Status", lebar: 16 },
   ],
 };
 
@@ -190,19 +190,21 @@ function barisKegiatan(menu: JenisRekap, k: Kegiatan, s: SumberRekap, peta: Map<
   const proses = cair ? k.pencairan : k.pengesahan;
   const kosongCair = sudahDicairkan(k) ? label(NOMOR_OTOMATIS, "pencairan") : "";
   const rekapCair = label(k.pencairan?.nomor, "pencairan") || kosongCair;
-  const status = k.pengesahan ? "Disahkan" : cair ? (sudahDicairkan(k) ? "Dicairkan, menunggu disahkan" : "Menunggu dicairkan") : "Menunggu disahkan";
+  const status = (cair ? sudahDicairkan(k) : k.pengesahan) ? "Sudah" : "Tunggu";
+  // kolom Status memakai istilah yang sama dengan pilihan statusnya
+  const namaStatus = opsiStatus(menu).find((o) => o.value === status)?.label ?? "";
   const awal: Sel[] = [k.tanggal, k.noDokumen, k.jenisDokumen === "Kontrak" ? "SPK" : k.jenisDokumen, k.uraian, s.namaUnit(k.unit), k.mak, s.namaAkun(k.akun), k.penyedia];
   const referensi = proses ? (peta.get(proses.nomor)?.referensi ?? "") : "";
   return {
     dana: k.dana,
     jenis: k.jenisDokumen,
-    status: (cair ? sudahDicairkan(k) : k.pengesahan) ? "Sudah" : "Tunggu",
+    status,
     tgl: { proses: proses?.tanggal ?? "", dokumen: k.tanggal },
     id: k.id,
     nilai: k.nilai,
     sel: cair
-      ? [...awal, k.pencairan?.tanggal ?? "", rekapCair, referensi, k.pencairan?.jenis ?? "", k.nilai, status]
-      : [...awal, k.pencairan?.tanggal ?? "", rekapCair, k.pengesahan?.tanggal ?? "", label(k.pengesahan?.nomor, "pengesahan"), referensi, k.nilai, status],
+      ? [...awal, k.pencairan?.tanggal ?? "", rekapCair, referensi, k.pencairan?.jenis ?? "", k.nilai, namaStatus]
+      : [...awal, k.pencairan?.tanggal ?? "", rekapCair, k.pengesahan?.tanggal ?? "", label(k.pengesahan?.nomor, "pengesahan"), referensi, k.nilai, namaStatus],
   };
 }
 

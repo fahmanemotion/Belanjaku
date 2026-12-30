@@ -304,7 +304,8 @@ disusun di `lib/unduhRekap.ts`). Tombol itu membuka jendela pilihan, lalu mengun
 
 - **Sumber dana**: RM, BLU, atau keduanya. Tiap sumber dana mendapat lembar sendiri. Bawaannya tabel yang sedang dibuka.
 - **Jenis dokumen**: satu, beberapa, atau semua. Belanja berisi Kwitansi & SPK; Pencairan dan Pengesahan berisi ketujuh jenis dokumen.
-- **Status**: posisi paket (Belanja), menunggu/sudah dicairkan (Pencairan), menunggu/sudah disahkan (Pengesahan).
+- **Status**: posisi paket (Belanja), *Sudah cair* / *Outstanding* (Pencairan), *Sudah disahkan* / *Outstanding* (Pengesahan). Outstanding = belum diproses
+  di menu itu. Kolom Status di Excel memakai istilah yang sama.
 - **Tanggal**: pilihan cepat per bulan atau triwulan, atau tanggal awal dan akhir yang ditulis sendiri; kosong berarti tidak dibatasi. Belanja memakai
   tanggal nota dinas. Pencairan dan Pengesahan memakai tanggal prosesnya atau tanggal dokumennya (*Tanggal yang dipakai*); kegiatan yang belum punya
   tanggal proses (termasuk belanja RM yang belum disahkan) tidak ikut, dan jumlahnya disebut di jendela itu.

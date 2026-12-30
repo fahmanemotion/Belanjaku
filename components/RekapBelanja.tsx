@@ -259,14 +259,15 @@ export default function RekapBelanja({ jenis }: { jenis: JenisRekap }) {
         subtitle={K.subjudul}
         actions={
           <>
-            <PilihTahun />
-            <TombolUnduhRekap menu={jenis} />
+            {/* tahun & Download selalu di ujung kanan, sama dengan menu Belanja */}
             {bisaLangsung && (
               <button type="button" className="btn acc" onClick={() => setCatat(true)}>
                 <Icon name="plus" />
                 Catat Honor, Gaji, Perjadin &amp; Invoice
               </button>
             )}
+            <PilihTahun />
+            <TombolUnduhRekap menu={jenis} />
           </>
         }
       />

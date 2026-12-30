@@ -235,8 +235,6 @@ export default function Belanja() {
         }
         actions={
           <>
-            <PilihTahun onGanti={hal.awal} />
-            <TombolUnduhRekap menu="belanja" />
             {pejabatSaya && (
               <button type="button" className="btn soft" onClick={() => setDataSaya(true)}>
                 <Icon name="edit" />
@@ -255,6 +253,9 @@ export default function Belanja() {
                 </button>
               </>
             )}
+            {/* tahun & Download selalu di ujung kanan, sama dengan menu Pencairan & Pengesahan */}
+            <PilihTahun onGanti={hal.awal} />
+            <TombolUnduhRekap menu="belanja" />
           </>
         }
       />
