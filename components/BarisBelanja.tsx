@@ -22,7 +22,7 @@ import IsianPenyedia, { useIsianPenyedia } from "@/components/IsianPenyedia";
 import { useIsianMak } from "@/components/IsianMak";
 import JendelaHps, { TombolHps, banyakHps, hargaDariHps, type IsiHps } from "@/components/JendelaHps";
 import { useStore } from "@/components/StoreProvider";
-import { CaraNomor, KelompokSpk, KolomDokumen, ingatManual, manualTerakhir, pesanTersimpan, type IsianKolom } from "@/components/TahapSpk";
+import { CaraNomor, KelompokSpk, KolomDokumen, RencanaSpk, ingatManual, manualTerakhir, pesanTersimpan, type IsianKolom } from "@/components/TahapSpk";
 import { Field, InputRupiah } from "@/components/ui";
 import { CatatanMakTahun, useMakTahun } from "@/components/usePokTahun";
 import { PERAN_PPK, akunSesuaiDana, peranPp, type Dana } from "@/lib/data";
@@ -40,7 +40,6 @@ import {
   periksaBaris,
   periksaHarga,
   perluSpk,
-  rencanaSpk,
   sampaiTahap,
   tahapBaris,
   tanggalDokumen,
@@ -274,7 +273,7 @@ export default function BarisIsian({
     .filter((m) => akunSesuaiDana(m.akun, dana))
     .map((m) => ({ value: m.kode, label: m.kode, mono: true, keterangan: `${m.akunUraian} · ${m.subKomponen.uraian}`, info: `sisa ${rupiahSingkat(m.sisa)}` }));
   /** nomor yang sudah dipakai dokumen lain: langsung tampil di kolomnya begitu diketik */
-  const ganda = nomorGanda(nomorTercatat(x.alur, nomor, sampai), nomorDipakai.filter((n) => n.id !== baris?.id), Number(tanggal.slice(0, 4)), undefined, x.alur, idPenyediaBaris(x));
+  const ganda = nomorGanda(nomorTercatat(x.alur, nomor, dokumenBaris(x.alur, sampai)), nomorDipakai.filter((n) => n.id !== baris?.id), Number(tanggal.slice(0, 4)), undefined, x.alur, idPenyediaBaris(x));
   const pesanDi = Object.fromEntries(ganda.map((g) => [g.jenis, g.singkat]));
   const peringatan = [
     spk && total && total.hps <= BATAS_KWITANSI && `Total HPS ${rupiah(total.hps)} tidak lebih dari Rp50 juta: cukup memakai Kwitansi.`,
@@ -455,10 +454,7 @@ export default function BarisIsian({
             proses={proses}
             onSimpan={(target) => void kirim(harga, target)}
             diPersiapan={
-              <label className={`bi-rencana${merah("rencana") ? " salah" : ""}`} title="Tanggal SPK yang tercetak di jadwal Undangan. Bawaannya sama dengan Tgl SPK, atau Tgl BAHPL selama Tgl SPK belum diisi.">
-                Rencana SPK di Undangan
-                <input type="date" value={rencanaSpk(x)} min={tanggalDokumen(x, "bahpl") || undefined} onChange={(e) => ubah({ rencanaSpk: e.target.value })} />
-              </label>
+              <RencanaSpk x={x} salah={merah("rencana")} onUbah={(rencana) => ubah({ rencanaSpk: rencana })} />
             }
           />
         ) : (

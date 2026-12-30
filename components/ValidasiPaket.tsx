@@ -46,6 +46,40 @@ export function CatatanKembali({ p }: { p: Paket }) {
   );
 }
 
+/* ---------- Mengubah tahap yang sudah tersimpan (sejak v103) ---------- */
+/** semua dokumennya sudah tersimpan, tinggal divalidasi */
+const lengkap = (p: Paket) => p.tahap >= (p.alur === "Kontrak" ? 7 : 4);
+
+/** Tulisan tombol simpan saat mengubah tahap yang sudah tersimpan */
+export const labelUbah = (p: Paket) => (p.validasi?.kembali && lengkap(p) ? "Simpan & Ajukan Ulang" : "Simpan Perubahan");
+
+/** Pemberitahuan setelah satu tahap diubah; `ikut` = isian tahap lain yang menyesuaikan */
+export const pesanDiubah = (p: Paket, r: { paket: Paket; ikut: string }, apa: string) =>
+  p.validasi?.kembali && lengkap(r.paket) && !r.paket.validasi?.kembali
+    ? `${p.id}: diajukan ulang${r.ikut} · menunggu validasi ${sebutBagian(sisaValidasi(r.paket))}`
+    : `${p.id}: ${apa} diperbarui${r.ikut}`;
+
+/** Akibat mengubah satu tahap, di dalam formnya; hanya tampil bila ada tahap sesudahnya atau dokumennya sudah lengkap */
+export function CatatanUbah({ p, harga }: { p: Paket; /** harga tahap berikutnya yang ikut berubah */ harga?: string }) {
+  if (!lengkap(p) && !harga) return null;
+  return (
+    <p className="full peringatan-isian netral">
+      {harga && `${harga} yang tadinya sama ikut berubah; yang berbeda tetap. `}
+      {lengkap(p) && "Dokumen lain tidak perlu dibatalkan. Setelah disimpan, paket ini divalidasi ulang oleh Pejabat Pengadaan dan PPK."}
+    </p>
+  );
+}
+
+/** Di bawah tahap akhir paket yang sudah divalidasi: cara membuka lagi tahap-tahapnya */
+export function CatatanTerkunci({ p, bisaBatal }: { p: Paket; bisaBatal: boolean }) {
+  if (!p.pengajuanId) return null;
+  return (
+    <p className="tahap-tunggu">
+      Sudah divalidasi, jadi tahap sebelumnya terkunci. Bila ada yang harus diubah, {bisaBatal ? "klik Batalkan di tahap ini" : "minta PPK membatalkan tahap ini"} lebih dulu.
+    </p>
+  );
+}
+
 /* ---------- Ceklist di tabel ---------- */
 /** Centang untuk baris yang tampil dan bisa divalidasi pengguna ini; pindah tabel atau saringan tidak ikut membawa centang tersembunyi */
 export function useCentangValidasi(baris: Paket[]) {

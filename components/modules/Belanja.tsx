@@ -108,14 +108,20 @@ export default function Belanja() {
   const namaPenyedia = (p: Paket) => p.arsip?.penyedia?.nama ?? referensi.penyedia.find((x) => x.id === p.penyediaId)?.nama;
 
   /** SPK yang Persiapannya sudah tersimpan dilanjutkan di baris isian; yang masih di tengah Persiapan lewat form per tahap */
-  const bisaLanjut = (p: Paket) => bisaBaris && p.alur === "Kontrak" && p.tahap >= 4 && p.tahap < sampaiTahap("Kontrak", p.tahun, pengaturanDokumen);
+  const diBarisIsian = (p: Paket) => bisaBaris && p.alur === "Kontrak" && p.tahap >= 4 && !p.pengajuanId;
+  const bisaLanjut = (p: Paket) => diBarisIsian(p) && p.tahap < sampaiTahap("Kontrak", p.tahun, pengaturanDokumen);
+  /** ada tahap tersimpan yang boleh diubah pengguna ini */
+  const bisaUbah = (p: Paket, k?: Kegiatan) =>
+    p.alur === "Kontrak"
+      ? TAHAP_KONTRAK.some(({ tahap }) => tahap <= p.tahap && hakKo.bisaIsi(p, tahap as TahapKontrak, k))
+      : hakKw.ubahNd(p) || hakKw.ubahSp(p) || hakKw.ubahNota(p) || hakKw.ubahKw(p, k);
   const keBarisIsian = () => document.querySelector(".baris-isian")?.scrollIntoView({ behavior: "smooth", block: "center" });
   const bukaLanjutan = (p: Paket, bawaan?: KetikanDokumen) => {
     setTerbit(null);
     setIsian((v) => ({ ke: v.ke + 1, unit: p.unit, lanjut: { id: p.id, bawaan } }));
     keBarisIsian();
   };
-  const dilanjutkan = isian.lanjut && paketDana.find((p) => p.id === isian.lanjut?.id && bisaLanjut(p));
+  const dilanjutkan = isian.lanjut && paketDana.find((p) => p.id === isian.lanjut?.id && diBarisIsian(p));
 
   /** Tindakan berikutnya yang menjadi tugas pengguna ini, dengan form yang sama seperti di menunya */
   const berikut = (p: Paket): { label: string; buka: () => void } | null => {
@@ -130,6 +136,8 @@ export default function Belanja() {
   const periksa = (p: Paket) => hakKw.periksa(p); // aturan validasi & perbaikan sama untuk kedua alur
   const tugas = (p: Paket) => berikut(p) !== null || periksa(p) !== null;
   const rincian = (p: Paket) => (p.alur === "Kontrak" ? ko : kw).rincian(p.id);
+  /** SPK diubah di baris isian; Kwitansi dan paket peran lain lewat tombol Ubah di tiap tahap rinciannya */
+  const ubah = (p: Paket) => (diBarisIsian(p) ? bukaLanjutan(p) : rincian(p));
   const cetak = (p: Paket) => (p.alur === "Kontrak" ? ko.cetak(p.id, p.tahap as TahapKontrak) : kw.cetak(p.id, dokumenTahap(p.tahap as TahapPaket)));
 
   const q = cari.trim().toLowerCase();
@@ -193,6 +201,8 @@ export default function Belanja() {
     if (p.tahun !== tahun) pilihTahun(p.tahun);
   };
 
+  /** keadaan terbaru paket di pemberitahuan (bisa sudah divalidasi) */
+  const paketTerbit = terbit && semuaPaket.find((p) => p.id === terbit.id);
   const adaFilter = alur !== "Semua" || saya !== "Semua" || cari !== "";
   const cocokLain = adaFilter ? paket.filter((p) => p.dana === lain && cocok(p)).length : 0;
   // Tahun lain: hasil pencarian, paket yang menunggu tindakan saya, atau semua paket bila tahun ini masih kosong
@@ -263,6 +273,7 @@ export default function Belanja() {
           bawaan={isian.lanjut?.bawaan}
           onSelesai={setelahTerbit}
           onTutup={() => barisBaru()}
+          onUbahNd={() => ko.bukaForm({ jenis: "tahap", id: dilanjutkan.id, tahap: 1 })}
           onRincian={() => rincian(dilanjutkan)}
           onCetak={() => cetak(dilanjutkan)}
         />
@@ -289,6 +300,12 @@ export default function Belanja() {
             </b>{" "}
             {terbit.pekerjaan} · {rupiah(nilaiPaket(terbit))}. {terbit.tahap >= daftarTahap(terbit).length ? "Menunggu validasi Pejabat Pengadaan & PPK." : `Terbit sampai tahap ${terbit.tahap}.`}
           </span>
+          {bisaUbah(paketTerbit ?? terbit) && (
+            <button type="button" className="btn soft sm" onClick={() => ubah(paketTerbit ?? terbit)}>
+              <Icon name="edit" />
+              Ubah
+            </button>
+          )}
           <button type="button" className="btn soft sm" onClick={() => rincian(terbit)}>
             Lihat rincian
           </button>
@@ -456,6 +473,11 @@ export default function Belanja() {
                             </button>
                           )}
                           <div className="ikon-aksi">
+                            {bisaUbah(p, k) && (
+                              <button type="button" className="ib-aksi" aria-label={`Ubah ${p.id}`} title={`Ubah ${p.id}`} onClick={() => ubah(p)}>
+                                <Icon name="edit" />
+                              </button>
+                            )}
                             <button type="button" className="ib-aksi" aria-label={`Rincian ${p.id}`} title={`Rincian ${p.id}`} onClick={() => rincian(p)}>
                               <Icon name="eye" />
                             </button>

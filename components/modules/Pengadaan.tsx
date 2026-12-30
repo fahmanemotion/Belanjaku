@@ -9,7 +9,7 @@
  *   5. Validasi          : Pejabat Pengadaan & PPK paket itu → dokumen belanja Kwitansi di Daftar Pencairan (components/ValidasiPaket.tsx)
  * Pelaku di atas adalah penanda tangannya; Operator Pengadaan boleh mengerjakan tahap 1–4 paket mana pun, RM maupun BLU.
  * Semua peran dapat melihat dan mencetak dokumen; tombol aksi hanya tampil untuk pelaku tahapnya.
- * Satu tahap bisa diubah selama tahap berikutnya belum terbit; tahap terakhir bisa dibatalkan (dengan alasan).
+ * Tahap yang sudah terbit bisa diubah sampai paketnya selesai divalidasi (sejak v103); tahap terakhir bisa dibatalkan (dengan alasan).
  * Aturan yang sama diperiksa ulang di database (supabase/migrations/20261020090000_pengadaan_kwitansi.sql).
  * Paket alur Kontrak (SPK) dikelola di modul Kontrak (components/modules/Kontrak.tsx).
  */
@@ -71,7 +71,19 @@ import {
   validasiSaya,
   type KodeDokumen,
 } from "@/lib/pengadaan";
-import { BarValidasi, CatatanKembali, KepalaCentang, LangkahValidasi, SelCentang, StatusValidasi, useCentangValidasi } from "@/components/ValidasiPaket";
+import {
+  BarValidasi,
+  CatatanKembali,
+  CatatanTerkunci,
+  CatatanUbah,
+  KepalaCentang,
+  LangkahValidasi,
+  SelCentang,
+  StatusValidasi,
+  labelUbah,
+  pesanDiubah,
+  useCentangValidasi,
+} from "@/components/ValidasiPaket";
 import type { Kegiatan, Paket, TahapPaket } from "@/lib/types";
 
 /** Pratinjau cetak (10 templat dokumen + kop & logo yang tertanam di kode) dimuat terpisah agar halaman tetap ringan */
@@ -121,18 +133,20 @@ export function useHakPaket() {
     boleh("pengadaan.validasi") && validasiSaya(p, penggunaAktif).length > 0 ? "Periksa & validasi" : dikembalikan(p) && ppkPaket(p) ? "Perbaiki" : null;
   /** Pejabat Pengadaan hanya menangani paket sumber dananya */
   const terbitSp = (p: Paket) => p.tahap === 1 && bisaPp && (semua || penggunaAktif.peran === peranPp(p.dana));
+  /** tahap yang sudah terbit, sampai paketnya selesai divalidasi */
+  const bisaDiubah = (p: Paket, t: TahapPaket) => p.tahap >= t && !p.pengajuanId;
   return {
     operator,
     periksa,
     bisaPpk,
     bisaPp,
     danaSaya,
-    ubahNd: (p: Paket) => p.tahap === 1 && ppkPaket(p),
+    ubahNd: (p: Paket) => bisaDiubah(p, 1) && ppkPaket(p),
     hapus: (p: Paket) => p.tahap === 1 && ppkPaket(p),
     terbitSp,
-    ubahSp: (p: Paket) => p.tahap === 2 && ppPaket(p),
+    ubahSp: (p: Paket) => bisaDiubah(p, 2) && ppPaket(p),
     catatNota: (p: Paket) => p.tahap === 2 && ppPaket(p),
-    ubahNota: (p: Paket) => p.tahap === 3 && ppPaket(p),
+    ubahNota: (p: Paket) => bisaDiubah(p, 3) && ppPaket(p),
     terbitKw: (p: Paket) => p.tahap === 3 && ppkPaket(p),
     ubahKw: (p: Paket, k?: Kegiatan) => p.tahap === 4 && ppkPaket(p) && akhirTerbuka(p, k),
     batal: (p: Paket, k?: Kegiatan) => (p.tahap === 2 || p.tahap === 3 ? ppPaket(p) : p.tahap === 4 ? ppkPaket(p) && akhirTerbuka(p, k) : false),
@@ -713,6 +727,7 @@ function DetailPaket({
             {p.tahap === 4 && tombolCetak(4)}
           </div>
           {p.tahap === 4 && k?.pencairan && <p className="tahap-tunggu">Kwitansi sudah dicairkan sehingga tidak bisa diubah atau dibatalkan.</p>}
+          {!k?.pencairan && (hak.bisaPpk || hak.bisaPp) && <CatatanTerkunci p={p} bisaBatal={hak.batal(p, k)} />}
         </LangkahPaket>
         <LangkahValidasi no={5} p={p} />
       </ol>
@@ -899,7 +914,7 @@ function FormNotaDinas({
     });
     if (!r) return;
     if (awal && r.berubah === 0) return toast("Belum ada perubahan untuk disimpan");
-    toast(awal ? `${awal.id}: nota dinas & HPS diperbarui` : `${r.paket.id} terbit · berikutnya Surat Pesanan`);
+    toast(awal ? pesanDiubah(awal, r, "nota dinas & HPS") : `${r.paket.id} terbit · berikutnya Surat Pesanan`);
     onSaved(r.paket);
   };
 
@@ -908,8 +923,8 @@ function FormNotaDinas({
       lebar="tabel"
       jaga={diubah}
       title={awal ? `Ubah Nota Dinas ${awal.id}` : "Buat Nota Dinas & HPS"}
-      description="Nota Dinas Perintah Pengadaan Barang/Jasa kepada Pejabat Pengadaan beserta HPS (daftar paket pekerjaan). Masih bisa diubah selama Surat Pesanan belum terbit."
-      submitLabel={awal ? "Simpan Perubahan" : "Terbitkan Nota Dinas"}
+      description="Nota Dinas Perintah Pengadaan Barang/Jasa kepada Pejabat Pengadaan beserta HPS (daftar paket pekerjaan). Bisa diubah sampai paketnya selesai divalidasi."
+      submitLabel={awal ? labelUbah(awal) : "Terbitkan Nota Dinas"}
       onSubmit={simpan}
       onClose={onClose}
     >
@@ -920,7 +935,7 @@ function FormNotaDinas({
         <Combobox value={unit} onChange={setUnit} opsi={opsiUnit} placeholder="Pilih unit kerja" />
       </Field>
       <Field label="Sumber dana">
-        <Combobox value={dana} onChange={gantiDana} opsi={opsiDana} placeholder="Pilih RM atau BLU" />
+        <Combobox value={dana} onChange={gantiDana} opsi={opsiDana} placeholder="Pilih RM atau BLU" disabled={(awal?.tahap ?? 1) > 1} />
       </Field>
       <IsianMak isian={isianMak} dana={dana} info={makTahun} />
       {pilihPpk && (
@@ -940,6 +955,7 @@ function FormNotaDinas({
       )}
       <IsianDokumen dok="Nota Dinas" jenis="nd" dana={dana} tanggal={tgl} onTanggal={setTgl} nilai={nomor} onChange={setNomor} otomatis={otomatis} kembar={ganda[0]?.pesan} />
       <TabelHps nilai={barang} onChange={gantiBarang} ppn={ppn} onPpn={gantiPpn} coba={coba} onInfo={toast} />
+      {awal && <CatatanUbah p={awal} harga={awal.tahap >= 3 ? "Harga nota pembelian" : undefined} />}
       {hpsIsian > BATAS_KWITANSI && (
         <p className="full unggah-galat" role="status">
           <Icon name="info" />
@@ -995,7 +1011,7 @@ function FormPesanan({ p, onClose }: { p: Paket; onClose: () => void }) {
     });
     if (!r) return;
     if (!baru && r.berubah === 0) return toast("Belum ada perubahan untuk disimpan");
-    toast(baru ? `${p.id}: Surat Pesanan terbit · menunggu nota pembelian` : `${p.id}: surat pesanan diperbarui`);
+    toast(baru ? `${p.id}: Surat Pesanan terbit · menunggu nota pembelian` : pesanDiubah(p, r, "surat pesanan"));
     onClose();
   };
 
@@ -1004,7 +1020,7 @@ function FormPesanan({ p, onClose }: { p: Paket; onClose: () => void }) {
       lebar="tabel"
       title={baru ? "Terbitkan Surat Pesanan" : `Ubah Surat Pesanan ${p.id}`}
       description="Surat Pesanan kepada penyedia/pihak ketiga. Data penyedia di bawah dicetak di Surat Pesanan hingga Kwitansi dan ikut tersimpan di Referensi."
-      submitLabel={baru ? "Terbitkan Surat Pesanan" : "Simpan Perubahan"}
+      submitLabel={baru ? "Terbitkan Surat Pesanan" : labelUbah(p)}
       onSubmit={simpan}
       onClose={onClose}
     >
@@ -1047,6 +1063,7 @@ function FormPesanan({ p, onClose }: { p: Paket; onClose: () => void }) {
         <input inputMode="numeric" className="num" value={batas} onChange={(e) => setBatas(e.target.value.replace(/\D/g, "").slice(0, 3))} />
         <small className="isian-catatan">Dicetak: &ldquo;paling lambat {Number(batas) || "…"} Hari Setelah Menerima Surat Pesanan ini&rdquo;</small>
       </Field>
+      {!baru && <CatatanUbah p={p} />}
       <TabelLampiran judul="Barang/jasa yang dipesan (dari HPS)" item={p.item} harga="hps" ppn={p.ppn} onInfo={toast} />
     </Modal>
   );
@@ -1091,7 +1108,7 @@ function FormPembelian({ p, onClose }: { p: Paket; onClose: () => void }) {
     const r = await simpanPembelian(p.id, { notaNomor, notaTanggal: tgl, ppn, harga: harga.map(Number) });
     if (!r) return;
     if (!baru && r.berubah === 0) return toast("Belum ada perubahan untuk disimpan");
-    toast(baru ? `${p.id}: nota pembelian dicatat · berikutnya Kwitansi, BAP & BAST` : `${p.id}: nota pembelian diperbarui`);
+    toast(baru ? `${p.id}: nota pembelian dicatat · berikutnya Kwitansi, BAP & BAST` : pesanDiubah(p, r, "nota pembelian"));
     onClose();
   };
 
@@ -1101,7 +1118,7 @@ function FormPembelian({ p, onClose }: { p: Paket; onClose: () => void }) {
       jaga={diubah}
       title={baru ? "Catat Nota Pembelian" : `Ubah Nota Pembelian ${p.id}`}
       description="Harga sesuai Nota / Bukti Pembelian dari penyedia (bawaan: harga HPS). Total pembelian tidak boleh melebihi HPS."
-      submitLabel={baru ? "Simpan Nota Pembelian" : "Simpan Perubahan"}
+      submitLabel={baru ? "Simpan Nota Pembelian" : labelUbah(p)}
       onSubmit={simpan}
       onClose={onClose}
       nonaktif={lebih}
@@ -1122,6 +1139,7 @@ function FormPembelian({ p, onClose }: { p: Paket; onClose: () => void }) {
         totalHps={hps.total}
         onInfo={toast}
       />
+      {!baru && <CatatanUbah p={p} />}
       {lebih && <p className="full unggah-galat">Total pembelian {rupiah(beli.total)} melebihi HPS {rupiah(hps.total)}.</p>}
       {telat > 0 && (
         <p className="full peringatan-isian">

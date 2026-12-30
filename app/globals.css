@@ -2243,8 +2243,10 @@ button.doc-chip:hover { background: color-mix(in srgb, var(--accent) 10%, var(--
 .bi-tahap h4 i { display: grid; place-items: center; width: 22px; height: 22px; flex: none; border-radius: 50%; background: var(--ink); color: var(--panel); font-size: 12px; font-style: normal; font-weight: 700; }
 .bi-tahap h4 i svg { width: 13px; height: 13px; }
 .bi-tahap > header small { font-size: 12px; color: var(--muted); }
-.bi-tahap > header > .btn { padding: 8px 12px; font-size: 12.5px; }
-.bi-tahap > header > :last-child { margin-left: auto; }
+.bi-tombol { display: flex; align-items: center; flex-wrap: wrap; justify-content: flex-end; gap: 6px; margin-left: auto; }
+.bi-tombol > .btn { padding: 8px 12px; font-size: 12.5px; }
+.bi-tahap.diubah { border-color: var(--accent); }
+.bi-tahap.diubah h4 i { background: var(--accent); }
 .bi-tahap > .bi-dok { flex: 1; }
 .bi-tahap-pelaksanaan > header > small { display: none; } /* sempit; isinya terbaca dari kolomnya */
 .bi-tersimpan { padding: 4px 10px; border-radius: 999px; background: var(--good-bg); color: var(--good); font-size: 12px; font-weight: 700; }
@@ -2359,7 +2361,8 @@ button.doc-chip:hover { background: color-mix(in srgb, var(--accent) 10%, var(--
 @media (max-width: 767px) {
   .bi-baris .bi-sel.bi-sel { grid-column: 1 / -1; }
   .bi-baris.bi-dok, .bi-baris.bi-dok-spk.bi-dok-spk { grid-template-columns: minmax(0, 1fr); row-gap: 1px; }
-  .bi-tahap > header > .btn { width: 100%; justify-content: center; margin-left: 0; padding: 12px; font-size: 14px; }
+  .bi-tombol { flex: 1 1 100%; margin-left: 0; }
+  .bi-tombol > .btn { flex: 1 1 auto; justify-content: center; padding: 12px; font-size: 14px; }
   .bi-rencana { margin-left: 0; }
   .bi-pasang { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: auto; }
   .bi-baris .bi-pasang .bi-sel.bi-sel { grid-column: auto; }

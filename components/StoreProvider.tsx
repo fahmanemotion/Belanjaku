@@ -148,7 +148,12 @@ export interface IsianPengaturan {
   pembuatNama: string;
 }
 /** Hasil simpan tahap: paket terbaru + jumlah kolom yang berubah (0 = tidak ada perubahan) */
-export type HasilPaket = { paket: Paket; berubah: number } | null;
+export type HasilPaket = {
+  paket: Paket;
+  berubah: number;
+  /** tahap tersimpan yang diubah: isian lain yang ikut menyesuaikan, siap disambung ke pemberitahuan; "" = tidak ada */
+  ikut: string;
+} | null;
 
 interface StoreValue {
   kegiatan: Kegiatan[];
@@ -243,7 +248,7 @@ interface StoreValue {
   /** terbitkan semua tahap sekaligus (semua atau tidak sama sekali); `idBaris`: baris yang tadinya menunggu HPS */
   terbitkanBelanja: (alur: Paket["alur"], tahap: Record<string, unknown>[], idBaris?: string) => Promise<HasilPaket>;
   /** lanjutkan SPK mulai tahap `dari`, satu atau beberapa tahap sekaligus (semua atau tidak sama sekali) */
-  lanjutkanBelanja: (id: string, dari: number, tahap: Record<string, unknown>[]) => Promise<HasilPaket>;
+  lanjutkanBelanja: (id: string, dari: number, tahap: Record<string, unknown>[], ubah?: Record<string, unknown>) => Promise<HasilPaket>;
   hapusPaket: (id: string, alasan: string) => Promise<boolean>;
   /** PPK / Pejabat Pengadaan memvalidasi paket yang dokumennya lengkap; yang validasinya lengkap masuk Pencairan */
   validasiPaket: (ids: string[]) => Promise<{ paket: Paket[]; masuk: number } | null>;
@@ -905,7 +910,7 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
       salin[i] = p;
       return salin;
     });
-  type BalasanPaket = { paket: Paket; berubah?: number; aktivitas: Aktivitas[]; pengajuan?: Kegiatan; penyedia?: boolean };
+  type BalasanPaket = { paket: Paket; berubah?: number; aktivitas: Aktivitas[]; pengajuan?: Kegiatan; penyedia?: boolean; ikut?: { kolom: string; ke: string }[] };
   const terimaPaket = (r: BalasanPaket | null): HasilPaket => {
     if (!r) return null;
     const p = rapikanPaket(r.paket);
@@ -913,8 +918,13 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
     if (r.pengajuan) pasangKegiatan(rapikanKegiatan(r.pengajuan));
     if (r.penyedia) segarkan.referensi().catch(() => {});
     tambahLog(r.aktivitas);
-    return { paket: p, berubah: r.berubah ?? 1 };
+    return { paket: p, berubah: r.berubah ?? 1, ikut: r.ikut?.length ? ` · ikut disesuaikan: ${r.ikut.map((x) => `${x.kolom.toLowerCase()} ${x.ke}`).join(", ")}` : "" };
   };
+  /** Tahap yang dokumen sesudahnya sudah tersimpan diubah lewat fungsi yang memeriksa ulang semuanya; selain itu fungsi tahapnya sendiri */
+  const simpanTahap = (fungsi: string, id: string | null, tahap: number, data: object, args: Record<string, unknown> = {}) =>
+    id && (paket.find((x) => x.id === id)?.tahap ?? 0) > tahap
+      ? rpc<BalasanPaket>("ubah_tahap_paket", { p_id: id, p_ubah: { [tahap]: data } })
+      : rpc<BalasanPaket>(fungsi, { p_id: id, ...args, p_data: data });
 
   /** Nota dinas dengan MAK manual bisa menambah akun baru di Referensi → daftar akun dimuat ulang */
   const terimaNota = async (data: IsianNotaDinas, r: BalasanPaket | null) => {
@@ -923,15 +933,15 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
   };
   const simpanNotaDinas: StoreValue["simpanNotaDinas"] = async (id, data) => {
     if (!wajib("pengadaan.ppk", "menerbitkan nota dinas pengadaan")) return null;
-    return terimaNota(data, await rpc<BalasanPaket>("simpan_nota_dinas", { p_id: id, p_data: data }));
+    return terimaNota(data, await simpanTahap("simpan_nota_dinas", id, 1, data));
   };
   const simpanPesanan: StoreValue["simpanPesanan"] = async (id, data) => {
     if (!wajib("pengadaan.pp", "menerbitkan surat pesanan")) return null;
-    return terimaPaket(await rpc<BalasanPaket>("simpan_pesanan", { p_id: id, p_data: data }));
+    return terimaPaket(await simpanTahap("simpan_pesanan", id, 2, data));
   };
   const simpanPembelian: StoreValue["simpanPembelian"] = async (id, data) => {
     if (!wajib("pengadaan.pp", "mencatat nota pembelian")) return null;
-    return terimaPaket(await rpc<BalasanPaket>("simpan_pembelian", { p_id: id, p_data: data }));
+    return terimaPaket(await simpanTahap("simpan_pembelian", id, 3, data));
   };
   const simpanKwitansi: StoreValue["simpanKwitansi"] = async (id, data) => {
     if (!wajib("pengadaan.ppk", "menerbitkan kwitansi")) return null;
@@ -939,11 +949,11 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
   };
   const simpanNdKontrak: StoreValue["simpanNdKontrak"] = async (id, data) => {
     if (!wajib("pengadaan.ppk", "menerbitkan nota dinas pengadaan")) return null;
-    return terimaNota(data, await rpc<BalasanPaket>("simpan_nota_dinas_kontrak", { p_id: id, p_data: data }));
+    return terimaNota(data, await simpanTahap("simpan_nota_dinas_kontrak", id, 1, data));
   };
   const simpanTahapKontrak: StoreValue["simpanTahapKontrak"] = async (id, tahap, data) => {
     if (!wajib(tahap >= 5 ? "pengadaan.ppk" : "pengadaan.pp", "menjalankan tahap ini")) return null;
-    return terimaPaket(await rpc<BalasanPaket>("simpan_tahap_kontrak", { p_id: id, p_tahap: tahap, p_data: data }));
+    return terimaPaket(await simpanTahap("simpan_tahap_kontrak", id, tahap, data, { p_tahap: tahap }));
   };
   const simpanBarisBelanja: StoreValue["simpanBarisBelanja"] = async (id, isian) => {
     if (!wajib("pengadaan.ppk", "mencatat belanja satu baris") || !wajib("pengadaan.pp", "mencatat belanja satu baris")) return false;
@@ -970,9 +980,10 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
     if (r && idBaris) setBarisBelanja((prev) => prev.filter((b) => b.id !== idBaris));
     return terimaNota(tahap[0] as unknown as IsianNotaDinas, r);
   };
-  const lanjutkanBelanja: StoreValue["lanjutkanBelanja"] = async (id, dari, tahap) => {
+  const lanjutkanBelanja: StoreValue["lanjutkanBelanja"] = async (id, dari, tahap, ubah = {}) => {
     if (!wajib("pengadaan.ppk", "mencatat belanja satu baris") || !wajib("pengadaan.pp", "mencatat belanja satu baris")) return null;
-    return terimaPaket(await rpc<BalasanPaket>("lanjutkan_belanja", { p_id: id, p_dari: dari, p_tahap: tahap }));
+    if (!Object.keys(ubah).length) return terimaPaket(await rpc<BalasanPaket>("lanjutkan_belanja", { p_id: id, p_dari: dari, p_tahap: tahap }));
+    return terimaPaket(await rpc<BalasanPaket>("ubah_tahap_paket", { p_id: id, p_ubah: ubah, ...(tahap.length ? { p_dari: dari, p_lanjut: tahap } : {}) }));
   };
   const simpanPengaturanDokumen: StoreValue["simpanPengaturanDokumen"] = async (tahun, data) => {
     if (!wajib("referensi.kelola", "mengubah data KPA & DIPA")) return null;

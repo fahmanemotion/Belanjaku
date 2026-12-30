@@ -43,7 +43,7 @@ perjadin & invoice ───────────────────┘ 
    Pejabat Pengadaan & PPK. **SPK disimpan dalam tiga tahap** (sejak v99): **Persiapan** (Dokumen Pengadaan s.d. BAHPL), **Pelaksanaan** (SPK &
    Surat Pesanan), **Pembayaran** (BA Pemeriksaan s.d. Kuitansi). Tombol Simpan satu tahap juga menyimpan tahap sebelumnya yang belum tersimpan, jadi
    semuanya tetap bisa disimpan sekaligus. SPK yang belum lengkap dilanjutkan dari tombol **Isi Pelaksanaan / Isi Pembayaran** di tabelnya; dokumen
-   yang sudah tersimpan diperbaiki lewat rincian paket. **Rencana SPK** yang tercetak di Undangan bawaannya tanggal SPK, atau tanggal BAHPL selama
+   yang sudah tersimpan diubah lewat tombol **Ubah** di kepala tahapnya (lihat *Mengubah dokumen yang sudah tersimpan*). **Rencana SPK** yang tercetak di Undangan bawaannya tanggal SPK, atau tanggal BAHPL selama
    SPK-nya belum bertanggal. Kolom **Tgl & No. tiap dokumen** langsung tampil di
    bawah barisnya (Kwitansi 5 dokumen, SPK 16). Nomornya sudah terisi dari awal (lihat *Nomor dokumen* di bawah): selama
    tanggal dokumennya belum diisi memakai tanggal Nota Dinas, lalu menyesuaikan begitu tanggalnya diisi. Tombol **Tulis manual / Otomatis** ada
@@ -274,9 +274,21 @@ tahap di kolom `kontrak`), tetapi tidak tampil di menu Kwitansi.
   disalin ke arsip paket sehingga cetak ulang tetap sama walau Referensi diganti kemudian.
 - **SK Pejabat Pengadaan** (dicetak di BAHPL dan berita acara) diisi sendiri lewat *Data penanda tangan* di menu Pengadaan/Kontrak,
   atau oleh Administrator di menu **Pengguna** (ubah akun), sama seperti SK PPK.
-- Ubah, batalkan, dan hapus mengikuti aturan alur Kwitansi: tahap terakhir bisa diubah/dibatalkan pelakunya; tahap 7 tidak bisa diubah
-  setelah dicairkan. Database: `supabase/migrations/20261222150000_alur_kontrak_spk.sql` dan
+- Ubah, batalkan, dan hapus mengikuti aturan alur Kwitansi: tahap yang sudah tersimpan bisa diubah sampai paketnya selesai divalidasi, dan hanya
+  tahap terakhir yang bisa dibatalkan; tahap 7 tidak bisa diubah setelah dicairkan. Database: `supabase/migrations/20261222150000_alur_kontrak_spk.sql` dan
   `20261222170000_kontrak_sinkron_lanjutan.sql` (keduanya salinan skema yang sudah ada di database, diverifikasi md5).
+
+### Mengubah dokumen yang sudah tersimpan (sejak v103)
+
+- Tombol **Ubah** ada di tiap tahap rincian paket (Kwitansi & SPK) dan, untuk SPK, di kepala tahap Persiapan / Pelaksanaan / Pembayaran di
+  menu Belanja. Tahap sesudahnya tidak perlu dibatalkan. Di menu Belanja beberapa tahap boleh dibuka dan disimpan sekaligus; **Batal**
+  mengembalikan isian yang tersimpan.
+- Berlaku sampai paketnya **selesai divalidasi** (Pejabat Pengadaan dan PPK). Sesudah itu tahap akhirnya harus dibatalkan lebih dulu.
+- Hak tiap tahap tidak berubah: PPK mengubah bagian PPK, Pejabat Pengadaan bagiannya sendiri, Operator Pengadaan & Administrator semuanya.
+- Yang tadinya sama ikut berubah: harga penawaran / nota pembelian = HPS, harga negosiasi = penawaran, waktu pelaksanaan = jangka waktu,
+  dan batas penyelesaian. Yang memang berbeda dipertahankan. Sumber dana tidak bisa diganti setelah tahap 2.
+- Tanggal dan harga tahap sesudahnya diperiksa ulang; bila tidak cocok, tidak ada yang tersimpan dan pesannya menyebut tahap yang harus diubah.
+- Paket yang dokumennya sudah lengkap **divalidasi ulang** setelah diubah.
 
 ### Peringatan isian (tidak memblokir)
 
@@ -428,6 +440,10 @@ barunya di-push:
   permohonan pembayaran bisa dicatat lagi di tahap 7 SPK, boleh kosong (`simpan_tahap_kontrak`). Jalankan sebelum menerbitkan versinya. Aman dijalankan ulang; paket yang sudah ada tidak berubah.
 - `20261230230000_nomor_tidak_ganda_semua.sql` (v100): nomor tidak boleh ganda di semua dokumen (Kwitansi, SPK, surat penyedia, honorarium, gaji,
   remunerasi, perjadin, invoice, pencairan, pengesahan). Jalankan sebelum menerbitkan versinya. Aman dijalankan ulang; data yang sudah ada tidak berubah.
+- `20261230240000_menu_pajak.sql` (v102): tabel `pajak_belanja` & `aturan_pajak`, RPC `simpan_pajak` & `simpan_aturan_pajak`, izin `pajak.kelola`.
+  Jalankan sebelum menerbitkan versinya. Aman dijalankan ulang; data yang sudah ada tidak berubah.
+- `20261230250000_ubah_tahap_tersimpan.sql` (v103): `ubah_tahap_paket` (baru), mengubah tahap Kwitansi / SPK yang sudah tersimpan tanpa membatalkan
+  tahap sesudahnya. Jalankan sebelum menerbitkan versinya. Aman dijalankan ulang; paket yang sudah ada tidak berubah.
 
 ### Langkah pertama (sekali saja, di dashboard Supabase)
 
