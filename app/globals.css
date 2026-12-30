@@ -2126,12 +2126,12 @@ button.doc-chip:hover { background: color-mix(in srgb, var(--accent) 10%, var(--
 .kt-tabel-cek td { padding: 0.6mm 2mm; }
 .kt-centang, .tanda-cek { font-family: "Segoe UI Symbol", "DejaVu Sans", sans-serif; }
 .tanda-cek { display: block; text-align: center; }
-/* Tanda Terima Barang (SPK): baris tinggi bergaris putus-putus, tiga penanda tangan seperti lembar Excel-nya */
+/* Tanda Terima Barang (SPK): baris tinggi bergaris utuh, tiga penanda tangan seperti lembar Excel-nya */
 .dok-hal.kt-tt { font-family: Calibri, Carlito, Arial, "Liberation Sans", sans-serif; font-size: 11pt; }
 .dok-hal .kt-tt-pekerjaan { margin-top: 2mm; font-size: 12pt; }
 .kt-tabel-tt { margin-top: 5mm; }
 .kt-tabel-tt th { height: 9mm; font-weight: 400; }
-.kt-tabel-tt tbody td { height: 11mm; border-top-style: dashed; border-bottom-style: dashed; }
+.kt-tabel-tt tbody td { height: 11mm; }
 .dok-hal .kt-tabel-tt tr.baris-judul > td { font-weight: 400; }
 .kt-tabel-tt .baris-item td:nth-child(3) { text-align: right; padding-right: 3mm; }
 .kt-tabel-tt .baris-spek td { height: 6mm; }
