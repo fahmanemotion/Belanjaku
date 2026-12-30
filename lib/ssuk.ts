@@ -336,10 +336,7 @@ const KONSTRUKSI: PasalSsuk[] = [
   },
   {
     judul: "PENGALIHAN DAN/ATAU SUBKONTRAK",
-    butir: [
-      "SPK ini berlaku efektif pada tanggal penandatanganan oleh para pihak sampai dengan Tanggal Penyerahan Akhir Pekerjaan dan hak dan kewajiban Para Pihak yang terdapat dalam SPK sudah terpenuhi;",
-      "Masa Pelaksanaan dihitung sejak Tanggal Mulai Kerja yang tercantum dalam SPMK sampai dengan Tanggal Penyerahan Pertama Pekerjaan;",
-    ],
+    isi: "Penyedia dilarang untuk mengalihkan dan/atau mensubkontrakkan sebagian atau seluruh pekerjaan. Pengalihan seluruh pekerjaan hanya diperbolehkan dalam hal pergantian nama penyedia, baik sebagai akibat peleburan (merger) atau akibat lainnya.",
   },
   {
     judul: "MASA PELAKSANAAN KONTRAK",
