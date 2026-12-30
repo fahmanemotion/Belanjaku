@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * Keluar otomatis setelah beberapa menit tanpa aktivitas, dengan hitung mundur 30 detik sebelumnya.
+ * Keluar otomatis setelah beberapa menit tanpa aktivitas, dengan hitung mundur 1 menit sebelumnya.
  * Aktivitas = gerak mouse, klik, ketikan, gulir, dan sentuhan di tab Belanjaku mana pun (lib/sesiDiam.ts).
  */
 import { useCallback, useEffect, useRef, useState } from "react";

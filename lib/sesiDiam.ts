@@ -5,11 +5,11 @@
  * dan tetap terbaca setelah halaman dimuat ulang, browser ditutup, atau komputer tidur.
  * Dipakai components/KeluarOtomatis.tsx (hitungan & peringatan) dan components/StoreProvider.tsx (sesi).
  */
-export const MENIT_DIAM = 3;
+export const MENIT_DIAM = 15;
 /** lama tanpa aktivitas sampai keluar otomatis (ms) */
 export const BATAS_DIAM = MENIT_DIAM * 60_000;
 /** peringatan hitung mundur muncul selama ini sebelum batas (ms) */
-export const PERINGATAN_DIAM = 30_000;
+export const PERINGATAN_DIAM = 60_000;
 
 const KUNCI_AKTIF = "belanjaku-aktif";
 const KUNCI_KELUAR = "belanjaku-keluar-otomatis";
