@@ -149,7 +149,7 @@ export default function CetakKegiatan({ k, onClose }: { k: Kegiatan; onClose: ()
           <h3>Jejak dokumen</h3>
           <table className="jejak">
             <thead>
-              <tr><th>Waktu</th><th>Pelaku</th><th>Aktivitas</th></tr>
+              <tr><th>Waktu</th><th>User</th><th>Aktivitas</th></tr>
             </thead>
             <tbody>
               {riwayat === null ? (
