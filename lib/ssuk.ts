@@ -649,7 +649,7 @@ const KONSTRUKSI: PasalSsuk[] = [
           "Penyedia telah mengajukan tagihan disertai laporan kemajuan hasil pekerjaan;",
           "Pembayaran dilakukan tidak boleh melebihi kemajuan hasil pekerjaan yang telah dicapai dan diterima oleh Pejabat Penandatangan Kontrak;",
           "Pembayaran dilakukan terhadap pekerjaan yang sudah terpasang;",
-          "Pembayaran dilakukan dengan sistem bulanan atau sekaligus sesuai ketentuan dalam SPK;",
+          "Pembayaran dilakukan secara sekaligus sesuai ketentuan dalam SPK;",
           {
             t: "Pembayaran harus memperhitungkan:",
             sub: [
