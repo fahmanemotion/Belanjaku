@@ -99,7 +99,7 @@ interface Konfig {
 const KONFIG: Record<JenisRekap, Konfig> = {
   pencairan: {
     judul: "Pencairan",
-    subjudul: "Belanja dari pengadaan serta honorarium, gaji, remunerasi, perjadin & invoice yang dicatat langsung di sini. Centang kegiatan, lalu cairkan sekaligus.",
+    subjudul: "Centang kegiatan, lalu cairkan sekaligus. Honor, gaji, perjadin & invoice dicatat di sini.",
     izin: "pencairan.rekap",
     ikon: "wallet",
     tombol: "Cairkan",

@@ -172,6 +172,12 @@ main { min-width: 0; }
 .panel h3, .modal h3, .dhead h3 { font-family: var(--f-display); letter-spacing: -0.02em; }
 .big, .tile .v, .stat .big { font-family: var(--f-display); font-variation-settings: "opsz" 48; }
 .head p { margin: 6px 0 0; color: var(--muted); }
+/* Tombol selalu di kanan judul, sepanjang apa pun keterangannya: keterangannya yang turun baris, bukan tombolnya */
+@media (min-width: 768px) {
+  .head { flex-wrap: nowrap; }
+  .head > div:first-child { flex: 1 1 0; min-width: 280px; }
+  .head > .tbar { flex: 0 1 auto; justify-content: flex-end; }
+}
 .chip-ex { font-size: 11px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); background: var(--panel); border: 1px dashed var(--line); padding: 6px 12px; border-radius: 999px; }
 
 /* ---------- Panel ---------- */
