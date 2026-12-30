@@ -211,7 +211,7 @@ export const JENIS_AKTIVITAS: { value: JenisAktivitas; label: string; tone: "g" 
   { value: "Sesi", label: "Masuk / keluar", tone: "m" },
 ];
 
-export const MODUL_AKTIVITAS: ModulAktivitas[] = ["Pengadaan", "Belanja", "Pencairan", "Pengesahan", "Pengguna", "Referensi", "Sistem"];
+export const MODUL_AKTIVITAS: ModulAktivitas[] = ["Pengadaan", "Belanja", "Pencairan", "Pengesahan", "Pajak", "Pengguna", "Referensi", "Sistem"];
 /** Nama modul di Riwayat Aktivitas: catatan paket dari menu Kwitansi maupun Kontrak tersimpan sebagai "Pengadaan" */
 export const labelModul = (m: ModulAktivitas): string => (m === "Pengadaan" ? "Kwitansi & Kontrak" : m);
 

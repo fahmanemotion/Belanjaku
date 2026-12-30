@@ -2378,3 +2378,84 @@ button.doc-chip:hover { background: color-mix(in srgb, var(--accent) 10%, var(--
   .bi-baris.bi-spk .bi-sel.bi-memenuhi { border-radius: 0 0 13px 13px; }
   .posisi-paket { max-width: none; width: 100%; }
 }
+
+/* =====================================================================
+   Menu Pajak
+   ===================================================================== */
+/* Nomor dokumen dilipat supaya Pajak & Total Netto terlihat tanpa menggeser tabel di laptop */
+.tabel-kegiatan.tabel-pajak { min-width: 1040px; }
+.tabel-pajak th, .tabel-pajak td { padding-left: 8px; padding-right: 8px; }
+.tabel-pajak td.main { min-width: 190px; }
+.tabel-pajak td.mono { white-space: normal; overflow-wrap: anywhere; min-width: 110px; }
+.tabel-pajak td[data-label="Penyedia"] { min-width: 110px; }
+.tabel-pajak .akun-ur { max-width: 100px; }
+.tabel-pajak th.r { white-space: nowrap; }
+.rincian-pajak { display: inline-flex; flex-direction: column; align-items: flex-end; gap: 3px; }
+.rincian-pajak small { font-size: 11px; color: var(--muted); white-space: nowrap; }
+.rincian-pajak .pajak-catatan { max-width: 190px; white-space: normal; text-align: right; line-height: 1.35; }
+.rincian-pajak .teks-peringatan { color: var(--warn); max-width: 190px; white-space: normal; text-align: right; }
+.pajak-belum { align-items: center; }
+.pajak-belum svg { margin-top: 0; }
+.pajak-belum .btn { margin-left: auto; flex: none; }
+.form .kepala-isian { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.form .kepala-isian .bi-aksi, .form .isian-catatan .bi-aksi { position: static; }
+.aturan-pajak { display: grid; gap: 0; font-size: 13px; color: var(--ink); }
+.ap-kepala, .ap-baris { display: grid; grid-template-columns: minmax(170px, 1.5fr) 134px 76px 128px 132px 76px 128px; gap: 8px; align-items: center; padding: 9px 0; border-bottom: 1px solid var(--line); }
+.ap-kepala { font-size: 11.5px; font-weight: 700; color: var(--muted); padding-top: 0; }
+.ap-baris:last-child { border-bottom: 0; }
+.ap-nama { display: grid; gap: 1px; min-width: 0; }
+.ap-nama small { font-size: 11.5px; color: var(--muted); line-height: 1.35; }
+.aturan-pajak .ap-manual { grid-column: 3 / -1; margin: 0; font-size: 12.5px; }
+@media (max-width: 1024px) {
+  .ap-kepala { display: none; }
+  .ap-baris { grid-template-columns: 1fr 1fr; padding: 14px 0; }
+  .ap-nama, .aturan-pajak .ap-manual { grid-column: 1 / -1; }
+  .ap-baris > [data-label]::before { content: attr(data-label); display: block; margin-bottom: 4px; font-size: 11.5px; font-weight: 600; color: var(--muted); }
+}
+@media (max-width: 767px) {
+  .pajak-belum { flex-wrap: wrap; }
+  .tabel-kegiatan.tabel-pajak td { padding-left: 0; padding-right: 0; }
+  .tabel-pajak td.main { min-width: 0; }
+  .rincian-pajak { align-items: flex-start; }
+  .rincian-pajak .pajak-catatan, .rincian-pajak .teks-peringatan { text-align: left; }
+}
+
+/* =====================================================================
+   Menu atas & bawah dengan 9 menu atau lebih (sejak ada menu Pajak)
+   ===================================================================== */
+/* Bendahara dkk. (9 menu) sampai 1366 px dan Administrator (11 menu) sampai 1559 px: menu turun ke baris sendiri */
+@media (min-width: 1025px) and (max-width: 1366px) {
+  .top:has(.nav > a:nth-child(9)) { flex-wrap: wrap; }
+  .top:has(.nav > a:nth-child(9)) .brand { margin-right: auto; }
+  .top:has(.nav > a:nth-child(9)) .navwrap { order: 3; flex-basis: 100%; }
+  .top:has(.nav > a:nth-child(9)) .nav { width: 100%; justify-content: space-between; }
+  .top:has(.nav > a:nth-child(9)) .nav a { flex: 1 0 auto; text-align: center; }
+  .top:has(.nav > a:nth-child(9)) .brand small { display: block; }
+}
+@media (min-width: 1367px) and (max-width: 1559px) {
+  .top:has(.nav > a:nth-child(10)) { flex-wrap: wrap; }
+  .top:has(.nav > a:nth-child(10)) .brand { margin-right: auto; }
+  .top:has(.nav > a:nth-child(10)) .navwrap { order: 3; flex-basis: 100%; }
+  .top:has(.nav > a:nth-child(10)) .nav { width: 100%; justify-content: space-between; }
+  .top:has(.nav > a:nth-child(10)) .nav a { flex: 1 0 auto; text-align: center; }
+}
+@media (min-width: 1367px) and (max-width: 1560px) {
+  .nav:has(> a:nth-child(9)) a { padding: 9px 9px; font-size: 13.5px; }
+}
+@media (min-width: 1560px) and (max-width: 1799px) {
+  .nav:has(> a:nth-child(10)) a { padding: 9px 8px; font-size: 13.5px; }
+}
+@media (min-width: 768px) and (max-width: 1024px) {
+  .nav:has(> a:nth-child(9)) a { padding: 9px 6px; font-size: 13px; }
+}
+@media (min-width: 768px) and (max-width: 900px) {
+  .nav:has(> a:nth-child(10)) { gap: 0; }
+  .nav:has(> a:nth-child(10)) a { padding: 9px 4px; font-size: 12.5px; }
+}
+/* HP: menu bawah digeser ke samping, ukurannya tidak ikut mengecil */
+@media (max-width: 767px) {
+  .bottomnav:has(> a:nth-child(9)) { grid-auto-columns: minmax(58px, 1fr); overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
+  .bottomnav:has(> a:nth-child(9))::-webkit-scrollbar { display: none; }
+  .bottomnav:has(> a:nth-child(9)) a { font-size: 9.5px; letter-spacing: -0.01em; }
+  .bottomnav:has(> a:nth-child(9)) .bi { width: 40px; }
+}

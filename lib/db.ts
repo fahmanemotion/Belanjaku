@@ -7,6 +7,7 @@ import type { BarisBelanja } from "@/lib/satuBaris";
 import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
 import { labelJenisAkun, statusBelanja } from "./data";
 import type { DataPok } from "./mak";
+import type { AturanPajakTahun, PajakBelanja } from "./pajak";
 import type { Aktivitas, BlokirManual, DataKontrak, ItemPaket, JenisPencairan, Kegiatan, Paket, PengaturanDokumen, Pengguna, Peran, Referensi, Rekap, StatusBelanja, SumberDana, TargetPenarikan } from "./types";
 
 /* ---------- Galat ---------- */
@@ -265,6 +266,29 @@ export async function muatBlokir(sb: SupabaseClient): Promise<BlokirManual[]> {
     diubahOleh: b.diubah_oleh,
     diubah: waktuLokal(b.updated_at),
   }));
+}
+
+/** Potongan pajak yang ditulis per kegiatan + aturan pajak tiap tahun */
+export async function muatPajak(sb: SupabaseClient): Promise<{ belanja: PajakBelanja[]; aturan: AturanPajakTahun[] }> {
+  type Baris = { pengajuan_id: string; ppn_persen: number; pph_jenis: string; pph_persen: number | null; pph_nilai: number | null; nilai_dasar: number };
+  const [belanja, aturan] = await Promise.all([
+    ambilSemua<Baris>((dari, sampai) =>
+      sb.from("pajak_belanja").select("pengajuan_id, ppn_persen, pph_jenis, pph_persen, pph_nilai, nilai_dasar").order("pengajuan_id").range(dari, sampai),
+    ),
+    sb.from("aturan_pajak").select("tahun, isi").order("tahun"),
+  ]);
+  if (aturan.error) throw aturan.error;
+  return {
+    belanja: belanja.map((b) => ({
+      id: b.pengajuan_id,
+      ppnPersen: Number(b.ppn_persen),
+      pphJenis: b.pph_jenis as PajakBelanja["pphJenis"],
+      pphPersen: b.pph_persen === null ? undefined : Number(b.pph_persen),
+      pphNilai: b.pph_nilai === null ? undefined : Number(b.pph_nilai),
+      nilaiDasar: Number(b.nilai_dasar),
+    })),
+    aturan: (aturan.data ?? []) as AturanPajakTahun[],
+  };
 }
 
 /** 1.000 aktivitas terbaru; riwayat lengkap satu dokumen lewat jejakDokumen() */

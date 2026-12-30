@@ -20,6 +20,7 @@ export const MODUL: { kode: Modul; href: string; label: string; icon: IconName }
   { kode: "belanja", href: "/belanja", label: "Belanja", icon: "cart" },
   { kode: "pencairan", href: "/pencairan", label: "Pencairan", icon: "wallet" },
   { kode: "pengesahan", href: "/pengesahan", label: "Pengesahan", icon: "stamp" },
+  { kode: "pajak", href: "/pajak", label: "Pajak", icon: "percent" },
   { kode: "referensi", href: "/referensi", label: "Referensi", icon: "book" },
   { kode: "aktivitas", href: "/aktivitas", label: "Aktivitas", icon: "history" },
   { kode: "pengguna", href: "/pengguna", label: "Pengguna", icon: "users" },
@@ -61,6 +62,13 @@ export default function AppShell({ children }: { children: ReactNode }) {
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
+
+  // Menu bawah HP yang banyak isinya digeser ke samping: menu yang sedang dibuka selalu terlihat
+  useEffect(() => {
+    const on = document.querySelector<HTMLElement>(".bottomnav a.on");
+    const nav = on?.parentElement;
+    if (on && nav) nav.scrollLeft = on.offsetLeft - (nav.clientWidth - on.offsetWidth) / 2;
+  }, [pathname, siap, sudahMasuk, memuat]);
 
   // Sesi belum terbaca → layar pembuka singkat; belum masuk → halaman login
   if (!terkonfigurasi) return <BelumTerkonfigurasi />;

@@ -108,7 +108,7 @@ export type JenisAktivitas =
   | "Referensi"
   | "Sesi";
 
-export type ModulAktivitas = "Belanja" | "Pengadaan" | "Pencairan" | "Pengesahan" | "Pengguna" | "Referensi" | "Sistem";
+export type ModulAktivitas = "Belanja" | "Pengadaan" | "Pencairan" | "Pengesahan" | "Pajak" | "Pengguna" | "Referensi" | "Sistem";
 
 /** Satu kolom yang berubah: nilai sebelum → sesudah (sudah dalam bentuk teks siap tampil) */
 export interface PerubahanKolom {

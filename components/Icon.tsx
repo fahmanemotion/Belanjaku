@@ -246,6 +246,13 @@ const PATHS = {
       <path d="M9 8h6M9 12h6M9 16h3" />
     </>
   ),
+  percent: (
+    <>
+      <path d="M19 5L5 19" />
+      <circle cx="7" cy="7" r="2.6" />
+      <circle cx="17" cy="17" r="2.6" />
+    </>
+  ),
   contract: (
     <>
       <path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z" />

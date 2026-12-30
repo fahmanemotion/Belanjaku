@@ -70,8 +70,17 @@ perjadin & invoice ───────────────────┘ 
    sebelum tanggal pencairan. **Di sinilah sisa anggaran berlaku**: form Sahkan menampilkan *Sisa anggaran per MAK* dan
    tombol Sahkan terkunci bila total kegiatan terpilih pada suatu MAK melebihi sisanya (lihat *Sisa anggaran saat pengesahan*).
 
+- **Pajak** (sejak v102; `lib/pajak.ts`, `components/modules/Pajak.tsx`) — rekap pajak semua belanja yang **sudah dicairkan** (Dicairkan maupun Disahkan;
+  RM dicairkan otomatis), tabel RM dan BLU terpisah. **Perjadin tidak masuk.** Kolom **Pajak** memuat PPN dan PPh, **Total Netto** = nilai − pajak;
+  saringan jenis dokumen dan cara potong, kartu serta total di kaki tabel mengikuti saringan. Potongan tiap kegiatan:
+  - **Aturan** — tarif dan batas nilai tiap kelompok belanja (barang & modal, jasa & pemeliharaan, konstruksi, honorarium, gaji, remunerasi, invoice) dari
+    tombol **Aturan pajak**, per tahun anggaran; tahun yang belum diatur memakai aturan tahun sebelumnya. Kwitansi & Kontrak dikelompokkan menurut akunnya.
+  - **Manual** — ikon pensil di barisnya: PPN dan PPh dalam persen (PPh juga bisa dalam rupiah); mengalahkan aturan dan bisa dikembalikan ke aturan.
+  - Honorarium, gaji, dan remunerasi bawaannya ditulis manual; selama kosong bertanda **Belum diisi** dan dihitung Rp0.
+  Dasar pengenaan = nilai sebelum PPN; dokumen yang paketnya tanpa PPN tidak dipotong PPN. Diatur Administrator, kedua bendahara, dan Operator
+  Pencairan (izin `pajak.kelola`); peran lain yang punya menu Pencairan hanya melihat. Tabel `pajak_belanja` & `aturan_pajak`.
 - Bendahara Pengeluaran, Bendahara Pengeluaran Pembantu, dan Administrator boleh mencairkan maupun mengesahkan. Operator Pencairan dan Operator Pengesahan masing-masing **hanya satu akun aktif**.
-- **Tabel per sumber dana**: Kwitansi, Kontrak, Belanja, Pencairan, dan Pengesahan punya **tabel RM** dan **tabel BLU** sendiri.
+- **Tabel per sumber dana**: Kwitansi, Kontrak, Belanja, Pencairan, Pengesahan, dan Pajak punya **tabel RM** dan **tabel BLU** sendiri.
   Tombol **RM | BLU** di bawah judul halaman memindah tabel (ringkasan jumlah & nilai tiap dana tampil di tombolnya); kartu
   ringkasan, tab, dan tabel di bawahnya mengikuti dana yang dipilih. Pilihan ini sama di semua modul itu dan diingat di
   browser; PPK dan Pejabat Pengadaan selalu mulai dari tabel sumber dananya sendiri. Bila pencarian/saringan cocok dengan data di tabel dana lain, muncul ajakan **Buka tabel …**. Dashboard tetap gabungan.
@@ -81,7 +90,7 @@ perjadin & invoice ───────────────────┘ 
   Bendahara Pengeluaran Pembantu, dan Operator Pencairan tidak dibatasi sumber dana dalam tugasnya. **Operator Pengadaan** juga tidak dibatasi:
   paket yang dibuatnya mengikuti tabel yang sedang dibuka.
 - **Tahun anggaran: satu pilihan untuk semua menu** (`components/PilihTahun.tsx`, `tahunAktif` di StoreProvider). Tahun yang dipilih di
-  Dashboard, Perencanaan, Kwitansi, Kontrak, Belanja, Pencairan, atau Pengesahan langsung berlaku di menu lainnya (juga KPA & DIPA di
+  Dashboard, Perencanaan, Kwitansi, Kontrak, Belanja, Pencairan, Pengesahan, atau Pajak langsung berlaku di menu lainnya (juga KPA & DIPA di
   Referensi). Isi tabel, kartu, dan tab hanya tahun itu: belanja menurut tanggal dokumen, paket menurut tanggal nota dinas, rekap menurut tahun
   dokumen di dalamnya. Pilihan diingat selama tab browser terbuka; setelah keluar kembali ke tahun berjalan. Dokumen tahun lain yang masih
   menunggu diberitahukan dengan tombol **Buka TA …**. Dokumen baru bertanggal hari ini; bila tahun lain yang dibuka, 1 Januari (tahun depan)

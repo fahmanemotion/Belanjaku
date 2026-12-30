@@ -32,6 +32,7 @@ import {
   muatRekap,
   muatTarget,
   muatBlokir,
+  muatPajak,
   pesanGalat,
   rapikanKegiatan,
   rapikanPaket,
@@ -40,6 +41,7 @@ import {
 import { susunBarisPok, susunDaftarMak, type BarisPok, type DataPok, type InfoMak } from "@/lib/mak";
 import { paguDariRpc, type PaguTarget } from "@/lib/target";
 import { terapkanBlokir } from "@/lib/blokir";
+import type { AturanPajak, AturanPajakTahun, IsianPajak, PajakBelanja } from "@/lib/pajak";
 import { nomorLangsung, nomorPaket, type NomorDipakai } from "@/lib/pengadaan";
 import { nomorMenunggu, type BarisBelanja, type IsianBaris } from "@/lib/satuBaris";
 import { wajibGantiSandi as perluGantiSandi, type StatusSandi } from "@/lib/sandi";
@@ -170,6 +172,13 @@ interface StoreValue {
   simpanBlokir: (b: { tahun: number; kodeMak: string; noItem: string; nilai: number; keterangan: string }) => Promise<{ berubah: boolean } | null>;
   /** lepas blokir manual satu detail (kembali mengikuti Lock Pagu FA Detail) */
   hapusBlokir: (tahun: number, kodeMak: string, noItem: string) => Promise<boolean>;
+  /** potongan pajak yang ditulis khusus per kegiatan; kegiatan tanpa baris di sini mengikuti aturan (lib/pajak.ts) */
+  pajakBelanja: PajakBelanja[];
+  aturanPajak: AturanPajakTahun[];
+  /** tulis potongan pajak satu kegiatan; null = kembali mengikuti aturan (izin pajak.kelola). false bila gagal */
+  simpanPajak: (id: string, isi: IsianPajak | null) => Promise<boolean>;
+  /** simpan aturan pajak satu tahun anggaran (izin pajak.kelola); null bila gagal */
+  simpanAturanPajak: (tahun: number, isi: AturanPajak) => Promise<{ berubah: boolean } | null>;
 
   /* Sesi & hak akses */
   /** pemeriksaan sesi awal selesai (mencegah halaman login berkedip) */
@@ -339,6 +348,8 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
   const [target, setTarget] = useState<TargetPenarikan[]>([]);
   const [dataPokFa, setDataPokFa] = useState<DataPok | null>(null);
   const [blokir, setBlokir] = useState<BlokirManual[]>([]);
+  const [pajakBelanja, setPajakBelanja] = useState<PajakBelanja[]>([]);
+  const [aturanPajak, setAturanPajak] = useState<AturanPajakTahun[]>([]);
   const [pengaturanDokumen, setPengaturanDokumen] = useState<PengaturanDokumen[]>([]);
   const [profil, setProfil] = useState<Pengguna | null>(null);
   const [izinSaya, setIzinSaya] = useState<Set<string>>(new Set());
@@ -417,6 +428,8 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
     setTarget([]);
     setDataPokFa(null);
     setBlokir([]);
+    setPajakBelanja([]);
+    setAturanPajak([]);
     setPengaturanDokumen([]);
     // pengguna berikutnya di tab ini mulai dari tahun berjalan
     setTahunAktif(tahunBerjalan());
@@ -449,6 +462,11 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
       pok: async () => setDataPokFa(await muatPok(sb())),
       target: async () => setTarget(await muatTarget(sb())),
       blokir: async () => setBlokir(await muatBlokir(sb())),
+      pajak: async () => {
+        const p = await muatPajak(sb());
+        setPajakBelanja(p.belanja);
+        setAturanPajak(p.aturan);
+      },
       pengaturan: async () => setPengaturanDokumen(await muatPengaturanDokumen(sb())),
     };
   }, [toast]);
@@ -577,6 +595,8 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
       .on("postgres_changes", { event: "*", schema: "public", table: "baris_belanja" }, () => jadwal("baris"))
       .on("postgres_changes", { event: "*", schema: "public", table: "target_penarikan" }, () => jadwal("target"))
       .on("postgres_changes", { event: "*", schema: "public", table: "blokir_manual" }, () => jadwal("blokir"))
+      .on("postgres_changes", { event: "*", schema: "public", table: "pajak_belanja" }, () => jadwal("pajak"))
+      .on("postgres_changes", { event: "*", schema: "public", table: "aturan_pajak" }, () => jadwal("pajak"))
       .on("postgres_changes", { event: "*", schema: "public", table: "pengaturan_dokumen" }, () => jadwal("pengaturan"))
       .subscribe();
     let terakhir = Date.now();
@@ -829,6 +849,24 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
     tambahLog(r.aktivitas);
     await segarkan.blokir().catch((e) => toast(pesanGalat(e)));
     return true;
+  };
+
+  const simpanPajak: StoreValue["simpanPajak"] = async (id, isi) => {
+    if (!wajib("pajak.kelola", "mengatur pajak belanja")) return false;
+    const r = await rpc<{ aktivitas: Aktivitas[] }>("simpan_pajak", { p_id: id, p_data: isi });
+    if (!r) return false;
+    tambahLog(r.aktivitas);
+    await segarkan.pajak().catch((e) => toast(pesanGalat(e)));
+    return true;
+  };
+
+  const simpanAturanPajak: StoreValue["simpanAturanPajak"] = async (tahun, isi) => {
+    if (!wajib("pajak.kelola", "mengubah aturan pajak")) return null;
+    const r = await rpc<{ berubah: boolean; aktivitas: Aktivitas[] }>("simpan_aturan_pajak", { p_tahun: tahun, p_isi: isi });
+    if (!r) return null;
+    tambahLog(r.aktivitas);
+    await segarkan.pajak().catch((e) => toast(pesanGalat(e)));
+    return { berubah: r.berubah };
   };
 
   const gantiMak: StoreValue["gantiMak"] = async (id, mak, alasan) => {
@@ -1238,6 +1276,10 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
     blokir,
     simpanBlokir,
     hapusBlokir,
+    pajakBelanja,
+    aturanPajak,
+    simpanPajak,
+    simpanAturanPajak,
     daftarMak,
     barisPok,
     cariMak,
