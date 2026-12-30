@@ -8,7 +8,7 @@ import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
 import { labelJenisAkun, statusBelanja } from "./data";
 import type { DataPok } from "./mak";
 import type { AturanPajakTahun, PajakBelanja } from "./pajak";
-import type { Aktivitas, BlokirManual, DataKontrak, ItemPaket, JenisPencairan, Kegiatan, Paket, PengaturanDokumen, Pengguna, Peran, Referensi, Rekap, StatusBelanja, SumberDana, TargetPenarikan } from "./types";
+import type { Aktivitas, BlokirManual, DataKontrak, ItemPaket, JenisPencairan, Kegiatan, Paket, PengaturanDokumen, Pengguna, Peran, RefPenerima, Referensi, Rekap, StatusBelanja, SumberDana, TargetPenarikan } from "./types";
 
 /* ---------- Galat ---------- */
 type Galat = Pick<PostgrestError, "message"> & { code?: string };
@@ -51,7 +51,8 @@ interface BarisVPengajuan {
   uraian: string;
   no_dokumen: string;
   jenis_dokumen: Kegiatan["jenisDokumen"];
-  penyedia_id: string;
+  /** kosong untuk honorarium, gaji, remunerasi & perjadin */
+  penyedia_id: string | null;
   penyedia: string;
   dana: Kegiatan["dana"];
   mak: string;
@@ -76,7 +77,7 @@ export function keKegiatan(r: BarisVPengajuan): Kegiatan {
     uraian: r.uraian,
     noDokumen: r.no_dokumen,
     jenisDokumen: r.jenis_dokumen,
-    penyediaId: r.penyedia_id,
+    penyediaId: r.penyedia_id ?? undefined,
     penyedia: r.penyedia,
     dana: r.dana,
     mak: r.mak,
@@ -208,34 +209,35 @@ export async function muatPengguna(sb: SupabaseClient): Promise<Pengguna[]> {
 }
 
 export async function muatReferensi(sb: SupabaseClient): Promise<Referensi> {
-  const [unit, akun, penyedia, dana] = await Promise.all([
+  const [unit, akun, penyedia, dana, orang] = await Promise.all([
     sb.from("unit_kerja").select("kode, nama, penanggung_jawab").eq("aktif", true).order("kode"),
     sb.from("akun").select("kode, uraian").order("kode"),
-    sb.from("penyedia").select("id, kelompok, nama, bidang, kota, aktif, alamat, pimpinan, jabatan, npwp, bank, rekening").order("nama"),
+    sb.from("penyedia").select("id, nama, bidang, kota, aktif, alamat, pimpinan, jabatan, npwp, bank, rekening").eq("kelompok", "penyedia").order("nama"),
     sb.from("sumber_dana").select("kode, nama, warna").order("kode"),
+    // kosong bagi peran yang tidak mengelola atau mencatat honor (data pribadi)
+    ambilSemua<RefPenerima>((dari, sampai) =>
+      sb.from("penerima").select("id, kelompok, nama, nip, status, golongan, jabatan, instansi, npwp, bank, rekening, aktif").order("nama").order("id").range(dari, sampai),
+    ),
   ]);
   for (const r of [unit, akun, penyedia, dana]) if (r.error) throw r.error;
-  const pihak = (kelompok: "penyedia" | "penerima") =>
-    (penyedia.data ?? [])
-      .filter((p) => p.kelompok === kelompok)
-      .map((p) => ({
-        id: p.id,
-        nama: p.nama,
-        bidang: p.bidang,
-        kota: p.kota,
-        aktif: p.aktif,
-        alamat: p.alamat ?? "",
-        pimpinan: p.pimpinan ?? "",
-        jabatan: p.jabatan ?? "",
-        npwp: p.npwp ?? "",
-        bank: p.bank ?? "",
-        rekening: p.rekening ?? "",
-      }));
   return {
     unit: (unit.data ?? []).map((u) => ({ kode: u.kode, nama: u.nama, penanggungJawab: u.penanggung_jawab })),
     akun: (akun.data ?? []).map((a) => ({ kode: a.kode, uraian: a.uraian, jenis: labelJenisAkun(a.kode) })),
-    penyedia: pihak("penyedia"),
-    penerima: pihak("penerima"),
+    penyedia: (penyedia.data ?? []).map((p) => ({
+      id: p.id,
+      nama: p.nama,
+      bidang: p.bidang,
+      kota: p.kota,
+      aktif: p.aktif,
+      alamat: p.alamat ?? "",
+      pimpinan: p.pimpinan ?? "",
+      jabatan: p.jabatan ?? "",
+      npwp: p.npwp ?? "",
+      bank: p.bank ?? "",
+      rekening: p.rekening ?? "",
+    })),
+    pegawai: orang.filter((p) => p.kelompok === "pegawai"),
+    narasumber: orang.filter((p) => p.kelompok === "narasumber"),
     dana: (dana.data ?? []).map((d) => ({ kode: d.kode, nama: d.nama, warna: d.warna })),
   };
 }

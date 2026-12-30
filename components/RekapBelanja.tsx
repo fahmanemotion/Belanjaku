@@ -110,7 +110,7 @@ const KONFIG: Record<JenisRekap, Konfig> = {
     refSingkat: "No. Dokumen",
     contohRef: "mis. Pencairan.BLU 01/DES/PIP.MKS-2026",
     contohCatatan: "mis. Pencairan Honor BLU Des / Pencairan BLU Barang Des",
-    kosong: "Belum ada kegiatan {dana} yang menunggu dicairkan. Kegiatan masuk dari menu Kwitansi dan Kontrak, atau dicatat langsung di sini (honorarium, gaji, remunerasi, perjadin & invoice).",
+    kosong: "Belum ada kegiatan {dana} yang menunggu dicairkan. Kegiatan masuk dari menu Belanja setelah divalidasi, atau dicatat langsung di sini (honorarium, gaji, remunerasi, perjadin & invoice).",
   },
   pengesahan: {
     judul: "Pengesahan",
@@ -1087,7 +1087,7 @@ function RincianKegiatan({
   const KOLOM = 8;
 
   const unduh = () => {
-    const kepala = ["No", "Tanggal", "Uraian Kegiatan", "No. Dokumen", "Jenis Dokumen", "Unit Kerja", "MAK", "Uraian Akun", "Penyedia", "Jenis Belanja", "Sumber Dana", "Nilai"];
+    const kepala = ["No", "Tanggal", "Uraian Kegiatan", "No. Dokumen", "Jenis Dokumen", "Unit Kerja", "MAK", "Uraian Akun", "Penyedia / Penerima", "Jenis Belanja", "Sumber Dana", "Nilai"];
     let no = 0;
     const baris = grup.flatMap((g) =>
       perJenis(g.isi).flatMap((j) =>
@@ -1175,7 +1175,7 @@ function RincianKegiatan({
                 <th>Jenis Dokumen</th>
                 <th>Unit Kerja</th>
                 <th>MAK / Akun</th>
-                <th>Penyedia</th>
+                <th>Penyedia / Penerima</th>
                 <th className="r">Nilai</th>
               </tr>
             </thead>

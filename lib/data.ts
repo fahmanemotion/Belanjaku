@@ -130,8 +130,12 @@ export const JENIS_DOKUMEN: {
 export const JENIS_LANGSUNG: JenisDokumen[] = ["Honorarium", "Gaji", "Remunerasi", "Perjadin", "Invoice"];
 export const adalahLangsung = (j: string | null | undefined): boolean => (JENIS_LANGSUNG as string[]).includes(j ?? "");
 
-/** Jenis langsung yang dibayarkan kepada orang (Referensi → Penerima); Invoice memakai Referensi → Penyedia */
+/** Jenis langsung yang dibayarkan kepada orang (Referensi → Nominatif Pegawai & Narasumber); Invoice memakai Referensi → Penyedia */
 export const memakaiPenerima = (j: string | null | undefined): boolean => adalahLangsung(j) && j !== "Invoice";
+/** Gaji & remunerasi hanya untuk pegawai (sama dengan app.periksa_penerima) */
+export const bolehNarasumber = (j: string | null | undefined): boolean => j === "Honorarium" || j === "Perjadin";
+/** Status di daftar nominatif pegawai (sama dengan tabel penerima) */
+export const STATUS_PEGAWAI = ["PNS", "PPPK", "Pegawai BLU", "Lainnya"];
 
 export const infoJenisDokumen = (j: JenisDokumen) => JENIS_DOKUMEN.find((x) => x.value === j) ?? JENIS_DOKUMEN[0];
 

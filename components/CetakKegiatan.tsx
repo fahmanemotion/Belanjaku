@@ -11,16 +11,20 @@ import { createPortal } from "react-dom";
 import Icon from "./Icon";
 import { useStore } from "./StoreProvider";
 import { PilihCombo } from "./ui";
-import { JENIS_BELANJA, PERAN_PPK, adalahPpk, jenisBelanjaDariAkun } from "@/lib/data";
+import { JENIS_BELANJA, PERAN_PPK, adalahPpk, jenisBelanjaDariAkun, memakaiPenerima } from "@/lib/data";
 import { hariIni, rupiah, sekarang, tanggal, tanggalJam, tanggalPanjang, terbilang } from "@/lib/format";
-import type { Aktivitas, Kegiatan } from "@/lib/types";
+import type { Aktivitas, Kegiatan, PenerimaDokumen } from "@/lib/types";
 
 export default function CetakKegiatan({ k, onClose }: { k: Kegiatan; onClose: () => void }) {
-  const { pengguna, penggunaAktif, referensi, namaUnit, namaAkun, infoPengguna, catatCetak, cariMak, jejakDokumen } = useStore();
+  const { pengguna, penggunaAktif, referensi, namaUnit, namaAkun, infoPengguna, catatCetak, cariMak, jejakDokumen, penerimaDokumen, boleh } = useStore();
   const [siap, setSiap] = useState(false);
   const [waktuCetak] = useState(sekarang);
   /** riwayat lengkap dokumen dari database (null = sedang dimuat) */
   const [riwayat, setRiwayat] = useState<Aktivitas[] | null>(null);
+  /** honorarium, gaji, remunerasi & perjadin: penerimanya dilampirkan bila lebih dari satu orang (hanya bagi yang berhak melihatnya) */
+  const kePenerima = memakaiPenerima(k.jenisDokumen);
+  const lihatPenerima = kePenerima && (boleh("belanja.langsung") || boleh("pengesahan.sahkan"));
+  const [penerima, setPenerima] = useState<PenerimaDokumen[] | null>(lihatPenerima ? null : []);
   // PPK penanda tangan sesuai sumber dana dokumen (PPK RM / PPK BLU); sumber dana lain → semua PPK
   const peranPpk = k.dana === "RM" || k.dana === "BLU" ? PERAN_PPK[k.dana] : null;
   const daftarPpk = pengguna
@@ -32,6 +36,7 @@ export default function CetakKegiatan({ k, onClose }: { k: Kegiatan; onClose: ()
   useEffect(() => {
     let batal = false;
     jejakDokumen(k.id).then((x) => !batal && setRiwayat(x));
+    if (lihatPenerima) penerimaDokumen(k.id).then((x) => !batal && setPenerima(x ?? []));
     return () => {
       batal = true;
     };
@@ -96,7 +101,7 @@ export default function CetakKegiatan({ k, onClose }: { k: Kegiatan; onClose: ()
           <button type="button" className="btn soft sm" onClick={onClose}>
             Tutup
           </button>
-          <button type="button" className="btn acc sm" onClick={cetak}>
+          <button type="button" className="btn acc sm" onClick={cetak} disabled={penerima === null}>
             <Icon name="print" />
             Cetak
           </button>
@@ -120,7 +125,7 @@ export default function CetakKegiatan({ k, onClose }: { k: Kegiatan; onClose: ()
               <tr><th>Unit kerja</th><td>{namaUnit(k.unit)}</td></tr>
               <tr><th>Dokumen</th><td>{k.jenisDokumen} · <span className="mono">{k.noDokumen}</span></td></tr>
               <tr><th>Tanggal dokumen</th><td>{tanggalPanjang(k.tanggal, false)}</td></tr>
-              <tr><th>Penyedia</th><td>{k.penyedia}</td></tr>
+              <tr><th>{kePenerima ? "Penerima" : "Penyedia"}</th><td>{k.penyedia}</td></tr>
               <tr><th>Sumber dana</th><td>{k.dana}{namaDana ? ` (${namaDana})` : ""}</td></tr>
               <tr>
                 <th>Mata Anggaran Kegiatan</th>
@@ -144,6 +149,8 @@ export default function CetakKegiatan({ k, onClose }: { k: Kegiatan; onClose: ()
               <tr><th>Status</th><td>{status}</td></tr>
             </tbody>
           </table>
+
+          {penerima && penerima.length > 1 && <DaftarPenerima isi={penerima} />}
 
           <h3>Jejak dokumen</h3>
           <table className="jejak">
@@ -193,5 +200,47 @@ export default function CetakKegiatan({ k, onClose }: { k: Kegiatan; onClose: ()
       </div>
     </div>,
     document.body,
+  );
+}
+
+/** Lampiran daftar penerima; kolom Rekening & Jumlah hanya bila ada isinya */
+function DaftarPenerima({ isi }: { isi: PenerimaDokumen[] }) {
+  const adaRekening = isi.some((x) => x.rekening);
+  const adaJumlah = isi.some((x) => x.nilai);
+  return (
+    <>
+      <h3>Daftar penerima</h3>
+      <table className="jejak">
+        <thead>
+          <tr>
+            <th>No</th>
+            <th>Nama</th>
+            <th>Golongan / Jabatan</th>
+            {adaRekening && <th>Rekening</th>}
+            {adaJumlah && <th>Jumlah</th>}
+          </tr>
+        </thead>
+        <tbody>
+          {isi.map((x, i) => (
+            <tr key={x.id}>
+              <td>{i + 1}</td>
+              <td>
+                {x.nama}
+                {x.nip && <div>NIP {x.nip}</div>}
+              </td>
+              <td>{[x.golongan, x.jabatan, x.instansi].filter(Boolean).join(" · ") || "-"}</td>
+              {adaRekening && <td>{x.rekening ? `${x.bank ? `${x.bank} ` : ""}${x.rekening}` : "-"}</td>}
+              {adaJumlah && <td className="angka">{x.nilai ? rupiah(x.nilai) : "-"}</td>}
+            </tr>
+          ))}
+          {adaJumlah && (
+            <tr>
+              <th colSpan={3 + (adaRekening ? 1 : 0)}>Total</th>
+              <th className="angka">{rupiah(isi.reduce((s, x) => s + (x.nilai ?? 0), 0))}</th>
+            </tr>
+          )}
+        </tbody>
+      </table>
+    </>
   );
 }

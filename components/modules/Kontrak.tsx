@@ -1125,7 +1125,7 @@ function FormNdKontrak({ awal, danaAwal, onClose, onSaved }: { awal?: Paket; dan
       {hps > 0 && nPagu > 0 && hps > nPagu && <p className="full unggah-galat">Total HPS {rupiah(hps)} melebihi pagu anggaran {rupiah(nPagu)}.</p>}
       {hps > 0 && hps <= BATAS_KWITANSI && (
         <p className="full peringatan-isian">
-          Total HPS {rupiah(hps)} tidak lebih dari Rp50 juta: cukup dibuat lewat menu Kwitansi (bukti kuitansi).
+          Total HPS {rupiah(hps)} tidak lebih dari Rp50 juta: cukup dibuat sebagai Kwitansi (bukti kuitansi).
         </p>
       )}
       {hps > BATAS_SPK && (

@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * Jendela HPS satu kegiatan (menu Belanja, dan daftar Menunggu HPS di menu Kwitansi & Kontrak).
+ * Jendela HPS satu kegiatan (menu Belanja, dari baris yang disimpan tanpa HPS).
  * Berkas yang dipilih langsung dibaca; tabelnya bisa diperiksa dan diperbaiki sebelum dipakai. Harga pembelian, penawaran, dan
  * negosiasi sama dengan HPS kecuali tandanya dilepas di sini.
  */

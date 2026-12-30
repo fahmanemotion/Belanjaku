@@ -21,7 +21,7 @@
  *   Operator Pencairan  : (membantu bendahara) mencentang belanja di Daftar Pencairan → Cairkan    (→ Dicairkan)       — satu akun aktif
  *                         Bendahara & Operator Pencairan tidak dibatasi sumber dana.
  *                         Ketiganya juga mencatat honorarium, gaji, remunerasi, perjadin & invoice (listrik, air, internet) langsung di menu Pencairan
- *                         (tanpa pengadaan) dan mengelola daftar Penerima di Referensi
+ *                         (tanpa pengadaan) dan mengelola daftar Pegawai & Narasumber di Referensi
  *   Operator Pengesahan : (membantu bendahara) mencentang belanja yang sudah dicairkan → Sahkan    (→ Disahkan)        — satu akun aktif
  *   Menu Pajak          : rekap pajak belanja yang sudah dicairkan (tanpa Perjadin). Administrator, kedua bendahara & Operator Pencairan
  *                         menulis potongannya; peran lain yang punya menu Pencairan hanya melihat
@@ -51,9 +51,9 @@ export type Izin =
   | "pengesahan.sahkan"
   /** menulis potongan pajak per kegiatan & mengubah aturan pajak (menu Pajak); peran lain hanya melihat rekapnya */
   | "pajak.kelola"
-  /** menambah, mengubah, menghapus data referensi (selain Penerima) */
+  /** menambah, mengubah, menghapus data referensi (selain Pegawai & Narasumber) */
   | "referensi.kelola"
-  /** menambah, mengubah, menghapus Penerima honorarium, gaji, remunerasi & perjadin di Referensi */
+  /** menambah, mengubah, menghapus Pegawai & Narasumber (penerima honorarium, gaji, remunerasi & perjadin) di Referensi; juga izin melihat tabnya */
   | "referensi.penerima"
   /** menambah, mengubah, menonaktifkan, menghapus pengguna */
   | "pengguna.kelola"
@@ -158,9 +158,10 @@ export const AKSES: Record<Peran, AturanPeran> = {
 
 /**
  * Menu yang SEMENTARA disembunyikan dari semua peran; data, izin, dan database tidak berubah. Kosong = semua menu tampil.
- * ("belanja" disembunyikan di v76–v81 selama simulasi, tampil lagi sejak v82.)
+ * Sejak v113 Kwitansi & Kontrak disembunyikan: semuanya dikerjakan di menu Belanja, yang memakai form, rincian, cetak, dan validasi
+ * dari berkas kedua menu itu (modules/Pengadaan.tsx & modules/Kontrak.tsx), jadi berkasnya tidak boleh dihapus.
  */
-export const MODUL_DISEMBUNYIKAN: readonly Modul[] = [];
+export const MODUL_DISEMBUNYIKAN: readonly Modul[] = ["pengadaan", "kontrak"];
 export const modulTersembunyi = (modul: Modul) => MODUL_DISEMBUNYIKAN.includes(modul);
 
 export const bolehModul = (peran: Peran, modul: Modul) => !modulTersembunyi(modul) && (AKSES[peran]?.modul.includes(modul) ?? false);

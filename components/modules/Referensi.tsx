@@ -5,8 +5,8 @@ import FormPengaturanDokumen from "@/components/FormPengaturanDokumen";
 import Icon from "@/components/Icon";
 import { useStore, type JenisReferensi } from "@/components/StoreProvider";
 import Combobox from "@/components/Combobox";
-import { Badge, EmptyRow, Field, Modal, PageHead, Paginasi, SearchBox, Status, Tabs, useHalaman } from "@/components/ui";
-import { labelJenisAkun } from "@/lib/data";
+import { Badge, EmptyRow, Field, Modal, PageHead, Paginasi, SearchBox, Status, Tabs, useHalaman, type Tone } from "@/components/ui";
+import { STATUS_PEGAWAI, labelJenisAkun } from "@/lib/data";
 import { tanggal } from "@/lib/format";
 import {
   KOLOM_IMPOR,
@@ -18,10 +18,10 @@ import {
   type HasilBacaImpor,
   type JenisImpor,
 } from "@/lib/imporReferensi";
-import type { RefAkun, RefDana, RefPenyedia, RefUnit } from "@/lib/types";
+import type { RefAkun, RefDana, RefPenerima, RefPenyedia, RefUnit } from "@/lib/types";
 
 type Jenis = JenisReferensi;
-type Baris = RefAkun | RefUnit | RefPenyedia | RefDana;
+type Baris = RefAkun | RefUnit | RefPenyedia | RefPenerima | RefDana;
 /** tab "kpa": data KPA & DIPA per tahun anggaran (dicetak di dokumen Kontrak), tampil dengan tabelnya sendiri */
 type Tab = Jenis | "kpa";
 
@@ -29,7 +29,8 @@ const TAB: { value: Tab; label: string }[] = [
   { value: "akun", label: "Akun Belanja" },
   { value: "unit", label: "Unit Kerja" },
   { value: "penyedia", label: "Penyedia" },
-  { value: "penerima", label: "Penerima" },
+  { value: "pegawai", label: "Nominatif Pegawai" },
+  { value: "narasumber", label: "Narasumber" },
   { value: "dana", label: "Sumber Dana" },
   { value: "kpa", label: "KPA & DIPA" },
 ];
@@ -38,21 +39,29 @@ const KOLOM: Record<Jenis, string[]> = {
   akun: ["Kode Akun", "Uraian", "Jenis Belanja"],
   unit: ["Kode", "Unit Kerja", "Penanggung Jawab"],
   penyedia: ["Nama Penyedia", "Pimpinan", "Bidang", "Kota", "Status"],
-  penerima: ["Nama Penerima", "Keterangan", "Rekening", "Status"],
+  pegawai: ["Nama Pegawai", "Status Pegawai", "Golongan", "Jabatan", "Rekening", "Status"],
+  narasumber: ["Nama Narasumber", "Instansi", "Jabatan", "Rekening", "Status"],
   dana: ["Kode", "Sumber Dana", "Warna"],
 };
 
-/** Satuan di keterangan paginasi ("Menampilkan 1–20 dari 312 akun") */
-const SATUAN: Record<Jenis, string> = { akun: "akun", unit: "unit kerja", penyedia: "penyedia", penerima: "penerima", dana: "sumber dana" };
+/** Sebutan satu data di judul jendela Tambah / Ubah / Hapus */
+const SEBUTAN: Record<Jenis, string> = { akun: "Akun Belanja", unit: "Unit Kerja", penyedia: "Penyedia", pegawai: "Pegawai", narasumber: "Narasumber", dana: "Sumber Dana" };
 
-/** Penyedia & penerima dikenali dari id-nya (bukan kode) dan bisa dinonaktifkan */
-const adalahPihak = (j: Jenis) => j === "penyedia" || j === "penerima";
+/** Satuan di keterangan paginasi ("Menampilkan 1–20 dari 312 akun") */
+const SATUAN: Record<Jenis, string> = { akun: "akun", unit: "unit kerja", penyedia: "penyedia", pegawai: "pegawai", narasumber: "narasumber", dana: "sumber dana" };
+
+/** Pegawai & narasumber: berisi data pribadi, jadi tabnya hanya tampil bagi peran yang mengelolanya (izin referensi.penerima) */
+const adalahOrang = (j: Tab) => j === "pegawai" || j === "narasumber";
+/** Penyedia, pegawai & narasumber dikenali dari id-nya (bukan kode) dan bisa dinonaktifkan */
+const adalahPihak = (j: Jenis) => j === "penyedia" || adalahOrang(j);
+
+const TONE_PEGAWAI: Record<string, Tone> = { PNS: "i", PPPK: "p", "Pegawai BLU": "g" };
 
 export default function Referensi() {
   const { referensi, boleh, toast } = useStore();
   const [tabAktif, setTabAktif] = useState<Tab>("akun");
-  // Hanya Administrator yang menambah/mengubah data referensi, kecuali Penerima (juga bendahara & Operator Pencairan); peran lain melihat saja
-  const bisaKelola = boleh(tabAktif === "penerima" ? "referensi.penerima" : "referensi.kelola");
+  // Hanya Administrator yang menambah/mengubah data referensi, kecuali pegawai & narasumber (juga bendahara & Operator Pencairan); peran lain melihat saja
+  const bisaKelola = boleh(adalahOrang(tabAktif) ? "referensi.penerima" : "referensi.kelola");
   const tab: Jenis = tabAktif === "kpa" ? "akun" : tabAktif;
   const [cari, setCari] = useState("");
   const [form, setForm] = useState<{ jenis: Jenis; awal?: Baris } | null>(null);
@@ -148,14 +157,24 @@ export default function Referensi() {
         {ubah(r, r.nama)}
       </tr>
     ));
-  if (tab === "penerima")
-    rows = referensi.penerima.filter((r) => cocok([r.nama, r.bidang, r.bank, ...(bisaKelola ? [r.npwp, r.rekening] : [])])).map((r) => (
+  if (adalahOrang(tab))
+    rows = referensi[tab === "pegawai" ? "pegawai" : "narasumber"].filter((r) => cocok([r.nama, r.nip, r.status, r.golongan, r.jabatan, r.instansi, r.bank, r.npwp, r.rekening])).map((r) => (
       <tr key={r.id}>
-        <td className="main"><b>{r.nama}</b></td>
-        <td data-label="Keterangan">{r.bidang || "-"}</td>
+        <td className="main">
+          <b>{r.nama}</b>
+          {r.nip && <small className="sub-ref">NIP {r.nip}</small>}
+        </td>
+        {tab === "pegawai" ? (
+          <>
+            <td data-label="Status Pegawai">{r.status ? <Badge tone={TONE_PEGAWAI[r.status] ?? ""}>{r.status}</Badge> : "-"}</td>
+            <td data-label="Golongan">{r.golongan || "-"}</td>
+          </>
+        ) : (
+          <td data-label="Instansi">{r.instansi || "-"}</td>
+        )}
+        <td data-label="Jabatan">{r.jabatan || "-"}</td>
         <td data-label="Rekening">
-          {/* data pribadi: nomor utuh hanya untuk peran yang mengelola daftar ini */}
-          {r.rekening ? <span className="mono">{bisaKelola ? r.rekening : `•••• ${r.rekening.slice(-4)}`}</span> : "-"}
+          {r.rekening ? <span className="mono">{r.rekening}</span> : "-"}
           {r.bank && <small className="sub-ref">{r.bank}</small>}
         </td>
         <td data-label="Status"><Status tone={r.aktif ? "g" : "m"}>{r.aktif ? "Aktif" : "Tidak aktif"}</Status></td>
@@ -184,7 +203,7 @@ export default function Referensi() {
     <>
       <PageHead
         title="Referensi"
-        subtitle="Data acuan yang dipakai di seluruh modul: akun BAS, unit kerja, penyedia, penerima, sumber dana, serta KPA & DIPA untuk dokumen kontrak."
+        subtitle="Data acuan yang dipakai di seluruh modul: akun BAS, unit kerja, penyedia, pegawai, narasumber, sumber dana, serta KPA & DIPA untuk dokumen SPK."
       />
 
       <section className="panel ada-paginasi" ref={hal.ref}>
@@ -196,7 +215,7 @@ export default function Referensi() {
               setTabAktif(t);
               hal.awal();
             }}
-            items={TAB}
+            items={TAB.filter((t) => !adalahOrang(t.value) || boleh("referensi.penerima"))}
           />
           <div className="tbar" hidden={tabAktif === "kpa"}>
             <SearchBox
@@ -245,13 +264,13 @@ export default function Referensi() {
           <TabelKpaDipa bisaKelola={bisaKelola} />
         ) : (
           <>
-            {(tab === "penyedia" || tab === "penerima") && (
+            {adalahPihak(tab) && (
               <p className="info-akses">
                 <Icon name="info" />
                 <span>
                   {tab === "penyedia"
                     ? "Dipakai di Kwitansi, SPK, dan Invoice (mis. penyedia listrik, air, dan internet)."
-                    : "Dipakai saat mencatat honorarium, gaji, remunerasi, dan perjadin di menu Pencairan. Untuk banyak orang sekaligus cukup pakai Daftar nominatif pegawai."}
+                    : `${tab === "pegawai" ? "Dipilih saat mencatat honorarium, gaji, remunerasi, dan perjadin" : "Dipilih saat mencatat honorarium dan perjadin"} di menu Pencairan. Berisi data pribadi: hanya terlihat oleh Administrator, bendahara, dan Operator Pencairan.`}
                 </span>
               </p>
             )}
@@ -373,7 +392,7 @@ function TabelKpaDipa({ bisaKelola }: { bisaKelola: boolean }) {
 function PratinjauImpor({ jenis, nama, hasil, onClose }: { jenis: JenisImpor; nama: string; hasil: HasilBacaImpor; onClose: () => void }) {
   const { imporReferensi, toast } = useStore();
   const label = LABEL_IMPOR[jenis];
-  const kolom = KOLOM_IMPOR[jenis].slice(0, jenis === "penyedia" ? 4 : jenis === "penerima" ? 5 : 3);
+  const kolom = KOLOM_IMPOR[jenis].slice(0, jenis === "penyedia" ? 4 : jenis === "pegawai" ? 5 : 3);
   const { siap, sudahAda, salah } = hasil;
   const hal = useHalaman(siap);
 
@@ -459,7 +478,7 @@ function PratinjauImpor({ jenis, nama, hasil, onClose }: { jenis: JenisImpor; na
 /** Konfirmasi hapus satu data referensi. Database menolak bila data masih dipakai dokumen, dengan pesan jumlah pemakaiannya. */
 function HapusReferensi({ jenis, kode, label, onClose }: { jenis: Jenis; kode: string; label: string; onClose: () => void }) {
   const { hapusReferensi, toast } = useStore();
-  const judul = TAB.find((t) => t.value === jenis)?.label ?? "Referensi";
+  const judul = SEBUTAN[jenis];
 
   const hapus = async () => {
     if (!(await hapusReferensi(jenis, kode))) return; // alasan penolakan tampil sebagai notifikasi
@@ -493,7 +512,7 @@ function HapusReferensi({ jenis, kode, label, onClose }: { jenis: Jenis; kode: s
 }
 
 /** Isian form per jenis referensi; kunci = nama kolom yang dikirim ke database */
-const ISIAN: Record<Jenis, { kunci: string; label: string; contoh?: string; kode?: boolean; opsional?: boolean; lebar?: boolean }[]> = {
+const ISIAN: Record<Jenis, { kunci: string; label: string; contoh?: string; kode?: boolean; opsional?: boolean; lebar?: boolean; /** kotak pilihan */ pilihan?: string[] }[]> = {
   akun: [
     { kunci: "kode", label: "Kode akun (6 digit)", contoh: "521211", kode: true },
     { kunci: "uraian", label: "Uraian", contoh: "Belanja Bahan" },
@@ -514,9 +533,20 @@ const ISIAN: Record<Jenis, { kunci: string; label: string; contoh?: string; kode
     { kunci: "bank", label: "Bank", contoh: "BANK BNI", opsional: true },
     { kunci: "rekening", label: "No. rekening", opsional: true },
   ],
-  penerima: [
-    { kunci: "nama", label: "Nama penerima", contoh: "nama lengkap dan gelar, atau daftar nominatif", lebar: true },
-    { kunci: "bidang", label: "Keterangan", contoh: "mis. Dosen luar biasa, Pegawai BLU, Narasumber", opsional: true, lebar: true },
+  pegawai: [
+    { kunci: "nama", label: "Nama pegawai", contoh: "nama lengkap dan gelar", lebar: true },
+    { kunci: "nip", label: "NIP", contoh: "18 angka", opsional: true },
+    { kunci: "status", label: "Status pegawai", opsional: true, pilihan: STATUS_PEGAWAI },
+    { kunci: "golongan", label: "Golongan", contoh: "mis. Penata (III/c)", opsional: true },
+    { kunci: "jabatan", label: "Jabatan", contoh: "mis. Dosen", opsional: true },
+    { kunci: "npwp", label: "NPWP", opsional: true, lebar: true },
+    { kunci: "bank", label: "Bank", contoh: "BANK BNI", opsional: true },
+    { kunci: "rekening", label: "No. rekening", opsional: true },
+  ],
+  narasumber: [
+    { kunci: "nama", label: "Nama narasumber", contoh: "nama lengkap dan gelar", lebar: true },
+    { kunci: "instansi", label: "Instansi", contoh: "asal narasumber", opsional: true },
+    { kunci: "jabatan", label: "Jabatan", contoh: "mis. Praktisi, Dosen", opsional: true },
     { kunci: "npwp", label: "NPWP", opsional: true, lebar: true },
     { kunci: "bank", label: "Bank", contoh: "BANK BNI", opsional: true },
     { kunci: "rekening", label: "No. rekening", opsional: true },
@@ -538,7 +568,7 @@ function FormReferensi({ jenis, awal, onClose }: { jenis: Jenis; awal?: Baris; o
   const isian = ISIAN[jenis];
   const [nilai, setNilai] = useState<Record<string, string>>(() => nilaiAwal(jenis, awal));
   const [aktif, setAktif] = useState(adalahPihak(jenis) && awal ? (awal as RefPenyedia).aktif : true);
-  const label = TAB.find((t) => t.value === jenis)?.label ?? "";
+  const label = SEBUTAN[jenis];
   // kode akun → jenis belanja & sumber dana langsung terlihat
   const infoAkun = jenis === "akun" && /^\d{6}$/.test(nilai.kode ?? "") ? labelJenisAkun(nilai.kode) : null;
 
@@ -561,13 +591,21 @@ function FormReferensi({ jenis, awal, onClose }: { jenis: Jenis; awal?: Baris; o
   return (
     <Modal
       title={`${awal ? "Ubah" : "Tambah"} ${label}`}
-      description={awal ? "Perubahan langsung dipakai di seluruh modul dan tercatat di Riwayat Aktivitas." : "Data baru langsung tersedia di formulir pengajuan."}
+      description={awal ? "Perubahan langsung dipakai di seluruh modul dan tercatat di Riwayat Aktivitas." : "Data baru langsung bisa dipilih di formulir pencatatan."}
       submitLabel={awal ? "Simpan Perubahan" : "Simpan"}
       onSubmit={simpan}
       onClose={onClose}
     >
       {isian.map((f, i) => (
         <Field key={f.kunci} label={f.label} full={adalahPihak(jenis) ? Boolean(f.lebar) : i === 1 || isian.length === 2}>
+          {f.pilihan ? (
+            <Combobox
+              value={nilai[f.kunci] ?? ""}
+              onChange={(v) => setNilai((n) => ({ ...n, [f.kunci]: v }))}
+              opsi={[{ value: "", label: "Belum diisi" }, ...f.pilihan.map((x) => ({ value: x, label: x }))]}
+              tanpaPapanKetik
+            />
+          ) : (
           <input
             value={nilai[f.kunci] ?? ""}
             onChange={(e) => setNilai((n) => ({ ...n, [f.kunci]: f.kode ? e.target.value.toUpperCase() : e.target.value }))}
@@ -576,6 +614,7 @@ function FormReferensi({ jenis, awal, onClose }: { jenis: Jenis; awal?: Baris; o
             title={awal && f.kode ? "Kode tidak dapat diubah" : undefined}
             className={f.kode ? "mono" : undefined}
           />
+          )}
         </Field>
       ))}
       {infoAkun && <p className="hint">Jenis belanja & sumber dana: <b>{infoAkun}</b> (ditentukan dari kode akun)</p>}

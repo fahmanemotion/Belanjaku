@@ -1,10 +1,11 @@
 "use client";
 
 /**
- * Modul Belanja — jalan pintas mencatat Kwitansi & SPK (sejak v85): satu baris untuk satu kegiatan.
+ * Modul Belanja — tempat mengerjakan semua Kwitansi & SPK (sejak v85: satu baris untuk satu kegiatan). Menu Kwitansi & Kontrak
+ * disembunyikan sejak v113 (MODUL_DISEMBUNYIKAN di lib/akses.ts), jadi semua yang dibutuhkan alurnya harus ada di sini.
  *  1. Baris isian (components/BarisBelanja.tsx): Kwitansi terbit sekaligus begitu HPS diunggah; SPK disimpan dalam tiga tahap
  *     (Persiapan, Pelaksanaan, Pembayaran) dan bisa dilanjutkan kapan saja dari tabelnya (components/TahapSpk.tsx).
- *  2. Menunggu HPS: baris yang sudah disimpan tetapi HPS-nya menyusul; juga tampil di menu Kwitansi & Kontrak.
+ *  2. Menunggu HPS: baris yang sudah disimpan tetapi HPS-nya menyusul.
  *  3. Tabel semua paket satu sumber dana: posisinya di alur dan tindakan berikutnya, memakai jendela, form, dan hak akses kedua
  *     menu itu (useJendelaKwitansi & useJendelaKontrak).
  *
@@ -15,7 +16,7 @@ import { useMemo, useState } from "react";
 import BarisIsian, { MenungguHps } from "@/components/BarisBelanja";
 import Icon from "@/components/Icon";
 import { AKSI_TAHAP, useHakKontrak, useJendelaKontrak } from "@/components/modules/Kontrak";
-import { useHakPaket, useJendelaKwitansi } from "@/components/modules/Pengadaan";
+import { FormDataPejabat, useHakPaket, useJendelaKwitansi } from "@/components/modules/Pengadaan";
 import PilihTahun, { DiTahunLain } from "@/components/PilihTahun";
 import { useStore } from "@/components/StoreProvider";
 import { LanjutanSpk } from "@/components/TahapSpk";
@@ -37,9 +38,9 @@ import {
   useHalaman,
   type Tone,
 } from "@/components/ui";
-import { adalahLangsung, cairOtomatis, diTahun, sudahDicairkan, tujuanBelanja, type Dana } from "@/lib/data";
+import { adalahLangsung, adalahPp, adalahPpk, cairOtomatis, diTahun, sudahDicairkan, tujuanBelanja, type Dana } from "@/lib/data";
 import { rupiah, rupiahSingkat, tanggal } from "@/lib/format";
-import { TAHAP, TAHAP_KONTRAK, belumTervalidasi, dokumenTahap, nilaiPaket } from "@/lib/pengadaan";
+import { TAHAP, TAHAP_KONTRAK, belumTervalidasi, dataPejabat, dokumenTahap, kurangPejabat, nilaiPaket } from "@/lib/pengadaan";
 import { kelompokSpk, sampaiTahap, type BarisBelanja, type KetikanDokumen } from "@/lib/satuBaris";
 import type { Kegiatan, Paket, StatusBelanja, TahapKontrak, TahapPaket } from "@/lib/types";
 
@@ -78,6 +79,8 @@ export default function Belanja() {
     tahunAktif: tahun,
     pilihTahun,
     pengaturanDokumen,
+    pengguna,
+    boleh,
   } = useStore();
   const hakKw = useHakPaket();
   const hakKo = useHakKontrak();
@@ -89,6 +92,8 @@ export default function Belanja() {
   /** baris isian: `ke` bertambah supaya barisnya kosong lagi setelah disimpan */
   const [isian, setIsian] = useState<{ ke: number; unit: string; baris?: BarisBelanja; lanjut?: { id: string; bawaan?: KetikanDokumen } }>({ ke: 0, unit: "" });
   const [terbit, setTerbit] = useState<Paket | null>(null);
+  /** form data penanda tangan akun sendiri (PPK & Pejabat Pengadaan) */
+  const [dataSaya, setDataSaya] = useState(false);
   const semuaPosisi = () => setPosisi("Semua");
   const kw = useJendelaKwitansi(semuaPosisi);
   const ko = useJendelaKontrak(semuaPosisi);
@@ -98,6 +103,12 @@ export default function Belanja() {
   const bisaBuat = hakKw.bisaPpk && !lihatSaja;
   /** satu baris mengisi bagian PPK dan Pejabat Pengadaan sekaligus */
   const bisaBaris = bisaBuat && hakKw.bisaPp;
+
+  // Data yang dicetak di dokumen: penanda tangan akun sendiri, dan KPA & DIPA tahun anggaran terpilih
+  const pejabatSaya = adalahPpk(penggunaAktif.peran) || adalahPp(penggunaAktif.peran);
+  const kurangSaya = pejabatSaya ? kurangPejabat(dataPejabat(pengguna.find((u) => u.id === penggunaAktif.id) ?? penggunaAktif), adalahPpk(penggunaAktif.peran)) : [];
+  const dipaAda = pengaturanDokumen.some((x) => x.tahun === tahun && x.dipaNomor && x.kpaNama);
+  const bisaAturDipa = boleh("referensi.kelola");
 
   const paket = useMemo(() => semuaPaket.filter((p) => p.tahun === tahun), [semuaPaket, tahun]);
   const paketDana = useMemo(() => paket.filter((p) => p.dana === dana), [paket, dana]);
@@ -235,12 +246,18 @@ export default function Belanja() {
         title="Belanja"
         subtitle={
           bisaBaris
-            ? "Jalan pintas mencatat Kwitansi dan SPK: isi satu baris untuk satu kegiatan dan upload HPS-nya. Kwitansi terbit sekaligus, SPK disimpan dalam tiga tahap. HPS juga bisa diunggah nanti dari menu Kwitansi atau Kontrak."
+            ? "Isi satu baris untuk satu kegiatan dan upload HPS-nya (boleh menyusul). Kwitansi terbit sekaligus, SPK disimpan dalam tiga tahap."
             : "Semua Kwitansi dan SPK beserta posisinya. Honorarium, gaji, remunerasi, perjadin & invoice ada di menu Pencairan."
         }
         actions={
           <>
             <PilihTahun onGanti={hal.awal} />
+            {pejabatSaya && (
+              <button type="button" className="btn soft" onClick={() => setDataSaya(true)}>
+                <Icon name="edit" />
+                Data penanda tangan
+              </button>
+            )}
             {bisaBuat && !bisaBaris && (
               <>
                 <button type="button" className="btn acc" onClick={() => kw.bukaForm("nd")}>
@@ -256,6 +273,30 @@ export default function Belanja() {
           </>
         }
       />
+
+      {kurangSaya.length > 0 && (
+        <p className="peringatan-data" role="status">
+          <Icon name="info" />
+          <span>Data penanda tangan Anda belum lengkap ({kurangSaya.join(", ")}). Isian ini dicetak di bawah nama Anda pada dokumen Kwitansi dan SPK.</span>
+          <button type="button" className="btn soft sm" onClick={() => setDataSaya(true)}>
+            Lengkapi
+          </button>
+        </p>
+      )}
+      {!dipaAda && (hakKw.bisaPpk || hakKw.bisaPp) && (
+        <p className="peringatan-data" role="status">
+          <Icon name="info" />
+          <span>
+            Data KPA & DIPA TA {tahun} belum diisi. Nomor DIPA dan nama KPA dicetak di SPK; tahap Pembayaran SPK belum bisa disimpan sebelum data ini diisi
+            {bisaAturDipa ? "." : " (minta Administrator mengisinya di Referensi → KPA & DIPA)."}
+          </span>
+          {bisaAturDipa && (
+            <button type="button" className="btn soft sm" onClick={ko.aturDipa}>
+              Isi sekarang
+            </button>
+          )}
+        </p>
+      )}
 
       <PilihDana
         value={dana}
@@ -505,6 +546,7 @@ export default function Belanja() {
 
       {kw.jendela}
       {ko.jendela}
+      {dataSaya && <FormDataPejabat id={penggunaAktif.id} onClose={() => setDataSaya(false)} />}
     </>
   );
 }

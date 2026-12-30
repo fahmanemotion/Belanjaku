@@ -61,13 +61,17 @@ import type {
   PengaturanDokumen,
   Pengguna,
   Peran,
+  PenerimaDokumen,
   Referensi,
   Rekap,
   TargetPenarikan,
   BlokirManual,
 } from "@/lib/types";
 
-export type KegiatanBaru = Omit<Kegiatan, "id" | "status" | "pencairan" | "pengesahan" | "dibuatOleh">;
+export type KegiatanBaru = Omit<Kegiatan, "id" | "status" | "pencairan" | "pengesahan" | "dibuatOleh" | "penyedia"> & {
+  /** honorarium, gaji, remunerasi & perjadin: penerimanya, dengan jumlah per orang bila dirinci */
+  penerima?: { id: string; nilai?: number }[];
+};
 export type JenisReferensi = keyof Referensi;
 
 /** Isian saat membuat rekap pencairan / pengesahan */
@@ -213,6 +217,8 @@ interface StoreValue {
   catatCetak: (k: Kegiatan) => void;
   /** riwayat lengkap satu dokumen langsung dari database */
   jejakDokumen: (id: string) => Promise<Aktivitas[]>;
+  /** penerima satu dokumen honorarium, gaji, remunerasi & perjadin; null = gagal dimuat */
+  penerimaDokumen: (id: string) => Promise<PenerimaDokumen[] | null>;
 
   /* Belanja */
   tambahKegiatan: (k: KegiatanBaru) => Promise<Kegiatan | null>;
@@ -335,7 +341,7 @@ const PROFIL_KOSONG: Pengguna = { id: "", nama: "", email: "", peran: "Operator 
 const KUNCI_DANA = "belanjaku:dana-tabel";
 /** kunci penyimpanan tab browser untuk tahun anggaran terpilih */
 const KUNCI_TAHUN = "belanjaku:tahun-anggaran";
-const REFERENSI_KOSONG: Referensi = { akun: [], unit: [], penyedia: [], penerima: [], dana: [] };
+const REFERENSI_KOSONG: Referensi = { akun: [], unit: [], penyedia: [], pegawai: [], narasumber: [], dana: [] };
 
 /** Pesan galat login Supabase Auth dalam bahasa Indonesia */
 function pesanLogin(e: { message: string; status?: number; code?: string }): string {
@@ -612,6 +618,7 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
       .on("postgres_changes", { event: "*", schema: "public", table: "pengguna" }, () => jadwal("pengguna"))
       .on("postgres_changes", { event: "*", schema: "public", table: "unit_kerja" }, () => jadwal("referensi"))
       .on("postgres_changes", { event: "*", schema: "public", table: "penyedia" }, () => jadwal("referensi"))
+      .on("postgres_changes", { event: "*", schema: "public", table: "penerima" }, () => jadwal("referensi"))
       .on("postgres_changes", { event: "*", schema: "public", table: "akun" }, () => jadwal("referensi"))
       .on("postgres_changes", { event: "*", schema: "public", table: "sumber_dana" }, () => jadwal("referensi"))
       .on("postgres_changes", { event: "*", schema: "public", table: "pok_unggahan" }, () => {
@@ -731,6 +738,10 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
     );
   };
 
+  const penerimaDokumen: StoreValue["penerimaDokumen"] = async (id) => {
+    const r = await rpc<PenerimaDokumen[]>("penerima_dokumen", { p_id: id });
+    return r && r.map((x) => ({ ...x, nilai: x.nilai === undefined ? undefined : Number(x.nilai) }));
+  };
   const jejakDokumen: StoreValue["jejakDokumen"] = async (id) => (await rpc<Aktivitas[]>("jejak_dokumen", { p_objek_id: id })) ?? [];
 
   const namaUnit = useCallback((kode: string) => referensi.unit.find((u) => u.kode === kode)?.nama ?? kode, [referensi.unit]);
@@ -749,6 +760,7 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
     jenisDokumen: d.jenisDokumen,
     noDokumen: d.noDokumen,
     penyediaId: d.penyediaId,
+    penerima: d.penerima,
     unit: d.unit,
     dana: d.dana,
     mak: d.mak,
@@ -769,9 +781,8 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
     return k;
   };
 
-  const paketKontrak = (id: string) => paket.some((x) => x.id === id && x.alur === "Kontrak");
   const izinUbah: StoreValue["izinUbah"] = (k) => {
-    if (k.paketId) return { boleh: false, alasan: `${k.id} terbit dari paket pengadaan ${k.paketId}; ubah atau batalkan lewat ${paketKontrak(k.paketId) ? "menu Kontrak" : "menu Kwitansi"}` };
+    if (k.paketId) return { boleh: false, alasan: `${k.id} terbit dari paket pengadaan ${k.paketId}; ubah atau batalkan lewat rincian paketnya di menu Belanja` };
     if (!bolehCatat(k.jenisDokumen))
       return { boleh: false, alasan: `Peran ${penggunaAktif.peran} tidak dapat mengubah atau menghapus dokumen ${k.jenisDokumen}` };
     // dokumen milik akun yang dihapus / nonaktif ditangani Administrator (sama dengan app.wajib_pemilik)
@@ -1178,15 +1189,16 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
   };
 
   /* ---------- Referensi ---------- */
-  /** Penerima juga dikelola bendahara & Operator Pencairan; referensi lain hanya Administrator */
-  const izinReferensi = (jenis: JenisReferensi) => (jenis === "penerima" ? "referensi.penerima" : "referensi.kelola");
+  /** Pegawai & narasumber juga dikelola bendahara & Operator Pencairan; referensi lain hanya Administrator */
+  const adalahOrang = (jenis: JenisReferensi) => jenis === "pegawai" || jenis === "narasumber";
+  const izinReferensi = (jenis: JenisReferensi) => (adalahOrang(jenis) ? "referensi.penerima" : "referensi.kelola");
   const simpanReferensi: StoreValue["simpanReferensi"] = async (jenis, data, kode) => {
     if (!wajib(izinReferensi(jenis), "mengubah referensi")) return false;
     const r = await rpc<{ berubah: number; aktivitas: Aktivitas[] }>("simpan_referensi", { p_jenis: jenis, p_data: data, p_kode: kode ?? null });
     if (!r) return false;
     tambahLog(r.aktivitas);
     await segarkan.referensi().catch((e) => toast(pesanGalat(e)));
-    if ((jenis === "penyedia" || jenis === "penerima") && kode) segarkan.kegiatan().catch(() => {});
+    if ((jenis === "penyedia" || adalahOrang(jenis)) && kode) segarkan.kegiatan().catch(() => {});
     return true;
   };
 
@@ -1280,6 +1292,7 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
     muatUlang: muatSemua,
     catatCetak,
     jejakDokumen,
+    penerimaDokumen,
     tambahKegiatan,
     editKegiatan,
     hapusKegiatan,

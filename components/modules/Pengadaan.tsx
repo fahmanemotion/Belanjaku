@@ -970,7 +970,7 @@ function FormNotaDinas({
           <Icon name="info" />
           <span>
             Total HPS {rupiah(hpsIsian)} di atas Rp50 juta, jadi tidak bisa disimpan sebagai Kwitansi (Perpres 16/2018 jo. 12/2021 Pasal 28). Buat paket ini
-            lewat <b>Buat SPK</b> di menu Belanja atau menu Kontrak.
+            sebagai <b>SPK</b> di menu Belanja.
           </span>
         </p>
       )}

@@ -51,6 +51,8 @@ interface Props {
 const LEBAR_DAFTAR = 320;
 /** tinggi kotak Cari + baris jumlah pilihan */
 const TINGGI_TEPI = 78;
+/** nilai berupa id acak tidak ikut dicari ("ade" bisa kebetulan ada di dalamnya) */
+const ID_ACAK = /^[0-9a-f]{8}-[0-9a-f]{4}-/;
 /** daftar sependek ini terlihat semua, jadi jumlahnya tidak perlu ditulis */
 const DAFTAR_PENDEK = 5;
 
@@ -76,7 +78,7 @@ export default function Combobox({ id, value, onChange, opsi, placeholder = "Pil
     if (!q) return opsi;
     const cocok = (kata: string[]) =>
       opsi.filter((o) => {
-        const isi = [o.label, o.info ?? "", o.value, o.grup ?? "", o.keterangan ?? ""].join(" ").toLowerCase();
+        const isi = [o.label, o.info ?? "", ID_ACAK.test(o.value) ? "" : o.value, o.grup ?? "", o.keterangan ?? ""].join(" ").toLowerCase();
         return o.tetap || kata.every((k) => isi.includes(k));
       });
     // Yang memuat persis tulisannya didahulukan; bila tidak ada, cukup memuat semua katanya ("nautika 42")

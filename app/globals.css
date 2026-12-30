@@ -2510,3 +2510,26 @@ button.doc-chip:hover { background: color-mix(in srgb, var(--accent) 10%, var(--
   .bottomnav:has(> a:nth-child(9)) a { font-size: 9.5px; letter-spacing: -0.01em; }
   .bottomnav:has(> a:nth-child(9)) .bi { width: 40px; }
 }
+
+/* Penerima honorarium, gaji, remunerasi & perjadin (v113) */
+.isian-penerima { display: grid; gap: 10px; min-width: 0; }
+.penerima-pilih { display: grid; gap: 12px; }
+.penerima-pilih.dua { grid-template-columns: 1fr 1fr; }
+.penerima-kolom { display: grid; gap: 6px; min-width: 0; font-size: 12.5px; color: var(--muted); }
+.penerima-cepat, .penerima-kepala { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; font-size: 12px; color: var(--muted); }
+.penerima-kepala b { margin-right: auto; font-size: 13px; color: var(--ink); }
+.isian-penerima .bi-aksi { position: static; }
+.isian-penerima section { display: grid; gap: 8px; min-width: 0; padding-top: 4px; }
+.penerima-tabel { max-height: 340px; overflow: auto; border: 1px solid var(--line); border-radius: 14px; }
+.penerima-tabel table { min-width: 0; }
+.penerima-tabel thead th { position: sticky; top: 0; z-index: 1; background: var(--panel); }
+.penerima-tabel td { padding-block: 7px; }
+.penerima-tabel .ib-aksi { display: inline-grid; }
+.penerima-jumlah { width: 168px; }
+.penerima-jumlah input { width: 100%; text-align: right; }
+.penerima-tabel tfoot td { position: sticky; bottom: 0; }
+.jejak .angka { text-align: right; white-space: nowrap; }
+@media (max-width: 640px) {
+  .penerima-pilih.dua { grid-template-columns: 1fr; }
+  .penerima-jumlah { width: 128px; }
+}

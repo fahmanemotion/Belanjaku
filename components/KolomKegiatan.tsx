@@ -15,7 +15,7 @@ import { TandaMakBelumAda } from "@/components/TandaMak";
 import Icon from "./Icon";
 import { useStore } from "./StoreProvider";
 import { Badge, BadgeDana } from "./ui";
-import { infoJenisDokumen } from "@/lib/data";
+import { infoJenisDokumen, memakaiPenerima } from "@/lib/data";
 import { rupiah } from "@/lib/format";
 import type { Kegiatan } from "@/lib/types";
 
@@ -29,7 +29,7 @@ export function KepalaKegiatan({ tanpaDana = false }: { tanpaDana?: boolean }) {
       <th>Uraian Kegiatan</th>
       <th>No. Dokumen</th>
       <th>Jenis Dokumen</th>
-      <th>Penyedia</th>
+      <th>Penyedia / Penerima</th>
       {!tanpaDana && <th>Sumber Dana</th>}
       <th>Akun</th>
       <th className="r">Nilai</th>
@@ -73,7 +73,7 @@ export function SelKegiatan({ k, tanpaDana = false, makBelumAda = false }: { k: 
       <td data-label="Jenis Dokumen">
         <Badge tone={dok.tone}>{k.jenisDokumen}</Badge>
       </td>
-      <td data-label="Penyedia">{k.penyedia}</td>
+      <td data-label={memakaiPenerima(k.jenisDokumen) ? "Penerima" : "Penyedia"}>{k.penyedia}</td>
       {!tanpaDana && (
         <td data-label="Sumber Dana">
           <BadgeDana dana={k.dana} />

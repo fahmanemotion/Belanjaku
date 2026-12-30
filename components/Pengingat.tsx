@@ -92,7 +92,7 @@ export default function Pengingat() {
           {butir.map((b) => (
             <Link
               key={b.kunci}
-              href={b.jenis === "hps" ? "/belanja" : b.alur === "Kontrak" ? "/kontrak" : "/pengadaan"}
+              href="/belanja"
               className={`pengingat-butir ${b.jenis}`}
               onClick={() => {
                 pilihDana(b.dana);

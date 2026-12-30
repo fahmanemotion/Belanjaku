@@ -362,7 +362,7 @@ export const nomorLangsung = (kegiatan: Kegiatan[]): NomorDipakai[] =>
       sebutan: `dokumen ${k.id}`,
       dana: k.dana,
       tahun: tahunDari(k.tanggal),
-      ...(k.jenisDokumen === "Invoice" ? { nomor: [], penyedia: { id: k.penyediaId, nomor: [k.noDokumen] } } : { nomor: [k.noDokumen] }),
+      ...(k.jenisDokumen === "Invoice" ? { nomor: [], penyedia: { id: k.penyediaId ?? "", nomor: [k.noDokumen] } } : { nomor: [k.noDokumen] }),
     }));
 
 /**

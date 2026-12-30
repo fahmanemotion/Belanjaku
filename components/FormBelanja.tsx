@@ -3,13 +3,15 @@
 /**
  * Formulir catat / ubah dokumen belanja dan konfirmasi hapusnya (menu Pencairan & Pengesahan).
  *   `langsung`      : honorarium, gaji, remunerasi, perjadin & invoice, tanpa paket pengadaan (izin belanja.langsung);
- *                     penerimanya dari Referensi → Penerima, khusus invoice dari Referensi → Penyedia
+ *                     penerimanya per nama dari Referensi → Nominatif Pegawai & Narasumber (components/IsianPenerima.tsx),
+ *                     khusus invoice dari Referensi → Penyedia
  *   tanpa `langsung`: hanya untuk mengubah Kwitansi/Kontrak lama yang dicatat sebelum v83 tanpa paket; yang baru selalu lewat
- *                     tahap Kwitansi / SPK (menu Belanja, Kwitansi, Kontrak)
+ *                     tahap Kwitansi / SPK di menu Belanja
  */
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Combobox, { type OpsiCombo } from "@/components/Combobox";
-import { useStore } from "@/components/StoreProvider";
+import IsianPenerima, { hitungPenerima, type PilihanPenerima } from "@/components/IsianPenerima";
+import { useStore, type KegiatanBaru } from "@/components/StoreProvider";
 import { CatatanMakTahun, useMakTahun } from "@/components/usePokTahun";
 import { Field, InputRupiah, Modal } from "@/components/ui";
 import { JENIS_DOKUMEN, adalahLangsung, akunSesuaiDana, cairOtomatis, infoJenisDokumen, memakaiPenerima, tahunTanggal, type Dana } from "@/lib/data";
@@ -18,9 +20,6 @@ import { akunDariMak } from "@/lib/mak";
 import { PesanGanda } from "@/components/IsianDokumen";
 import { BATAS_KWITANSI, nomorBelanjaGanda } from "@/lib/pengadaan";
 import type { JenisDokumen, Kegiatan, SumberDana } from "@/lib/types";
-
-/** Penerima bawaan pencatatan langsung: daftar nominatif (dari data awal Referensi → Penerima) */
-const PENERIMA_NOMINATIF = "daftar nominatif pegawai";
 
 /* ---------- Konfirmasi hapus (wajib alasan, tercatat di Riwayat Aktivitas) ---------- */
 export function KonfirmasiHapus({ k, onClose }: { k: Kegiatan; onClose: () => void }) {
@@ -76,19 +75,29 @@ export default function FormBelanja({
   /** dipanggil dengan sumber dana dokumen yang tersimpan */
   onSaved: (dana: SumberDana) => void;
 }) {
-  const { referensi, nomorDipakai, tambahKegiatan, editKegiatan, boleh, tahunAktif, pilihTahun, toast } = useStore();
+  const { referensi, nomorDipakai, tambahKegiatan, editKegiatan, penerimaDokumen, boleh, tahunAktif, pilihTahun, toast } = useStore();
   const [uraian, setUraian] = useState(awal?.uraian ?? "");
   const [jenisDokumen, setJenisDokumen] = useState<JenisDokumen | "">(awal?.jenisDokumen ?? (langsung ? "Honorarium" : "Kwitansi"));
   const [noDokumen, setNoDokumen] = useState(awal?.noDokumen ?? "");
-  /** honorarium dkk.: daftar Penerima (bawaan daftar nominatif); Invoice, Kwitansi & Kontrak: daftar Penyedia */
+  /** honorarium dkk.: pegawai & narasumber; Invoice, Kwitansi & Kontrak: satu penyedia */
   const kePenerima = memakaiPenerima(jenisDokumen);
-  const pihakBawaan = (penerima: boolean) =>
-    penerima ? (referensi.penerima.find((p) => p.aktif && p.nama.trim().toLowerCase() === PENERIMA_NOMINATIF)?.id ?? "") : "";
-  const [penyedia, setPenyedia] = useState(awal?.penyediaId ?? pihakBawaan(langsung));
-  const gantiJenis = (v: string) => {
-    setJenisDokumen(v as JenisDokumen);
-    if (memakaiPenerima(v) !== kePenerima) setPenyedia(pihakBawaan(memakaiPenerima(v)));
+  const [penyedia, setPenyedia] = useState(awal?.penyediaId ?? "");
+  const [penerima, setPenerima] = useState<PilihanPenerima>({});
+  /** penerima dokumen yang sedang diubah: dimuat dari database; null = belum, "gagal" = tidak bisa dimuat */
+  const [penerimaAwal, setPenerimaAwal] = useState<PilihanPenerima | "gagal" | null>(memakaiPenerima(awal?.jenisDokumen) ? null : {});
+  const muatPenerima = async (id: string) => {
+    setPenerimaAwal(null);
+    const r = await penerimaDokumen(id);
+    if (!r) return setPenerimaAwal("gagal");
+    const isi = Object.fromEntries(r.map((x) => [x.id, x.nilai ? String(x.nilai) : ""]));
+    setPenerimaAwal(isi);
+    setPenerima(isi);
   };
+  useEffect(() => {
+    if (awal && memakaiPenerima(awal.jenisDokumen)) muatPenerima(awal.id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const daftarPenerima = useMemo(() => hitungPenerima(penerima, jenisDokumen, referensi), [penerima, jenisDokumen, referensi]);
   const [unit, setUnit] = useState(awal?.unit ?? "");
   const [dana, setDana] = useState<SumberDana | "">(awal?.dana ?? danaAwal ?? "");
   const [mak, setMak] = useState(awal?.mak ?? "");
@@ -98,9 +107,8 @@ export default function FormBelanja({
 
   /* ---------- pilihan combobox: cukup nama / kode, tanpa keterangan tambahan ---------- */
   const opsiDokumen: OpsiCombo[] = JENIS_DOKUMEN.filter((j) => (adalahLangsung(j.value) ? boleh("belanja.langsung") : !langsung)).map((j) => ({ value: j.value, label: j.value }));
-  const daftarPihak = kePenerima ? referensi.penerima : referensi.penyedia;
   // yang nonaktif tetap tampil bila sudah dipakai dokumen ini (agar namanya terbaca, lalu bisa diganti)
-  const opsiPenyedia: OpsiCombo[] = daftarPihak
+  const opsiPenyedia: OpsiCombo[] = referensi.penyedia
     .filter((p) => p.aktif || p.id === awal?.penyediaId)
     .map((p) => ({ value: p.id, label: p.aktif ? p.nama : `${p.nama} (tidak aktif)` }));
   const opsiUnit: OpsiCombo[] = referensi.unit.map((u) => ({ value: u.kode, label: u.nama }));
@@ -116,7 +124,8 @@ export default function FormBelanja({
     [dana, daftarMak],
   );
   // Nilai tidak dibatasi sisa anggaran MAK (sisa anggaran baru berlaku saat pengesahan)
-  const n = Number(nilai);
+  const { dirinci } = daftarPenerima;
+  const n = kePenerima && dirinci ? daftarPenerima.total : Number(nilai);
   const kalimatNilai = n > 0 ? terbilang(n) : "";
   // nomor yang sudah dipakai dokumen lain langsung diperingatkan dan tidak bisa disimpan
   const ganda = nomorBelanjaGanda({ noDokumen, jenisDokumen, penyediaId: penyedia, tanggal: tgl }, nomorDipakai, awal);
@@ -128,11 +137,13 @@ export default function FormBelanja({
   };
 
   const simpan = async () => {
+    if (kePenerima && (penerimaAwal === null || penerimaAwal === "gagal")) return toast("Daftar penerima dokumen ini belum dimuat");
+    const { orang, terisi } = daftarPenerima;
     const kurang = [
       !uraian.trim() && "uraian kegiatan",
       !jenisDokumen && "jenis dokumen",
       !noDokumen.trim() && "nomor dokumen",
-      !penyedia && (kePenerima ? "penerima" : "penyedia"),
+      kePenerima ? orang.length === 0 && "penerima" : !penyedia && "penyedia",
       !unit && "unit kerja",
       !dana && "sumber dana",
       !mak && "Mata Anggaran Kegiatan",
@@ -146,8 +157,9 @@ export default function FormBelanja({
       toast(`MAK ${mak} tidak sesuai untuk sumber dana ${dana}`);
       return;
     }
+    if (kePenerima && dirinci && terisi < orang.length) return toast(`${orang.length - terisi} penerima belum diisi jumlahnya`);
     if (ganda) return toast(ganda);
-    const data = {
+    const data: KegiatanBaru = {
       uraian: uraian.trim(),
       unit,
       dana: dana as SumberDana,
@@ -155,8 +167,7 @@ export default function FormBelanja({
       akun: akunDariMak(mak),
       jenisDokumen: jenisDokumen as JenisDokumen,
       noDokumen: noDokumen.trim(),
-      penyediaId: penyedia,
-      penyedia: daftarPihak.find((p) => p.id === penyedia)?.nama ?? "",
+      ...(kePenerima ? { penerima: orang.map((o) => (dirinci ? { id: o.id, nilai: Number(penerima[o.id]) } : { id: o.id })) } : { penyediaId: penyedia }),
       nilai: n,
       tanggal: tgl,
     };
@@ -195,6 +206,9 @@ export default function FormBelanja({
       submitLabel={awal ? "Simpan Perubahan" : "Simpan Dokumen"}
       onSubmit={simpan}
       onClose={onClose}
+      lebar={langsung || memakaiPenerima(awal?.jenisDokumen)}
+      jaga={daftarPenerima.orang.length > 1}
+      nonaktif={kePenerima && penerimaAwal === null}
     >
       <Field label="Uraian kegiatan" full>
         <input value={uraian} onChange={(e) => setUraian(e.target.value)} placeholder={
@@ -208,21 +222,38 @@ export default function FormBelanja({
           } />
       </Field>
       <Field label="Jenis dokumen">
-        <Combobox value={jenisDokumen} onChange={gantiJenis} opsi={opsiDokumen} placeholder="Pilih jenis dokumen" />
+        <Combobox value={jenisDokumen} onChange={(v) => setJenisDokumen(v as JenisDokumen)} opsi={opsiDokumen} placeholder="Pilih jenis dokumen" />
       </Field>
       <Field label="No. dokumen">
         <input value={noDokumen} onChange={(e) => setNoDokumen(e.target.value)} placeholder={infoJenisDokumen(jenisDokumen || "Kwitansi").contohNo} aria-invalid={!!ganda || undefined} />
       </Field>
       <PesanGanda pesan={ganda ? [ganda] : []} />
-      <Field label={kePenerima ? "Penerima" : "Penyedia"} full>
-        <Combobox value={penyedia} onChange={setPenyedia} opsi={opsiPenyedia} placeholder={`Pilih ${kePenerima ? "penerima" : "penyedia"}`} teksCari={`Cari ${kePenerima ? "penerima" : "penyedia"}…`} />
-        {kePenerima && (
-          <small className="isian-catatan">
-            Untuk banyak orang pilih daftar nominatif; rincian per orang tetap di lampiran dokumennya. Penerima baru ditambahkan di Referensi → Penerima.
-          </small>
-        )}
-        {jenisDokumen === "Invoice" && <small className="isian-catatan">Penyedia listrik, air, atau internet yang belum ada ditambahkan Administrator di Referensi → Penyedia.</small>}
-      </Field>
+      {kePenerima ? (
+        penerimaAwal === null ? (
+          <p className="full isian-catatan">Memuat daftar penerima…</p>
+        ) : penerimaAwal === "gagal" ? (
+          <p className="full isian-catatan teks-peringatan">
+            Daftar penerima dokumen ini gagal dimuat.{" "}
+            <button type="button" className="bi-aksi" onClick={() => muatPenerima(awal!.id)}>
+              Coba lagi
+            </button>
+          </p>
+        ) : (
+          <>
+            {awal && memakaiPenerima(awal.jenisDokumen) && Object.keys(penerimaAwal).length === 0 && (
+              <p className="full isian-catatan">
+                Penerima yang tercatat sebelumnya: <b>{awal.penyedia}</b>. Pilih nama penerimanya di bawah.
+              </p>
+            )}
+            <IsianPenerima jenis={jenisDokumen} pilihan={penerima} awal={penerimaAwal} onChange={setPenerima} />
+          </>
+        )
+      ) : (
+        <Field label="Penyedia" full>
+          <Combobox value={penyedia} onChange={setPenyedia} opsi={opsiPenyedia} placeholder="Pilih penyedia" teksCari="Cari penyedia…" />
+          {jenisDokumen === "Invoice" && <small className="isian-catatan">Penyedia listrik, air, atau internet yang belum ada ditambahkan Administrator di Referensi → Penyedia.</small>}
+        </Field>
+      )}
       <Field label="Unit kerja">
         <Combobox value={unit} onChange={setUnit} opsi={opsiUnit} placeholder="Pilih unit kerja" teksCari="Cari unit kerja…" />
       </Field>
@@ -242,12 +273,17 @@ export default function FormBelanja({
         <CatatanMakTahun mak={mak} info={makTahun} />
       </Field>
       <Field label="Nilai (Rp)">
-        <InputRupiah value={nilai} onChange={setNilai} />
+        {kePenerima && dirinci ? (
+          <input className="isian-tetap" value={rupiah(n).replace(/^Rp\s*/, "")} readOnly tabIndex={-1} title="Jumlah semua penerima di atas" />
+        ) : (
+          <InputRupiah value={nilai} onChange={setNilai} />
+        )}
+        {kePenerima && dirinci && <small className="isian-catatan">Terjumlah sendiri dari daftar penerima.</small>}
         {kePenerima && jenisDokumen !== "Perjadin" && <small className="isian-catatan">Isi jumlah bruto (sebelum potongan pajak).</small>}
         {jenisDokumen === "Invoice" && <small className="isian-catatan">Isi jumlah total yang ditagihkan.</small>}
         {kalimatNilai && <small className="isian-catatan">{kalimatNilai.charAt(0).toUpperCase() + kalimatNilai.slice(1)}</small>}
         {jenisDokumen === "Kwitansi" && n > BATAS_KWITANSI && (
-          <small className="isian-catatan teks-peringatan">Kuitansi paling banyak Rp50 juta; di atasnya memakai Kontrak (SPK) lewat menu Kontrak.</small>
+          <small className="isian-catatan teks-peringatan">Kuitansi paling banyak Rp50 juta; di atasnya memakai SPK lewat menu Belanja.</small>
         )}
       </Field>
       <Field label="Tanggal dokumen">

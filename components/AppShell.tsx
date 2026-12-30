@@ -306,12 +306,12 @@ function AksesDitolak({ peran, tersembunyi }: { peran: string; tersembunyi: bool
       <h1>{tersembunyi ? "Menu ini sedang disembunyikan" : `Halaman ini bukan untuk peran ${peran}`}</h1>
       <p>
         {tersembunyi
-          ? "Datanya tidak dihapus. Dokumen belanja tetap diproses di menu Pencairan dan Pengesahan."
+          ? "Datanya tidak dihapus. Semua Kwitansi dan SPK dikerjakan di menu Belanja."
           : "Hubungi Administrator bila Anda memerlukan akses ke modul ini, atau kembali ke Dashboard."}
       </p>
-      <Link href="/dashboard" className="btn acc">
-        <Icon name="grid" />
-        Ke Dashboard
+      <Link href={tersembunyi ? "/belanja" : "/dashboard"} className="btn acc">
+        <Icon name={tersembunyi ? "cart" : "grid"} />
+        {tersembunyi ? "Ke menu Belanja" : "Ke Dashboard"}
       </Link>
     </section>
   );

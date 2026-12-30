@@ -21,9 +21,9 @@ export interface Kegiatan {
   uraian: string;
   noDokumen: string;
   jenisDokumen: JenisDokumen;
-  /** id penyedia di tabel referensi */
-  penyediaId: string;
-  /** nama penyedia (untuk tampilan) */
+  /** id penyedia di tabel referensi; kosong untuk honorarium, gaji, remunerasi & perjadin (penerimanya orang) */
+  penyediaId?: string;
+  /** untuk tampilan: nama penyedia, atau ringkasan penerimanya ("25 pegawai"; satu orang = namanya) */
   penyedia: string;
   dana: SumberDana;
   /** Mata Anggaran Kegiatan sesuai kertas kerja DIPA, mis. 1975.DAB.002.051.A.521211 */
@@ -41,7 +41,7 @@ export interface Kegiatan {
   pengesahan?: { nomor: string; tanggal: string };
   /** id pengguna pencatat dokumen — hanya dia yang boleh mengubah / menghapus selama belum dicairkan */
   dibuatOleh: string;
-  /** terisi bila dokumen terbit dari paket pengadaan (Kwitansi oleh PPK); diubah lewat menu Kwitansi (berkas modules/Pengadaan.tsx) */
+  /** terisi bila dokumen terbit dari paket pengadaan (Kwitansi oleh PPK); diubah lewat paketnya di menu Belanja */
   paketId?: string;
 }
 
@@ -200,6 +200,30 @@ export interface RefPenyedia {
   rekening: string;
 }
 
+export type KelompokPenerima = "pegawai" | "narasumber";
+
+/** Orang yang menerima honorarium, gaji, remunerasi & perjadin (tabel penerima; hanya terbaca peran yang mengelola atau mencatatnya) */
+export interface RefPenerima {
+  id: string;
+  kelompok: KelompokPenerima;
+  nama: string;
+  /** khusus pegawai */
+  nip: string;
+  /** khusus pegawai: PNS, PPPK, Pegawai BLU, Lainnya; boleh kosong */
+  status: string;
+  golongan: string;
+  jabatan: string;
+  /** khusus narasumber: instansi asal */
+  instansi: string;
+  npwp: string;
+  bank: string;
+  rekening: string;
+  aktif: boolean;
+}
+
+/** Satu penerima di dokumen belanja; nilai kosong = jumlah per orang tidak dirinci */
+export type PenerimaDokumen = Pick<RefPenerima, "id" | "kelompok" | "nama"> & Partial<Pick<RefPenerima, "nip" | "golongan" | "jabatan" | "instansi" | "bank" | "rekening">> & { nilai?: number };
+
 export interface RefDana {
   kode: SumberDana | string;
   nama: string;
@@ -211,8 +235,10 @@ export interface Referensi {
   unit: RefUnit[];
   /** badan usaha: Kwitansi, SPK & Invoice */
   penyedia: RefPenyedia[];
-  /** orang / daftar nominatif: honorarium, gaji, remunerasi & perjadin (tabel penyedia, kelompok penerima); bidang = keterangan */
-  penerima: RefPenyedia[];
+  /** daftar nominatif pegawai: honorarium, gaji, remunerasi & perjadin */
+  pegawai: RefPenerima[];
+  /** narasumber: honorarium & perjadin */
+  narasumber: RefPenerima[];
   dana: RefDana[];
 }
 

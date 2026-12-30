@@ -1,7 +1,7 @@
 /**
- * IMPOR REFERENSI DARI EXCEL (akun belanja, unit kerja, penyedia, penerima)
+ * IMPOR REFERENSI DARI EXCEL (akun belanja, unit kerja, penyedia, daftar nominatif pegawai)
  * ---------------------------------------------------------------
- * 1. Administrator (Penerima: juga bendahara & Operator Pencairan) mengunduh draft .xlsx (lembar isian + petunjuk + data yang sudah ada).
+ * 1. Administrator (pegawai: juga bendahara & Operator Pencairan) mengunduh draft .xlsx (lembar isian + petunjuk + data yang sudah ada).
  * 2. Draft diisi di Excel — kolom Jenis Belanja (akun) berupa pilihan/dropdown.
  * 3. Berkas diunggah: dibaca di browser, divalidasi per baris, lalu baris yang benar dikirim
  *    sekaligus ke RPC impor_referensi (database memeriksa ulang; kode/nama yang sudah ada dilewati).
@@ -9,12 +9,15 @@
  * Jenis belanja & sumber dana akun TIDAK disimpan terpisah: database menghitungnya dari kode akun
  * (51 Pegawai, 52 Barang, 53 Modal; 525 & 537 = BLU). Kolom Jenis Belanja dipakai sebagai cek silang
  * agar salah ketik kode ketahuan; bila dikosongkan, diisi otomatis dari kode.
+ *
+ * Pegawai: berkas Excel milik kepegawaian/bendahara boleh langsung diunggah asalkan ada judul kolom Nama; judul lain dikenali lewat `alias`.
  */
 import { bacaXlsxBernomor, buatXlsx, type LembarTulis } from "./xlsx";
+import { STATUS_PEGAWAI } from "./data";
 import type { Referensi } from "./types";
 
-export type JenisImpor = "akun" | "unit" | "penyedia" | "penerima";
-export const JENIS_IMPOR: JenisImpor[] = ["akun", "unit", "penyedia", "penerima"];
+export type JenisImpor = "akun" | "unit" | "penyedia" | "pegawai";
+export const JENIS_IMPOR: JenisImpor[] = ["akun", "unit", "penyedia", "pegawai"];
 export const bisaDiimpor = (j: string): j is JenisImpor => (JENIS_IMPOR as string[]).includes(j);
 
 /** Pilihan kolom Jenis Belanja di draft akun */
@@ -67,16 +70,32 @@ export const KOLOM_IMPOR: Record<JenisImpor, KolomImpor[]> = {
     { kunci: "bank", judul: "Bank", lebar: 16, maks: 80, contoh: "BANK BNI" },
     { kunci: "rekening", judul: "No. Rekening", lebar: 20, teks: true, maks: 40, contoh: "0123456789", alias: ["rekening", "nomor rekening"] },
   ],
-  penerima: [
-    { kunci: "nama", judul: "Nama Penerima", lebar: 36, wajib: true, min: 2, maks: 150, contoh: "Nama lengkap dan gelar", alias: ["nama", "penerima"] },
-    { kunci: "bidang", judul: "Keterangan", lebar: 30, maks: 150, contoh: "Dosen luar biasa" },
-    { kunci: "npwp", judul: "NPWP", lebar: 22, teks: true, maks: 40, contoh: "01.234.567.8-801.000" },
-    { kunci: "bank", judul: "Bank", lebar: 16, maks: 80, contoh: "BANK BNI" },
-    { kunci: "rekening", judul: "No. Rekening", lebar: 20, teks: true, maks: 40, contoh: "0123456789", alias: ["rekening", "nomor rekening"] },
+  pegawai: [
+    { kunci: "nama", judul: "Nama Pegawai", lebar: 36, wajib: true, min: 2, maks: 150, contoh: "Nama lengkap dan gelar", alias: ["nama", "pegawai", "nama lengkap", "nama lengkap dan gelar", "nama dan gelar", "nama dosen", "nama penerima", "penerima"] },
+    { kunci: "nip", judul: "NIP", lebar: 24, teks: true, maks: 40, contoh: "18 angka, tanpa spasi", alias: ["nip baru", "no nip", "nomor nip", "nip pppk", "nip nippppk", "nip nipppk", "nip nrp", "nip nik", "nomor induk pegawai"] },
+    { kunci: "status", judul: "Status Pegawai", lebar: 18, maks: 40, contoh: "PNS", alias: ["status", "status kepegawaian", "jenis pegawai", "jenis kepegawaian", "kepegawaian"] },
+    { kunci: "golongan", judul: "Golongan", lebar: 20, maks: 60, contoh: "Penata (III/c)", alias: ["gol", "pangkat", "gol ruang", "golongan ruang", "pangkat gol", "pangkat golongan", "pangkat gol ruang", "pangkat golongan ruang"] },
+    { kunci: "jabatan", judul: "Jabatan", lebar: 30, maks: 150, contoh: "Dosen", alias: ["nama jabatan", "jabatan terakhir"] },
+    { kunci: "npwp", judul: "NPWP", lebar: 22, teks: true, maks: 40, contoh: "01.234.567.8-801.000", alias: ["no npwp", "nomor npwp"] },
+    { kunci: "bank", judul: "Bank", lebar: 16, maks: 80, contoh: "BANK BNI", alias: ["nama bank"] },
+    { kunci: "rekening", judul: "No. Rekening", lebar: 20, teks: true, maks: 40, contoh: "0123456789", alias: ["rekening", "nomor rekening", "no rek", "nomor rek", "rek", "no rekening bank", "nomor rekening bank"] },
   ],
 };
 
-export const LABEL_IMPOR: Record<JenisImpor, string> = { akun: "Akun Belanja", unit: "Unit Kerja", penyedia: "Penyedia", penerima: "Penerima" };
+export const LABEL_IMPOR: Record<JenisImpor, string> = { akun: "Akun Belanja", unit: "Unit Kerja", penyedia: "Penyedia", pegawai: "Nominatif Pegawai" };
+
+/** Tulisan status di berkas kepegawaian → pilihan di aplikasi; yang lain diminta diperbaiki, tidak ditebak */
+const ALIAS_STATUS: Record<string, string> = {
+  cpns: "PNS", "asn pns": "PNS", "pns asn": "PNS",
+  p3k: "PPPK", "asn pppk": "PPPK", "pppk asn": "PPPK",
+  blu: "Pegawai BLU", "tenaga blu": "Pegawai BLU", "non asn blu": "Pegawai BLU", "pegawai non asn blu": "Pegawai BLU",
+  "lain lain": "Lainnya", honorer: "Lainnya", ppnpn: "Lainnya", "non asn": "Lainnya", "non pns": "Lainnya",
+};
+/** NIP ditulis angka saja, tanpa spasi, titik, atau tanda petik di depannya (sama dengan app.rapikan_nip) */
+const rapikanNip = (s: string) => {
+  const t = s.replace(/^nip\b[\s.:]*/i, "").trim();
+  return /^\d[\d .-]*$/.test(t) ? t.replace(/\D/g, "") : t;
+};
 const BARIS_DRAFT = 1000;
 export const MAKS_BARIS_IMPOR = 1000;
 
@@ -92,7 +111,12 @@ export function buatDraftReferensi(jenis: JenisImpor, ref: Referensi): Blob {
     baris: [kolom.map((k) => (k.wajib ? `${k.judul} *` : k.judul))],
     judul: true,
     teks: kolom.flatMap((k, i) => (k.teks ? [i] : [])),
-    pilihan: jenis === "akun" ? { kolom: 2, daftar: PILIHAN_JENIS_AKUN, sampaiBaris: BARIS_DRAFT + 1, judul: "Jenis Belanja" } : undefined,
+    pilihan:
+      jenis === "akun"
+        ? { kolom: 2, daftar: PILIHAN_JENIS_AKUN, sampaiBaris: BARIS_DRAFT + 1, judul: "Jenis Belanja" }
+        : jenis === "pegawai"
+          ? { kolom: 2, daftar: STATUS_PEGAWAI, sampaiBaris: BARIS_DRAFT + 1, judul: "Status Pegawai" }
+          : undefined,
   };
 
   const aturan: string[] = {
@@ -111,10 +135,11 @@ export function buatDraftReferensi(jenis: JenisImpor, ref: Referensi): Blob {
       "Kolom lain boleh dikosongkan; pimpinan, alamat, NPWP, bank, dan rekening dicetak di dokumen pengadaan.",
       "Penyedia baru langsung berstatus Aktif.",
     ],
-    penerima: [
-      "Nama Penerima: 2–150 karakter, tidak boleh sama dengan penerima atau penyedia lain.",
-      "Kolom lain boleh dikosongkan. Untuk pembayaran ke banyak orang sekaligus cukup pakai Daftar nominatif pegawai.",
-      "Penerima baru langsung berstatus Aktif.",
+    pegawai: [
+      "Nama Pegawai: 2–150 karakter. NIP sebaiknya diisi supaya dua orang dengan nama yang sama bisa dibedakan.",
+      "NIP, NPWP, dan No. Rekening: ketik di kolom berformat Teks (draft ini sudah diatur), supaya angkanya tidak dibulatkan Excel.",
+      `Status Pegawai: pilih dari daftar (dropdown): ${STATUS_PEGAWAI.join(", ")}. Boleh dikosongkan.`,
+      "Kolom lain boleh dikosongkan. Pegawai baru langsung berstatus Aktif.",
     ],
   }[jenis];
   const petunjuk: LembarTulis = {
@@ -157,12 +182,13 @@ export function buatDraftReferensi(jenis: JenisImpor, ref: Referensi): Blob {
             judul: true,
             teks: [0],
           }
-        : jenis === "penerima"
+        : jenis === "pegawai"
           ? {
               nama: "Sudah Ada",
-              lebar: [36, 30, 12],
-              baris: [["Nama Penerima", "Keterangan", "Status"], ...ref.penerima.map((p) => [p.nama, p.bidang, p.aktif ? "Aktif" : "Tidak aktif"])],
+              lebar: [36, 24, 18, 12],
+              baris: [["Nama Pegawai", "NIP", "Status Pegawai", "Status"], ...ref.pegawai.map((p) => [p.nama, p.nip, p.status, p.aktif ? "Aktif" : "Tidak aktif"])],
               judul: true,
+              teks: [1],
             }
           : {
             nama: "Sudah Ada",
@@ -173,7 +199,7 @@ export function buatDraftReferensi(jenis: JenisImpor, ref: Referensi): Blob {
   return buatXlsx([isian, petunjuk, ada]);
 }
 
-export const namaBerkasDraft = (jenis: JenisImpor) => `draft-referensi-${jenis === "akun" ? "akun-belanja" : jenis === "unit" ? "unit-kerja" : jenis}.xlsx`;
+export const namaBerkasDraft = (jenis: JenisImpor) => `draft-referensi-${jenis === "akun" ? "akun-belanja" : jenis === "unit" ? "unit-kerja" : jenis === "pegawai" ? "nominatif-pegawai" : jenis}.xlsx`;
 
 /* =========================================================
    Baca & validasi unggahan
@@ -231,13 +257,38 @@ export async function bacaImporReferensi(jenis: JenisImpor, file: File, ref: Ref
   const namaUnitAda = new Map(ref.unit.map((u) => [u.nama.toLowerCase(), u.kode]));
   const kodeUnitAda = new Set(ref.unit.map((u) => u.kode));
   const kodeAkunAda = new Set(ref.akun.map((a) => a.kode));
-  // nama tidak boleh kembar di Penyedia maupun Penerima (satu tabel di database)
-  const namaPihakAda = new Set([...ref.penyedia, ...ref.penerima].map((p) => p.nama.toLowerCase()));
+  const namaPenyediaAda = new Set(ref.penyedia.map((p) => p.nama.toLowerCase()));
+  // pegawai: NIP yang sama, atau nama yang sama bila salah satunya tanpa NIP = orang yang sama (sama dengan app.orang_kembar)
+  const pegawaiAda = ref.pegawai.map((p) => ({ nama: p.nama, nip: p.nip, baris: 0 }));
+  const pegawaiBerkas: typeof pegawaiAda = [];
+  const orangSama = (daftar: typeof pegawaiAda, nama: string, nip: string) =>
+    (nip && daftar.find((p) => p.nip === nip)) || daftar.find((p) => (!nip || !p.nip) && p.nama.toLowerCase() === nama.toLowerCase());
 
   for (const b of data) {
     const v: Record<string, string> = {};
     for (const c of kolom) v[c.kunci] = peta.has(c.kunci) ? teksSel(b.sel[peta.get(c.kunci)!]) : "";
     const salah: string[] = [];
+    if (jenis === "pegawai") {
+      for (const c of kolom) {
+        const asal = peta.has(c.kunci) ? b.sel[peta.get(c.kunci)!] : undefined;
+        if (c.teks) v[c.kunci] = v[c.kunci].replace(/^['’`]+/, ""); // tanda petik penanda teks yang ikut tersalin
+        // Excel hanya menyimpan 15 angka: NIP 18 digit yang diketik sebagai angka sudah berubah di berkasnya
+        if (c.teks && ((typeof asal === "number" && Math.abs(asal) >= 1e15) || /^\d[.,]\d+E\+?\d+$/i.test(v[c.kunci]))) {
+          salah.push(`${c.judul} tersimpan sebagai angka sehingga digit akhirnya berubah di Excel; ubah format kolomnya menjadi Teks lalu ketik ulang`);
+          v[c.kunci] = "";
+        } else if (/^[-–—]+$/.test(v[c.kunci])) v[c.kunci] = "";
+      }
+      v.nip = rapikanNip(v.nip);
+      // tiga angka terakhir NIP adalah nomor urut (mulai 001); 000 = sisa pembulatan Excel yang sudah menjadi teks
+      if (/^\d{15}000$/.test(v.nip)) {
+        salah.push("NIP berakhiran 000: digit akhirnya sudah berubah di Excel, tulis ulang NIP-nya");
+        v.nip = "";
+      }
+      const st = normal(v.status);
+      const dikenal = STATUS_PEGAWAI.find((x) => normal(x) === st) ?? ALIAS_STATUS[st];
+      if (v.status && !dikenal) salah.push(`Status Pegawai "${v.status}" tidak ada di pilihan (${STATUS_PEGAWAI.join(", ")})`);
+      else v.status = dikenal ?? "";
+    }
     for (const c of kolom) {
       if (c.wajib && !v[c.kunci]) salah.push(`${c.judul} wajib diisi`);
       else if (v[c.kunci] && (v[c.kunci].length > c.maks || (c.min && v[c.kunci].length < c.min)))
@@ -269,10 +320,20 @@ export async function bacaImporReferensi(jenis: JenisImpor, file: File, ref: Ref
       sudah = kodeUnitAda.has(v.kode);
       const pemilikNama = namaUnitAda.get(v.nama.toLowerCase());
       if (!sudah && pemilikNama && pemilikNama !== v.kode) salah.push(`Nama Unit Kerja sudah dipakai unit ${pemilikNama}`);
+    } else if (jenis === "pegawai") {
+      label = v.nama;
+      if (v.nama) {
+        const lain = orangSama(pegawaiAda, v.nama, v.nip);
+        sudah = !!lain;
+        if (lain && lain.nama.toLowerCase() !== v.nama.toLowerCase()) label = `${v.nama} (NIP-nya terdaftar atas nama ${lain.nama})`;
+        const kembar = orangSama(pegawaiBerkas, v.nama, v.nip);
+        if (kembar) salah.push(`sama dengan baris ${kembar.baris} di berkas ini`);
+        else pegawaiBerkas.push({ nama: v.nama, nip: v.nip, baris: b.no });
+      }
     } else {
       kunci = v.nama.toLowerCase();
       label = v.nama;
-      sudah = namaPihakAda.has(kunci);
+      sudah = namaPenyediaAda.has(kunci);
     }
 
     if (kunci && kunciDipakai.has(kunci)) salah.push(`sama dengan baris ${kunciDipakai.get(kunci)} di berkas ini`);
