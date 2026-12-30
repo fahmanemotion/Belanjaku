@@ -34,6 +34,7 @@ import {
   type PaguTarget,
 } from "@/lib/target";
 import type { TargetPenarikan } from "@/lib/types";
+import { simpanBerkas } from "@/lib/xlsx";
 
 export default function Perencanaan() {
   const { target, blokir, boleh, simpanTarget, muatPaguTarget, dataPokFa, tahunAktif: tahun, pilihTahun, versiPok, toast } = useStore();
@@ -101,14 +102,7 @@ export default function Perencanaan() {
   };
 
   const unduhDraft = () => {
-    const url = URL.createObjectURL(buatDraftTarget(tahun, isian, pagu));
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `draft-hal-iii-dipa-${tahun}.xlsx`;
-    document.body.append(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 2000);
+    simpanBerkas(buatDraftTarget(tahun, isian, pagu), `draft-hal-iii-dipa-${tahun}.xlsx`);
   };
   const bacaBerkas = async (e: ChangeEvent<HTMLInputElement>) => {
     const f = e.target.files?.[0];

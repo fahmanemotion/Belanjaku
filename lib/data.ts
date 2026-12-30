@@ -4,10 +4,11 @@
  * Data transaksi (pengajuan, pencairan, pengesahan, pengguna, referensi, aktivitas, Kertas Kerja POK)
  * sudah diambil dari database Supabase — lihat components/StoreProvider.tsx dan lib/db.ts.
  */
-import type { JenisAktivitas, JenisDokumen, JenisPencairan, Kegiatan, ModulAktivitas, Peran, StatusBelanja } from "./types";
+import type { JenisAktivitas, JenisDokumen, JenisPencairan, Kegiatan, ModulAktivitas, Peran, Rekap, StatusBelanja } from "./types";
 
 export const TAHUN_ANGGARAN = 2026;
 export const KODE_DIPA = "DIPA 022.12.4.287494";
+export const INSTANSI = "Politeknik Ilmu Pelayaran Makassar";
 
 /* ---------- Sumber dana & jenis belanja ---------- */
 
@@ -192,6 +193,15 @@ export const tujuanBelanja = (dana: string) => (cairOtomatis(dana) ? "Daftar Pen
 /** Status belanja untuk tampilan: belanja RM yang belum disahkan berstatus Dicairkan */
 export const statusBelanja = (dana: string, status: StatusBelanja): StatusBelanja =>
   cairOtomatis(dana) && status === "Belum dicairkan" ? "Dicairkan" : status;
+
+/** Nomor semu baris "Pencairan otomatis" di Riwayat Pencairan RM: belanja RM yang belum disahkan (belum punya rekap) */
+export const NOMOR_OTOMATIS = "OTOMATIS";
+/** Uraian rekap untuk tabel riwayat: CAIR-2026-0001 → "Pencairan 01", SAH-2026-0012 → "Pengesahan 12" */
+export function labelRekap(r: Pick<Rekap, "nomor" | "jenisRekap">): string {
+  if (r.nomor === NOMOR_OTOMATIS) return "Pencairan otomatis";
+  const urut = Number(r.nomor.split("-").pop());
+  return `${r.jenisRekap === "pencairan" ? "Pencairan" : "Pengesahan"} ${Number.isFinite(urut) ? String(urut).padStart(2, "0") : r.nomor}`;
+}
 
 /** Mekanisme pembayaran pada rekap pencairan */
 export const JENIS_PENCAIRAN: { value: JenisPencairan; label: string }[] = [

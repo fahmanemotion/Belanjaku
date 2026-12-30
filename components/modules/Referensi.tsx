@@ -20,6 +20,7 @@ import {
   type JenisImpor,
 } from "@/lib/imporReferensi";
 import type { RefAkun, RefDana, RefPenerima, RefPenyedia, RefUnit } from "@/lib/types";
+import { simpanBerkas } from "@/lib/xlsx";
 
 type Jenis = JenisReferensi;
 type Baris = RefAkun | RefUnit | RefPenyedia | RefPenerima | RefDana;
@@ -75,14 +76,7 @@ export default function Referensi() {
   /** Draft Excel: lembar isian (kolom Jenis Belanja berupa dropdown untuk akun) + petunjuk + data yang sudah ada */
   const unduhDraft = () => {
     if (!bisaDiimpor(tab)) return;
-    const url = URL.createObjectURL(buatDraftReferensi(tab, referensi));
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = namaBerkasDraft(tab);
-    document.body.append(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 2000);
+    simpanBerkas(buatDraftReferensi(tab, referensi), namaBerkasDraft(tab));
   };
   const bacaBerkas = async (e: ChangeEvent<HTMLInputElement>) => {
     const f = e.target.files?.[0];

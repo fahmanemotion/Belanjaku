@@ -38,6 +38,7 @@ import Combobox, { type OpsiCombo } from "@/components/Combobox";
 import PilihTahun, { DiTahunLain } from "@/components/PilihTahun";
 import { useStore } from "@/components/StoreProvider";
 import { useMakBelumAda, useMakTahun } from "@/components/usePokTahun";
+import TombolUnduhRekap from "@/components/UnduhRekap";
 import { Badge, BadgeDana, DiTabelLain, EmptyRow, Field, Modal, PageHead, Paginasi, PilihDana, Saring, SearchBox, Status, useHalaman, type Tone } from "@/components/ui";
 import type { Izin } from "@/lib/akses";
 import {
@@ -47,19 +48,21 @@ import {
   JENIS_DOKUMEN,
   JENIS_PENCAIRAN,
   NAMA_DANA,
+  NOMOR_OTOMATIS,
   adalahLangsung,
   cairOtomatis,
   diTahun,
   infoJenisDokumen,
   jenisBelanjaDariAkun,
   jumlah,
+  labelRekap,
   sudahDicairkan,
   tahunTanggal,
   type Dana,
 } from "@/lib/data";
 import { desimal, hariIni, rupiah, rupiahSingkat, tanggal, tanggalJam } from "@/lib/format";
 import type { AnggaranMak, JenisDokumen, JenisPencairan, JenisRekap, Kegiatan, Rekap } from "@/lib/types";
-import { buatXlsx } from "@/lib/xlsx";
+import { buatXlsx, simpanBerkas } from "@/lib/xlsx";
 import { PesanGanda } from "@/components/IsianDokumen";
 import { referensiGanda } from "@/lib/pengadaan";
 
@@ -133,15 +136,7 @@ const KONFIG: Record<JenisRekap, Konfig> = {
 };
 
 const jml = (n: number) => desimal(n, 0);
-/** Uraian rekap untuk tabel riwayat: CAIR-2026-0001 → "Pencairan 01", SAH-2026-0012 → "Pengesahan 12" */
-export function labelRekap(r: Pick<Rekap, "nomor" | "jenisRekap">): string {
-  if (r.nomor === NOMOR_OTOMATIS) return "Pencairan otomatis";
-  const urut = Number(r.nomor.split("-").pop());
-  return `${r.jenisRekap === "pencairan" ? "Pencairan" : "Pengesahan"} ${Number.isFinite(urut) ? String(urut).padStart(2, "0") : r.nomor}`;
-}
 const totalNilai = (xs: Kegiatan[]) => jumlah(xs.map((k) => k.nilai));
-/** Nomor semu baris "Pencairan otomatis" di Riwayat Pencairan RM: belanja RM yang belum disahkan (belum punya rekap) */
-const NOMOR_OTOMATIS = "OTOMATIS";
 /** Belanja RM yang dicairkan otomatis dan menunggu pengesahan (rekap pencairannya baru dibuat saat disahkan) */
 const tungguOtomatis = (k: Kegiatan) => cairOtomatis(k.dana) && !k.pencairan && !k.pengesahan;
 const lawan = (d: Dana): Dana => (d === "RM" ? "BLU" : "RM");
@@ -265,6 +260,7 @@ export default function RekapBelanja({ jenis }: { jenis: JenisRekap }) {
         actions={
           <>
             <PilihTahun />
+            <TombolUnduhRekap menu={jenis} />
             {bisaLangsung && (
               <button type="button" className="btn acc" onClick={() => setCatat(true)}>
                 <Icon name="plus" />
@@ -1104,14 +1100,7 @@ function RincianKegiatan({
         tebal: [baris.length + 1],
       },
     ]);
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `rincian-${proses}-${banyak ? "RM-BLU" : grup[0].dana}-${tanggalRekap}.xlsx`;
-    document.body.append(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 2000);
+    simpanBerkas(blob, `rincian-${proses}-${banyak ? "RM-BLU" : grup[0].dana}-${tanggalRekap}.xlsx`);
   };
 
   return (

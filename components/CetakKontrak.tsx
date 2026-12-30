@@ -14,7 +14,8 @@ import Icon from "./Icon";
 import LembarDokumen from "./LembarDokumen";
 import PilihDokumen from "./PilihDokumen";
 import { useStore } from "./StoreProvider";
-import { INSTANSI, KOSONG, LEBAR_A4, Kaki, Kop, Kv, LembarKelengkapan, Rp, RpSatuan, Ttd, TtdDua, barisItem, bawahPejabat, bawahPenyedia, browserChromium, tandaTerima } from "./CetakPengadaan";
+import { KOSONG, LEBAR_A4, Kaki, Kop, Kv, LembarKelengkapan, Rp, RpSatuan, Ttd, TtdDua, barisItem, bawahPejabat, bawahPenyedia, browserChromium, tandaTerima } from "./CetakPengadaan";
+import { INSTANSI } from "@/lib/data";
 import {
   KELENGKAPAN_PENAWARAN,
   TAHAP_KONTRAK,

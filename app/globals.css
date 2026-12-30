@@ -492,6 +492,8 @@ tfoot td { background: var(--sub); font-weight: 700; border-top: 1px solid var(-
 
 /* ---------- Tabel & kontrol ---------- */
 .tbar { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+/* di kepala halaman latarnya sama dengan pilihan tahun, supaya bentuk tombolnya terlihat */
+.head .tbar .btn.soft:not(:hover) { background: var(--panel); }
 .search { display: flex; align-items: center; gap: 8px; border: 1px solid var(--line); border-radius: 999px; padding: 8px 14px; min-width: 0; background: var(--panel); }
 .search svg { width: 16px; height: 16px; color: var(--muted); flex: none; }
 .search input { border: 0; outline: 0; background: transparent; width: 210px; max-width: 100%; }
@@ -2080,6 +2082,11 @@ button.doc-chip:hover { background: color-mix(in srgb, var(--accent) 10%, var(--
 .form fieldset.cek-grup { margin: 0; padding: 10px 12px 12px; border: 1px solid var(--line); border-radius: 12px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 14px; }
 .form fieldset.cek-grup legend { padding: 0 6px; font-size: 12.5px; font-weight: 600; color: var(--muted); }
 .form .peringatan-isian.netral { background: var(--sub); color: var(--ink); font-weight: 500; }
+/* Jendela Download rekap: isi yang akan diunduh, satu baris per sumber dana */
+.form .unduh-isi { display: grid; gap: 6px; font-size: 13.5px; }
+.form .unduh-isi div { display: grid; grid-template-columns: 1fr auto minmax(120px, auto); align-items: baseline; gap: 14px; }
+.form .unduh-isi div b { text-align: right; }
+.form .unduh-isi small { color: var(--muted); font-size: 12px; line-height: 1.45; }
 .teks-peringatan, .form .isian-catatan.teks-peringatan { color: var(--warn); font-weight: 600; }
 .teks-galat { color: var(--bad); font-weight: 600; }
 @media (max-width: 767px) { .form fieldset.cek-grup { grid-template-columns: minmax(0, 1fr); } }

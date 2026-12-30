@@ -177,6 +177,23 @@ export interface LembarTulis {
   pilihan?: { kolom: number; daftar: string[]; sampaiBaris: number; judul: string };
   /** baris-baris (indeks 0) yang ditebalkan, mis. judul bagian pada lembar petunjuk */
   tebal?: number[];
+  /** tabel rekap siap cetak (lihat TabelTulis); tidak dipakai bersama `judul`, `teks`, dan `tebal` */
+  tabel?: TabelTulis;
+}
+
+/**
+ * Tabel bergaris siap cetak: baris sebelum `kepala` adalah judul rekap (baris pertama besar), `kepala` = judul kolom (dibekukan, bisa
+ * disaring, dan diulang di tiap halaman cetak), lalu datanya sampai sebelum baris `total`. Halaman melintang, selebar kertas A4.
+ */
+export interface TabelTulis {
+  kepala: number;
+  total: number;
+  /** indeks kolom berisi rupiah; di baris total dijumlahkan dengan rumus yang mengikuti saringan Excel */
+  uang: number[];
+  /** indeks kolom berisi tanggal ISO, ditulis sebagai tanggal Excel */
+  tanggal: number[];
+  /** indeks kolom yang ditulis di tengah */
+  tengah: number[];
 }
 
 const escXml = (s: string) =>
@@ -194,16 +211,64 @@ const hurufKolom = (k: number): string => {
   return s;
 };
 
-/** Gaya sel: 0 biasa · 1 judul kolom (tebal, berlatar) · 2 teks · 3 tebal */
+/**
+ * Gaya sel: 0 biasa · 1 judul kolom (tebal, berlatar) · 2 teks · 3 tebal
+ * Tabel rekap (bergaris hitam): 4 judul rekap · 5 judul kolom · 6 teks · 7 rupiah · 8 tanggal · 9 tengah · 10 total · 11 total rupiah
+ */
 const GAYA = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
-<fonts count="2"><font><sz val="11"/><name val="Calibri"/><family val="2"/></font><font><b/><sz val="11"/><name val="Calibri"/><family val="2"/></font></fonts>
+<numFmts count="1"><numFmt numFmtId="164" formatCode="dd/mm/yyyy"/></numFmts>
+<fonts count="3"><font><sz val="11"/><name val="Calibri"/><family val="2"/></font><font><b/><sz val="11"/><name val="Calibri"/><family val="2"/></font><font><b/><sz val="14"/><name val="Calibri"/><family val="2"/></font></fonts>
 <fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFDE7D9"/><bgColor indexed="64"/></patternFill></fill></fills>
-<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>
+<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border>${["left", "right", "top", "bottom"].map((s) => `<${s} style="thin"><color rgb="FF000000"/></${s}>`).join("")}<diagonal/></border></borders>
 <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
-<cellXfs count="4"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="49" fontId="1" fillId="2" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1"/><xf numFmtId="49" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/></cellXfs>
+<cellXfs count="12"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="49" fontId="1" fillId="2" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1"/><xf numFmtId="49" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1"/>${[
+  [49, 1, 2, "center", "center"],
+  [49, 0, 0, "left", "top"],
+  [3, 0, 0, "right", "top"],
+  [164, 0, 0, "center", "top"],
+  [0, 0, 0, "center", "top"],
+  [49, 1, 2, "left", "center"],
+  [3, 1, 2, "right", "center"],
+]
+  .map(
+    ([format, huruf, latar, datar, tegak]) =>
+      `<xf numFmtId="${format}" fontId="${huruf}" fillId="${latar}" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="${datar}" vertical="${tegak}" wrapText="1"/></xf>`,
+  )
+  .join("")}</cellXfs>
 <cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>
 </styleSheet>`;
+
+/** 2026-12-31 → nomor hari Excel */
+const nomorHari = (iso: string): number | null => {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso);
+  return m ? Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])) / 86_400_000 + 25_569 : null;
+};
+
+/** Isi <sheetData> lembar bertabel; sel kosong di dalam tabel tetap bergaris */
+function barisTabel(l: LembarTulis, t: TabelTulis): string {
+  const sel = (v: Sel | null | undefined, k: number, r: number): string => {
+    const ref = `${hurufKolom(k)}${r + 1}`;
+    const teks = (gaya: number) =>
+      v === null || v === undefined || v === "" ? (gaya >= 5 ? `<c r="${ref}" s="${gaya}"/>` : "") : `<c r="${ref}" s="${gaya}" t="inlineStr"><is><t xml:space="preserve">${escXml(String(v))}</t></is></c>`;
+    if (r < t.kepala) return teks(r === 0 ? 4 : 0);
+    if (r === t.kepala) return teks(5);
+    const uang = t.uang.includes(k);
+    if (r === t.total) {
+      if (!uang) return teks(10);
+      const rumus = t.total > t.kepala + 1 ? `<f>SUBTOTAL(109,${hurufKolom(k)}${t.kepala + 2}:${hurufKolom(k)}${t.total})</f>` : "";
+      return `<c r="${ref}" s="11">${rumus}<v>${Number(v) || 0}</v></c>`;
+    }
+    if (uang && typeof v === "number") return `<c r="${ref}" s="7"><v>${v}</v></c>`;
+    const hari = t.tanggal.includes(k) ? nomorHari(String(v ?? "")) : null;
+    if (hari !== null) return `<c r="${ref}" s="8"><v>${hari}</v></c>`;
+    if (typeof v === "number") return `<c r="${ref}" s="9"><v>${v}</v></c>`;
+    return teks(t.tengah.includes(k) || t.tanggal.includes(k) ? 9 : 6);
+  };
+  return l.baris.map((b, r) => `<row r="${r + 1}">${l.lebar.map((_, k) => sel(b[k], k, r)).join("")}</row>`).join("");
+}
+/** Sel judul kolom s.d. baris data terakhir: "A6:P40" (`tetap`: "$A$6:$P$40") */
+const daerahTabel = (l: LembarTulis, t: TabelTulis, tetap = "") => `${tetap}A${tetap}${t.kepala + 1}:${tetap}${hurufKolom(l.lebar.length - 1)}${tetap}${Math.max(t.total, t.kepala + 1)}`;
 
 function xmlLembar(l: LembarTulis): string {
   const teks = new Set(l.teks ?? []);
@@ -211,7 +276,8 @@ function xmlLembar(l: LembarTulis): string {
   const kolom = l.lebar
     .map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"${teks.has(i) ? ' style="2"' : ""}/>`)
     .join("");
-  const baris = l.baris
+  const t = l.tabel;
+  const baris = t ? barisTabel(l, t) : l.baris
     .map((b, r) => {
       const sel = b
         .map((v, k) => {
@@ -226,15 +292,20 @@ function xmlLembar(l: LembarTulis): string {
       return `<row r="${r + 1}">${sel}</row>`;
     })
     .join("");
-  const beku = l.judul
-    ? `<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/><selection pane="bottomLeft" activeCell="A2" sqref="A2"/></sheetView></sheetViews>`
+  const bekuDi = t ? t.kepala + 1 : l.judul ? 1 : 0;
+  const beku = bekuDi
+    ? `<sheetViews><sheetView workbookViewId="0"><pane ySplit="${bekuDi}" topLeftCell="A${bekuDi + 1}" activePane="bottomLeft" state="frozen"/><selection pane="bottomLeft" activeCell="A${bekuDi + 1}" sqref="A${bekuDi + 1}"/></sheetView></sheetViews>`
     : `<sheetViews><sheetView workbookViewId="0"/></sheetViews>`;
   const p = l.pilihan;
   const validasi = p
     ? `<dataValidations count="1"><dataValidation type="list" allowBlank="1" showInputMessage="1" showErrorMessage="1" errorStyle="stop" errorTitle="${escXml(p.judul)}" error="Pilih salah satu dari daftar." promptTitle="${escXml(p.judul)}" prompt="Pilih dari daftar" sqref="${hurufKolom(p.kolom)}2:${hurufKolom(p.kolom)}${p.sampaiBaris}"><formula1>"${escXml(p.daftar.join(","))}"</formula1></dataValidation></dataValidations>`
     : "";
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">${beku}<sheetFormatPr defaultRowHeight="15"/><cols>${kolom}</cols><sheetData>${baris}</sheetData>${validasi}<pageMargins left="0.7" right="0.7" top="0.75" bottom="0.75" header="0.3" footer="0.3"/></worksheet>`;
+<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">${t ? '<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>' : ""}${beku}<sheetFormatPr defaultRowHeight="15"/><cols>${kolom}</cols><sheetData>${baris}</sheetData>${t ? `<autoFilter ref="${daerahTabel(l, t)}"/>` : ""}${validasi}${
+    t
+      ? '<pageMargins left="0.4" right="0.4" top="0.5" bottom="0.6" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/><headerFooter><oddFooter>&amp;RHalaman &amp;P dari &amp;N</oddFooter></headerFooter>'
+      : '<pageMargins left="0.7" right="0.7" top="0.75" bottom="0.75" header="0.3" footer="0.3"/>'
+  }</worksheet>`;
 }
 
 /* ---------- zip tanpa kompresi (metode 0) ---------- */
@@ -303,6 +374,16 @@ function zip(berkas: { nama: string; isi: string }[]): Uint8Array {
 /** Workbook .xlsx dari satu atau beberapa lembar (lembar pertama dibuka saat berkas dibuka) */
 export function buatXlsx(lembar: LembarTulis[]): Blob {
   const namaLembar = lembar.map((l) => l.nama.replace(/[[\]:*?/\\]/g, " ").slice(0, 31));
+  // judul kolom tabel diulang di tiap halaman cetak; daerah saringannya dicatat seperti yang ditulis Excel sendiri
+  const namaDaerah = lembar.flatMap((l, i) => {
+    if (!l.tabel) return [];
+    const di = `'${escXml(namaLembar[i].replace(/'/g, "''"))}'!`;
+    const r = l.tabel.kepala + 1;
+    return [
+      `<definedName name="_xlnm._FilterDatabase" localSheetId="${i}" hidden="1">${di}${daerahTabel(l, l.tabel, "$")}</definedName>`,
+      `<definedName name="_xlnm.Print_Titles" localSheetId="${i}">${di}$${r}:$${r}</definedName>`,
+    ];
+  });
   const berkas = [
     {
       nama: "[Content_Types].xml",
@@ -321,7 +402,7 @@ export function buatXlsx(lembar: LembarTulis[]): Blob {
       isi: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><bookViews><workbookView activeTab="0"/></bookViews><sheets>${namaLembar
         .map((n, i) => `<sheet name="${escXml(n)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`)
-        .join("")}</sheets></workbook>`,
+        .join("")}</sheets>${namaDaerah.length ? `<definedNames>${namaDaerah.join("")}</definedNames>` : ""}</workbook>`,
     },
     {
       nama: "xl/_rels/workbook.xml.rels",
@@ -335,4 +416,16 @@ export function buatXlsx(lembar: LembarTulis[]): Blob {
   ];
   const data = zip(berkas);
   return new Blob([data.buffer as ArrayBuffer], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+}
+
+/** Simpan berkas ke folder unduhan browser */
+export function simpanBerkas(berkas: Blob, nama: string) {
+  const url = URL.createObjectURL(berkas);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = nama;
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
 }

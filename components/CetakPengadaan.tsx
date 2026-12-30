@@ -41,12 +41,12 @@ import {
   type KodeDokumen,
   type Total,
 } from "@/lib/pengadaan";
+import { INSTANSI } from "@/lib/data";
 import type { DataPejabat, DataPenyedia, ItemPaket, Paket } from "@/lib/types";
 import { KOP_PIP, LOGO_KAN, LOGO_SGS_21001, LOGO_SGS_9001 } from "@/lib/gambarDokumen";
 
 /** Lebar kertas A4 dalam piksel CSS (210 mm) — untuk mengecilkan pratinjau di layar sempit */
 export const LEBAR_A4 = 794;
-export const INSTANSI = "Politeknik Ilmu Pelayaran Makassar";
 export const KOSONG = "…………………………";
 
 /**

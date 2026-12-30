@@ -297,6 +297,21 @@ tahap di kolom `kontrak`), tetapi tidak tampil di menu Kwitansi.
   tahap terakhir yang bisa dibatalkan; tahap 7 tidak bisa diubah setelah dicairkan. Database: `supabase/migrations/20261222150000_alur_kontrak_spk.sql` dan
   `20261222170000_kontrak_sinkron_lanjutan.sql` (keduanya salinan skema yang sudah ada di database, diverifikasi md5).
 
+### Download rekap (sejak v115)
+
+Menu **Belanja**, **Pencairan**, dan **Pengesahan** punya satu tombol **Download** di sebelah pilihan tahun (`components/UnduhRekap.tsx`; isinya
+disusun di `lib/unduhRekap.ts`). Tombol itu membuka jendela pilihan, lalu mengunduh rekap Excel tahun anggaran yang dibuka:
+
+- **Sumber dana**: RM, BLU, atau keduanya. Tiap sumber dana mendapat lembar sendiri. Bawaannya tabel yang sedang dibuka.
+- **Jenis dokumen**: satu, beberapa, atau semua. Belanja berisi Kwitansi & SPK; Pencairan dan Pengesahan berisi ketujuh jenis dokumen.
+- **Status**: posisi paket (Belanja), menunggu/sudah dicairkan (Pencairan), menunggu/sudah disahkan (Pengesahan).
+- **Tanggal**: pilihan cepat per bulan atau triwulan, atau tanggal awal dan akhir yang ditulis sendiri; kosong berarti tidak dibatasi. Belanja memakai
+  tanggal nota dinas. Pencairan dan Pengesahan memakai tanggal prosesnya atau tanggal dokumennya (*Tanggal yang dipakai*); kegiatan yang belum punya
+  tanggal proses (termasuk belanja RM yang belum disahkan) tidak ikut, dan jumlahnya disebut di jendela itu.
+
+Jumlah kegiatan dan totalnya terlihat sebelum diunduh. Lembarnya bergaris, judul kolomnya dibekukan dan bisa disaring, dan baris **TOTAL** mengikuti
+saringan Excel. Catatan yang masih menunggu HPS belum menjadi paket, jadi tidak ikut.
+
 ### Mengubah dokumen yang sudah tersimpan (sejak v103)
 
 - Tombol **Ubah** ada di tiap tahap rincian paket (Kwitansi & SPK) dan, untuk SPK, di kepala tahap Persiapan / Pelaksanaan / Pembayaran di
@@ -725,6 +740,7 @@ belanjaku-pip/
 │   ├── RekapBelanja.tsx    # daftar berceklist + riwayat rekap (dipakai Pencairan & Pengesahan)
 │   ├── CetakPengadaan.tsx  # 10 dokumen pengadaan A4 (format berkas Excel NODIN_KWITANSI)
 │   ├── PilihTahun.tsx      # pilihan tahun anggaran bersama semua menu + pemberitahuan data di tahun lain
+│   ├── UnduhRekap.tsx      # tombol Download & jendela pilihan rekap Excel (Belanja, Pencairan, Pengesahan)
 │   ├── IsianDokumen.tsx    # kolom Tgl & No. satu dokumen Kwitansi (otomatis / tulis manual)
 │   ├── TabelBarang.tsx     # tabel barang/jasa bergaya Excel di form pengadaan (blok sel, keyboard, salin/tempel, urungkan)
 │   ├── TempelExcel.tsx     # bilah hasil tempel & dialog atur kolom/baris salinan Excel
@@ -738,6 +754,7 @@ belanjaku-pip/
 │   ├── akses.ts            # HAK AKSES per peran (modul & izin)
 │   ├── mak.ts              # tipe & penyusun data MAK / Kertas Kerja POK
 │   ├── faDetail.ts         # pembaca file FA Detail (.xlsx) SAKTI di browser + validasi
+│   ├── unduhRekap.ts       # saringan & susunan rekap Excel Belanja, Pencairan, Pengesahan
 │   ├── pengadaan.ts        # tahap, jumlah & PPN, terbilang, tanggal dalam huruf, pola nomor dokumen pengadaan
 │   ├── tempelExcel.ts      # pengurai salinan Excel/draft RAB → barang/jasa (judul kolom, kelompok, spesifikasi, angka)
 │   ├── gambarDokumen.ts    # kop surat & logo kaki halaman dokumen pengadaan (KAN, SGS) sebagai data URI

@@ -22,6 +22,7 @@ import { useStore } from "@/components/StoreProvider";
 import { LanjutanSpk } from "@/components/TahapSpk";
 import { TandaMakBelumAda } from "@/components/TandaMak";
 import { useMakBelumAda } from "@/components/usePokTahun";
+import TombolUnduhRekap from "@/components/UnduhRekap";
 import { BarValidasi, KepalaCentang, SelCentang, StatusValidasi, useCentangValidasi } from "@/components/ValidasiPaket";
 import {
   Badge,
@@ -38,33 +39,16 @@ import {
   useHalaman,
   type Tone,
 } from "@/components/ui";
-import { adalahLangsung, adalahPp, adalahPpk, cairOtomatis, diTahun, sudahDicairkan, tujuanBelanja, type Dana } from "@/lib/data";
+import { adalahLangsung, adalahPp, adalahPpk, cairOtomatis, diTahun, tujuanBelanja, type Dana } from "@/lib/data";
 import { rupiah, rupiahSingkat, tanggal } from "@/lib/format";
-import { TAHAP, TAHAP_KONTRAK, belumTervalidasi, dataPejabat, dokumenTahap, kurangPejabat, nilaiPaket } from "@/lib/pengadaan";
+import { NAMA_POSISI, TAHAP, TAHAP_KONTRAK, dataPejabat, dokumenTahap, kurangPejabat, nilaiPaket, posisiPaket, type Posisi } from "@/lib/pengadaan";
 import { kelompokSpk, sampaiTahap, type BarisBelanja, type KetikanDokumen } from "@/lib/satuBaris";
-import type { Kegiatan, Paket, StatusBelanja, TahapKontrak, TahapPaket } from "@/lib/types";
+import type { Kegiatan, Paket, TahapKontrak, TahapPaket } from "@/lib/types";
 
-/** Posisi paket di alur: dokumen dikerjakan → divalidasi → menjadi dokumen belanja (status belanjanya) */
-type Posisi = "Dikerjakan" | "Validasi" | StatusBelanja;
 type FilterAlur = "Semua" | Paket["alur"];
 
 const daftarTahap = (p: Paket) => (p.alur === "Kontrak" ? TAHAP_KONTRAK : TAHAP);
 const NAMA_ALUR: Record<Paket["alur"], string> = { Kwitansi: "Kwitansi", Kontrak: "SPK" };
-
-function posisiPaket(p: Paket, k?: Kegiatan): Posisi {
-  if (belumTervalidasi(p)) return "Validasi";
-  if (!p.pengajuanId) return "Dikerjakan";
-  if (k?.pengesahan) return "Disahkan";
-  return cairOtomatis(p.dana) || (k && sudahDicairkan(k)) ? "Dicairkan" : "Belum dicairkan";
-}
-
-const NAMA_POSISI: Record<Posisi, string> = {
-  Dikerjakan: "Dokumen dikerjakan",
-  Validasi: "Menunggu validasi",
-  "Belum dicairkan": "Menunggu pencairan",
-  Dicairkan: "Dicairkan",
-  Disahkan: "Disahkan",
-};
 
 export default function Belanja() {
   const {
@@ -252,6 +236,7 @@ export default function Belanja() {
         actions={
           <>
             <PilihTahun onGanti={hal.awal} />
+            <TombolUnduhRekap menu="belanja" />
             {pejabatSaya && (
               <button type="button" className="btn soft" onClick={() => setDataSaya(true)}>
                 <Icon name="edit" />
