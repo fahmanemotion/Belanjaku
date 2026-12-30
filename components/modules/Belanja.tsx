@@ -272,7 +272,12 @@ export default function Belanja() {
           p={dilanjutkan}
           bawaan={isian.lanjut?.bawaan}
           onSelesai={setelahTerbit}
-          onTutup={() => barisBaru()}
+          onTutup={() => {
+            barisBaru();
+            // baris isiannya sudah kosong lagi; kembali ke paketnya di tabel
+            setTimeout(() => document.querySelector(`[data-paket="${dilanjutkan.id}"]`)?.scrollIntoView({ behavior: "smooth", block: "center" }));
+          }}
+          onBarisBaru={() => barisBaru()}
           onUbahNd={() => ko.bukaForm({ jenis: "tahap", id: dilanjutkan.id, tahap: 1 })}
           onRincian={() => rincian(dilanjutkan)}
           onCetak={() => cetak(dilanjutkan)}
@@ -432,7 +437,7 @@ export default function Belanja() {
                   const aksi = berikut(p);
                   const cek = periksa(p);
                   return (
-                    <tr key={p.id} className={centang.ada(p) ? "dipilih" : undefined}>
+                    <tr key={p.id} data-paket={p.id} className={centang.ada(p) ? "dipilih" : undefined}>
                       {pakaiCentang && <SelCentang c={centang} p={p} />}
                       <td className="main">
                         <div className="act">

@@ -16,6 +16,7 @@ import { useState, type ReactNode } from "react";
 import Icon from "@/components/Icon";
 import { PesanGanda, Sel, TombolKolom } from "@/components/IsianDokumen";
 import { useStore } from "@/components/StoreProvider";
+import { useEsc } from "@/components/ui";
 import { CatatanKembali, labelUbah, pesanDiubah } from "@/components/ValidasiPaket";
 import { rupiah, tanggal as tglIndo } from "@/lib/format";
 import { bentukNomor, nilaiPaket, nomorGanda, nomorOtomatis, tanggalSelesai } from "@/lib/pengadaan";
@@ -141,6 +142,8 @@ export function KolomDokumen({ dokumen, isian: { x, nomor, manual, merah, ganda,
 }
 
 type KunciKelompok = (typeof KELOMPOK_SPK)[number]["kunci"];
+const kelompokDokumen = (kunci: string): KunciKelompok => kelompokSpk(dokumenBaris("Kontrak").find((d) => d.kunci === kunci)?.tahap ?? 1).kunci;
+const akhirKelompok = (g: KunciKelompok) => KELOMPOK_SPK.find((x) => x.kunci === g)?.sampai ?? 7;
 
 /** Tanggal rencana SPK di Undangan, di kepala kelompok Persiapan */
 export function RencanaSpk({ x, salah, onUbah }: { x: IsianBaris; salah: boolean; onUbah: (iso: string) => void }) {
@@ -234,6 +237,7 @@ export function LanjutanSpk({
   bawaan,
   onSelesai,
   onTutup,
+  onBarisBaru,
   onUbahNd,
   onRincian,
   onCetak,
@@ -243,7 +247,9 @@ export function LanjutanSpk({
   bawaan?: KetikanDokumen;
   /** tahap terakhirnya baru saja tersimpan */
   onSelesai: (p: Paket) => void;
+  /** Batal / Tutup / Esc: kembali ke tabel */
   onTutup: () => void;
+  onBarisBaru: () => void;
   onUbahNd: () => void;
   onRincian: () => void;
   onCetak: () => void;
@@ -260,6 +266,11 @@ export function LanjutanSpk({
   /** kelompok tersimpan yang sedang diubah, dan isiannya selain tanggal & nomor */
   const [sedang, setSedang] = useState<KunciKelompok[]>([]);
   const [lain, setLain] = useState<Partial<Pick<IsianBaris, "masukJam" | "rencanaSpk">>>({});
+  /** kelompok yang isiannya diketik dan belum disimpan */
+  const [diketik, setDiketik] = useState<KunciKelompok[]>(() => (bawaan ? Object.keys({ ...bawaan.nomorLain, ...bawaan.tanggalLain }).map(kelompokDokumen) : []));
+  const tandaiKetik = (g: KunciKelompok) => setDiketik((xs) => (xs.includes(g) ? xs : [...xs, g]));
+  /** sudah ada yang tersimpan sejak baris ini dibuka: tidak ada lagi yang dibatalkan, tinggal ditutup */
+  const [pernahSimpan, setPernahSimpan] = useState(!!bawaan);
 
   const sampai = Math.max(p.tahap, sampaiTahap("Kontrak", p.tahun, pengaturanDokumen));
   const lengkap = p.tahap >= sampai;
@@ -295,7 +306,15 @@ export function LanjutanSpk({
     setDitandai(0);
     setK((v) => tanpaKetikan(v, tersimpanDi(g)));
     setSedang((xs) => xs.filter((y) => y !== g));
+    setDiketik((xs) => xs.filter((y) => y !== g));
   };
+  // Esc: menutup tahap yang sedang diubah, lalu barisnya. Yang sudah diketik tidak dibuang diam-diam (sama dengan jendela form).
+  useEsc(() => {
+    if (proses) return;
+    if (diketik.length) toast("Ada isian yang belum disimpan. Klik Batal untuk membuangnya.");
+    else if (sedang.length) sedang.forEach(batalUbah);
+    else onTutup();
+  });
   /** simpan yang sedang diubah, beserta tahap berikutnya sampai `target` bila ada */
   const simpan = async (target: number = p.tahap) => {
     if (proses) return;
@@ -314,6 +333,8 @@ export function LanjutanSpk({
       const tersimpan = terbuka.filter(diubah);
       setK((v) => tanpaKetikan(v, tersimpan));
       setSedang([]);
+      setDiketik((xs) => xs.filter((g) => !sedang.includes(g) && r.paket.tahap < akhirKelompok(g)));
+      setPernahSimpan(true);
       if (!lanjut.length) return toast(p.validasi?.kembali && r.berubah ? pesanDiubah(p, r, "dokumen SPK") : r.berubah ? `SPK ${p.id}: perubahan tersimpan${r.ikut}` : "Belum ada perubahan untuk disimpan");
       toast(pesanTersimpan(r.paket));
       if (r.paket.tahap >= sampai) onSelesai(r.paket);
@@ -322,6 +343,7 @@ export function LanjutanSpk({
     }
   };
   const ganti = (kunci: string, ketik: boolean) => {
+    tandaiKetik(kelompokDokumen(kunci));
     const lain = manualTerakhir("Kontrak").filter((d) => d !== kunci);
     ingatManual("Kontrak", ketik ? [...lain, kunci] : lain);
     setK((v) => {
@@ -354,9 +376,13 @@ export function LanjutanSpk({
             <Icon name="print" />
             Cetak dokumen
           </button>
-          <button type="button" className="btn soft sm" onClick={onTutup} disabled={proses}>
+          <button type="button" className="btn soft sm" onClick={onBarisBaru} disabled={proses}>
             <Icon name="plus" />
             Baris baru
+          </button>
+          <button type="button" className="btn soft sm" onClick={onTutup} disabled={proses} title={`${pernahSimpan ? "Tutup" : "Batal, tidak ada yang berubah"} dan kembali ke tabel (Esc)`}>
+            <Icon name="close" />
+            {pernahSimpan ? "Tutup" : "Batal"}
           </button>
         </div>
       </div>
@@ -368,10 +394,19 @@ export function LanjutanSpk({
           manual: k.manual,
           merah,
           ganda: Object.fromEntries(ganda.map((g) => [g.jenis, g.singkat])),
-          onTanggal: (kunci, v) => setK((y) => ({ ...y, tanggalLain: { ...y.tanggalLain, [kunci]: v } })),
-          onNomor: (kunci, v) => setK((y) => ({ ...y, nomorLain: { ...y.nomorLain, [kunci]: v } })),
+          onTanggal: (kunci, v) => {
+            tandaiKetik(kelompokDokumen(kunci));
+            setK((y) => ({ ...y, tanggalLain: { ...y.tanggalLain, [kunci]: v } }));
+          },
+          onNomor: (kunci, v) => {
+            tandaiKetik(kelompokDokumen(kunci));
+            setK((y) => ({ ...y, nomorLain: { ...y.nomorLain, [kunci]: v } }));
+          },
           onCara: ganti,
-          onJam: (masukJam) => setLain((v) => ({ ...v, masukJam })),
+          onJam: (masukJam) => {
+            tandaiKetik("persiapan");
+            setLain((v) => ({ ...v, masukJam }));
+          },
           terkunci: (d) => d.tahap <= p.tahap && !diubah(d),
         }}
         sampai={sampai}
@@ -379,7 +414,16 @@ export function LanjutanSpk({
         onSimpan={(t) => void simpan(t)}
         tersimpan={p.tahap}
         ubahan={{ sedang, onUbah: ubahKelompok, onBatal: batalUbah, onSimpan: () => void simpan(), label: labelUbah(p) }}
-        diPersiapan={sedang.includes("persiapan") && <RencanaSpk x={x} salah={merah("rencana")} onUbah={(rencana) => setLain((v) => ({ ...v, rencanaSpk: rencana }))} />}
+        diPersiapan={sedang.includes("persiapan") && (
+          <RencanaSpk
+            x={x}
+            salah={merah("rencana")}
+            onUbah={(rencana) => {
+              tandaiKetik("persiapan");
+              setLain((v) => ({ ...v, rencanaSpk: rencana }));
+            }}
+          />
+        )}
       />
       <div className="bi-ket">
         <p>

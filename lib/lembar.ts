@@ -8,6 +8,7 @@
  *  - Yang tidak dipisah: baris judul kelompok dari barang pertamanya, spesifikasi dari barangnya, baris jumlah dari
  *    barang terakhirnya, dan tanda tangan dari isi di atasnya (lihat bolehPutus).
  *  - Judul bagian tidak ditinggal sendirian di dasar lembar.
+ *  - Kotak paraf (.kt-paraf, syarat umum SPK) ada di akhir setiap lembar.
  *  - Dokumen .kt-padat memakai huruf ukuran biasa bila muat satu lembar; bila tidak, hurufnya dirapatkan.
  * Isi dokumennya tetap disusun React (CetakPengadaan & CetakKontrak); di sini hanya disalin dan dibagi.
  */
@@ -94,6 +95,9 @@ function bagiDokumen(asal: HTMLElement, tempat: HTMLElement): HTMLElement[] {
   let batas = 0;
   let isiLembar: Node[] = [];
   const tumpukan: Wadah[] = [];
+  const paraf = asal.querySelector<HTMLElement>(".kt-paraf");
+  /** ruang kotak paraf di setiap lembar, termasuk jarak di atasnya */
+  const ruangParaf = paraf ? paraf.getBoundingClientRect().height + parseFloat(getComputedStyle(paraf).marginTop) : 0;
 
   const mulaiLembar = () => {
     lembar = asal.cloneNode(false) as HTMLElement;
@@ -107,7 +111,7 @@ function bagiDokumen(asal: HTMLElement, tempat: HTMLElement): HTMLElement[] {
     kaki = lembar.querySelector(":scope > .dok-kaki");
     hasil.push(lembar);
   };
-  const muat = () => lembar.getBoundingClientRect().height <= batas;
+  const muat = () => lembar.getBoundingClientRect().height + (ruangParaf && !lembar.querySelector(".kt-paraf") ? ruangParaf : 0) <= batas;
   const adaIsi = () => isiLembar.some((n) => lembar.contains(n));
   const taruh = (wadah: Element, n: Node) => (wadah === lembar && kaki ? lembar.insertBefore(n, kaki) : wadah.appendChild(n));
   const pasang = (wadah: Element, n: Node) => {
@@ -254,6 +258,7 @@ function bagiDokumen(asal: HTMLElement, tempat: HTMLElement): HTMLElement[] {
   mulaiLembar();
   tumpukan.push({ asal, tujuan: lembar! });
   tuang(anakIsi(asal).filter((x) => !cocok(x, ".dok-kop, .dok-kaki")));
+  if (paraf) for (const x of hasil) if (!x.querySelector(".kt-paraf")) x.querySelector(`.${paraf.parentElement?.className}`)?.append(paraf.cloneNode(true));
   for (const x of hasil) {
     x.style.minHeight = "";
     x.remove();

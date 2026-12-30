@@ -244,7 +244,7 @@ tahap di kolom `kontrak`), tetapi tidak tampil di menu Kwitansi.
 
 | Tahap | Pelaku | Isian | Dokumen cetak |
 |---|---|---|---|
-| 1. Nota Dinas & HPS | **PPK** | Seperti alur Kwitansi + nama kegiatan, jenis pengadaan, pagu, jangka waktu (hari kalender), bidang/sub bidang penyedia. HPS tidak boleh melebihi pagu | Nota Dinas HPS, HPS |
+| 1. Nota Dinas & HPS | **PPK** | Seperti alur Kwitansi + nama kegiatan, jenis pengadaan, JNS PKR (BRG / KONST), pagu, jangka waktu (hari kalender), bidang/sub bidang penyedia. HPS tidak boleh melebihi pagu | Nota Dinas HPS, HPS |
 | 2. Dokumen Pengadaan & Undangan | **Pejabat Pengadaan** | Penyedia + data pembayarannya, nomor & tanggal dokumen pengadaan dan undangan, jadwal pemasukan / pembukaan / SPK, masa berlaku penawaran | Jadwal, Lembar Data Pengadaan, Spesifikasi Teknis, Daftar Kuantitas & Harga, Undangan |
 | 3. Penawaran | **Pejabat Pengadaan** | Nomor & tanggal surat penawaran, waktu pelaksanaan ditawarkan, harga satuan penawaran (total ≤ HPS) | Tanda Terima Penawaran |
 | 4. Evaluasi, Negosiasi & BAHPL | **Pejabat Pengadaan** | Tanggal & nomor masing-masing BA Pembukaan / Evaluasi / Klarifikasi & Negosiasi / BAHPL, jam pembukaan, kelengkapan penawaran, harga hasil negosiasi (total ≤ penawaran) | BA Pembukaan, BA Evaluasi, BA Klarifikasi & Negosiasi + lampiran, BAHPL |
@@ -261,6 +261,9 @@ tahap di kolom `kontrak`), tetapi tidak tampil di menu Kwitansi.
 - **Dokumen dari penyedia tidak dicetak dari aplikasi** (sejak v97): surat penawaran beserta spesifikasi & daftar harganya, surat permohonan
   pembayaran, dan kwitansi penyedia. Nomor, tanggal, dan harga penawarannya tetap dicatat di tahap 3 karena dipakai BA Pembukaan, BA Evaluasi, BA
   Negosiasi, dan BAHPL.
+- **JNS PKR** (jenis pekerjaan, sejak v104): `BRG` atau `KONST`, menentukan naskah Syarat Umum SPK (SSUK Barang, 25 pasal; SSUK Konstruksi, 30 pasal) yang
+  dicetak. Dipilih di baris isian SPK menu Belanja atau di form Nota Dinas menu Kontrak, tersimpan di `kontrak.nd.jnsPkr`; paket sebelum v104 memakai BRG.
+  Kedua naskah ada di `lib/ssuk.ts`. Kotak paraf dicetak di akhir setiap halamannya.
 - **Tanggal dokumen SPK** diisi masing-masing (aturan bawaannya belum ditetapkan); yang diperiksa hanya urutannya dan tahun anggarannya.
 - **Halaman melintang**: Jadwal Pengadaan dan Lampiran BA Klarifikasi & Negosiasi dicetak A4 *landscape* (seperti berkas contoh);
   dokumen lain tegak.
@@ -282,7 +285,8 @@ tahap di kolom `kontrak`), tetapi tidak tampil di menu Kwitansi.
 
 - Tombol **Ubah** ada di tiap tahap rincian paket (Kwitansi & SPK) dan, untuk SPK, di kepala tahap Persiapan / Pelaksanaan / Pembayaran di
   menu Belanja. Tahap sesudahnya tidak perlu dibatalkan. Di menu Belanja beberapa tahap boleh dibuka dan disimpan sekaligus; **Batal**
-  mengembalikan isian yang tersimpan.
+  mengembalikan isian yang tersimpan. **Batal** di kanan atas (menjadi **Tutup** setelah ada yang disimpan) atau tombol Esc menutup barisnya dan
+  kembali ke tabel; Esc tidak membuang isian yang sudah diketik (sejak v104).
 - Berlaku sampai paketnya **selesai divalidasi** (Pejabat Pengadaan dan PPK). Sesudah itu tahap akhirnya harus dibatalkan lebih dulu.
 - Hak tiap tahap tidak berubah: PPK mengubah bagian PPK, Pejabat Pengadaan bagiannya sendiri, Operator Pengadaan & Administrator semuanya.
 - Yang tadinya sama ikut berubah: harga penawaran / nota pembelian = HPS, harga negosiasi = penawaran, waktu pelaksanaan = jangka waktu,
@@ -444,6 +448,8 @@ barunya di-push:
   Jalankan sebelum menerbitkan versinya. Aman dijalankan ulang; data yang sudah ada tidak berubah.
 - `20261230250000_ubah_tahap_tersimpan.sql` (v103): `ubah_tahap_paket` (baru), mengubah tahap Kwitansi / SPK yang sudah tersimpan tanpa membatalkan
   tahap sesudahnya. Jalankan sebelum menerbitkan versinya. Aman dijalankan ulang; paket yang sudah ada tidak berubah.
+- `20261230260000_jenis_pekerjaan_spk.sql` (v104): `simpan_nota_dinas_kontrak` menerima `jnsPkr` (BRG / KONST). Jalankan sebelum menerbitkan versinya.
+  Aman dijalankan ulang; paket yang sudah ada tidak berubah.
 
 ### Langkah pertama (sekali saja, di dashboard Supabase)
 

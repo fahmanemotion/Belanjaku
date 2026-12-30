@@ -53,6 +53,7 @@ import type {
   ItemPaket,
   JenisPencairan,
   JenisRekap,
+  JnsPkr,
   Kegiatan,
   Paket,
   PengaturanDokumen,
@@ -135,7 +136,7 @@ export interface IsianPejabat {
 }
 /* ---------- Isian alur Kontrak (SPK) — dikirim ke RPC simpan_nota_dinas_kontrak / simpan_tahap_kontrak ---------- */
 export interface IsianNdKontrak extends IsianNotaDinas {
-  kontrak: { kegiatan: string; jenis: string; pagu: number; jangkaHari: number; syarat: string };
+  kontrak: { kegiatan: string; jenis: string; pagu: number; jangkaHari: number; syarat: string; jnsPkr: JnsPkr };
 }
 /** Isian tahap 2–7 alur Kontrak; kunci sama dengan DataKontrak (+ harga[] di tahap 3 & 4, penyedia & ppId di tahap 2) */
 export type IsianTahapKontrak = Record<string, unknown>;

@@ -28,7 +28,7 @@ import { CatatanMakTahun, useMakTahun } from "@/components/usePokTahun";
 import { PERAN_PPK, akunSesuaiDana, peranPp, type Dana } from "@/lib/data";
 import { rupiah, rupiahSingkat, tanggal as tglIndo, tanggalBaru } from "@/lib/format";
 import { akunDariMak } from "@/lib/mak";
-import { BATAS_KWITANSI, BATAS_SPK, bentukNomor, dataPenyedia, kurangPenyedia, nomorGanda, nomorOtomatis, tambahHari, tanggalSelesai } from "@/lib/pengadaan";
+import { BATAS_KWITANSI, BATAS_SPK, OPSI_JNS_PKR, bentukNomor, dataPenyedia, kurangPenyedia, nomorGanda, nomorOtomatis, tambahHari, tanggalSelesai } from "@/lib/pengadaan";
 import {
   dokumenBaris,
   idPenyediaBaris,
@@ -50,7 +50,7 @@ import {
   type KetikanDokumen,
   type Salah,
 } from "@/lib/satuBaris";
-import type { DataPenyedia, Paket, Pengguna, RefPenyedia } from "@/lib/types";
+import type { DataPenyedia, JnsPkr, Paket, Pengguna, RefPenyedia } from "@/lib/types";
 
 type Alur = Paket["alur"];
 const NAMA_ALUR: Record<Alur, string> = { Kwitansi: "Kwitansi", Kontrak: "SPK" };
@@ -431,6 +431,9 @@ export default function BarisIsian({
 
         {spk && (
           <div className="bi-baris bi-spk">
+            <Sel nama="jnspkr" label="JNS PKR">
+              <Combobox value={k.jnsPkr ?? "BRG"} onChange={(v) => ubah({ jnsPkr: v as JnsPkr })} opsi={OPSI_JNS_PKR} tanpaPapanKetik />
+            </Sel>
             <Sel nama="syarat" label="Bidang/sub bidang penyedia" salah={merah("syarat")}>
               <input value={x.syarat} onChange={isi("syarat")} placeholder="mis. Perlengkapan Rumah Tangga" />
             </Sel>

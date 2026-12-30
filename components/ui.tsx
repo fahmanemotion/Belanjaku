@@ -292,6 +292,17 @@ export function Modal({
   );
 }
 
+/** Esc untuk bagian halaman (bukan jendela): diabaikan selama ada jendela, pratinjau cetak, atau daftar pilihan yang terbuka */
+export function useEsc(saatEsc: () => void) {
+  const ref = useRef(saatEsc);
+  ref.current = saatEsc;
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && !document.querySelector('.scrim, .pratinjau, [aria-expanded="true"]') && ref.current();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+}
+
 /* ---------- Dialog tampilan (bukan form), mis. rincian paket ---------- */
 export function Dialog({
   title,

@@ -2121,6 +2121,7 @@ button.doc-chip:hover { background: color-mix(in srgb, var(--accent) 10%, var(--
 .kt-ssuk-pasal { margin-top: 1.6mm; break-inside: avoid-page; }
 .kt-ssuk-isi { padding-left: 4mm; }
 .kt-ssuk .kt-butir > li { grid-template-columns: 5mm minmax(0, 1fr); margin-top: 0.2em; }
+.kt-ssuk .kt-butir .kt-butir > li { grid-template-columns: 5.5mm minmax(0, 1fr); }
 .kt-paraf { display: flex; margin-top: 6mm; }
 .kt-paraf span { width: 30mm; height: 9mm; border: 0.8pt solid #000; }
 .kt-paraf span + span { border-left: 0; }
@@ -2228,7 +2229,7 @@ button.doc-chip:hover { background: color-mix(in srgb, var(--accent) 10%, var(--
 .bi-hps-isi:hover b { text-decoration: underline; }
 .bi-simpan { justify-content: center; }
 .bi-dok .bi-simpan { display: none; }
-.bi-spk { margin-top: 8px; grid-template-columns: minmax(220px, 2fr) minmax(170px, 1fr) 120px minmax(250px, auto); }
+.bi-spk { margin-top: 8px; grid-template-columns: 116px minmax(220px, 2fr) minmax(170px, 1fr) 120px minmax(250px, auto); }
 .bi-sel.bi-memenuhi { flex-direction: row; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; cursor: pointer; }
 .bi-memenuhi input { width: 18px; height: 18px; flex: none; accent-color: var(--accent); }
 /* Kolom Tanggal & No. tiap dokumen: tanggal di atas, nomor di bawahnya; garis pemisahnya dari sela 1px */
@@ -2318,7 +2319,7 @@ button.doc-chip:hover { background: color-mix(in srgb, var(--accent) 10%, var(--
   .bi-sel { padding-left: 8px; padding-right: 8px; }
   .bi-simpan .btn { padding: 12px 14px; }
   .bi-aksi { padding: 4px 6px; font-size: 11px; }
-  .bi-baris.bi-spk { grid-template-columns: minmax(200px, 2fr) minmax(160px, 1fr) 110px minmax(240px, auto); }
+  .bi-baris.bi-spk { grid-template-columns: 108px minmax(200px, 2fr) minmax(160px, 1fr) 110px minmax(240px, auto); }
 }
 @media (max-width: 1399px) {
   .bi-tahap.bi-tahap { grid-column: 1 / -1; }
@@ -2347,9 +2348,9 @@ button.doc-chip:hover { background: color-mix(in srgb, var(--accent) 10%, var(--
   .bi-baris .bi-hps { grid-column: span 8; border-bottom-left-radius: 13px; }
   .bi-baris .bi-hps .btn, .bi-baris .bi-hps-isi { align-self: flex-start; }
   .bi-baris .bi-simpan { grid-column: span 4; border-bottom-right-radius: 13px; }
-  .bi-spk .bi-syarat { grid-column: span 5; border-top-left-radius: 13px; }
-  .bi-spk .bi-pagu { grid-column: span 4; }
-  .bi-spk .bi-jangka { border-top-right-radius: 13px; }
+  .bi-spk .bi-jnspkr { grid-column: span 2; border-top-left-radius: 13px; }
+  .bi-spk .bi-syarat { grid-column: span 5; }
+  .bi-spk .bi-jangka { grid-column: span 2; border-top-right-radius: 13px; }
   .bi-spk .bi-memenuhi { grid-column: 1 / -1; border-radius: 0 0 13px 13px; }
   .bi-utama .bi-simpan { display: none; }
   .bi-baris.bi-utama .bi-hps { grid-column: 1 / -1; border-radius: 0 0 13px 13px; }
@@ -2375,7 +2376,8 @@ button.doc-chip:hover { background: color-mix(in srgb, var(--accent) 10%, var(--
   .bi-baris .bi-sel.bi-tanggal, .bi-baris .bi-sel.bi-nomor { grid-column: span 6; }
   .bi-baris .bi-sel.bi-simpan { border-radius: 0 0 13px 13px; }
   .bi-baris .bi-sel > input:not([type="checkbox"]), .bi-baris .bi-sel > select, .bi-baris .bi-sel .combo-input input { font-size: 16px; }
-  .bi-spk .bi-sel.bi-syarat { border-radius: 13px 13px 0 0; }
+  .bi-spk .bi-sel.bi-jnspkr { grid-column: span 5; border-radius: 13px 0 0 0; }
+  .bi-spk .bi-sel.bi-syarat { grid-column: span 7; border-radius: 0 13px 0 0; }
   .bi-spk .bi-sel.bi-pagu { grid-column: span 8; }
   .bi-spk .bi-sel.bi-jangka { grid-column: span 4; border-radius: 0; }
   .bi-baris.bi-spk .bi-sel.bi-memenuhi { border-radius: 0 0 13px 13px; }

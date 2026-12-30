@@ -27,6 +27,7 @@ import {
   dataPenyedia,
   dendaTerlambat,
   hariTanggalKata,
+  jnsPkrPaket,
   kurangPejabat,
   kurangPenyedia,
   namaHari,
@@ -45,6 +46,7 @@ import {
   totalTawar,
   type Total,
 } from "@/lib/pengadaan";
+import { SSUK, type ButirSsuk } from "@/lib/ssuk";
 import type { DataKontrak, DataPejabat, DataPenyedia, ItemPaket, Paket, PengaturanDokumen, Pengguna, RefPenyedia, TahapKontrak } from "@/lib/types";
 
 const ALAMAT = "Jalan Salodong Kelurahan Untia Kecamatan Biringkanaya Kota Makassar";
@@ -1451,253 +1453,29 @@ function Spk(d: D) {
   );
 }
 
-type Butir = string | { t: string; sub: string[] };
-const SSUK: [string, Butir[]][] = [
-  ["LINGKUP PEKERJAAN", ["Penyedia yang ditunjuk berkewajiban untuk menyelesaikan pekerjaan dalam jangka waktu yang ditentukan sesuai dengan volume, spesifikasi teknis dan harga yang tercantum dalam SPK."]],
-  ["HUKUM YANG BERLAKU", ["Keabsahan, interpretasi, dan pelaksanaan SPK ini didasarkan kepada hukum Republik Indonesia."]],
-  [
-    "HARGA SPK",
-    [
-      "Pejabat Penandatangan Kontrak membayar kepada penyedia sebesar harga SPK.",
-      "Harga SPK telah memperhitungkan keuntungan, beban pajak dan biaya overhead serta biaya asuransi (apabila dipersyaratkan).",
-      "Rincian harga SPK sesuai dengan rincian yang tercantum dalam daftar kuantitas dan harga.",
-    ],
-  ],
-  [
-    "HAK KEPEMILIKAN",
-    [
-      "Pejabat Penandatangan Kontrak berhak atas kepemilikan semua barang/bahan yang terkait langsung atau disediakan sehubungan dengan jasa yang diberikan oleh penyedia kepada Pejabat Penandatangan Kontrak. Jika diminta oleh Pejabat Penandatangan Kontrak maka penyedia berkewajiban untuk membantu secara optimal pengalihan hak kepemilikan tersebut kepada Pejabat Penandatangan Kontrak sesuai dengan hukum yang berlaku.",
-      "Hak kepemilikan atas peralatan dan barang/bahan yang disediakan oleh Pejabat Penandatangan Kontrak tetap pada Pejabat Penandatangan Kontrak, dan semua peralatan tersebut harus dikembalikan kepada Pejabat Penandatangan Kontrak pada saat SPK berakhir atau jika tidak diperlukan lagi oleh penyedia. Semua peralatan tersebut harus dikembalikan dalam kondisi yang sama pada saat diberikan kepada penyedia dengan pengecualian keausan akibat pemakaian yang wajar.",
-    ],
-  ],
-  [
-    "CACAT MUTU",
-    [
-      "Pejabat Penandatangan Kontrak akan memeriksa setiap hasil pekerjaan penyedia dan memberitahukan secara tertulis penyedia atas setiap cacat mutu yang ditemukan. Pejabat Penandatangan Kontrak dapat memerintahkan penyedia untuk menguji pekerjaan yang dianggap oleh Pejabat Penandatangan Kontrak mengandung cacat mutu. Penyedia bertanggung jawab atas cacat mutu selama masa garansi.",
-    ],
-  ],
-  [
-    "PERPAJAKAN",
-    ["Penyedia berkewajiban untuk membayar semua pajak, bea, retribusi, dan pungutan lain yang sah yang dibebankan oleh hukum yang berlaku atas pelaksanaan SPK. Semua pengeluaran perpajakan ini dianggap telah termasuk dalam harga SPK."],
-  ],
-  [
-    "HAK DAN KEWAJIBAN PEJABAT PENANDATANGAN KONTRAK",
-    [
-      "Penyedia dilarang untuk mengalihkan dan/atau mensubkontrakkan sebagian atau seluruh pekerjaan. Pengalihan seluruh pekerjaan hanya diperbolehkan dalam hal pergantian nama penyedia, baik sebagai akibat peleburan (merger) atau akibat lainnya.",
-    ],
-  ],
-  [
-    "JADWAL",
-    [
-      "SPK ini berlaku efektif pada tanggal penandatanganan oleh para pihak atau pada tanggal yang ditetapkan dalam Surat Perintah Pengiriman.",
-      "Waktu pelaksanaan SPK adalah sejak tanggal mulai kerja yang tercantum dalam Surat Perintah Pengiriman.",
-      "Penyedia harus menyelesaikan pekerjaan sesuai jadwal yang ditentukan.",
-      "Apabila penyedia tidak dapat menyelesaikan pekerjaan sesuai jadwal karena keadaan diluar pengendaliannya dan penyedia telah melaporkan kejadian tersebut kepada Pejabat Penandatangan Kontrak, maka Pejabat Penandatangan Kontrak dapat melakukan penjadwalan kembali pelaksanaan tugas penyedia dengan adendum SPK.",
-    ],
-  ],
-  [
-    "ASURANSI",
-    [
-      {
-        t: "Apabila dipersyaratkan, penyedia wajib menyediakan asuransi sejak Surat Perintah Pengiriman sampai dengan tanggal selesainya pemeliharaan untuk:",
-        sub: [
-          "Semua barang dan peralatan yang mempunyai risiko tinggi terjadinya kecelakaan, pelaksanaan pekerjaan, serta pekerja untuk pelaksanaan pekerjaan, atas segala risiko terhadap kecelakaan, kerusakan, kehilangan, serta risiko lain yang tidak dapat diduga;",
-          "Pihak ketiga sebagai akibat kecelakaan di tempat kerjanya; dan",
-        ],
-      },
-      "Besarnya asuransi sudah diperhitungkan dalam penawaran dan termasuk dalam harga SPK.",
-    ],
-  ],
-  [
-    "PENANGGUNGAN DAN RISIKO",
-    [
-      {
-        t: "Penyedia berkewajiban untuk melindungi, membebaskan, dan menanggung tanpa batas Pejabat Penandatangan Kontrak beserta instansinya terhadap semua bentuk tuntutan, tanggung jawab, kewajiban, kehilangan, kerugian, denda, gugatan atau tuntutan hukum, proses pemeriksaan hukum, dan biaya yang dikenakan terhadap Pejabat Penandatangan Kontrak beserta instansinya (kecuali kerugian yang mendasari tuntutan tersebut disebabkan kesalahan atau kelalaian berat Pejabat Penandatangan Kontrak) sehubungan dengan klaim yang timbul dari hal-hal berikut terhitung sejak tanggal mulai kerja sampai dengan tanggal penandatanganan berita acara penyerahan akhir:",
-        sub: [
-          "Kehilangan atau kerusakan peralatan dan harta benda penyedia dan Personel;",
-          "Cidera tubuh, sakit atau kematian Personel; dan/atau",
-          "Kehilangan atau kerusakan harta benda, cidera tubuh, sakit atau kematian pihak lain.",
-        ],
-      },
-      "Terhitung sejak tanggal mulai kerja sampai dengan tanggal penandatanganan berita acara serah terima, semua risiko kehilangan atau kerusakan hasil pekerjaan ini merupakan risiko penyedia, kecuali kerugian atau kerusakan tersebut diakibatkan oleh kesalahan atau kelalaian Pejabat Penandatangan Kontrak.",
-      "Pertanggungan asuransi yang dimiliki oleh penyedia tidak membatasi kewajiban penanggungan dalam syarat ini.",
-      "Kehilangan atau kerusakan terhadap hasil pekerjaan sejak tanggal mulai kerja sampai batas akhir garansi, harus diperbaiki, diganti atau dilengkapi oleh penyedia atas tanggungannya sendiri jika kehilangan atau kerusakan tersebut terjadi akibat tindakan atau kelalaian penyedia.",
-    ],
-  ],
-  [
-    "PENGAWASAN DAN PEMERIKSAAN",
-    [
-      "SPK ini berlaku efektif pada tanggal penandatanganan oleh para pihak sampai dengan Tanggal Penyerahan Akhir Pekerjaan dan hak dan kewajiban Para Pihak yang terdapat dalam SPK sudah terpenuhi;",
-      "Masa Pelaksanaan dihitung sejak Tanggal Mulai Kerja yang tercantum dalam SPMK sampai dengan Tanggal Penyerahan Pertama Pekerjaan;",
-      "Masa Pemeliharaan dihitung sejak Tanggal Penyerahan Pertama Pekerjaan sampai dengan Tanggal Penyerahan Akhir Pekerjaan;",
-      "Paling lambat 7 (tujuh) hari kalender sejak diterbitkannya SPMK dan sebelum pelaksanaan pekerjaan, Pejabat Penandatangan Kontrak bersama dengan Penyedia, unsur perancangan, dan unsur pengawasan, harus sudah menyelenggarakan rapat persiapan pelaksanaan kontrak;",
-      "Hasil rapat persiapan pelaksanaan Kontrak dituangkan dalam Berita Acara Rapat Persiapan Pelaksanaan Kontrak;",
-      "Pada tahap awal pelaksanaan kontrak, Pejabat Penandatangan Kontrak dan Pengawas Pekerjaan bersama-sama dengan Penyedia melakukan pengukuran dan pemeriksaan detail terhadap kondisi lokasi pekerjaan untuk setiap rencana mata pembayaran, Tenaga Kerja Konstruksi, dan Peralatan Utama (Mutual Check 0%);",
-      "Hasil pemeriksaan bersama dituangkan dalam Berita Acara. Apabila dalam pengukuran/pemeriksaan bersama mengakibatkan perubahan isi kontrak, maka harus dituangkan dalam adendum SPK;",
-      "Penyedia harus menyelesaikan pekerjaan sesuai jadwal yang ditentukan;",
-      "Apabila penyedia tidak dapat menyelesaikan pekerjaan sesuai jadwal karena keadaan diluar pengendaliannya dan penyedia telah melaporkan kejadian tersebut kepada Pejabat Penandatangan Kontrak, maka Pejabat Penandatangan Kontrak dapat melakukan penjadwalan kembali pelaksanaan tugas penyedia dengan adendum SPK.",
-    ],
-  ],
-  [
-    "PENGUJIAN",
-    [
-      "Jika Pejabat Penandatangan Kontrak atau Pengawas Pekerjaan memerintahkan penyedia untuk melakukan pengujian Cacat Mutu yang tidak tercantum dalam Spesifikasi Teknis dan Gambar, dan hasil uji coba menunjukkan adanya Cacat Mutu maka penyedia berkewajiban untuk menanggung biaya pengujian tersebut. Jika tidak ditemukan adanya Cacat Mutu maka uji coba tersebut dianggap sebagai Peristiwa Kompensasi.",
-    ],
-  ],
-  [
-    "LAPORAN HASIL PEKERJAAN",
-    [
-      "Pemeriksaan pekerjaan dilakukan selama pelaksanaan Kontrak terhadap kemajuan pekerjaan dalam rangka pengawasan kualitas dan waktu pelaksanaan pekerjaan. Hasil pemeriksaan pekerjaan dituangkan dalam laporan kemajuan hasil pekerjaan.",
-      "Untuk merekam pelaksanaan pekerjaan, Pejabat Penandatangan Kontrak dapat menugaskan Pengawas Pekerjaan dan/atau tim teknis membuat foto-foto dokumentasi pelaksanaan pekerjaan di lokasi pekerjaan.",
-    ],
-  ],
-  [
-    "WAKTU PENYELESAIAN PEKERJAAN",
-    [
-      "Kecuali SPK diputuskan lebih awal, penyedia berkewajiban untuk memulai pelaksanaan pekerjaan pada tanggal mulai kerja, dan melaksanakan pekerjaan sesuai dengan program mutu, serta menyelesaikan pekerjaan selambat-lambatnya pada tanggal penyelesaian yang ditetapkan dalam surat perintah pengiriman.",
-      "Jika pekerjaan tidak selesai pada tanggal penyelesaian disebabkan karena kesalahan atau kelalaian penyedia maka penyedia dikenakan sanksi berupa denda keterlambatan.",
-      "Jika keterlambatan tersebut disebabkan oleh Peristiwa Kompensasi maka Pejabat Penandatangan Kontrak memberikan tambahan perpanjangan waktu penyelesaian pekerjaan.",
-      "Tanggal penyelesaian yang dimaksud dalam ketentuan ini adalah tanggal penyelesaian semua pekerjaan.",
-    ],
-  ],
-  [
-    "SERAH TERIMA PEKERJAAN",
-    [
-      "Setelah pekerjaan selesai 100% (seratus persen), penyedia mengajukan permintaan secara tertulis kepada Pejabat Penandatangan Kontrak untuk penyerahan pekerjaan.",
-      "Jaminan bebas cacat mutu ini berlaku selama masa garansi berlaku.",
-      "Pejabat Penandatangan Kontrak akan menyampaikan pemberitahuan cacat mutu kepada Penyedia segera setelah ditemukan cacat mutu tersebut selama masa garansi berlaku.",
-      "Apabila terdapat kekurangan-kekurangan dan/atau cacat hasil pekerjaan, penyedia wajib memperbaiki/menyelesaikannya, atas perintah Pejabat Penandatangan Kontrak.",
-      "Pejabat Penandatangan Kontrak menerima hasil pekerjaan setelah seluruh hasil pekerjaan dilaksanakan sesuai dengan ketentuan SPK.",
-      "Pembayaran dilakukan sebesar 100% (seratus persen) dari harga SPK dan penyedia harus menyerahkan Sertifikat Garansi.",
-    ],
-  ],
-  [
-    "JAMINAN BEBAS CACAT MUTU/GARANSI",
-    [
-      "Penyedia dengan jaminan pabrikan dari produsen pabrikan (jika ada) berkewajiban untuk menjamin bahwa selama penggunaan secara wajar, Barang tidak mengandung cacat mutu yang disebabkan oleh tindakan atau kelalaian Penyedia, atau cacat mutu akibat desain, bahan, dan cara kerja.",
-      "Jaminan bebas cacat mutu ini berlaku selama masa garansi berlaku.",
-      "Pejabat Penandatangan Kontrak akan menyampaikan pemberitahuan cacat mutu kepada Penyedia segera setelah ditemukan cacat mutu tersebut selama masa garansi berlaku.",
-      "Terhadap pemberitahuan cacat mutu oleh Pejabat Penandatangan Kontrak, Penyedia berkewajiban untuk memperbaiki, mengganti, dan/atau melengkapi Barang dalam jangka waktu sesuai dengan syarat dan ketentuan dalam Sertifikat Garansi.",
-      "Jika Penyedia tidak memperbaiki, mengganti, atau melengkapi Barang akibat cacat mutu dalam jangka waktu sesuai dengan syarat dan ketentuan dalam Sertifikat Garansi, Pejabat Penandatangan Kontrak akan menghitung biaya perbaikan yang diperlukan, dan Pejabat Penandatangan Kontrak secara langsung atau melalui pihak ketiga yang ditunjuk oleh Pejabat Penandatangan Kontrak akan melakukan perbaikan tersebut. Penyedia berkewajiban untuk membayar biaya perbaikan atau penggantian tersebut sesuai dengan klaim yang diajukan secara tertulis oleh Pejabat Penandatangan Kontrak.",
-      "Selain kewajiban penggantian biaya, Penyedia yang lalai memperbaiki cacat mutu dikenakan Sanksi Daftar Hitam.",
-    ],
-  ],
-  [
-    "PERUBAHAN SPK",
-    [
-      "SPK hanya dapat diubah melalui adendum SPK.",
-      {
-        t: "Perubahan SPK dapat dilaksanakan dalam hal terdapat perbedaan antara kondisi lapangan pada saat pelaksanaan dengan SPK dan disetujui oleh para pihak, meliputi:",
-        sub: [
-          "Menambah atau mengurangi volume yang tercantum dalam SPK;",
-          "Menambah dan/atau mengurangi jenis kegiatan;",
-          "Mengubah spesifikasi teknis sesuai dengan kondisi lapangan; dan/atau",
-          "Mengubah jadwal pelaksanaan pekerjaan.",
-        ],
-      },
-      "Untuk kepentingan perubahan SPK, Pejabat Penandatangan Kontrak dapat dibantu Pejabat Peneliti Pelaksanaan Kontrak.",
-    ],
-  ],
-  [
-    "PERISTIWA KOMPENSASI",
-    [
-      {
-        t: "Peristiwa Kompensasi dapat diberikan kepada penyedia dalam hal sebagai berikut:",
-        sub: [
-          "Pejabat Penandatangan Kontrak mengubah jadwal yang dapat mempengaruhi pelaksanaan pekerjaan;",
-          "Keterlambatan pembayaran kepada penyedia;",
-          "Pejabat Penandatangan Kontrak tidak memberikan gambar-gambar, spesifikasi dan/atau instruksi sesuai jadwal yang dibutuhkan;",
-          "Penyedia belum bisa masuk ke lokasi sesuai jadwal;",
-          "Pejabat Penandatangan Kontrak menginstruksikan kepada pihak penyedia untuk melakukan pengujian tambahan yang setelah dilaksanakan pengujian ternyata tidak ditemukan kerusakan/kegagalan/penyimpangan;",
-          "Pejabat Penandatangan Kontrak memerintahkan penundaan pelaksanaan pekerjaan;",
-          "Pejabat Penandatangan Kontrak memerintahkan untuk mengatasi kondisi tertentu yang tidak dapat diduga sebelumnya dan disebabkan oleh Pejabat Penandatangan Kontrak;",
-          "Ketentuan lain dalam SPK.",
-        ],
-      },
-      "Jika Peristiwa Kompensasi mengakibatkan pengeluaran tambahan dan/atau keterlambatan penyelesaian pekerjaan maka Pejabat Penandatangan Kontrak berkewajiban untuk membayar ganti rugi dan/atau memberikan perpanjangan waktu penyelesaian pekerjaan.",
-      "Ganti rugi hanya dapat dibayarkan jika berdasarkan data penunjang dan perhitungan kompensasi yang diajukan oleh penyedia kepada Pejabat Penandatangan Kontrak, dapat dibuktikan kerugian nyata akibat Peristiwa Kompensasi.",
-      "Perpanjangan waktu penyelesaian pekerjaan hanya dapat diberikan jika berdasarkan data penunjang dan perhitungan kompensasi yang diajukan oleh penyedia kepada Pejabat Penandatangan Kontrak, dapat dibuktikan perlunya tambahan waktu akibat Peristiwa Kompensasi.",
-      "Penyedia tidak berhak atas ganti rugi dan/atau perpanjangan waktu penyelesaian pekerjaan jika penyedia gagal atau lalai untuk memberikan peringatan dini dalam mengantisipasi atau mengatasi dampak Peristiwa Kompensasi.",
-    ],
-  ],
-  [
-    "PERPANJANGAN WAKTU",
-    [
-      "Jika terjadi Peristiwa Kompensasi sehingga penyelesaian pekerjaan akan melampaui tanggal penyelesaian maka penyedia berhak untuk meminta perpanjangan tanggal penyelesaian berdasarkan data penunjang. Pejabat Penandatangan Kontrak berdasarkan pertimbangan Pengawas Pekerjaan memperpanjang tanggal penyelesaian pekerjaan secara tertulis. Perpanjangan tanggal penyelesaian harus dilakukan melalui adendum SPK.",
-      "Pejabat Penandatangan Kontrak dapat menyetujui perpanjangan waktu pelaksanaan setelah melakukan penelitian terhadap usulan tertulis yang diajukan oleh penyedia.",
-    ],
-  ],
-  [
-    "PENGHENTIAN DAN PEMUTUSAN SPK",
-    [
-      "Penghentian SPK dapat dilakukan karena terjadi Keadaan Kahar.",
-      "Dalam hal SPK dihentikan, Pejabat Penandatangan Kontrak wajib membayar kepada penyedia sesuai dengan prestasi pekerjaan yang telah dicapai.",
-      "Pemutusan SPK dapat dilakukan oleh pihak Pejabat Penandatangan Kontrak atau pihak penyedia.",
-      {
-        t: "Menyimpang dari Pasal 1266 dan 1267 Kitab Undang-Undang Hukum Perdata, pemutusan SPK melalui pemberitahuan tertulis dapat dilakukan apabila:",
-        sub: [
-          "Penyedia terbukti melakukan KKN, kecurangan dan/atau pemalsuan dalam proses Pengadaan yang diputuskan oleh instansi yang berwenang;",
-          "Pengaduan tentang penyimpangan prosedur, dugaan KKN dan/atau pelanggaran persaingan sehat dalam pelaksanaan pengadaan dinyatakan benar oleh instansi yang berwenang;",
-          "Penyedia lalai/cidera janji dalam melaksanakan kewajibannya dan tidak memperbaiki kelalaiannya dalam jangka waktu yang telah ditetapkan;",
-          "Penyedia tanpa persetujuan Pejabat Penandatangan Kontrak, tidak memulai pelaksanaan pekerjaan;",
-          "Penyedia menghentikan pekerjaan dan penghentian ini tidak tercantum dalam program mutu serta tanpa persetujuan Pejabat Penandatangan Kontrak;",
-          "Penyedia berada dalam keadaan pailit;",
-          "Penyedia gagal memperbaiki kinerja setelah mendapat Surat Peringatan sebanyak 3 (tiga) kali;",
-          "Penyedia selama Masa SPK gagal memperbaiki Cacat Mutu dalam jangka waktu yang ditetapkan oleh Pejabat Penandatangan Kontrak;",
-          "Pejabat Penandatangan Kontrak memerintahkan penyedia untuk menunda pelaksanaan atau kelanjutan pekerjaan, dan perintah tersebut tidak ditarik selama 28 (dua puluh delapan) hari; dan/atau",
-          "Pejabat Penandatangan Kontrak tidak menerbitkan surat perintah pembayaran untuk pembayaran tagihan angsuran sesuai dengan yang disepakati sebagaimana tercantum dalam SPK.",
-        ],
-      },
-      {
-        t: "Dalam hal pemutusan SPK dilakukan karena kesalahan penyedia:",
-        sub: [
-          "Sisa uang muka harus dilunasi oleh Penyedia atau Jaminan Uang Muka dicairkan (apabila diberikan);",
-          "Penyedia membayar denda keterlambatan (apabila ada); dan/atau",
-          "Penyedia dikenakan Sanksi Daftar Hitam.",
-        ],
-      },
-      "Dalam hal pemutusan SPK dilakukan karena Pejabat Penandatangan Kontrak terlibat penyimpangan prosedur, melakukan KKN dan/atau pelanggaran persaingan sehat dalam pelaksanaan pengadaan, maka Pejabat Penandatangan Kontrak dikenakan sanksi berdasarkan peraturan perundang-undangan.",
-    ],
-  ],
-  [
-    "PEMBAYARAN",
-    [
-      {
-        t: "Pembayaran prestasi hasil pekerjaan yang disepakati dilakukan oleh Pejabat Penandatangan Kontrak, dengan ketentuan:",
-        sub: [
-          "Penyedia telah mengajukan tagihan disertai laporan kemajuan hasil pekerjaan;",
-          "Pembayaran dilakukan dengan pembayaran secara sekaligus;",
-          "Pembayaran harus dipotong denda (apabila ada), dan pajak;",
-        ],
-      },
-      "Pembayaran terakhir hanya dilakukan setelah pekerjaan selesai 100% (seratus persen) dan Berita Acara Serah Terima ditandatangani.",
-      "Pejabat Penandatangan Kontrak dalam kurun waktu 7 (tujuh) hari kerja setelah pengajuan permintaan pembayaran dari penyedia harus sudah mengajukan surat permintaan pembayaran kepada Pejabat Penandatangan Surat Perintah Membayar (PPSPM).",
-      "Bila terdapat ketidaksesuaian dalam perhitungan angsuran, tidak akan menjadi alasan untuk menunda pembayaran. Pejabat Penandatangan Kontrak dapat meminta penyedia untuk menyampaikan perhitungan prestasi sementara dengan mengesampingkan hal-hal yang sedang menjadi perselisihan.",
-    ],
-  ],
-  [
-    "DENDA",
-    [
-      "Jika pekerjaan tidak dapat diselesaikan dalam jangka waktu pelaksanaan pekerjaan karena kesalahan atau kelalaian Penyedia maka Penyedia berkewajiban untuk membayar denda kepada Pejabat Penandatangan Kontrak sebesar 1/1000 (satu permil) dari nilai SPK (tidak termasuk PPN) untuk setiap hari keterlambatan atau 1/1000 (satu permil) dari nilai bagian SPK yang tercantum dalam SPK (tidak termasuk PPN).",
-      "Pejabat Penandatangan Kontrak mengenakan Denda dengan memotong pembayaran prestasi pekerjaan penyedia. Pembayaran Denda tidak mengurangi tanggung jawab kontraktual penyedia.",
-    ],
-  ],
-  [
-    "PENYELESAIAN PERSELISIHAN",
-    [
-      "Pejabat Penandatangan Kontrak dan penyedia berkewajiban untuk berupaya sungguh-sungguh menyelesaikan secara damai semua perselisihan yang timbul dari atau berhubungan dengan SPK ini atau interpretasinya selama atau setelah pelaksanaan pekerjaan. Jika perselisihan tidak dapat diselesaikan secara musyawarah maka perselisihan akan diselesaikan melalui Layanan Penyelesaian Sengketa, arbitrase atau Pengadilan Negeri.",
-    ],
-  ],
-  [
-    "LARANGAN PEMBERIAN KOMISI",
-    [
-      "Penyedia menjamin bahwa tidak satu pun personel satuan kerja Pejabat Penandatangan Kontrak telah atau akan menerima komisi atau keuntungan tidak sah lainnya baik langsung maupun tidak langsung dari SPK ini. Penyedia menyetujui bahwa pelanggaran syarat ini merupakan pelanggaran yang mendasar terhadap SPK ini.",
-    ],
-  ],
-];
 const HURUF = "abcdefghijklmnopqrstuvwxyz";
+/** Penomoran butir SSUK menurut kedalamannya: a. lalu 1) lalu (a) */
+const NOMOR_BUTIR = [(i: number) => `${HURUF[i]}.`, (i: number) => `${i + 1})`, (i: number) => `(${HURUF[i]})`];
 
+function ButirSyarat({ butir, dalam = 0 }: { butir: ButirSsuk[]; dalam?: number }) {
+  return (
+    <ol className={`kt-butir${dalam ? "" : " kt-ssuk-isi"}`}>
+      {butir.map((b, i) => (
+        <li key={i}>
+          <span>{NOMOR_BUTIR[dalam](i)}</span>
+          <div className="rata">
+            {typeof b === "string" ? b : b.t}
+            {typeof b !== "string" && <ButirSyarat butir={b.sub} dalam={dalam + 1} />}
+          </div>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+/** Syarat umum SPK: naskah Barang atau Konstruksi menurut JNS PKR; kotak paraf di setiap lembar (lib/lembar.ts) */
 function SyaratUmum(d: D) {
+  const jns = jnsPkrPaket(d.p);
   return (
     <section className="dok-hal dok-arial kt-ssuk">
       <p className="tengah">
@@ -1707,37 +1485,16 @@ function SyaratUmum(d: D) {
       <p className="tengah">{d.p.pekerjaan}</p>
       <p className="tengah">{d.k.spk?.nomor}</p>
       <div className="kt-ssuk-kotak">
-        {SSUK.map(([judul, butir], i) => (
+        {SSUK[jns].map(({ judul, isi, butir }, i) => (
           <div key={judul} className="kt-ssuk-pasal">
             <p className="tebal">
               {i + 1}
+              {jns === "BRG" && "."}
               <span className="sela-kecil" />
               {judul}
             </p>
-            {butir.length === 1 && typeof butir[0] === "string" ? (
-              <p className="rata kt-ssuk-isi">{butir[0]}</p>
-            ) : (
-              <ol className="kt-butir kt-ssuk-isi">
-                {butir.map((b, j) => (
-                  <li key={j}>
-                    <span>{HURUF[j]}.</span>
-                    <div className="rata">
-                      {typeof b === "string" ? b : b.t}
-                      {typeof b !== "string" && (
-                        <ol className="kt-butir">
-                          {b.sub.map((s, n) => (
-                            <li key={n}>
-                              <span>{n + 1})</span>
-                              <div>{s}</div>
-                            </li>
-                          ))}
-                        </ol>
-                      )}
-                    </div>
-                  </li>
-                ))}
-              </ol>
-            )}
+            {isi && <p className="rata kt-ssuk-isi">{isi}</p>}
+            {butir && <ButirSyarat butir={butir} />}
           </div>
         ))}
         <div className="kt-paraf" aria-label="Kotak paraf">

@@ -271,9 +271,20 @@ export interface DataPejabat {
   skTanggal?: string;
 }
 
+/** Jenis pekerjaan SPK (kolom JNS PKR): menentukan naskah SSUK yang dicetak, lihat lib/ssuk.ts */
+export type JnsPkr = "BRG" | "KONST";
+
 /** Isian tahap alur Kontrak (kolom jsonb paket_pengadaan.kontrak); tanggal berformat YYYY-MM-DD */
 export interface DataKontrak {
-  nd?: { kegiatan: string; jenis: string; pagu: number; jangkaHari: number; syarat: string };
+  nd?: {
+    kegiatan: string;
+    jenis: string;
+    pagu: number;
+    jangkaHari: number;
+    syarat: string;
+    /** kosong pada paket sebelum v104: BRG */
+    jnsPkr?: JnsPkr;
+  };
   undangan?: {
     dokNomor: string;
     dokTanggal: string;

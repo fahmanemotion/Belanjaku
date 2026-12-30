@@ -4,7 +4,7 @@
  * (app.jumlah_item, app.total_ppn di supabase/migrations/20261020090000_pengadaan_kwitansi.sql).
  */
 import { rupiah, terbilang } from "./format";
-import type { AlurPaket, BagianValidasi, DataPejabat, DataPenyedia, ItemPaket, Kegiatan, Paket, Pengguna, Rekap, RefPenyedia, TahapKontrak, TahapPaket } from "./types";
+import type { AlurPaket, BagianValidasi, DataPejabat, DataPenyedia, ItemPaket, JnsPkr, Kegiatan, Paket, Pengguna, Rekap, RefPenyedia, TahapKontrak, TahapPaket } from "./types";
 
 /* ---------- Tahap ---------- */
 export const TAHAP: { tahap: TahapPaket; nama: string; singkat: string; pelaku: "PPK" | "Pejabat Pengadaan"; dokumen: string }[] = [
@@ -148,6 +148,11 @@ export function selisihHari(a: string, b: string): number {
   if (!x || !y) return 0;
   return Math.round((Date.UTC(y.y, y.m - 1, y.d) - Date.UTC(x.y, x.m - 1, x.d)) / 86_400_000);
 }
+/** Jenis pekerjaan SPK beserta naskah syarat umumnya (SSUK) */
+export const JNS_PKR: Record<JnsPkr, string> = { BRG: "SSUK Barang", KONST: "SSUK Konstruksi" };
+export const OPSI_JNS_PKR = (Object.keys(JNS_PKR) as JnsPkr[]).map((j) => ({ value: j, label: j, keterangan: JNS_PKR[j] }));
+export const jnsPkrPaket = (p: Paket): JnsPkr => p.kontrak?.nd?.jnsPkr ?? "BRG";
+
 /** Hari pertama = tanggal surat pesanan: 13 Okt + 8 hari kalender → selesai 20 Okt */
 export const tanggalSelesai = (mulai: string, jangkaHari: number) => (mulai && jangkaHari > 0 ? tambahHari(mulai, jangkaHari - 1) : "");
 

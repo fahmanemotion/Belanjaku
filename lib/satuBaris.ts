@@ -20,7 +20,7 @@ import { akunSesuaiDana } from "@/lib/data";
 import { rupiah, tanggal as tglIndo } from "@/lib/format";
 import { akunDariMak, salahMak } from "@/lib/mak";
 import { ADA_BAWAAN, BATAS_KWITANSI, bulanTanggal, hitungTotal, kurangPenyedia, lebihBatasKwitansi, nomorDokumen, nomorGanda, polaNomor, salahPenyedia, tanggalEvaluasi, tengahNomor, type JenisNomor, type NomorDipakai } from "@/lib/pengadaan";
-import type { DataPenyedia, ItemPaket, Paket, PengaturanDokumen } from "@/lib/types";
+import type { DataPenyedia, ItemPaket, JnsPkr, Paket, PengaturanDokumen } from "@/lib/types";
 
 /** Isi satu baris; bentuk ini juga yang disimpan bila HPS-nya menyusul */
 export interface IsianBaris {
@@ -50,6 +50,8 @@ export interface IsianBaris {
   /** Kwitansi: batas pelaksanaan Surat Pesanan (hari) */
   batas: string;
   /* khusus SPK */
+  /** kosong = BRG (baris yang disimpan sebelum v104) */
+  jnsPkr?: JnsPkr;
   jenis: string;
   /** kosong = sama dengan total HPS */
   pagu: string;
@@ -399,6 +401,7 @@ export function tahapBaris(x: IsianBaris, h: HargaBaris, penyedia: DataPenyedia,
         pagu: Number(x.pagu) || totalBaris(x.alur, h).hps,
         jangkaHari: Number(x.jangka),
         syarat: x.syarat.trim(),
+        jnsPkr: x.jnsPkr ?? "BRG",
       },
     },
     {

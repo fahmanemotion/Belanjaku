@@ -53,7 +53,9 @@ import {
   ADA_BAWAAN,
   BATAS_KWITANSI,
   BATAS_SPK,
+  JNS_PKR,
   KELENGKAPAN_PENAWARAN,
+  OPSI_JNS_PKR,
   TAHAP_KONTRAK,
   angkaVolume,
   belumTervalidasi,
@@ -62,6 +64,7 @@ import {
   dendaTerlambat,
   dikembalikan,
   hitungTotal,
+  jnsPkrPaket,
   kurangPejabat,
   kurangPenyedia,
   nilaiKontrak,
@@ -82,7 +85,7 @@ import {
   type JenisNomor,
   type NomorDokumen,
 } from "@/lib/pengadaan";
-import type { Kegiatan, Paket, TahapKontrak } from "@/lib/types";
+import type { JnsPkr, Kegiatan, Paket, TahapKontrak } from "@/lib/types";
 
 /** Pratinjau cetak 28 templat dokumen Kontrak dimuat terpisah agar halaman tetap ringan */
 const muatCetak = () => import("@/components/CetakKontrak");
@@ -670,6 +673,7 @@ function DetailKontrak({ p, onClose, onForm, onCetak }: { p: Paket; onClose: () 
             <div><dt>No. Nota Dinas</dt><dd className="mono">{p.nd.nomor} · {tanggal(p.nd.tanggal)}</dd></div>
             <div><dt>Nama kegiatan</dt><dd>{ko.nd?.kegiatan ?? "—"}</dd></div>
             <div><dt>Jenis pengadaan</dt><dd>{ko.nd?.jenis ?? "—"} · {ko.nd ? `${ko.nd.jangkaHari} hari kalender` : ""}</dd></div>
+            <div><dt>JNS PKR</dt><dd>{jnsPkrPaket(p)} · {JNS_PKR[jnsPkrPaket(p)]}</dd></div>
             <div><dt>Pagu · HPS</dt><dd>{ko.nd ? rupiah(ko.nd.pagu) : "—"} · <b>{rupiah(hps.total)}</b> {p.ppn ? "termasuk PPN 11%" : "tanpa PPN"}</dd></div>
           </dl>
           {aksi(1)}
@@ -950,6 +954,7 @@ function FormNdKontrak({ awal, danaAwal, onClose, onSaved }: { awal?: Paket; dan
   const [kegiatanIsi, setKegiatan] = useState<string | null>(nd && nd.kegiatan !== awal?.pekerjaan ? nd.kegiatan : null);
   const kegiatan = kegiatanIsi ?? pekerjaan;
   const [jenis, setJenis] = useState(nd?.jenis ?? "Belanja Barang");
+  const [jnsPkr, setJnsPkr] = useState<JnsPkr>(nd?.jnsPkr ?? "BRG");
   const [unit, setUnit] = useState(awal?.unit ?? "");
   /** PPK hanya menangani sumber dananya sendiri; Operator Pengadaan: sumber dana tabel yang sedang dibuka */
   const danaSaya = danaPpk(penggunaAktif.peran) ?? (adalahOperator(penggunaAktif.peran) ? ((awal?.dana as Dana) ?? danaAwal ?? null) : null);
@@ -1023,7 +1028,7 @@ function FormNdKontrak({ awal, danaAwal, onClose, onSaved }: { awal?: Paket; dan
       ppn,
       item: itemDariBaris(barang),
       ppkId: pilihPpk ? ppkId : undefined,
-      kontrak: { kegiatan: kegiatan.trim(), jenis: jenis.trim(), pagu: nPagu, jangkaHari: Number(jangka), syarat: syarat.trim() },
+      kontrak: { kegiatan: kegiatan.trim(), jenis: jenis.trim(), pagu: nPagu, jangkaHari: Number(jangka), syarat: syarat.trim(), jnsPkr },
     });
     if (!r) return;
     if (awal && r.berubah === 0) return toast("Belum ada perubahan untuk disimpan");
@@ -1050,6 +1055,10 @@ function FormNdKontrak({ awal, danaAwal, onClose, onSaved }: { awal?: Paket; dan
       </Field>
       <Field label="Jenis pengadaan">
         <input value={jenis} onChange={(e) => setJenis(e.target.value)} placeholder="mis. Belanja Bahan" />
+      </Field>
+      <Field label="JNS PKR (jenis pekerjaan)">
+        <Combobox value={jnsPkr} onChange={(v) => setJnsPkr(v as JnsPkr)} opsi={OPSI_JNS_PKR} tanpaPapanKetik />
+        <small className="isian-catatan">Menentukan syarat umum yang dicetak bersama SPK: {JNS_PKR[jnsPkr]}.</small>
       </Field>
       <Field label="Unit kerja pengguna">
         <Combobox value={unit} onChange={setUnit} opsi={opsiUnit} placeholder="Pilih unit kerja" />
