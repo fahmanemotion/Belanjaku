@@ -156,12 +156,14 @@ export const jnsPkrPaket = (p: Paket): JnsPkr => p.kontrak?.nd?.jnsPkr ?? "BRG";
 /** Hari pertama = tanggal surat pesanan: 13 Okt + 8 hari kalender → selesai 20 Okt */
 export const tanggalSelesai = (mulai: string, jangkaHari: number) => (mulai && jangkaHari > 0 ? tambahHari(mulai, jangkaHari - 1) : "");
 
-/** Denda keterlambatan 1‰ per hari dari nilai SPK tanpa PPN */
+/** Denda 1‰ per hari dari nilai SPK tanpa PPN */
+export const dendaHari = (nilaiTanpaPpn: number, hari: number) => Math.floor((nilaiTanpaPpn * hari) / 1000);
+/** Keterlambatan & dendanya: serah terima (BAST) setelah hari terakhir kontrak */
 export function dendaTerlambat(p: Paket, serahTerima: string): { hari: number; denda: number } {
   const selesai = p.kontrak?.spk?.selesai;
   if (!selesai || !serahTerima) return { hari: 0, denda: 0 };
   const hari = Math.max(0, selisihHari(selesai, serahTerima));
-  return { hari, denda: Math.floor((totalNego(p).jumlah * hari) / 1000) };
+  return { hari, denda: dendaHari(totalNego(p).jumlah, hari) };
 }
 
 /** "Kamis" dari tanggal ISO */

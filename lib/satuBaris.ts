@@ -9,7 +9,8 @@
  *  - Tanggal: Kwitansi: Surat Pesanan = Nota Dinas; BA Pemeriksaan & BAST = Nota Pembelian; Kwitansi = BAST.
  *            SPK (sejak v114): Dokumen Pengadaan = Nota Dinas; Undangan sehari setelahnya; batas pemasukan & Surat Penawaran
  *            sehari setelah Undangan; BA Pembukaan s.d. BAHPL sehari setelah Penawaran; SPK & Surat Pesanan sehari setelah BAHPL;
- *            semua dokumen pembayaran pada hari terakhir kontrak, dan tidak boleh melewatinya. Tidak ada yang melewati 31 Desember.
+ *            semua dokumen pembayaran pada hari terakhir kontrak, dan tidak boleh melewatinya kecuali pilihan Terlambat dinyalakan
+ *            (tanggal serah terimanya lalu diisi sendiri dan dendanya dihitung). Tidak ada yang melewati 31 Desember.
  *            Tanggal tiap dokumen tetap bisa diubah sendiri; yang mengikutinya ikut bergeser (tanggalSemua).
  *  - Harga : sama dengan HPS kecuali diubah di jendela HPS.
  *  - SPK disimpan dalam tiga tahap (KELOMPOK_SPK): Persiapan, Pelaksanaan, Pembayaran; boleh juga sekaligus. SPK yang baru
@@ -22,7 +23,7 @@ import type { Dana } from "@/lib/data";
 import { akunSesuaiDana } from "@/lib/data";
 import { rupiah, tanggal as tglIndo } from "@/lib/format";
 import { akunDariMak, salahMak } from "@/lib/mak";
-import { ADA_BAWAAN, BATAS_KWITANSI, bulanTanggal, hitungTotal, kurangPenyedia, lebihBatasKwitansi, nomorDokumen, nomorGanda, polaNomor, salahPenyedia, tambahHari, tanggalEvaluasi, tanggalSelesai, tengahNomor, type JenisNomor, type NomorDipakai } from "@/lib/pengadaan";
+import { ADA_BAWAAN, BATAS_KWITANSI, bulanTanggal, hitungTotal, kurangPenyedia, lebihBatasKwitansi, nomorDokumen, nomorGanda, polaNomor, salahPenyedia, selisihHari, tambahHari, tanggalEvaluasi, tanggalSelesai, tengahNomor, type JenisNomor, type NomorDipakai } from "@/lib/pengadaan";
 import type { DataPenyedia, ItemPaket, JnsPkr, Paket, PengaturanDokumen } from "@/lib/types";
 
 /** Isi satu baris; bentuk ini juga yang disimpan bila HPS-nya menyusul */
@@ -64,6 +65,8 @@ export interface IsianBaris {
   masukJam: string;
   bukaJam: string;
   memenuhi: boolean;
+  /** serah terima SPK memang terlambat: dokumen pembayarannya boleh melewati kontrak, dendanya dihitung dari tanggal BAST */
+  terlambat?: boolean;
   /** rencana tanggal SPK yang dicetak di Undangan; kosong = tanggal SPK */
   rencanaSpk?: string;
   /** diterbitkan sampai tahap ini (lihat KELOMPOK_SPK); kosong = semua */
@@ -160,7 +163,7 @@ export const dokumenBaris = (alur: Paket["alur"], sampai = 7) => (alur === "Kont
 export const TANPA_NOMOR = "Tanpa nomor";
 
 /** Bagian isian yang menentukan tanggal semua dokumen */
-export type SumberTanggal = Pick<IsianBaris, "alur" | "tanggal" | "tanggalLain" | "jangka">;
+export type SumberTanggal = Pick<IsianBaris, "alur" | "tanggal" | "tanggalLain" | "jangka" | "terlambat">;
 
 /** Tanggal semua dokumen (ISO): yang diketik, selebihnya menurut polanya; "" = belum bisa ditentukan */
 export function tanggalSemua(x: SumberTanggal): Record<string, string> {
@@ -177,7 +180,8 @@ export function tanggalSemua(x: SumberTanggal): Record<string, string> {
       continue;
     }
     const setara = d.setara && x.tanggalLain[d.setara];
-    const awal = setara || (d.ikut === AKHIR_KONTRAK ? tanggalSelesai(t.sp, Number(x.jangka)) : tambahHari(acuan(d.ikut), d.jarak ?? 0));
+    // serah terima yang terlambat bertanggal sebenarnya, jadi tidak ditebak
+    const awal = setara || (d.ikut !== AKHIR_KONTRAK ? tambahHari(acuan(d.ikut), d.jarak ?? 0) : x.terlambat ? "" : tanggalSelesai(t.sp, Number(x.jangka)));
     // tidak melewati akhir tahun atau batas yang diketik (mis. BA Pembayaran yang dimajukan), dan tidak mendahului acuannya
     const maks = (d.maks && x.tanggalLain[d.maks]) || akhirTahun;
     const batas = maks < akhirTahun ? maks : akhirTahun;
@@ -206,6 +210,18 @@ export function ketikTanggal(x: SumberTanggal, lain: Record<string, string>, kun
 }
 /** Hari terakhir kontrak SPK; "" = belum bisa dihitung */
 export const akhirKontrak = (x: SumberTanggal): string => (x.alur === "Kontrak" ? tanggalSelesai(tanggalDokumen(x, "sp"), Number(x.jangka)) : "");
+/** Hari terlambat bila pilihan Terlambat menyala; 0 = BAST kosong atau masih dalam masa kontrak */
+export function hariTerlambat(x: SumberTanggal): number {
+  const [selesai, bast] = [akhirKontrak(x), tanggalDokumen(x, "bast")];
+  return x.terlambat && selesai && bast ? Math.max(0, selisihHari(selesai, bast)) : 0;
+}
+/** `lain` setelah pilihan Terlambat dimatikan: tanggal pembayaran yang melewati kontrak kembali otomatis */
+export function tanpaTerlambat(x: SumberTanggal, lain: Record<string, string>): Record<string, string> {
+  const selesai = akhirKontrak(x);
+  if (!selesai) return lain;
+  const lewat = new Set(DOKUMEN_SPK.filter((d) => d.dalamKontrak && lain[d.kunci] > selesai).map((d) => d.kunci));
+  return Object.fromEntries(Object.entries(lain).filter(([k]) => !lewat.has(k)));
+}
 
 /**
  * Tanggal tersimpan (`lama`) sebagai ketikan: yang sama dengan otomatisnya tidak disalin, jadi tetap mengikuti dokumen acuannya.
@@ -373,11 +389,14 @@ export function periksaDokumen(
   const nomor = nomorBaris(x, otomatis);
   const tahun = x.tanggal.slice(0, 4);
   const selesai = akhirKontrak(x);
+  const telat = hariTerlambat(x) > 0;
   // semua yang masih kosong ditandai sekaligus; pesannya menyebut empat yang pertama
   const isiDulu = (apa: "tanggal" | "nomor", di: "tgl" | "no", xs: DokumenBaris[]): Salah => ({
     pesan: `Isi ${apa} ${xs.slice(0, 4).map((d) => d.nama).join(", ")}${xs.length > 4 ? `, dan ${xs.length - 4} dokumen lain` : ""}`,
     di: xs.map((d) => `${di}-${d.kunci}`),
   });
+  if (x.terlambat && semua.some((d) => d.kunci === "bap") && !tanggalDokumen(x, "bap"))
+    return satu("Isi Tgl BA Pemeriksaan yang sebenarnya, karena pilihan Terlambat menyala. BAST dan tanggal sesudahnya mengikuti.", "tgl-bap");
   const tanpaTanggal = semua.filter((d) => !d.opsional && !tanggalDokumen(x, d.kunci));
   if (tanpaTanggal.length) return isiDulu("tanggal", "tgl", tanpaTanggal);
   const tanpaNomor = semua.filter((d) => typeof d.pola === "function" && !nomor[d.kunci].ketik);
@@ -392,7 +411,11 @@ export function periksaDokumen(
     const diTgl = d.kunci === "nd" ? "tanggal" : `tgl-${d.kunci}`;
     if (t.slice(0, 4) !== tahun) return satu(`Tanggal ${d.nama} harus pada tahun anggaran ${tahun}`, diTgl);
     if (d.min && t < tanggalDokumen(x, d.min)) return satu(`Tanggal ${d.nama} tidak boleh sebelum ${acuan(d.min)} (${tglIndo(tanggalDokumen(x, d.min))})`, diTgl);
-    if (d.dalamKontrak && t > selesai) return satu(`Tanggal ${d.nama} (${tglIndo(t)}) melewati hari terakhir kontrak (${tglIndo(selesai)})`, diTgl);
+    if (d.kunci === "bast" && x.terlambat && !telat)
+      return satu(`Tanggal BAST (${tglIndo(t)}) masih dalam masa kontrak (s.d. ${tglIndo(selesai)}). Isi tanggal serah terima yang sebenarnya, atau matikan pilihan Terlambat.`, diTgl);
+    // BA Pemeriksaan diperiksa sebelum BAST: bila Terlambat menyala, tanggal BAST yang menentukan
+    if (d.dalamKontrak && t > selesai && !telat && !(x.terlambat && d.kunci === "bap"))
+      return satu(`Tanggal ${d.nama} (${tglIndo(t)}) melewati hari terakhir kontrak (${tglIndo(selesai)}). Bila memang terlambat, nyalakan pilihan Terlambat.`, diTgl);
     // yang otomatis sudah menyesuaikan; bila tetap lewat, yang keliru tanggal batasnya dan ditandai di dokumen itu
     if (d.maks && x.tanggalLain[d.kunci] && t > tanggalDokumen(x, d.maks)) return satu(`Tanggal ${d.nama} melewati ${acuan(d.maks)} (${tglIndo(tanggalDokumen(x, d.maks))})`, diTgl);
   }
@@ -401,7 +424,7 @@ export function periksaDokumen(
     const t = tanggalDokumen(x, d.kunci);
     const letak = kelompokSpk(d.tahap).nama;
     // Surat Pesanan dimajukan: hari terakhir kontraknya ikut maju
-    if (d.dalamKontrak && t > selesai && semua.some((y) => y.kunci === "sp"))
+    if (d.dalamKontrak && t > selesai && !telat && semua.some((y) => y.kunci === "sp"))
       return satu(`Tanggal ${d.nama} (${tglIndo(t)}) melewati hari terakhir kontrak yang baru (${tglIndo(selesai)}). Klik Ubah di tahap ${letak} untuk menyesuaikannya sekaligus.`, "tgl-sp");
     if (!acu || !t || t >= tanggalDokumen(x, acu.kunci)) continue;
     return satu(`Tanggal ${acu.nama} (${tglIndo(tanggalDokumen(x, acu.kunci))}) melewati ${d.nama} (${tglIndo(t)}). Klik Ubah di tahap ${letak} untuk menyesuaikannya sekaligus.`, `tgl-${acu.kunci}`);
@@ -410,13 +433,14 @@ export function periksaDokumen(
   return ganda.length ? { pesan: ganda[0].pesan, di: ganda.map((g) => (g.jenis === "nd" ? "nomor" : `no-${g.jenis}`)) } : null;
 }
 
-/** Total HPS, pembelian/penawaran, dan nilai akhir (kwitansi atau hasil negosiasi) */
+/** Total HPS, pembelian/penawaran, dan nilai akhir (kwitansi atau hasil negosiasi); `akhirTanpaPpn`: dasar denda keterlambatan */
 export function totalBaris(alur: Paket["alur"], h: HargaBaris) {
   const spk = alur === "Kontrak";
-  const jumlah = (harga: number[], ppn: boolean) => hitungTotal(h.item.map((b, i) => ({ jumlah: b.jumlah, hargaHps: b.hargaHps, harga: harga[i] || 0 })), "harga", ppn).total;
+  const jumlah = (harga: number[], ppn: boolean) => hitungTotal(h.item.map((b, i) => ({ jumlah: b.jumlah, hargaHps: b.hargaHps, harga: harga[i] || 0 })), "harga", ppn);
   const hps = hitungTotal(h.item, "hargaHps", h.ppn).total;
   const tawar = jumlah(h.tawar, spk ? h.ppn : h.ppnBeli);
-  return { hps, tawar, akhir: spk ? jumlah(h.nego, h.ppn) : tawar };
+  const akhir = spk ? jumlah(h.nego, h.ppn) : tawar;
+  return { hps, tawar: tawar.total, akhir: akhir.total, akhirTanpaPpn: akhir.jumlah };
 }
 
 /** HPS & harga terhadap batas yang berlaku; null = siap */
@@ -438,9 +462,9 @@ export const perluSpk = (alur: Paket["alur"], h: HargaBaris) => alur === "Kwitan
 
 type AmbilIsian = (kunci: string) => string;
 /** Isian tahap 5–7 SPK */
-const tahapAkhirSpk = (no: AmbilIsian, tgl: AmbilIsian): Record<string, unknown>[] => [
+const tahapAkhirSpk = (no: AmbilIsian, tgl: AmbilIsian, terlambat = false): Record<string, unknown>[] => [
   { nomor: no("spk"), tanggal: tgl("spk"), spNomor: no("sp"), spTanggal: tgl("sp") },
-  { bapNomor: no("bap"), bapTanggal: tgl("bap"), centang: true, bastNomor: no("bast"), bastTanggal: tgl("bast"), bsthpNomor: no("bsthp"), bsthpTanggal: tgl("bsthp") },
+  { bapNomor: no("bap"), bapTanggal: tgl("bap"), centang: true, bastNomor: no("bast"), bastTanggal: tgl("bast"), bsthpNomor: no("bsthp"), bsthpTanggal: tgl("bsthp"), terlambat },
   { mohonNomor: no("mohon"), mohonTanggal: tgl("mohon"), kwNomor: no("kw"), kwTanggal: tgl("kw"), bapNomor: no("bayar"), bapTanggal: tgl("bayar") },
 ];
 
@@ -510,20 +534,24 @@ export function tahapBaris(x: IsianBaris, h: HargaBaris, penyedia: DataPenyedia,
       memenuhi: x.memenuhi,
       harga: h.nego,
     },
-    ...tahapAkhirSpk(no, tgl),
+    ...tahapAkhirSpk(no, tgl, x.terlambat),
   ].slice(0, sampai);
 }
 
 /* ---------- Melanjutkan & mengubah SPK yang sudah tersimpan ---------- */
 /** Yang diketik untuk dokumen yang belum tersimpan; kunci tanpa isi di `nomorLain` = kolomnya dibuka tetapi belum diketik */
-export type KetikanDokumen = Pick<IsianBaris, "nomorLain" | "tanggalLain"> & { manual: string[] };
+export type KetikanDokumen = Pick<IsianBaris, "nomorLain" | "tanggalLain" | "terlambat"> & { manual: string[] };
 
 /** Ketikan untuk dokumen setelah tahap tertentu, dibawa saat barisnya baru disimpan sebagian */
-export function ketikanSetelah(k: Pick<IsianBaris, "manual" | "nomorLain" | "tanggalLain">, tahap: number): KetikanDokumen {
+export function ketikanSetelah(k: Pick<IsianBaris, "manual" | "nomorLain" | "tanggalLain" | "terlambat">, tahap: number): KetikanDokumen {
   const nanti = new Set(dokumenBaris("Kontrak").filter((d) => d.tahap > tahap).map((d) => d.kunci));
-  const saring = (x: Record<string, string>) => Object.fromEntries(Object.entries(x).filter(([kunci, isi]) => nanti.has(kunci) && isi));
-  return { manual: (k.manual ?? []).filter((kunci) => nanti.has(kunci)), nomorLain: saring(k.nomorLain), tanggalLain: saring(k.tanggalLain) };
+  const saring = (x: Record<string, string>) => Object.fromEntries(Object.entries(x).filter(([kunci]) => nanti.has(kunci)));
+  const nomorLain = Object.fromEntries(Object.entries(saring(k.nomorLain)).filter(([, isi]) => isi));
+  return { manual: (k.manual ?? []).filter((kunci) => nanti.has(kunci)), nomorLain, tanggalLain: saring(k.tanggalLain), ...(nanti.has("bast") && k.terlambat ? { terlambat: true } : {}) };
 }
+
+/** Serah terima SPK yang tersimpan melewati hari terakhir kontraknya */
+export const paketTerlambat = (p: Paket): boolean => !!p.kontrak?.spk && (p.kontrak.terima?.bastTanggal ?? "") > p.kontrak.spk.selesai;
 
 /** Nomor & tanggal yang pernah disimpan di paket SPK, termasuk tahap yang dibatalkan (isiannya tetap tersimpan) */
 function dokumenPaket(p: Paket): { nomor: Record<string, string | undefined>; tanggal: Record<string, string | undefined> } {
@@ -562,6 +590,7 @@ export function tanggalPaket(p: Paket, sampai: number): SumberTanggal {
     alur: "Kontrak",
     tanggal: p.nd.tanggal,
     jangka: String(p.kontrak?.nd?.jangkaHari ?? ""),
+    terlambat: sampai >= 6 && paketTerlambat(p),
     tanggalLain: Object.fromEntries(sudah.filter((d) => tanggal[d.kunci] || d.opsional).map((d) => [d.kunci, tanggal[d.kunci] ?? ""])),
   };
 }
@@ -569,8 +598,9 @@ export function tanggalPaket(p: Paket, sampai: number): SumberTanggal {
 /** Nomor & tanggal yang pernah disimpan sebagai ketikan; yang sama dengan otomatisnya tetap otomatis */
 export function ketikanDari(p: Paket, otomatis: Otomatis, dokumen: DokumenBaris[]): KetikanDokumen {
   const lama = dokumenPaket(p);
-  const dasar = tanggalPaket(p, p.tahap);
-  const k: KetikanDokumen = { manual: [], nomorLain: {}, tanggalLain: ketikanTanggal(dasar, { ...lama.tanggal, ...dasar.tanggalLain }, dokumen.map((d) => d.kunci)) };
+  const terlambat = dokumen.some((d) => d.kunci === "bast") && paketTerlambat(p);
+  const dasar = { ...tanggalPaket(p, p.tahap), terlambat };
+  const k: KetikanDokumen = { manual: [], nomorLain: {}, ...(terlambat ? { terlambat } : {}), tanggalLain: ketikanTanggal(dasar, { ...lama.tanggal, ...dasar.tanggalLain }, dokumen.map((d) => d.kunci)) };
   for (const d of dokumen) {
     const t = lama.tanggal[d.kunci];
     const n = lama.nomor[d.kunci];
@@ -583,11 +613,11 @@ export function ketikanDari(p: Paket, otomatis: Otomatis, dokumen: DokumenBaris[
   return k;
 }
 export const gabungKetikan = (a: KetikanDokumen, b?: KetikanDokumen): KetikanDokumen =>
-  b ? { manual: [...new Set([...a.manual, ...b.manual])], nomorLain: { ...a.nomorLain, ...b.nomorLain }, tanggalLain: { ...a.tanggalLain, ...b.tanggalLain } } : a;
+  b ? { manual: [...new Set([...a.manual, ...b.manual])], nomorLain: { ...a.nomorLain, ...b.nomorLain }, tanggalLain: { ...a.tanggalLain, ...b.tanggalLain }, terlambat: b.terlambat ?? a.terlambat } : a;
 export function tanpaKetikan(k: KetikanDokumen, dokumen: DokumenBaris[]): KetikanDokumen {
   const buang = new Set(dokumen.map((d) => d.kunci));
   const saring = (x: Record<string, string>) => Object.fromEntries(Object.entries(x).filter(([kunci]) => !buang.has(kunci)));
-  return { manual: k.manual.filter((kunci) => !buang.has(kunci)), nomorLain: saring(k.nomorLain), tanggalLain: saring(k.tanggalLain) };
+  return { manual: k.manual.filter((kunci) => !buang.has(kunci)), nomorLain: saring(k.nomorLain), tanggalLain: saring(k.tanggalLain), terlambat: buang.has("bast") ? undefined : k.terlambat };
 }
 
 /** Ketikan awal saat SPK dilanjutkan: bawaan dari baris isian, atau isian tahap yang pernah dibatalkan; Tgl SPK menurut rencana di Undangan */
@@ -619,6 +649,7 @@ export function isianPaket(p: Paket, k: KetikanDokumen, diubah: (d: DokumenBaris
     jenis: p.kontrak?.nd?.jenis ?? "",
     pagu: "",
     jangka: String(p.kontrak?.nd?.jangkaHari ?? ""),
+    terlambat: sudah.some((d) => d.kunci === "bast") ? paketTerlambat(p) : !!k.terlambat,
     syarat: p.kontrak?.nd?.syarat ?? "",
     berlaku: String(p.kontrak?.undangan?.berlakuHari ?? ""),
     masukJam: p.kontrak?.undangan?.masukJam ?? "",
@@ -662,7 +693,7 @@ export function tahapDiubah(p: Paket, x: IsianBaris, tahap: number[], otomatis: 
   const u = p.kontrak?.undangan;
   // rencana pembukaan mengikuti BA Pembukaan, kecuali bila dulu direncanakan lain dan masih mungkin
   const buka = u && u.bukaTanggal !== tanggalEvaluasi(p.kontrak?.evaluasi).bapp && u.bukaTanggal >= tgl("masuk") && u.bukaTanggal <= rencanaSpk(x) ? u.bukaTanggal : tgl("bapp");
-  const [spk, { centang: _tetap, ...terima }, bayar] = tahapAkhirSpk(no, tgl);
+  const [spk, { centang: _tetap, ...terima }, bayar] = tahapAkhirSpk(no, tgl, x.terlambat);
   const isi: Record<number, Record<string, unknown>> = {
     2: {
       dokNomor: no("dok"),
@@ -695,5 +726,5 @@ export function tahapDiubah(p: Paket, x: IsianBaris, tahap: number[], otomatis: 
 /** Isian tahap berikutnya untuk public.lanjutkan_belanja; `dari` = tahap terakhir yang sudah tersimpan (minimal 4) */
 export function tahapLanjutan(x: IsianBaris, dari: number, sampai: number, otomatis: Otomatis): Record<string, unknown>[] {
   const n = nomorBaris(x, otomatis);
-  return tahapAkhirSpk((k) => n[k]?.lengkap ?? "", (k) => tanggalDokumen(x, k)).slice(dari - 4, sampai - 4);
+  return tahapAkhirSpk((k) => n[k]?.lengkap ?? "", (k) => tanggalDokumen(x, k), x.terlambat).slice(dari - 4, sampai - 4);
 }

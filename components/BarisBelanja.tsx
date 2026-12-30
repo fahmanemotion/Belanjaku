@@ -23,7 +23,7 @@ import IsianPenyedia, { useIsianPenyedia } from "@/components/IsianPenyedia";
 import { useIsianMak } from "@/components/IsianMak";
 import JendelaHps, { TombolHps, banyakHps, hargaDariHps, type IsiHps } from "@/components/JendelaHps";
 import { useStore } from "@/components/StoreProvider";
-import { CaraNomor, KelompokSpk, KetTanggalSpk, KolomDokumen, RencanaSpk, ingatManual, manualTerakhir, pesanTersimpan, type IsianKolom } from "@/components/TahapSpk";
+import { CaraNomor, KelompokSpk, KetTanggalSpk, KolomDokumen, PilihTerlambat, RencanaSpk, ingatManual, manualTerakhir, pesanTersimpan, type IsianKolom } from "@/components/TahapSpk";
 import { Field, InputRupiah } from "@/components/ui";
 import { CatatanMakTahun, useMakTahun } from "@/components/usePokTahun";
 import { PERAN_PPK, akunSesuaiDana, peranPp, type Dana } from "@/lib/data";
@@ -46,6 +46,7 @@ import {
   sampaiTahap,
   tahapBaris,
   tanggalDokumen,
+  tanpaTerlambat,
   totalBaris,
   type BarisBelanja,
   type HargaBaris,
@@ -228,7 +229,7 @@ export default function BarisIsian({
 
   /** nomor & tanggal dokumen lain tidak dibawa: susunan dokumen Kwitansi dan SPK berbeda */
   const gantiAlur = (alur: Alur) => {
-    ubah({ alur, nomor: null, nomorLain: {}, tanggalLain: {}, rencanaSpk: "", manual: manualTerakhir(alur) });
+    ubah({ alur, nomor: null, nomorLain: {}, tanggalLain: {}, rencanaSpk: "", terlambat: undefined, manual: manualTerakhir(alur) });
     setDitandai(0);
   };
   const gantiCaraNomor = (kunci: string, ketik: boolean) => {
@@ -462,6 +463,12 @@ export default function BarisIsian({
             diPersiapan={
               <RencanaSpk x={x} salah={merah("rencana")} onUbah={(rencana) => ubah({ rencanaSpk: rencana })} />
             }
+            diPembayaran={
+              <PilihTerlambat
+                nyala={!!k.terlambat}
+                onUbah={(nyala) => ubah(nyala ? { terlambat: true } : { terlambat: undefined, tanggalLain: tanpaTerlambat(x, k.tanggalLain) })}
+              />
+            }
           />
         ) : (
           <div className="bi-baris bi-dok" role="group" aria-label="Tanggal & nomor dokumen lain">
@@ -481,7 +488,7 @@ export default function BarisIsian({
               "Ketik 6 angka tengahnya (bulan, tanggal, nomor urut), atau nomor lengkap bila polanya berbeda."
             )}
           </p>
-          {spk && <KetTanggalSpk x={x} />}
+          {spk && <KetTanggalSpk x={x} nilai={total?.akhirTanpaPpn} />}
           <p>
             {mak.diFa && (
               <>

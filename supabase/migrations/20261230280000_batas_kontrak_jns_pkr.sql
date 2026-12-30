@@ -4,6 +4,9 @@
 --   1. Dokumen pembayaran SPK (BA Pemeriksaan s.d. Kuitansi) tidak boleh melewati hari terakhir kontrak
 --      (tanggal Surat Pesanan + jangka waktu − 1). Diperiksa saat tahapnya disimpan atau diubah, dan saat hari terakhir
 --      kontraknya sendiri berubah. Tanggal otomatisnya disusun aplikasi (lib/satuBaris.ts).
+--      Kecuali serah terimanya memang terlambat: isian tahap 6 dikirim dengan terlambat = true dan BAST-nya harus melewati
+--      hari terakhir kontrak. Tidak ada kolom baru: SPK disebut terlambat bila tanggal BAST-nya melewati hari itu. Dendanya
+--      1‰ per hari dari nilai SPK tanpa PPN, dicatat di riwayat dan dicetak di BA Pembayaran.
 --   2. penyedia.jns_pkr: BRG, KONST, atau kosong. Dibaca otomatis di isian SPK begitu penyedianya dipilih; tetap bisa diubah
 --      di sana. simpan_referensi & impor_referensi menyimpannya.
 --
@@ -34,12 +37,20 @@ begin
     where case when e.key like '%Tanggal' and p_label ? e.key then e.value::date > p_selesai::date end
     order by e.value::date, e.key limit 1
   loop
-    raise exception '% (%) melewati hari terakhir kontrak (%). Dokumen pembayaran paling lambat pada hari terakhir kontrak.',
+    raise exception '% (%) melewati hari terakhir kontrak (%). Bila serah terimanya memang terlambat, nyalakan pilihan Terlambat di tahap Pembayaran.',
       p_label->>r.key, app.tgl(r.tanggal), app.tgl(p_selesai::date);
   end loop;
 end;
 $function$;
 revoke all on function app.wajib_dalam_kontrak(text, jsonb, jsonb) from public, anon, authenticated;
+
+-- Hari terlambat: BAST setelah hari terakhir kontrak; 0 = tepat waktu
+create or replace function app.hari_terlambat(p_kontrak jsonb)
+returns integer language sql stable set search_path = ''
+as $function$
+  select greatest(0, coalesce((p_kontrak->'terima'->>'bastTanggal')::date - (p_kontrak->'spk'->>'selesai')::date, 0))
+$function$;
+revoke all on function app.hari_terlambat(jsonb) from public, anon, authenticated;
 
 create or replace function public.simpan_tahap_kontrak(p_id text, p_tahap integer, p_data jsonb)
 returns jsonb language plpgsql security definer set search_path = ''
@@ -71,6 +82,7 @@ declare
   v_arsip jsonb;
   v_tahun smallint := app.tahun_ini();
   v_blj text;
+  v_telat int;
   d1 date; d2 date; d3 date; d4 date; d5 date;
 begin
   if p_tahap is null or p_tahap not between 2 and 7 then raise exception 'Tahap kontrak tidak dikenal'; end if;
@@ -196,8 +208,17 @@ begin
       'bastNomor', app.nomor_isian(p_data->>'bastNomor', 'Nomor BAST'), 'bastTanggal', d2,
       'bsthpNomor', app.nomor_isian(p_data->>'bsthpNomor', 'Nomor BA serah terima ke KPA'), 'bsthpTanggal', d3);
     v_label := '{"bapNomor":"No. BA pemeriksaan","bapTanggal":"Tanggal BA pemeriksaan","centang":"Tanda √ lampiran pemeriksaan","bastNomor":"No. BAST","bastTanggal":"Tanggal BAST","bsthpNomor":"No. BA serah terima ke KPA","bsthpTanggal":"Tanggal serah terima ke KPA"}';
-    perform app.wajib_dalam_kontrak(p.kontrak->'spk'->>'selesai', v_isi, v_label);
-    v_ringkas := 'BAST ' || (v_isi->>'bastNomor') || ' · ' || app.tgl(d2);
+    v_telat := app.hari_terlambat(p.kontrak || jsonb_build_object('terima', v_isi));
+    if coalesce((p_data->>'terlambat')::boolean, false) then
+      if v_telat = 0 then
+        raise exception 'Tanggal BAST (%) masih dalam masa kontrak (s.d. %). Isi tanggal serah terima yang sebenarnya, atau matikan pilihan Terlambat.',
+          app.tgl(d2), app.tgl((p.kontrak->'spk'->>'selesai')::date);
+      end if;
+    else
+      perform app.wajib_dalam_kontrak(p.kontrak->'spk'->>'selesai', v_isi, v_label);
+    end if;
+    v_ringkas := 'BAST ' || (v_isi->>'bastNomor') || ' · ' || app.tgl(d2) || case when v_telat > 0 then ' · terlambat ' || v_telat || ' hari, denda '
+      || app.rupiah(floor(app.jumlah_item(p.item, 'harga') * v_telat / 1000.0)::bigint) else '' end;
 
   else
     perform app.cegah_operator_tervalidasi(v_saya, p);
@@ -222,7 +243,7 @@ begin
       v_isi := v_isi || jsonb_build_object('mohonTanggal', d1);
     end if;
     v_label := '{"mohonNomor":"No. permohonan pembayaran","mohonTanggal":"Tanggal permohonan pembayaran","kwNomor":"No. SPTJB/kuitansi","kwTanggal":"Tanggal kuitansi","bapNomor":"No. BA pembayaran","bapTanggal":"Tanggal BA pembayaran"}';
-    perform app.wajib_dalam_kontrak(p.kontrak->'spk'->>'selesai', v_isi, v_label);
+    if app.hari_terlambat(p.kontrak) = 0 then perform app.wajib_dalam_kontrak(p.kontrak->'spk'->>'selesai', v_isi, v_label); end if;
     select * into pv from public.penyedia where id = p.penyedia_id;
     if not pv.aktif or pv.deleted_at is not null then raise exception 'Penyedia % tidak aktif. Aktifkan kembali di Referensi.', pv.nama; end if;
     if pv.pimpinan = '' or pv.alamat = '' or pv.npwp = '' or pv.bank = '' or pv.rekening = '' then
@@ -365,8 +386,11 @@ begin
   select * into p from public.paket_pengadaan where id = p_id;
   p.tahap := v_akhir;
   perform app.periksa_urutan_paket(p);
-  -- hari terakhir kontrak berubah (tanggal surat pesanan atau jangka waktu): dokumen pembayaran yang sudah tersimpan ikut diperiksa
-  if v_kontrak and v_akhir >= 6 and p.kontrak->'spk'->'selesai' is distinct from p0.kontrak->'spk'->'selesai' then
+  -- hari terakhir kontrak atau tanggal BAST berubah: dokumen pembayaran yang sudah tersimpan ikut diperiksa, kecuali SPK-nya terlambat
+  -- (sudah terlambat sebelumnya, atau serah terimanya ikut diubah: pilihan Terlambat-nya diperiksa di simpan_tahap_kontrak)
+  if v_kontrak and v_akhir >= 6
+     and (p.kontrak->'spk'->'selesai', p.kontrak->'terima'->'bastTanggal') is distinct from (p0.kontrak->'spk'->'selesai', p0.kontrak->'terima'->'bastTanggal')
+     and not (app.hari_terlambat(p.kontrak) > 0 and (app.hari_terlambat(p0.kontrak) > 0 or 6 = any (v_tahap))) then
     perform app.wajib_dalam_kontrak(p.kontrak->'spk'->>'selesai', p.kontrak->'terima',
       '{"bapTanggal":"Tanggal BA pemeriksaan","bastTanggal":"Tanggal BAST","bsthpTanggal":"Tanggal serah terima ke KPA"}');
     if v_akhir >= 7 then

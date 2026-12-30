@@ -253,7 +253,7 @@ tahap di kolom `kontrak`), tetapi tidak tampil di menu Kwitansi.
 | 3. Penawaran | **Pejabat Pengadaan** | Nomor & tanggal surat penawaran, waktu pelaksanaan ditawarkan, harga satuan penawaran (total ≤ HPS) | Tanda Terima Penawaran |
 | 4. Evaluasi, Negosiasi & BAHPL | **Pejabat Pengadaan** | Tanggal & nomor masing-masing BA Pembukaan / Evaluasi / Klarifikasi & Negosiasi / BAHPL, jam pembukaan, kelengkapan penawaran, harga hasil negosiasi (total ≤ penawaran) | BA Pembukaan, BA Evaluasi, BA Klarifikasi & Negosiasi + lampiran, BAHPL |
 | 5. SPK & Surat Pesanan | **PPK** | Nomor & tanggal SPK dan SP; batas selesai = tanggal SP + jangka waktu − 1 | SPK, Syarat Umum SPK, Surat Pesanan, Tanda Terima Dokumen |
-| 6. Pemeriksaan & Serah Terima | **PPK** | BA Pemeriksaan, BAST, BAPHP (serah terima hasil pekerjaan ke KPA), paling lambat hari terakhir kontrak | BA Pemeriksaan + lampiran, BAST + lampiran, BA Serah Terima ke KPA, Tanda Terima Barang (Yang Menerima, Yang Menyerahkan, Yang Mengetahui = PPK) |
+| 6. Pemeriksaan & Serah Terima | **PPK** | BA Pemeriksaan, BAST, BAPHP (serah terima hasil pekerjaan ke KPA), paling lambat hari terakhir kontrak kecuali *Terlambat* | BA Pemeriksaan + lampiran, BAST + lampiran, BA Serah Terima ke KPA, Tanda Terima Barang (Yang Menerima, Yang Menyerahkan, Yang Mengetahui = PPK) |
 | 7. Dokumen Pembayaran | **PPK** | BA Pembayaran, nomor & tanggal kuitansi → **dokumen belanja jenis Kontrak**. Nomor & tanggal surat permohonan pembayaran dari penyedia boleh diisi (sejak v99): nomornya dicetak di BA Pembayaran, bila kosong tercetak titik-titik | Resume Kontrak, BA Pembayaran, Kwitansi, Daftar Kelengkapan SPK |
 
 - **Tanda √ otomatis** (sejak v111): Lampiran BA Pemeriksaan, Lampiran BAST, dan Daftar Kelengkapan kolom *ADA* (dokumen yang sudah terbit;
@@ -276,8 +276,11 @@ tahap di kolom `kontrak`), tetapi tidak tampil di menu Kwitansi.
   batas pemasukan & Surat Penawaran + 1 hari setelah Undangan; BA Pembukaan s.d. BAHPL + 1 hari setelah Penawaran; SPK & Surat Pesanan + 1 hari
   setelah BAHPL; semua dokumen pembayaran (BA Pemeriksaan s.d. Kuitansi) pada **hari terakhir kontrak**. Tanggal otomatis berhenti di 31 Desember.
 - **Batas akhir kontrak** (sejak v114): dokumen pembayaran boleh lebih awal, tetapi tidak boleh melewati tanggal Surat Pesanan + jangka waktu − 1.
-  Diperiksa di layar dan di database, juga saat Surat Pesanan atau jangka waktu yang sudah tersimpan diubah. Hitungan denda 1‰/hari di BA
-  Pembayaran tetap ada untuk paket lama yang BAST-nya melewati batas.
+  Diperiksa di layar dan di database, juga saat Surat Pesanan atau jangka waktu yang sudah tersimpan diubah.
+- **Terlambat** (sejak v114): bila barang/pekerjaan memang diserahkan setelah hari terakhir kontrak, nyalakan pilihan *Terlambat* di kepala tahap
+  Pembayaran, lalu isi tanggal BA Pemeriksaan dan BAST yang sebenarnya (tidak terisi otomatis). Denda 1‰ per hari dari nilai SPK tanpa PPN dihitung
+  dari tanggal BAST, tampil di isian dan rincian, dicatat di riwayat, dan dicetak di BA Pembayaran. Tidak ada penanda tersendiri di database: SPK
+  disebut terlambat bila tanggal BAST-nya melewati hari terakhir kontrak.
 - **Halaman melintang**: Jadwal Pengadaan dan Lampiran BA Klarifikasi & Negosiasi dicetak A4 *landscape* (seperti berkas contoh);
   dokumen lain tegak.
 - **Jadwal Pengadaan (time schedule)**: arsirannya otomatis mengikuti tanggal tiap dokumen, satu kolom per tanggal yang berbeda. Bila tanggalnya kurang
@@ -310,7 +313,7 @@ tahap di kolom `kontrak`), tetapi tidak tampil di menu Kwitansi.
 ### Peringatan isian (tidak memblokir)
 
 - **Kwitansi**: HPS melebihi sisa anggaran MAK; nota pembelian melewati batas Surat Pesanan; kwitansi bertanggal sebelum BAP/BAST.
-- **Kontrak**: HPS di bawah Rp50 juta (cukup alur Kwitansi) atau di atas Rp200 juta (surat perjanjian); dokumen pembayaran melewati hari terakhir kontrak (ditolak).
+- **Kontrak**: HPS di bawah Rp50 juta (cukup alur Kwitansi) atau di atas Rp200 juta (surat perjanjian); dokumen pembayaran melewati hari terakhir kontrak (ditolak, kecuali pilihan *Terlambat* menyala).
 - **Pencairan** (honorarium, gaji, remunerasi, perjadin & invoice): nomor dokumen yang sudah dipakai dokumen lain, FA Detail tahun dokumen belum diunggah.
 - **Nomor kembar** juga diperingatkan pada nomor Kwitansi (menu Kwitansi) dan nomor SPK (Kontrak).
 
@@ -464,7 +467,7 @@ barunya di-push:
   `buat_pengajuan` / `ubah_pengajuan`. `pengajuan.penyedia_id` kosong untuk dokumen itu; ringkasannya di `pengajuan.penerima`. **Jalankan sebelum menerbitkan v113.**
 - `20261230250000_ubah_tahap_tersimpan.sql` (v103): `ubah_tahap_paket` (baru), mengubah tahap Kwitansi / SPK yang sudah tersimpan tanpa membatalkan
   tahap sesudahnya. Jalankan sebelum menerbitkan versinya. Aman dijalankan ulang; paket yang sudah ada tidak berubah.
-- `20261230280000_batas_kontrak_jns_pkr.sql` (v114): dokumen pembayaran SPK tidak boleh melewati hari terakhir kontrak (`app.wajib_dalam_kontrak`), dan kolom
+- `20261230280000_batas_kontrak_jns_pkr.sql` (v114): dokumen pembayaran SPK tidak boleh melewati hari terakhir kontrak (`app.wajib_dalam_kontrak`) kecuali serah terimanya terlambat (`app.hari_terlambat`), dan kolom
   `penyedia.jns_pkr` beserta penyimpanannya. Paket yang sudah ada tidak diubah. Jalankan sebelum menerbitkan versinya.
 - `20261230260000_jenis_pekerjaan_spk.sql` (v104): `simpan_nota_dinas_kontrak` menerima `jnsPkr` (BRG / KONST). Jalankan sebelum menerbitkan versinya.
   Aman dijalankan ulang; paket yang sudah ada tidak berubah.

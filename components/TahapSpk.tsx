@@ -19,13 +19,14 @@ import { useStore } from "@/components/StoreProvider";
 import { InputTanggal, useEsc } from "@/components/ui";
 import { CatatanKembali, labelUbah, pesanDiubah } from "@/components/ValidasiPaket";
 import { rupiah, tanggal as tglIndo } from "@/lib/format";
-import { bentukNomor, nilaiPaket, nomorGanda, nomorOtomatis } from "@/lib/pengadaan";
+import { bentukNomor, dendaHari, nilaiPaket, nomorGanda, nomorOtomatis, totalNego } from "@/lib/pengadaan";
 import {
   KELOMPOK_SPK,
   TANPA_NOMOR,
   akhirKontrak,
   dokumenBaris,
   gabungKetikan,
+  hariTerlambat,
   isianPaket,
   kelompokSpk,
   ketikTanggal,
@@ -44,6 +45,7 @@ import {
   tanggalManual,
   tanggalSemua,
   tanpaKetikan,
+  tanpaTerlambat,
   type DokumenBaris,
   type IsianBaris,
   type KetikanDokumen,
@@ -120,7 +122,7 @@ export function KolomDokumen({ dokumen, isian: { x, nomor, manual, merah, ganda,
             value={tgl[d.kunci] ?? ""}
             min={(d.min && tgl[d.min]) || undefined}
             // batas yang masih otomatis ikut bergeser, jadi tidak membatasi pilihan
-            max={(d.maks && x.tanggalLain[d.maks]) || (d.dalamKontrak && selesai) || undefined}
+            max={(d.maks && x.tanggalLain[d.maks]) || (d.dalamKontrak && !x.terlambat && selesai) || undefined}
             title={d.nama}
             readOnly={tetap}
             onChange={(iso) => onTanggal(d.kunci, iso)}
@@ -169,9 +171,20 @@ export function RencanaSpk({ x, salah, onUbah }: { x: IsianBaris; salah: boolean
   );
 }
 
-/** Keterangan di bawah kolom SPK: pola tanggal, hari terakhir kontrak, dan batas akhir tahun */
-export function KetTanggalSpk({ x }: { x: IsianBaris }) {
+/** Pilihan di kepala kelompok Pembayaran: serah terimanya memang melewati kontrak */
+export function PilihTerlambat({ nyala, tetap, onUbah }: { nyala: boolean; tetap?: boolean; onUbah: (nyala: boolean) => void }) {
+  return (
+    <label className={`bi-rencana bi-telat${nyala ? " nyala" : ""}`} title="Nyalakan bila barang/pekerjaan diserahkan setelah hari terakhir kontrak. Tanggalnya diisi yang sebenarnya, dan dendanya dihitung.">
+      <input type="checkbox" checked={nyala} disabled={tetap} onChange={(e) => onUbah(e.target.checked)} />
+      Terlambat
+    </label>
+  );
+}
+
+/** Keterangan di bawah kolom SPK: pola tanggal, hari terakhir kontrak, keterlambatan, dan batas akhir tahun. `nilai` = nilai SPK tanpa PPN */
+export function KetTanggalSpk({ x, nilai }: { x: IsianBaris; nilai?: number }) {
   const selesai = akhirKontrak(x);
+  const telat = hariTerlambat(x);
   const tahun = x.tanggal.slice(0, 4);
   const batas = `${tahun}-12-31`;
   if (!x.tanggal) return null;
@@ -182,7 +195,14 @@ export function KetTanggalSpk({ x }: { x: IsianBaris }) {
       </p>
       {selesai && (
         <p>
-          Hari terakhir kontrak <b>{tglIndo(selesai)}</b> ({x.jangka} hari sejak Surat Pesanan). Tanggal dokumen pembayaran boleh lebih awal, tetapi tidak boleh melewatinya.
+          Hari terakhir kontrak <b>{tglIndo(selesai)}</b> ({x.jangka} hari sejak Surat Pesanan).{" "}
+          {x.terlambat ? "Isi Tgl BA Pemeriksaan dan BAST yang sebenarnya; tanggal pembayaran lainnya mengikuti." : "Tanggal dokumen pembayaran boleh lebih awal, tetapi tidak boleh melewatinya."}
+        </p>
+      )}
+      {telat > 0 && (
+        <p className="teks-peringatan">
+          BAST terlambat {telat} hari.{" "}
+          {nilai ? `Denda ${rupiah(dendaHari(nilai, telat))} (1‰ per hari dari nilai SPK tanpa PPN) dicetak di BA Pembayaran dan disetor ke kas negara.` : "Dendanya 1‰ per hari dari nilai SPK tanpa PPN, dihitung setelah HPS-nya ada."}
         </p>
       )}
       {(selesai > batas || tanggalDokumen(x, "sp") === batas) && <p className="teks-peringatan">Tanggal otomatis berhenti di {tglIndo(batas)}, karena semua dokumen harus bertanggal di tahun anggaran {tahun}.</p>}
@@ -197,6 +217,7 @@ export function KelompokSpk({
   proses,
   onSimpan,
   diPersiapan,
+  diPembayaran,
   tersimpan = 0,
   ubahan,
 }: {
@@ -208,6 +229,8 @@ export function KelompokSpk({
   onSimpan: (sampai: number) => void;
   /** isian di kepala kelompok Persiapan */
   diPersiapan?: ReactNode;
+  /** isian di kepala kelompok Pembayaran */
+  diPembayaran?: ReactNode;
   /** tahap terakhir yang sudah tersimpan */
   tersimpan?: number;
   /** mengubah kelompok yang sudah tersimpan */
@@ -230,7 +253,8 @@ export function KelompokSpk({
                 {g.nama}
               </h4>
               <small>{g.ket}</small>
-              {i === 0 && diPersiapan}
+              {g.kunci === "persiapan" && diPersiapan}
+              {g.kunci === "pembayaran" && diPembayaran}
               <div className="bi-tombol">
                 {selesai && !sedang && <span className="bi-tersimpan">Tersimpan</span>}
                 {ubahan && adaTersimpan && !sedang && (
@@ -315,6 +339,7 @@ export function LanjutanSpk({
   const x: IsianBaris = { ...isianPaket(p, k, diubah), ...(sedang.includes("persiapan") ? lain : {}) };
   const nomor = { ...nomorBaris(x, otomatis), ...nomorTersimpan(p, diubah) };
   const terbuka = dokumenBaris("Kontrak", sampai).filter((d) => d.tahap > p.tahap || diubah(d));
+  const bastTerbuka = terbuka.some((d) => d.kunci === "bast");
   const manual = k.manual.filter((kunci) => k.nomorLain[kunci] !== undefined && terbuka.some((d) => d.kunci === kunci));
   const ganda = nomorGanda(nomorTercatat("Kontrak", nomor, terbuka), nomorDipakai, p.tahun, p, "Kontrak");
   const periksa = (target: number) => {
@@ -457,13 +482,25 @@ export function LanjutanSpk({
             }}
           />
         )}
+        diPembayaran={
+          (bastTerbuka || x.terlambat) && (
+            <PilihTerlambat
+              nyala={!!x.terlambat}
+              tetap={!bastTerbuka}
+              onUbah={(nyala) => {
+                tandaiKetik("pembayaran");
+                setK((v) => ({ ...v, terlambat: nyala, tanggalLain: nyala ? v.tanggalLain : tanpaTerlambat(x, v.tanggalLain) }));
+              }}
+            />
+          )
+        }
       />
       <div className="bi-ket">
         <p>
           Klik Ubah di tahap yang sudah tersimpan untuk memperbaiki tanggal dan nomornya; beberapa tahap boleh diubah sekaligus. Penyedia dan harga diubah lewat Lihat rincian.
           {lengkap ? " Setelah diubah, paket ini divalidasi ulang." : " Tahap berikutnya bisa disimpan sekarang atau dilanjutkan nanti dari tabel di bawah."}
         </p>
-        <KetTanggalSpk x={x} />
+        <KetTanggalSpk x={x} nilai={totalNego(p).jumlah} />
         {sampai < 7 && <p className="teks-peringatan">Data KPA & DIPA TA {p.tahun} belum diisi, jadi BA Pembayaran dan Kuitansi belum bisa disimpan. Administrator mengisinya di Referensi.</p>}
         <PesanGanda pesan={ganda.map((g) => g.pesan)} />
         {janggal && <p className="teks-peringatan">{janggal}</p>}
