@@ -7,7 +7,10 @@
  *            otomatis yang bertanggal sama ikut memakainya. Selama tanggal dokumennya belum diisi, nomornya memakai tanggal
  *            Nota Dinas. Nomor surat milik penyedia selalu diketik.
  *  - Tanggal: Kwitansi: Surat Pesanan = Nota Dinas; BA Pemeriksaan & BAST = Nota Pembelian; Kwitansi = BAST.
- *            Tanggal tiap dokumen tetap bisa diubah sendiri. SPK: tiap dokumen diisi masing-masing, tidak ada yang mengikuti.
+ *            SPK (sejak v114): Dokumen Pengadaan = Nota Dinas; Undangan sehari setelahnya; batas pemasukan & Surat Penawaran
+ *            sehari setelah Undangan; BA Pembukaan s.d. BAHPL sehari setelah Penawaran; SPK & Surat Pesanan sehari setelah BAHPL;
+ *            semua dokumen pembayaran pada hari terakhir kontrak, dan tidak boleh melewatinya. Tidak ada yang melewati 31 Desember.
+ *            Tanggal tiap dokumen tetap bisa diubah sendiri; yang mengikutinya ikut bergeser (tanggalSemua).
  *  - Harga : sama dengan HPS kecuali diubah di jendela HPS.
  *  - SPK disimpan dalam tiga tahap (KELOMPOK_SPK): Persiapan, Pelaksanaan, Pembayaran; boleh juga sekaligus. SPK yang baru
  *    tersimpan sebagian dilanjutkan dari menu Belanja (isianPaket, public.lanjutkan_belanja), dan yang sudah tersimpan bisa
@@ -19,7 +22,7 @@ import type { Dana } from "@/lib/data";
 import { akunSesuaiDana } from "@/lib/data";
 import { rupiah, tanggal as tglIndo } from "@/lib/format";
 import { akunDariMak, salahMak } from "@/lib/mak";
-import { ADA_BAWAAN, BATAS_KWITANSI, bulanTanggal, hitungTotal, kurangPenyedia, lebihBatasKwitansi, nomorDokumen, nomorGanda, polaNomor, salahPenyedia, tanggalEvaluasi, tengahNomor, type JenisNomor, type NomorDipakai } from "@/lib/pengadaan";
+import { ADA_BAWAAN, BATAS_KWITANSI, bulanTanggal, hitungTotal, kurangPenyedia, lebihBatasKwitansi, nomorDokumen, nomorGanda, polaNomor, salahPenyedia, tambahHari, tanggalEvaluasi, tanggalSelesai, tengahNomor, type JenisNomor, type NomorDipakai } from "@/lib/pengadaan";
 import type { DataPenyedia, ItemPaket, JnsPkr, Paket, PengaturanDokumen } from "@/lib/types";
 
 /** Isi satu baris; bentuk ini juga yang disimpan bila HPS-nya menyusul */
@@ -42,7 +45,7 @@ export interface IsianBaris {
   manual?: string[];
   /** hanya di baris yang disimpan sebelum pilihannya per dokumen: nomor diketik sendiri */
   nomorManual?: boolean;
-  /** nomor & tanggal dokumen lain yang diketik pengguna */
+  /** nomor & tanggal dokumen lain yang diketik pengguna; tanpa isi = otomatis (tanggal opsional yang sengaja dikosongkan: "") */
   nomorLain: Record<string, string>;
   tanggalLain: Record<string, string>;
   ppkId: string;
@@ -61,7 +64,7 @@ export interface IsianBaris {
   masukJam: string;
   bukaJam: string;
   memenuhi: boolean;
-  /** rencana tanggal SPK yang dicetak di Undangan; kosong = tanggal SPK, atau tanggal BAHPL selama SPK-nya belum bertanggal */
+  /** rencana tanggal SPK yang dicetak di Undangan; kosong = tanggal SPK */
   rencanaSpk?: string;
   /** diterbitkan sampai tahap ini (lihat KELOMPOK_SPK); kosong = semua */
   sampai?: number;
@@ -98,11 +101,17 @@ export interface DokumenBaris {
   kolom?: string;
   /** pola nomor: [awal, akhir]; "penyedia" = nomor surat milik penyedia; tanpa pola = tidak bernomor */
   pola?: ((dana: string, tanggal: string) => [string, string]) | "penyedia";
-  /** tanggal bawaan mengikuti dokumen ini; kosong = diisi sendiri */
+  /** tanggal bawaan mengikuti dokumen ini (harus lebih dulu di daftarnya), atau hari terakhir kontrak; kosong = diisi sendiri */
   ikut?: string;
+  /** … ditambah sekian hari kalender */
+  jarak?: number;
+  /** tanggalnya selalu sama dengan dokumen ini: yang diisi sendiri salah satu, yang lain mengikuti */
+  setara?: string;
   /** tidak boleh sebelum / setelah dokumen ini */
   min?: string;
   maks?: string;
+  /** tidak boleh melewati hari terakhir kontrak */
+  dalamKontrak?: boolean;
   /** tanggal & nomornya boleh dikosongkan */
   opsional?: boolean;
 }
@@ -123,36 +132,99 @@ const DOKUMEN_KWITANSI: DokumenBaris[] = [
   { kunci: "kw", tahap: 4, nama: "Kwitansi", pola: kw("kw"), ikut: "bast", min: "nota" },
 ];
 
-/** Tanggal tiap dokumen SPK diisi masing-masing; yang diperiksa hanya urutannya (min & maks) */
+/** `ikut` untuk dokumen pembayaran SPK: hari terakhir kontrak (tanggal Surat Pesanan + jangka waktu − 1) */
+const AKHIR_KONTRAK = "akhir-kontrak";
+/** Pola tanggal bawaan SPK (permintaan 30 Des 2026) ada di kolom ikut, jarak & setara */
 const DOKUMEN_SPK: DokumenBaris[] = [
   { kunci: "nd", tahap: 1, nama: "Nota Dinas", pola: ko("nd") },
-  { kunci: "dok", tahap: 2, nama: "Dokumen Pengadaan", kolom: "Dok. Pengadaan", pola: ko("dok"), min: "nd" },
-  { kunci: "undangan", tahap: 2, nama: "Undangan", pola: ko("undangan"), min: "dok" },
-  { kunci: "masuk", tahap: 2, nama: "batas pemasukan penawaran", kolom: "batas penawaran", min: "undangan" },
-  { kunci: "penawaran", tahap: 3, nama: "Surat Penawaran", kolom: "Penawaran", pola: "penyedia", min: "undangan", maks: "masuk" },
-  { kunci: "bapp", tahap: 4, nama: "BA Pembukaan", pola: ko("bapp"), min: "masuk" },
-  { kunci: "baep", tahap: 4, nama: "BA Evaluasi", pola: ko("baep"), min: "bapp" },
-  { kunci: "baktn", tahap: 4, nama: "BA Klarifikasi & Negosiasi", kolom: "BA Negosiasi", pola: ko("baktn"), min: "baep" },
-  { kunci: "bahpl", tahap: 4, nama: "BAHPL", pola: ko("bahpl"), min: "baktn" },
-  { kunci: "spk", tahap: 5, nama: "SPK", pola: ko("spk"), min: "bahpl" },
-  { kunci: "sp", tahap: 5, nama: "Surat Pesanan", pola: ko("sp"), min: "spk" },
-  { kunci: "bap", tahap: 6, nama: "BA Pemeriksaan", pola: ko("bap"), min: "sp" },
-  { kunci: "bast", tahap: 6, nama: "BAST", pola: ko("bast"), min: "bap" },
-  { kunci: "bsthp", tahap: 6, nama: "BAPHP", pola: ko("bsthp"), min: "bast" },
-  { kunci: "mohon", tahap: 7, nama: "Permohonan Pembayaran", kolom: "Permohonan Bayar", pola: "penyedia", min: "bast", maks: "bayar", opsional: true },
-  { kunci: "bayar", tahap: 7, nama: "BA Pembayaran", pola: ko("bayar"), min: "bast" },
-  { kunci: "kw", tahap: 7, nama: "Kuitansi", pola: ko("kw"), min: "bast" },
+  { kunci: "dok", tahap: 2, nama: "Dokumen Pengadaan", kolom: "Dok. Pengadaan", pola: ko("dok"), ikut: "nd", min: "nd" },
+  { kunci: "undangan", tahap: 2, nama: "Undangan", pola: ko("undangan"), ikut: "dok", jarak: 1, min: "dok" },
+  { kunci: "masuk", tahap: 2, nama: "batas pemasukan penawaran", kolom: "batas penawaran", ikut: "undangan", jarak: 1, setara: "penawaran", min: "undangan" },
+  { kunci: "penawaran", tahap: 3, nama: "Surat Penawaran", kolom: "Penawaran", pola: "penyedia", ikut: "masuk", min: "undangan", maks: "masuk" },
+  { kunci: "bapp", tahap: 4, nama: "BA Pembukaan", pola: ko("bapp"), ikut: "penawaran", jarak: 1, min: "masuk" },
+  { kunci: "baep", tahap: 4, nama: "BA Evaluasi", pola: ko("baep"), ikut: "bapp", min: "bapp" },
+  { kunci: "baktn", tahap: 4, nama: "BA Klarifikasi & Negosiasi", kolom: "BA Negosiasi", pola: ko("baktn"), ikut: "baep", min: "baep" },
+  { kunci: "bahpl", tahap: 4, nama: "BAHPL", pola: ko("bahpl"), ikut: "baktn", min: "baktn" },
+  { kunci: "spk", tahap: 5, nama: "SPK", pola: ko("spk"), ikut: "bahpl", jarak: 1, min: "bahpl" },
+  { kunci: "sp", tahap: 5, nama: "Surat Pesanan", pola: ko("sp"), ikut: "spk", min: "spk" },
+  { kunci: "bap", tahap: 6, nama: "BA Pemeriksaan", pola: ko("bap"), ikut: AKHIR_KONTRAK, min: "sp", dalamKontrak: true },
+  { kunci: "bast", tahap: 6, nama: "BAST", pola: ko("bast"), ikut: "bap", min: "bap", dalamKontrak: true },
+  { kunci: "bsthp", tahap: 6, nama: "BAPHP", pola: ko("bsthp"), ikut: "bast", min: "bast", dalamKontrak: true },
+  { kunci: "mohon", tahap: 7, nama: "Permohonan Pembayaran", kolom: "Permohonan Bayar", pola: "penyedia", ikut: "bsthp", min: "bast", maks: "bayar", dalamKontrak: true, opsional: true },
+  { kunci: "bayar", tahap: 7, nama: "BA Pembayaran", pola: ko("bayar"), ikut: "mohon", min: "bast", dalamKontrak: true },
+  { kunci: "kw", tahap: 7, nama: "Kuitansi", pola: ko("kw"), ikut: "bayar", min: "bast", dalamKontrak: true },
 ];
 export const dokumenBaris = (alur: Paket["alur"], sampai = 7) => (alur === "Kontrak" ? DOKUMEN_SPK : DOKUMEN_KWITANSI).filter((d) => d.tahap <= sampai);
 
 /** Surat penyedia yang tidak bernomor (database mewajibkan isian nomornya) */
 export const TANPA_NOMOR = "Tanpa nomor";
 
+/** Bagian isian yang menentukan tanggal semua dokumen */
+export type SumberTanggal = Pick<IsianBaris, "alur" | "tanggal" | "tanggalLain" | "jangka">;
+
+/** Tanggal semua dokumen (ISO): yang diketik, selebihnya menurut polanya; "" = belum bisa ditentukan */
+export function tanggalSemua(x: SumberTanggal): Record<string, string> {
+  const t: Record<string, string> = { nd: x.tanggal };
+  const akhirTahun = `${x.tanggal.slice(0, 4)}-12-31`;
+  const daftar = dokumenBaris(x.alur);
+  // surat yang sengaja tidak bertanggal tidak bisa diikuti: yang dipakai dokumen sebelum surat itu
+  const acuan = (kunci?: string): string => (kunci ? t[kunci] || acuan(daftar.find((y) => y.kunci === kunci && y.opsional)?.ikut) : "");
+  for (const d of daftar) {
+    if (d.kunci === "nd") continue;
+    const ketik = x.tanggalLain[d.kunci];
+    if (ketik || (d.opsional && ketik === "")) {
+      t[d.kunci] = ketik;
+      continue;
+    }
+    const setara = d.setara && x.tanggalLain[d.setara];
+    const awal = setara || (d.ikut === AKHIR_KONTRAK ? tanggalSelesai(t.sp, Number(x.jangka)) : tambahHari(acuan(d.ikut), d.jarak ?? 0));
+    // tidak melewati akhir tahun atau batas yang diketik (mis. BA Pembayaran yang dimajukan), dan tidak mendahului acuannya
+    const maks = (d.maks && x.tanggalLain[d.maks]) || akhirTahun;
+    const batas = maks < akhirTahun ? maks : akhirTahun;
+    const paling = awal > batas ? batas : awal;
+    const min = (d.min && t[d.min]) || "";
+    t[d.kunci] = awal && paling < min ? min : paling;
+  }
+  return t;
+}
 /** Tanggal satu dokumen (ISO); "" = belum diisi */
-export function tanggalDokumen(x: IsianBaris, kunci: string): string {
-  if (kunci === "nd") return x.tanggal;
-  const ikut = dokumenBaris(x.alur).find((d) => d.kunci === kunci)?.ikut;
-  return x.tanggalLain[kunci] || (ikut ? tanggalDokumen(x, ikut) : "");
+export const tanggalDokumen = (x: SumberTanggal, kunci: string): string => tanggalSemua(x)[kunci] ?? "";
+
+const tanpaKunci = (xs: Record<string, string>, kunci: string) => Object.fromEntries(Object.entries(xs).filter(([k]) => k !== kunci));
+/** Tanggal otomatis satu dokumen, walaupun sedang diisi sendiri */
+export const tanggalBawaan = (x: SumberTanggal, kunci: string): string => (kunci === "nd" ? "" : tanggalDokumen({ ...x, tanggalLain: tanpaKunci(x.tanggalLain, kunci) }, kunci));
+/** Tanggalnya diisi sendiri dan berbeda dari tanggal otomatisnya */
+export const tanggalManual = (x: SumberTanggal, kunci: string): boolean => {
+  const bawaan = tanggalBawaan(x, kunci);
+  return !!bawaan && tanggalDokumen(x, kunci) !== bawaan;
+};
+/** `lain` setelah satu tanggal diketik; tanggal yang dihapus atau sama dengan otomatisnya kembali otomatis */
+export function ketikTanggal(x: SumberTanggal, lain: Record<string, string>, kunci: string, iso: string): Record<string, string> {
+  const sisa = tanpaKunci(lain, kunci);
+  const opsional = !!dokumenBaris(x.alur).find((d) => d.kunci === kunci)?.opsional;
+  return iso === tanggalBawaan(x, kunci) || (!iso && !opsional) ? sisa : { ...sisa, [kunci]: iso };
+}
+/** Hari terakhir kontrak SPK; "" = belum bisa dihitung */
+export const akhirKontrak = (x: SumberTanggal): string => (x.alur === "Kontrak" ? tanggalSelesai(tanggalDokumen(x, "sp"), Number(x.jangka)) : "");
+
+/**
+ * Tanggal tersimpan (`lama`) sebagai ketikan: yang sama dengan otomatisnya tidak disalin, jadi tetap mengikuti dokumen acuannya.
+ * `dasar` = tanggal dokumen lain yang sudah pasti. Diulang sampai hasilnya persis sama dengan yang tersimpan.
+ */
+export function ketikanTanggal(dasar: SumberTanggal, lama: Record<string, string | undefined>, kunci: string[]): Record<string, string> {
+  const opsional = dokumenBaris(dasar.alur).filter((d) => d.opsional).map((d) => d.kunci);
+  const lain: Record<string, string> = Object.fromEntries(kunci.filter((k) => lama[k] === "" && opsional.includes(k)).map((k) => [k, ""]));
+  const lepas = Object.fromEntries(Object.entries(dasar.tanggalLain).filter(([k]) => !kunci.includes(k)));
+  for (let berubah = true; berubah; ) {
+    berubah = false;
+    for (const k of kunci) {
+      const t = lama[k];
+      if (!t || lain[k] === t || tanggalDokumen({ ...dasar, tanggalLain: { ...lepas, ...lain } }, k) === t) continue;
+      lain[k] = t;
+      berubah = true;
+    }
+  }
+  return lain;
 }
 
 export interface NomorBaris {
@@ -300,6 +372,7 @@ export function periksaDokumen(
   const acuan = (k: string) => dokumenBaris(x.alur).find((y) => y.kunci === k)?.nama ?? "";
   const nomor = nomorBaris(x, otomatis);
   const tahun = x.tanggal.slice(0, 4);
+  const selesai = akhirKontrak(x);
   // semua yang masih kosong ditandai sekaligus; pesannya menyebut empat yang pertama
   const isiDulu = (apa: "tanggal" | "nomor", di: "tgl" | "no", xs: DokumenBaris[]): Salah => ({
     pesan: `Isi ${apa} ${xs.slice(0, 4).map((d) => d.nama).join(", ")}${xs.length > 4 ? `, dan ${xs.length - 4} dokumen lain` : ""}`,
@@ -319,13 +392,18 @@ export function periksaDokumen(
     const diTgl = d.kunci === "nd" ? "tanggal" : `tgl-${d.kunci}`;
     if (t.slice(0, 4) !== tahun) return satu(`Tanggal ${d.nama} harus pada tahun anggaran ${tahun}`, diTgl);
     if (d.min && t < tanggalDokumen(x, d.min)) return satu(`Tanggal ${d.nama} tidak boleh sebelum ${acuan(d.min)} (${tglIndo(tanggalDokumen(x, d.min))})`, diTgl);
-    if (d.maks && t > tanggalDokumen(x, d.maks)) return satu(`Tanggal ${d.nama} melewati ${acuan(d.maks)} (${tglIndo(tanggalDokumen(x, d.maks))})`, diTgl);
+    if (d.dalamKontrak && t > selesai) return satu(`Tanggal ${d.nama} (${tglIndo(t)}) melewati hari terakhir kontrak (${tglIndo(selesai)})`, diTgl);
+    // yang otomatis sudah menyesuaikan; bila tetap lewat, yang keliru tanggal batasnya dan ditandai di dokumen itu
+    if (d.maks && x.tanggalLain[d.kunci] && t > tanggalDokumen(x, d.maks)) return satu(`Tanggal ${d.nama} melewati ${acuan(d.maks)} (${tglIndo(tanggalDokumen(x, d.maks))})`, diTgl);
   }
   for (const d of dokumenBaris(x.alur, dari).filter((y) => !diubah(y))) {
     const acu = semua.find((y) => y.kunci === d.min);
     const t = tanggalDokumen(x, d.kunci);
-    if (!acu || !t || t >= tanggalDokumen(x, acu.kunci)) continue;
     const letak = kelompokSpk(d.tahap).nama;
+    // Surat Pesanan dimajukan: hari terakhir kontraknya ikut maju
+    if (d.dalamKontrak && t > selesai && semua.some((y) => y.kunci === "sp"))
+      return satu(`Tanggal ${d.nama} (${tglIndo(t)}) melewati hari terakhir kontrak yang baru (${tglIndo(selesai)}). Klik Ubah di tahap ${letak} untuk menyesuaikannya sekaligus.`, "tgl-sp");
+    if (!acu || !t || t >= tanggalDokumen(x, acu.kunci)) continue;
     return satu(`Tanggal ${acu.nama} (${tglIndo(tanggalDokumen(x, acu.kunci))}) melewati ${d.nama} (${tglIndo(t)}). Klik Ubah di tahap ${letak} untuk menyesuaikannya sekaligus.`, `tgl-${acu.kunci}`);
   }
   const ganda = nomorGanda(nomorTercatat(x.alur, nomor, semua), dipakai, Number(tahun), sendiri, x.alur, idPenyediaBaris(x));
@@ -476,14 +554,26 @@ function dokumenPaket(p: Paket): { nomor: Record<string, string | undefined>; ta
   };
 }
 
-/** Nomor & tanggal yang pernah disimpan sebagai ketikan; nomor yang sama dengan nomor otomatisnya tetap otomatis */
+/** Tanggal dokumen paket yang tersimpan sampai tahap tertentu ("" = tersimpan tanpa tanggal): dasar tanggal otomatis tahap sesudahnya */
+export function tanggalPaket(p: Paket, sampai: number): SumberTanggal {
+  const { tanggal } = dokumenPaket(p);
+  const sudah = dokumenBaris("Kontrak", sampai).filter((d) => d.kunci !== "nd");
+  return {
+    alur: "Kontrak",
+    tanggal: p.nd.tanggal,
+    jangka: String(p.kontrak?.nd?.jangkaHari ?? ""),
+    tanggalLain: Object.fromEntries(sudah.filter((d) => tanggal[d.kunci] || d.opsional).map((d) => [d.kunci, tanggal[d.kunci] ?? ""])),
+  };
+}
+
+/** Nomor & tanggal yang pernah disimpan sebagai ketikan; yang sama dengan otomatisnya tetap otomatis */
 export function ketikanDari(p: Paket, otomatis: Otomatis, dokumen: DokumenBaris[]): KetikanDokumen {
   const lama = dokumenPaket(p);
-  const k: KetikanDokumen = { manual: [], nomorLain: {}, tanggalLain: {} };
+  const dasar = tanggalPaket(p, p.tahap);
+  const k: KetikanDokumen = { manual: [], nomorLain: {}, tanggalLain: ketikanTanggal(dasar, { ...lama.tanggal, ...dasar.tanggalLain }, dokumen.map((d) => d.kunci)) };
   for (const d of dokumen) {
     const t = lama.tanggal[d.kunci];
     const n = lama.nomor[d.kunci];
-    if (t) k.tanggalLain[d.kunci] = t;
     if (!n || (d.pola === "penyedia" && n === TANPA_NOMOR)) continue;
     const isi = typeof d.pola === "function" ? (tengahNomor(d.kunci as JenisNomor, n, "Kontrak") ?? n) : n;
     if (typeof d.pola === "function" && isi === otomatis(t ?? "")) continue;
@@ -500,7 +590,7 @@ export function tanpaKetikan(k: KetikanDokumen, dokumen: DokumenBaris[]): Ketika
   return { manual: k.manual.filter((kunci) => !buang.has(kunci)), nomorLain: saring(k.nomorLain), tanggalLain: saring(k.tanggalLain) };
 }
 
-/** Ketikan awal saat SPK dilanjutkan: bawaan dari baris isian, atau isian tahap yang pernah dibatalkan; Tgl SPK menurut Undangan */
+/** Ketikan awal saat SPK dilanjutkan: bawaan dari baris isian, atau isian tahap yang pernah dibatalkan; Tgl SPK menurut rencana di Undangan */
 export const ketikanLanjutan = (p: Paket, otomatis: Otomatis, bawaan?: KetikanDokumen): KetikanDokumen =>
   gabungKetikan(ketikanDari(p, otomatis, dokumenBaris("Kontrak").filter((d) => d.tahap > p.tahap)), bawaan);
 
@@ -522,7 +612,7 @@ export function isianPaket(p: Paket, k: KetikanDokumen, diubah: (d: DokumenBaris
     nomor: p.nd.nomor,
     manual: ["nd", ...sudah.filter((d) => typeof d.pola === "function").map((d) => d.kunci), ...k.manual.filter((kunci) => k.nomorLain[kunci] !== undefined)],
     nomorLain: { ...Object.fromEntries(ketik.map((d) => [d.kunci, k.nomorLain[d.kunci]])), ...ambil(lama.nomor) },
-    tanggalLain: { ...k.tanggalLain, ...ambil(lama.tanggal) },
+    tanggalLain: { ...k.tanggalLain, ...Object.fromEntries(Object.entries(tanggalPaket(p, p.tahap).tanggalLain).filter(([kunci]) => sudah.some((d) => d.kunci === kunci))) },
     ppkId: p.ppkId,
     ppId: p.ppId ?? "",
     batas: "",
@@ -535,7 +625,7 @@ export function isianPaket(p: Paket, k: KetikanDokumen, diubah: (d: DokumenBaris
     bukaJam: p.kontrak?.evaluasi?.jam ?? "",
     memenuhi: true,
   };
-  return { ...x, rencanaSpk: rencanaTersimpan(p, tanggalDokumen(x, "bahpl")) };
+  return { ...x, rencanaSpk: rencanaTersimpan(p, x) };
 }
 
 /** Nomor dokumen yang sudah tersimpan untuk ditampilkan: bagian tengahnya bila mengikuti pola, nomor lengkapnya apa adanya */
@@ -552,14 +642,16 @@ export function nomorTersimpan(p: Paket, diubah: (d: DokumenBaris) => boolean = 
 }
 
 /**
- * Rencana tanggal SPK untuk Undangan yang sudah tersimpan. Yang dulu mengikuti bawaannya tetap mengikuti (undefined = Tgl SPK yang
- * tersimpan; sebelum SPK-nya tersimpan: BAHPL, bukan Tgl SPK yang baru diketik); yang diisi sendiri dipertahankan.
+ * Rencana tanggal SPK untuk Undangan yang sudah tersimpan. Yang dulu mengikuti bawaannya tetap mengikuti: Tgl SPK yang tersimpan
+ * (undefined), tanggal SPK otomatis (bukan Tgl SPK yang baru diketik), atau BAHPL (bawaan sebelum v114). Yang diisi sendiri
+ * dipertahankan.
  */
-function rencanaTersimpan(p: Paket, bahpl: string): string | undefined {
-  const { undangan, evaluasi, spk } = p.kontrak ?? {};
-  const bawaan = p.tahap >= 5 ? spk?.tanggal : tanggalEvaluasi(evaluasi).bahpl;
-  if (undangan && undangan.spkTanggal !== bawaan) return undangan.spkTanggal;
-  return p.tahap >= 5 ? undefined : bahpl;
+function rencanaTersimpan(p: Paket, x: SumberTanggal): string | undefined {
+  const { undangan, spk } = p.kontrak ?? {};
+  if (p.tahap >= 5 && (!undangan || undangan.spkTanggal === spk?.tanggal)) return undefined;
+  const lama = tanggalPaket(p, 4);
+  if (!undangan || undangan.spkTanggal === tanggalBawaan(lama, "spk")) return tanggalBawaan(x, "spk");
+  return undangan.spkTanggal === tanggalDokumen(lama, "bahpl") ? tanggalDokumen(x, "bahpl") : undangan.spkTanggal;
 }
 
 /** Perubahan tahap yang sudah tersimpan untuk public.ubah_tahap_paket; isian lain di tahap itu (penyedia, harga, dll.) tidak dikirim, jadi tetap */

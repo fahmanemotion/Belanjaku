@@ -5,11 +5,13 @@
  * TombolKolom) sama dengan baris isian menu Belanja.
  *  - Nomor: PL.102/HPS/PPK-BLU/KW/[122902]/PIP.MKS-2026 (SPK: KO). Bagian tengahnya otomatis (bulan, tanggal, urut) atau
  *    ditulis manual; nomor lengkap yang polanya lain juga bisa ditulis di kolom yang sama.
- *  - Tanggal: Kwitansi mengikuti dokumen acuan (mis. Surat Pesanan = Nota Dinas) dan tetap bisa diubah; SPK diisi masing-masing.
+ *  - Tanggal: mengikuti dokumen acuan (mis. Surat Pesanan = Nota Dinas) atau pola tanggal SPK, dan tetap bisa diubah.
  *  - IsianSurat: surat milik penyedia, nomornya selalu diketik.
  */
 import type { MouseEvent, ReactNode } from "react";
 import Icon from "@/components/Icon";
+import { InputTanggal } from "@/components/ui";
+import { tanggal as tglIndo } from "@/lib/format";
 import { bentukNomor, polaNomor, tengahNomor, type JenisNomor } from "@/lib/pengadaan";
 import type { AlurPaket } from "@/lib/types";
 
@@ -79,6 +81,10 @@ export function nomorLengkap(nilai: NilaiNomor, jenis: JenisNomor, dana: string,
   return awal + t + akhir;
 }
 
+/** Tombol kembali ke tanggal otomatis, bila tanggalnya sedang diisi sendiri */
+const TanggalOtomatis = ({ bawaan, tanggal, onTanggal }: { bawaan?: string; tanggal: string; onTanggal: (iso: string) => void }) =>
+  bawaan && bawaan !== tanggal ? <TombolKolom teks="Otomatis" ket={`kembali ke tanggal otomatis (${tglIndo(bawaan)})`} onClick={() => onTanggal(bawaan)} /> : null;
+
 export default function IsianDokumen({
   dok,
   jenis,
@@ -86,6 +92,8 @@ export default function IsianDokumen({
   tanggal,
   onTanggal,
   min,
+  max,
+  bawaan,
   acuan,
   nilai,
   onChange,
@@ -101,6 +109,9 @@ export default function IsianDokumen({
   tanggal: string;
   onTanggal: (iso: string) => void;
   min?: string;
+  max?: string;
+  /** tanggal otomatis menurut pola SPK */
+  bawaan?: string;
   /** dokumen yang tanggalnya diikuti */
   acuan?: { nama: string; tanggal: string };
   nilai: NilaiNomor;
@@ -119,9 +130,9 @@ export default function IsianDokumen({
         <Sel
           nama="tgl"
           label={`Tgl ${dok}`}
-          aksi={acuan?.tanggal && tanggal !== acuan.tanggal ? <TombolKolom teks="Samakan" ket={`samakan dengan tanggal ${acuan.nama}`} onClick={() => onTanggal(acuan.tanggal)} /> : undefined}
+          aksi={acuan?.tanggal && tanggal !== acuan.tanggal ? <TombolKolom teks="Samakan" ket={`samakan dengan tanggal ${acuan.nama}`} onClick={() => onTanggal(acuan.tanggal)} /> : <TanggalOtomatis bawaan={bawaan} tanggal={tanggal} onTanggal={onTanggal} />}
         >
-          <input type="date" value={tanggal} min={min} onChange={(e) => onTanggal(e.target.value)} />
+          <InputTanggal value={tanggal} min={min} max={max} onChange={onTanggal} />
         </Sel>
         <Sel
           nama="no"
@@ -165,12 +176,12 @@ export default function IsianDokumen({
 }
 
 /** Kolom Tanggal & No. untuk surat dari penyedia: nomornya diketik sesuai suratnya */
-export function IsianSurat({ dok, tanggal, onTanggal, min, max, nomor, onNomor, kembar, contoh, catatan }: { dok: string; tanggal: string; onTanggal: (iso: string) => void; min?: string; max?: string; nomor: string; onNomor: (v: string) => void; kembar?: string | null; contoh?: string; catatan?: string }) {
+export function IsianSurat({ dok, tanggal, onTanggal, bawaan, min, max, nomor, onNomor, kembar, contoh, catatan }: { dok: string; tanggal: string; onTanggal: (iso: string) => void; bawaan?: string; min?: string; max?: string; nomor: string; onNomor: (v: string) => void; kembar?: string | null; contoh?: string; catatan?: string }) {
   return (
     <div className="full isian-dok">
       <div className="bi-baris">
-        <Sel nama="tgl" label={`Tgl ${dok}`}>
-          <input type="date" value={tanggal} min={min} max={max} onChange={(e) => onTanggal(e.target.value)} />
+        <Sel nama="tgl" label={`Tgl ${dok}`} aksi={<TanggalOtomatis bawaan={bawaan} tanggal={tanggal} onTanggal={onTanggal} />}>
+          <InputTanggal value={tanggal} min={min} max={max} onChange={onTanggal} />
         </Sel>
         <Sel nama="no" label={`No. ${dok}`} salah={!!kembar}>
           <input className="mono" value={nomor} onChange={(e) => onNomor(e.target.value)} placeholder={contoh} spellCheck={false} autoComplete="off" />

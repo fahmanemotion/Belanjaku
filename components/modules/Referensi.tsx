@@ -4,10 +4,11 @@ import { useRef, useState, type ChangeEvent, type ReactNode } from "react";
 import FormPengaturanDokumen from "@/components/FormPengaturanDokumen";
 import Icon from "@/components/Icon";
 import { useStore, type JenisReferensi } from "@/components/StoreProvider";
-import Combobox from "@/components/Combobox";
+import Combobox, { type OpsiCombo } from "@/components/Combobox";
 import { Badge, EmptyRow, Field, Modal, PageHead, Paginasi, SearchBox, Status, Tabs, useHalaman, type Tone } from "@/components/ui";
 import { STATUS_PEGAWAI, labelJenisAkun } from "@/lib/data";
 import { tanggal } from "@/lib/format";
+import { OPSI_JNS_PKR } from "@/lib/pengadaan";
 import {
   KOLOM_IMPOR,
   LABEL_IMPOR,
@@ -38,7 +39,7 @@ const TAB: { value: Tab; label: string }[] = [
 const KOLOM: Record<Jenis, string[]> = {
   akun: ["Kode Akun", "Uraian", "Jenis Belanja"],
   unit: ["Kode", "Unit Kerja", "Penanggung Jawab"],
-  penyedia: ["Nama Penyedia", "Pimpinan", "Bidang", "Kota", "Status"],
+  penyedia: ["Nama Penyedia", "Pimpinan", "Bidang", "JNS PKR", "Kota", "Status"],
   pegawai: ["Nama Pegawai", "Status Pegawai", "Golongan", "Jabatan", "Rekening", "Status"],
   narasumber: ["Nama Narasumber", "Instansi", "Jabatan", "Rekening", "Status"],
   dana: ["Kode", "Sumber Dana", "Warna"],
@@ -152,6 +153,7 @@ export default function Referensi() {
           {r.pimpinan && r.jabatan && <small className="sub-ref">{r.jabatan}</small>}
         </td>
         <td data-label="Bidang">{r.bidang || "-"}</td>
+        <td data-label="JNS PKR">{r.jnsPkr || "-"}</td>
         <td data-label="Kota">{r.kota || "-"}</td>
         <td data-label="Status"><Status tone={r.aktif ? "g" : "m"}>{r.aktif ? "Aktif" : "Tidak aktif"}</Status></td>
         {ubah(r, r.nama)}
@@ -512,7 +514,7 @@ function HapusReferensi({ jenis, kode, label, onClose }: { jenis: Jenis; kode: s
 }
 
 /** Isian form per jenis referensi; kunci = nama kolom yang dikirim ke database */
-const ISIAN: Record<Jenis, { kunci: string; label: string; contoh?: string; kode?: boolean; opsional?: boolean; lebar?: boolean; /** kotak pilihan */ pilihan?: string[] }[]> = {
+const ISIAN: Record<Jenis, { kunci: string; label: string; contoh?: string; kode?: boolean; opsional?: boolean; lebar?: boolean; /** kotak pilihan */ pilihan?: OpsiCombo[] }[]> = {
   akun: [
     { kunci: "kode", label: "Kode akun (6 digit)", contoh: "521211", kode: true },
     { kunci: "uraian", label: "Uraian", contoh: "Belanja Bahan" },
@@ -528,6 +530,7 @@ const ISIAN: Record<Jenis, { kunci: string; label: string; contoh?: string; kode
     { kunci: "jabatan", label: "Jabatan pimpinan", contoh: "Direktur", opsional: true },
     { kunci: "alamat", label: "Alamat", opsional: true, lebar: true },
     { kunci: "bidang", label: "Bidang usaha", opsional: true },
+    { kunci: "jnsPkr", label: "JNS PKR", opsional: true, pilihan: OPSI_JNS_PKR },
     { kunci: "kota", label: "Kota", opsional: true },
     { kunci: "npwp", label: "NPWP", opsional: true },
     { kunci: "bank", label: "Bank", contoh: "BANK BNI", opsional: true },
@@ -536,7 +539,7 @@ const ISIAN: Record<Jenis, { kunci: string; label: string; contoh?: string; kode
   pegawai: [
     { kunci: "nama", label: "Nama pegawai", contoh: "nama lengkap dan gelar", lebar: true },
     { kunci: "nip", label: "NIP", contoh: "18 angka", opsional: true },
-    { kunci: "status", label: "Status pegawai", opsional: true, pilihan: STATUS_PEGAWAI },
+    { kunci: "status", label: "Status pegawai", opsional: true, pilihan: STATUS_PEGAWAI.map((x) => ({ value: x, label: x })) },
     { kunci: "golongan", label: "Golongan", contoh: "mis. Penata (III/c)", opsional: true },
     { kunci: "jabatan", label: "Jabatan", contoh: "mis. Dosen", opsional: true },
     { kunci: "npwp", label: "NPWP", opsional: true, lebar: true },
@@ -602,7 +605,7 @@ function FormReferensi({ jenis, awal, onClose }: { jenis: Jenis; awal?: Baris; o
             <Combobox
               value={nilai[f.kunci] ?? ""}
               onChange={(v) => setNilai((n) => ({ ...n, [f.kunci]: v }))}
-              opsi={[{ value: "", label: "Belum diisi" }, ...f.pilihan.map((x) => ({ value: x, label: x }))]}
+              opsi={[{ value: "", label: "Belum diisi" }, ...f.pilihan]}
               tanpaPapanKetik
             />
           ) : (

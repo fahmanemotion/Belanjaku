@@ -16,17 +16,19 @@ import { useState, type ReactNode } from "react";
 import Icon from "@/components/Icon";
 import { PesanGanda, Sel, TombolKolom } from "@/components/IsianDokumen";
 import { useStore } from "@/components/StoreProvider";
-import { useEsc } from "@/components/ui";
+import { InputTanggal, useEsc } from "@/components/ui";
 import { CatatanKembali, labelUbah, pesanDiubah } from "@/components/ValidasiPaket";
 import { rupiah, tanggal as tglIndo } from "@/lib/format";
-import { bentukNomor, nilaiPaket, nomorGanda, nomorOtomatis, tanggalSelesai } from "@/lib/pengadaan";
+import { bentukNomor, nilaiPaket, nomorGanda, nomorOtomatis } from "@/lib/pengadaan";
 import {
   KELOMPOK_SPK,
   TANPA_NOMOR,
+  akhirKontrak,
   dokumenBaris,
   gabungKetikan,
   isianPaket,
   kelompokSpk,
+  ketikTanggal,
   ketikanDari,
   ketikanLanjutan,
   nomorBaris,
@@ -37,7 +39,10 @@ import {
   sampaiTahap,
   tahapDiubah,
   tahapLanjutan,
+  tanggalBawaan,
   tanggalDokumen,
+  tanggalManual,
+  tanggalSemua,
   tanpaKetikan,
   type DokumenBaris,
   type IsianBaris,
@@ -99,23 +104,32 @@ export interface IsianKolom {
 
 /** Pasangan kolom Tanggal (atas) & No. (bawah) untuk beberapa dokumen */
 export function KolomDokumen({ dokumen, isian: { x, nomor, manual, merah, ganda, onTanggal, onNomor, onCara, onJam, terkunci } }: { dokumen: DokumenBaris[]; isian: IsianKolom }) {
+  const tgl = tanggalSemua(x);
+  const selesai = akhirKontrak(x);
   return dokumen.map((d) => {
     const n = nomor[d.kunci];
     const disusun = typeof d.pola === "function";
     const tetap = !!terkunci?.(d);
     const nama = d.kolom ?? d.nama;
+    /** tanggalnya diisi sendiri; bisa dikembalikan ke tanggal otomatis */
+    const sendiri = !tetap && tanggalManual(x, d.kunci);
     return (
-      <div key={d.kunci} className={`bi-pasang${tetap ? " bi-tetap" : ""}`}>
+      <div key={d.kunci} className={`bi-pasang${tetap ? " bi-tetap" : ""}${sendiri ? " bi-sendiri" : ""}`}>
         <Sel nama="tgl" label={`Tgl ${nama}`} salah={merah(`tgl-${d.kunci}`)}>
-          <input
-            type="date"
-            value={tanggalDokumen(x, d.kunci)}
-            min={(d.min && tanggalDokumen(x, d.min)) || undefined}
-            max={(d.maks && tanggalDokumen(x, d.maks)) || undefined}
+          <InputTanggal
+            value={tgl[d.kunci] ?? ""}
+            min={(d.min && tgl[d.min]) || undefined}
+            // batas yang masih otomatis ikut bergeser, jadi tidak membatasi pilihan
+            max={(d.maks && x.tanggalLain[d.maks]) || (d.dalamKontrak && selesai) || undefined}
             title={d.nama}
             readOnly={tetap}
-            onChange={(e) => onTanggal(d.kunci, e.target.value)}
+            onChange={(iso) => onTanggal(d.kunci, iso)}
           />
+          {sendiri && (
+            <button type="button" className="bi-ulang" title={`Kembali ke tanggal otomatis: ${tglIndo(tanggalBawaan(x, d.kunci))}`} aria-label={`Kembalikan tanggal ${d.nama} ke otomatis`} onClick={() => onTanggal(d.kunci, tanggalBawaan(x, d.kunci))}>
+              <Icon name="undo" />
+            </button>
+          )}
         </Sel>
         {n ? (
           <Sel nama="no" label={`No. ${nama}`} salah={merah(`no-${d.kunci}`)} pesan={ganda?.[d.kunci]} aksi={disusun && !tetap && <CaraNomor manual={manual.includes(d.kunci)} nama={d.nama} onCara={(ketik) => onCara(d.kunci, ketik)} />}>
@@ -148,10 +162,31 @@ const akhirKelompok = (g: KunciKelompok) => KELOMPOK_SPK.find((x) => x.kunci ===
 /** Tanggal rencana SPK di Undangan, di kepala kelompok Persiapan */
 export function RencanaSpk({ x, salah, onUbah }: { x: IsianBaris; salah: boolean; onUbah: (iso: string) => void }) {
   return (
-    <label className={`bi-rencana${salah ? " salah" : ""}`} title="Tanggal SPK yang tercetak di jadwal Undangan. Bawaannya sama dengan Tgl SPK, atau Tgl BAHPL selama Tgl SPK belum diisi.">
+    <label className={`bi-rencana${salah ? " salah" : ""}`} title="Tanggal SPK yang tercetak di jadwal Undangan. Bawaannya sama dengan Tgl SPK.">
       Rencana SPK di Undangan
-      <input type="date" value={rencanaSpk(x)} min={tanggalDokumen(x, "bahpl") || undefined} onChange={(e) => onUbah(e.target.value)} />
+      <InputTanggal value={rencanaSpk(x)} min={tanggalDokumen(x, "bahpl") || undefined} onChange={onUbah} />
     </label>
+  );
+}
+
+/** Keterangan di bawah kolom SPK: pola tanggal, hari terakhir kontrak, dan batas akhir tahun */
+export function KetTanggalSpk({ x }: { x: IsianBaris }) {
+  const selesai = akhirKontrak(x);
+  const tahun = x.tanggal.slice(0, 4);
+  const batas = `${tahun}-12-31`;
+  if (!x.tanggal) return null;
+  return (
+    <>
+      <p>
+        Tanggal terisi otomatis mengikuti Tgl ND dan bisa diubah langsung di kolomnya; tanda <Icon name="undo" /> mengembalikannya ke tanggal otomatis.
+      </p>
+      {selesai && (
+        <p>
+          Hari terakhir kontrak <b>{tglIndo(selesai)}</b> ({x.jangka} hari sejak Surat Pesanan). Tanggal dokumen pembayaran boleh lebih awal, tetapi tidak boleh melewatinya.
+        </p>
+      )}
+      {(selesai > batas || tanggalDokumen(x, "sp") === batas) && <p className="teks-peringatan">Tanggal otomatis berhenti di {tglIndo(batas)}, karena semua dokumen harus bertanggal di tahun anggaran {tahun}.</p>}
+    </>
   );
 }
 
@@ -291,8 +326,6 @@ export function LanjutanSpk({
   };
   const salah = ditandai ? periksa(ditandai) : null;
   const merah = (nama: string) => !!salah?.di.includes(nama);
-  const selesai = p.kontrak?.spk && p.tahap >= 5 && !sedang.includes("pelaksanaan") ? p.kontrak.spk.selesai : tanggalSelesai(tanggalDokumen(x, "sp"), Number(x.jangka));
-  const bast = tanggalDokumen(x, "bast");
   const janggal = terbuka.map((d) => manual.includes(d.kunci) && typeof d.pola === "function" && bentukNomor(nomor[d.kunci].ketik, tanggalDokumen(x, d.kunci))).find(Boolean);
   const penyedia = referensi.penyedia.find((y) => y.id === p.penyediaId)?.nama;
 
@@ -396,7 +429,7 @@ export function LanjutanSpk({
           ganda: Object.fromEntries(ganda.map((g) => [g.jenis, g.singkat])),
           onTanggal: (kunci, v) => {
             tandaiKetik(kelompokDokumen(kunci));
-            setK((y) => ({ ...y, tanggalLain: { ...y.tanggalLain, [kunci]: v } }));
+            setK((y) => ({ ...y, tanggalLain: ketikTanggal(x, y.tanggalLain, kunci, v) }));
           },
           onNomor: (kunci, v) => {
             tandaiKetik(kelompokDokumen(kunci));
@@ -430,14 +463,7 @@ export function LanjutanSpk({
           Klik Ubah di tahap yang sudah tersimpan untuk memperbaiki tanggal dan nomornya; beberapa tahap boleh diubah sekaligus. Penyedia dan harga diubah lewat Lihat rincian.
           {lengkap ? " Setelah diubah, paket ini divalidasi ulang." : " Tahap berikutnya bisa disimpan sekarang atau dilanjutkan nanti dari tabel di bawah."}
         </p>
-        <p>
-          {selesai && (
-            <>
-              Pekerjaan selesai paling lambat <b>{tglIndo(selesai)}</b> ({x.jangka} hari sejak Surat Pesanan).
-            </>
-          )}
-        </p>
-        {selesai && bast > selesai && <p className="teks-peringatan">BAST melewati batas penyelesaian: denda keterlambatannya dicetak di BA Pembayaran.</p>}
+        <KetTanggalSpk x={x} />
         {sampai < 7 && <p className="teks-peringatan">Data KPA & DIPA TA {p.tahun} belum diisi, jadi BA Pembayaran dan Kuitansi belum bisa disimpan. Administrator mengisinya di Referensi.</p>}
         <PesanGanda pesan={ganda.map((g) => g.pesan)} />
         {janggal && <p className="teks-peringatan">{janggal}</p>}

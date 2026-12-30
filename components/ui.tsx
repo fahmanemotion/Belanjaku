@@ -382,6 +382,26 @@ function posisiSetelahDigit(teks: string, kiri: number): number {
   return teks.length;
 }
 
+/**
+ * Kolom tanggal yang terisi otomatis bila dikosongkan. Selama tanggalnya baru diketik sebagian (browser mengirim nilai kosong),
+ * kolomnya tidak ditimpa tanggal otomatis; tanggal otomatis tampil begitu kolomnya ditinggalkan.
+ */
+export function InputTanggal({ value, onChange, ...atribut }: { value: string; onChange: (iso: string) => void } & Pick<InputHTMLAttributes<HTMLInputElement>, "min" | "max" | "title" | "readOnly">) {
+  const [sebagian, setSebagian] = useState(false);
+  return (
+    <input
+      type="date"
+      {...atribut}
+      value={sebagian ? "" : value}
+      onChange={(e) => {
+        setSebagian(!e.target.value);
+        onChange(e.target.value);
+      }}
+      onBlur={() => setSebagian(false)}
+    />
+  );
+}
+
 export function InputRupiah({
   value,
   onChange,

@@ -14,7 +14,8 @@
  */
 import { bacaXlsxBernomor, buatXlsx, type LembarTulis } from "./xlsx";
 import { STATUS_PEGAWAI } from "./data";
-import type { Referensi } from "./types";
+import { JNS_PKR } from "./pengadaan";
+import type { JnsPkr, Referensi } from "./types";
 
 export type JenisImpor = "akun" | "unit" | "penyedia" | "pegawai";
 export const JENIS_IMPOR: JenisImpor[] = ["akun", "unit", "penyedia", "pegawai"];
@@ -69,6 +70,7 @@ export const KOLOM_IMPOR: Record<JenisImpor, KolomImpor[]> = {
     { kunci: "npwp", judul: "NPWP", lebar: 22, teks: true, maks: 40, contoh: "01.234.567.8-801.000" },
     { kunci: "bank", judul: "Bank", lebar: 16, maks: 80, contoh: "BANK BNI" },
     { kunci: "rekening", judul: "No. Rekening", lebar: 20, teks: true, maks: 40, contoh: "0123456789", alias: ["rekening", "nomor rekening"] },
+    { kunci: "jnsPkr", judul: "JNS PKR", lebar: 12, maks: 20, contoh: "BRG", alias: ["jenis pekerjaan", "jnis pkr", "jns pekerjaan"] },
   ],
   pegawai: [
     { kunci: "nama", judul: "Nama Pegawai", lebar: 36, wajib: true, min: 2, maks: 150, contoh: "Nama lengkap dan gelar", alias: ["nama", "pegawai", "nama lengkap", "nama lengkap dan gelar", "nama dan gelar", "nama dosen", "nama penerima", "penerima"] },
@@ -91,6 +93,7 @@ const ALIAS_STATUS: Record<string, string> = {
   blu: "Pegawai BLU", "tenaga blu": "Pegawai BLU", "non asn blu": "Pegawai BLU", "pegawai non asn blu": "Pegawai BLU",
   "lain lain": "Lainnya", honorer: "Lainnya", ppnpn: "Lainnya", "non asn": "Lainnya", "non pns": "Lainnya",
 };
+const ALIAS_JNS_PKR: Record<string, JnsPkr | undefined> = { brg: "BRG", barang: "BRG", konst: "KONST", konstruksi: "KONST" };
 /** NIP ditulis angka saja, tanpa spasi, titik, atau tanda petik di depannya (sama dengan app.rapikan_nip) */
 const rapikanNip = (s: string) => {
   const t = s.replace(/^nip\b[\s.:]*/i, "").trim();
@@ -116,7 +119,9 @@ export function buatDraftReferensi(jenis: JenisImpor, ref: Referensi): Blob {
         ? { kolom: 2, daftar: PILIHAN_JENIS_AKUN, sampaiBaris: BARIS_DRAFT + 1, judul: "Jenis Belanja" }
         : jenis === "pegawai"
           ? { kolom: 2, daftar: STATUS_PEGAWAI, sampaiBaris: BARIS_DRAFT + 1, judul: "Status Pegawai" }
-          : undefined,
+          : jenis === "penyedia"
+            ? { kolom: kolom.length - 1, daftar: Object.keys(JNS_PKR), sampaiBaris: BARIS_DRAFT + 1, judul: "JNS PKR" }
+            : undefined,
   };
 
   const aturan: string[] = {
@@ -133,6 +138,7 @@ export function buatDraftReferensi(jenis: JenisImpor, ref: Referensi): Blob {
     penyedia: [
       "Nama Penyedia: 2–150 karakter, tidak boleh sama dengan penyedia lain.",
       "Kolom lain boleh dikosongkan; pimpinan, alamat, NPWP, bank, dan rekening dicetak di dokumen pengadaan.",
+      "JNS PKR: BRG (barang) atau KONST (konstruksi), dibaca otomatis di isian SPK. Boleh dikosongkan.",
       "Penyedia baru langsung berstatus Aktif.",
     ],
     pegawai: [
@@ -331,6 +337,9 @@ export async function bacaImporReferensi(jenis: JenisImpor, file: File, ref: Ref
         else pegawaiBerkas.push({ nama: v.nama, nip: v.nip, baris: b.no });
       }
     } else {
+      const jns = ALIAS_JNS_PKR[normal(v.jnsPkr)];
+      if (v.jnsPkr && !jns) salah.push(`JNS PKR "${v.jnsPkr}" tidak ada di pilihan (${Object.keys(JNS_PKR).join(", ")})`);
+      v.jnsPkr = jns ?? "";
       kunci = v.nama.toLowerCase();
       label = v.nama;
       sudah = namaPenyediaAda.has(kunci);

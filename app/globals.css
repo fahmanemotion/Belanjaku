@@ -2310,6 +2310,14 @@ button.doc-chip:hover { background: color-mix(in srgb, var(--accent) 10%, var(--
 .bi-kolom-2.bi-kolom-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .bi-baris.bi-dok .bi-tetap .bi-sel { background: color-mix(in srgb, var(--good) 5%, var(--panel)); }
 .bi-tetap input[type="date"]::-webkit-calendar-picker-indicator { display: none; }
+/* tanggal: yang otomatis berwarna lebih muda; yang diisi sendiri punya tombol kembali di pojok kanan atas selnya */
+.bi-baris.bi-dok .bi-pasang:not(.bi-sendiri):not(.bi-tetap) input[type="date"]:not(:focus) { color: color-mix(in srgb, var(--ink) 72%, var(--panel)); }
+.bi-ulang { position: absolute; top: 4px; right: 5px; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--panel)); }
+.bi-ulang:hover { background: color-mix(in srgb, var(--accent) 20%, var(--panel)); }
+.bi-ulang:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.bi-ulang svg { width: 12px; height: 12px; }
+.bi-sendiri .bi-tgl .bi-label { padding-right: 18px; }
+.bi-ket svg { width: 12px; height: 12px; vertical-align: -1px; color: var(--accent); }
 .aksi-lanjutan { display: flex; flex-wrap: wrap; gap: 8px; }
 .bi-pasang { display: grid; grid-template-rows: auto 1fr; gap: 1px; min-width: 0; }
 .bi-baris.bi-dok .bi-sel { grid-column: auto; border: 0; border-radius: 0; background: var(--panel); }

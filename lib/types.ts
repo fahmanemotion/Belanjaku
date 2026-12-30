@@ -198,6 +198,8 @@ export interface RefPenyedia {
   npwp: string;
   bank: string;
   rekening: string;
+  /** JNS PKR yang dipakai isian SPK begitu penyedianya dipilih; "" = belum ditentukan */
+  jnsPkr: JnsPkr | "";
 }
 
 export type KelompokPenerima = "pegawai" | "narasumber";

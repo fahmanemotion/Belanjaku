@@ -212,7 +212,7 @@ export async function muatReferensi(sb: SupabaseClient): Promise<Referensi> {
   const [unit, akun, penyedia, dana, orang] = await Promise.all([
     sb.from("unit_kerja").select("kode, nama, penanggung_jawab").eq("aktif", true).order("kode"),
     sb.from("akun").select("kode, uraian").order("kode"),
-    sb.from("penyedia").select("id, nama, bidang, kota, aktif, alamat, pimpinan, jabatan, npwp, bank, rekening").eq("kelompok", "penyedia").order("nama"),
+    sb.from("penyedia").select("id, nama, bidang, kota, aktif, alamat, pimpinan, jabatan, npwp, bank, rekening, jns_pkr").eq("kelompok", "penyedia").order("nama"),
     sb.from("sumber_dana").select("kode, nama, warna").order("kode"),
     // kosong bagi peran yang tidak mengelola atau mencatat honor (data pribadi)
     ambilSemua<RefPenerima>((dari, sampai) =>
@@ -235,6 +235,7 @@ export async function muatReferensi(sb: SupabaseClient): Promise<Referensi> {
       npwp: p.npwp ?? "",
       bank: p.bank ?? "",
       rekening: p.rekening ?? "",
+      jnsPkr: p.jns_pkr ?? "",
     })),
     pegawai: orang.filter((p) => p.kelompok === "pegawai"),
     narasumber: orang.filter((p) => p.kelompok === "narasumber"),

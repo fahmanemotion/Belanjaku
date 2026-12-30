@@ -46,12 +46,11 @@ perjadin & invoice ───────────────────┘ 
    Pejabat Pengadaan & PPK. **SPK disimpan dalam tiga tahap** (sejak v99): **Persiapan** (Dokumen Pengadaan s.d. BAHPL), **Pelaksanaan** (SPK &
    Surat Pesanan), **Pembayaran** (BA Pemeriksaan s.d. Kuitansi). Tombol Simpan satu tahap juga menyimpan tahap sebelumnya yang belum tersimpan, jadi
    semuanya tetap bisa disimpan sekaligus. SPK yang belum lengkap dilanjutkan dari tombol **Isi Pelaksanaan / Isi Pembayaran** di tabelnya; dokumen
-   yang sudah tersimpan diubah lewat tombol **Ubah** di kepala tahapnya (lihat *Mengubah dokumen yang sudah tersimpan*). **Rencana SPK** yang tercetak di Undangan bawaannya tanggal SPK, atau tanggal BAHPL selama
-   SPK-nya belum bertanggal. Kolom **Tgl & No. tiap dokumen** langsung tampil di
-   bawah barisnya (Kwitansi 5 dokumen, SPK 16). Nomornya sudah terisi dari awal (lihat *Nomor dokumen* di bawah): selama
-   tanggal dokumennya belum diisi memakai tanggal Nota Dinas, lalu menyesuaikan begitu tanggalnya diisi. Tombol **Tulis manual / Otomatis** ada
-   di kolom nomor masing-masing dan pilihannya diingat di perangkat itu. Tanggal Kwitansi mengikuti aturan bawaan sampai diubah; tanggal SPK
-   **diisi masing-masing**. Penanda tangan, batas pelaksanaan, dan jam pembukaan ada di **Rincian lain**; **Tulis manual** untuk MAK dan
+   yang sudah tersimpan diubah lewat tombol **Ubah** di kepala tahapnya (lihat *Mengubah dokumen yang sudah tersimpan*). **Rencana SPK** yang tercetak di Undangan bawaannya tanggal SPK. Kolom **Tgl & No. tiap dokumen** langsung tampil di
+   bawah barisnya (Kwitansi 5 dokumen, SPK 16). Nomornya sudah terisi dari awal (lihat *Nomor dokumen* di bawah): menurut
+   tanggal dokumennya. Tombol **Tulis manual / Otomatis** ada
+   di kolom nomor masing-masing dan pilihannya diingat di perangkat itu. Tanggal Kwitansi & SPK terisi otomatis mengikuti Nota Dinas sampai diubah
+   sendiri (lihat *Tanggal bawaan* dan *Tanggal dokumen SPK*). Penanda tangan, batas pelaksanaan, dan jam pembukaan ada di **Rincian lain**; **Tulis manual** untuk MAK dan
    **Ketik manual** untuk HPS ada di atas kolomnya. SPK menambah satu baris isian (bidang penyedia, pagu, jangka waktu). HPS di atas Rp50 juta memindahkan
    barisnya ke SPK. HPS boleh menyusul: barisnya disimpan di daftar **Menunggu HPS**, yang juga tampil di menu Kwitansi & Kontrak; dokumennya
    terbit begitu HPS diunggah dari salah satu menu itu. Di bawahnya tabel semua Kwitansi & SPK per sumber dana beserta posisinya sampai
@@ -254,7 +253,7 @@ tahap di kolom `kontrak`), tetapi tidak tampil di menu Kwitansi.
 | 3. Penawaran | **Pejabat Pengadaan** | Nomor & tanggal surat penawaran, waktu pelaksanaan ditawarkan, harga satuan penawaran (total ≤ HPS) | Tanda Terima Penawaran |
 | 4. Evaluasi, Negosiasi & BAHPL | **Pejabat Pengadaan** | Tanggal & nomor masing-masing BA Pembukaan / Evaluasi / Klarifikasi & Negosiasi / BAHPL, jam pembukaan, kelengkapan penawaran, harga hasil negosiasi (total ≤ penawaran) | BA Pembukaan, BA Evaluasi, BA Klarifikasi & Negosiasi + lampiran, BAHPL |
 | 5. SPK & Surat Pesanan | **PPK** | Nomor & tanggal SPK dan SP; batas selesai = tanggal SP + jangka waktu − 1 | SPK, Syarat Umum SPK, Surat Pesanan, Tanda Terima Dokumen |
-| 6. Pemeriksaan & Serah Terima | **PPK** | BA Pemeriksaan, BAST, BAPHP (serah terima hasil pekerjaan ke KPA). Keterlambatan & denda 1‰/hari (nilai SPK tanpa PPN) ditampilkan | BA Pemeriksaan + lampiran, BAST + lampiran, BA Serah Terima ke KPA, Tanda Terima Barang (Yang Menerima, Yang Menyerahkan, Yang Mengetahui = PPK) |
+| 6. Pemeriksaan & Serah Terima | **PPK** | BA Pemeriksaan, BAST, BAPHP (serah terima hasil pekerjaan ke KPA), paling lambat hari terakhir kontrak | BA Pemeriksaan + lampiran, BAST + lampiran, BA Serah Terima ke KPA, Tanda Terima Barang (Yang Menerima, Yang Menyerahkan, Yang Mengetahui = PPK) |
 | 7. Dokumen Pembayaran | **PPK** | BA Pembayaran, nomor & tanggal kuitansi → **dokumen belanja jenis Kontrak**. Nomor & tanggal surat permohonan pembayaran dari penyedia boleh diisi (sejak v99): nomornya dicetak di BA Pembayaran, bila kosong tercetak titik-titik | Resume Kontrak, BA Pembayaran, Kwitansi, Daftar Kelengkapan SPK |
 
 - **Tanda √ otomatis** (sejak v111): Lampiran BA Pemeriksaan, Lampiran BAST, dan Daftar Kelengkapan kolom *ADA* (dokumen yang sudah terbit;
@@ -270,8 +269,15 @@ tahap di kolom `kontrak`), tetapi tidak tampil di menu Kwitansi.
   Negosiasi, dan BAHPL.
 - **JNS PKR** (jenis pekerjaan, sejak v104): `BRG` atau `KONST`, menentukan naskah Syarat Umum SPK (SSUK Barang, 25 pasal; SSUK Konstruksi, 30 pasal) yang
   dicetak. Dipilih di baris isian SPK menu Belanja atau di form Nota Dinas menu Kontrak, tersimpan di `kontrak.nd.jnsPkr`; paket sebelum v104 memakai BRG.
+  Sejak v114 penyedia di Referensi juga punya JNS PKR: begitu penyedianya dipilih di baris SPK, JNS PKR terisi sendiri dan tetap bisa diubah di sana.
   Kedua naskah ada di `lib/ssuk.ts`. Kotak paraf dicetak di akhir setiap halamannya.
-- **Tanggal dokumen SPK** diisi masing-masing (aturan bawaannya belum ditetapkan); yang diperiksa hanya urutannya dan tahun anggarannya.
+- **Tanggal dokumen SPK** (sejak v114) terisi otomatis dari tanggal Nota Dinas dan tetap bisa diubah sendiri; dokumen sesudahnya ikut bergeser, dan
+  tombol ↺ mengembalikannya ke tanggal otomatis. Polanya (hari kalender, di `lib/satuBaris.ts`): Dokumen Pengadaan = Nota Dinas; Undangan + 1 hari;
+  batas pemasukan & Surat Penawaran + 1 hari setelah Undangan; BA Pembukaan s.d. BAHPL + 1 hari setelah Penawaran; SPK & Surat Pesanan + 1 hari
+  setelah BAHPL; semua dokumen pembayaran (BA Pemeriksaan s.d. Kuitansi) pada **hari terakhir kontrak**. Tanggal otomatis berhenti di 31 Desember.
+- **Batas akhir kontrak** (sejak v114): dokumen pembayaran boleh lebih awal, tetapi tidak boleh melewati tanggal Surat Pesanan + jangka waktu − 1.
+  Diperiksa di layar dan di database, juga saat Surat Pesanan atau jangka waktu yang sudah tersimpan diubah. Hitungan denda 1‰/hari di BA
+  Pembayaran tetap ada untuk paket lama yang BAST-nya melewati batas.
 - **Halaman melintang**: Jadwal Pengadaan dan Lampiran BA Klarifikasi & Negosiasi dicetak A4 *landscape* (seperti berkas contoh);
   dokumen lain tegak.
 - **Jadwal Pengadaan (time schedule)**: arsirannya otomatis mengikuti tanggal tiap dokumen, satu kolom per tanggal yang berbeda. Bila tanggalnya kurang
@@ -304,7 +310,7 @@ tahap di kolom `kontrak`), tetapi tidak tampil di menu Kwitansi.
 ### Peringatan isian (tidak memblokir)
 
 - **Kwitansi**: HPS melebihi sisa anggaran MAK; nota pembelian melewati batas Surat Pesanan; kwitansi bertanggal sebelum BAP/BAST.
-- **Kontrak**: HPS di bawah Rp50 juta (cukup alur Kwitansi) atau di atas Rp200 juta (surat perjanjian); keterlambatan serah terima & dendanya.
+- **Kontrak**: HPS di bawah Rp50 juta (cukup alur Kwitansi) atau di atas Rp200 juta (surat perjanjian); dokumen pembayaran melewati hari terakhir kontrak (ditolak).
 - **Pencairan** (honorarium, gaji, remunerasi, perjadin & invoice): nomor dokumen yang sudah dipakai dokumen lain, FA Detail tahun dokumen belum diunggah.
 - **Nomor kembar** juga diperingatkan pada nomor Kwitansi (menu Kwitansi) dan nomor SPK (Kontrak).
 
@@ -458,6 +464,8 @@ barunya di-push:
   `buat_pengajuan` / `ubah_pengajuan`. `pengajuan.penyedia_id` kosong untuk dokumen itu; ringkasannya di `pengajuan.penerima`. **Jalankan sebelum menerbitkan v113.**
 - `20261230250000_ubah_tahap_tersimpan.sql` (v103): `ubah_tahap_paket` (baru), mengubah tahap Kwitansi / SPK yang sudah tersimpan tanpa membatalkan
   tahap sesudahnya. Jalankan sebelum menerbitkan versinya. Aman dijalankan ulang; paket yang sudah ada tidak berubah.
+- `20261230280000_batas_kontrak_jns_pkr.sql` (v114): dokumen pembayaran SPK tidak boleh melewati hari terakhir kontrak (`app.wajib_dalam_kontrak`), dan kolom
+  `penyedia.jns_pkr` beserta penyimpanannya. Paket yang sudah ada tidak diubah. Jalankan sebelum menerbitkan versinya.
 - `20261230260000_jenis_pekerjaan_spk.sql` (v104): `simpan_nota_dinas_kontrak` menerima `jnsPkr` (BRG / KONST). Jalankan sebelum menerbitkan versinya.
   Aman dijalankan ulang; paket yang sudah ada tidak berubah.
 
@@ -582,7 +590,7 @@ Font (Bricolage Grotesque, Onest, JetBrains Mono) dimuat dari Google Fonts; tanp
 | `/aktivitas`  | Riwayat aktivitas (jejak audit): siapa, kapan, dokumen apa, apa yang berubah; lacak paket (PKT-…), dokumen (BLJ-…), atau rekap (CAIR-… / SAH-…); ekspor CSV |
 | `/pencairan`  | Tombol **RM \| BLU**; **Daftar** berceklist per sumber dana → **Cairkan** (satu rekap untuk dana tabel itu); **Riwayat Pencairan** berupa tabel rekapan per dana → *Lihat daftar* kegiatan yang sudah dicairkan (status pengesahan, batal rekap) |
 | `/pengesahan` | Tombol **RM \| BLU**; **Daftar** kegiatan yang sudah dicairkan (berceklist, per dana) → **Sahkan** (cek *Sisa anggaran per MAK*, terkunci bila kurang); **Riwayat Pengesahan** berupa tabel rekapan per dana → *Lihat daftar* kegiatan yang sudah disahkan (batal rekap) |
-| `/referensi`  | Akun belanja, unit kerja, penyedia (termasuk pimpinan, alamat, NPWP, bank, rekening), sumber dana, **KPA & DIPA** per tahun anggaran (tambah, ubah & hapus oleh Administrator; tab **Nominatif Pegawai** dan **Narasumber** hanya terlihat dan dikelola Administrator, kedua bendahara & Operator Pencairan; data yang sudah dipakai dokumen/POK tidak bisa dihapus, RM & BLU dilindungi). **Draft Excel / Upload Excel** untuk menambah banyak akun belanja, unit kerja, atau penyedia sekaligus |
+| `/referensi`  | Akun belanja, unit kerja, penyedia (termasuk pimpinan, alamat, JNS PKR, NPWP, bank, rekening), sumber dana, **KPA & DIPA** per tahun anggaran (tambah, ubah & hapus oleh Administrator; tab **Nominatif Pegawai** dan **Narasumber** hanya terlihat dan dikelola Administrator, kedua bendahara & Operator Pencairan; data yang sudah dipakai dokumen/POK tidak bisa dihapus, RM & BLU dilindungi). **Draft Excel / Upload Excel** untuk menambah banyak akun belanja, unit kerja, atau penyedia sekaligus |
 | `/pengguna`   | Kelola pengguna, peran, status, data penanda tangan PPK & Pejabat Pengadaan (NIP, pangkat, SK), atur ulang kata sandi (khusus Administrator) |
 
 Nomor dibuat database: paket pengadaan `PKT-2026-0001` (tahun mengikuti tanggal Nota Dinas), dokumen belanja `BLJ-2026-0001`,

@@ -12,7 +12,7 @@
  *   7. PPK               : Resume Kontrak, BA Pembayaran, Kwitansi
  *   8. Validasi          : Pejabat Pengadaan & PPK paket itu → dokumen belanja jenis Kontrak (nomor SPK) di Daftar Pencairan
  *                          (components/ValidasiPaket.tsx)
- * Tiap dokumen punya kolom Tanggal & No. sendiri (useDokumen): tanggalnya diisi masing-masing, nomornya otomatis atau manual.
+ * Tiap dokumen punya kolom Tanggal & No. sendiri (useDokumen): tanggalnya terisi menurut pola SPK sampai diubah, nomornya otomatis atau manual.
  * Pelaku di atas adalah penanda tangannya; Operator Pengadaan boleh mengerjakan tahap 1–7 paket mana pun, RM maupun BLU.
  * Aturan tahap diperiksa ulang di database: public.simpan_nota_dinas_kontrak & public.simpan_tahap_kontrak
  * (supabase/migrations/20261222150000_alur_kontrak_spk.sql).
@@ -45,9 +45,10 @@ import {
   pesanDiubah,
   useCentangValidasi,
 } from "@/components/ValidasiPaket";
-import { BadgeDana, Dialog, DiTabelLain, EmptyRow, Field, InputRupiah, Modal, PageHead, Paginasi, PilihDana, Saring, SearchBox, Status, TONE_BELANJA, TabelLihatSaja, Tabs, useHalaman, type Tone } from "@/components/ui";
+import { BadgeDana, Dialog, DiTabelLain, EmptyRow, Field, InputRupiah, InputTanggal, Modal, PageHead, Paginasi, PilihDana, Saring, SearchBox, Status, TONE_BELANJA, TabelLihatSaja, Tabs, useHalaman, type Tone } from "@/components/ui";
 import { PERAN_PPK, adalahOperator, adalahPp, adalahPpk, akunSesuaiDana, danaPeran, danaPpk, peranPp, sudahDicairkan, tujuanBelanja, type Dana } from "@/lib/data";
 import { rupiah, rupiahSingkat, tanggal, tanggalBaru } from "@/lib/format";
+import { ketikTanggal, ketikanTanggal, tanggalBawaan, tanggalPaket, tanggalSemua, type SumberTanggal } from "@/lib/satuBaris";
 import { akunDariMak } from "@/lib/mak";
 import {
   ADA_BAWAAN,
@@ -872,40 +873,46 @@ function Teks({ label, value, onChange, placeholder }: { label: string; value: s
 }
 
 /**
- * Tanggal & nomor dokumen satu tahap SPK. Tanggal yang belum pernah disimpan mulai kosong dan diisi masing-masing; sampai
- * diisi, kolom nomornya menampilkan nomor dengan tanggal Nota Dinas.
+ * Tanggal & nomor dokumen satu tahap SPK. Tanggalnya terisi otomatis dari tahap sebelumnya (pola di lib/satuBaris.ts) sampai diubah
+ * sendiri. `nomorLama` & `tanggalLama`: yang sudah tersimpan; tanggalnya boleh memuat dokumen tanpa nomor (mis. batas penawaran).
  */
-function useDokumen(p: Paket, awal: Partial<Record<JenisNomor, { nomor?: string; tanggal?: string }>>) {
+function useDokumen(p: Paket, tahap: number, nomorLama: Partial<Record<JenisNomor, string | undefined>>, tanggalLama: Record<string, string | undefined>) {
   const { nomorDipakai } = useStore();
   const otomatis = (t: string) => nomorOtomatis(nomorDipakai, p.dana, t, p.id, "Kontrak");
-  const daftar = Object.keys(awal) as JenisNomor[];
-  const [isi, setIsi] = useState(
-    () => Object.fromEntries(daftar.map((j) => [j, { tanggal: awal[j]?.tanggal ?? "", nilai: nomorAwal(j, awal[j]?.nomor, otomatis(awal[j]?.tanggal ?? ""), "Kontrak") }])) as Partial<Record<JenisNomor, { tanggal: string; nilai: NilaiNomor }>>,
-  );
-  const tgl = (j: JenisNomor) => isi[j]?.tanggal ?? "";
-  const nilai = (j: JenisNomor): NilaiNomor => isi[j]?.nilai ?? { manual: false, isi: "" };
+  const daftar = Object.keys(nomorLama) as JenisNomor[];
+  const dasar = tanggalPaket(p, tahap - 1);
+  const [lain, setLain] = useState(() => ketikanTanggal(dasar, tanggalLama, Object.keys(tanggalLama)));
+  const x: SumberTanggal = { ...dasar, tanggalLain: { ...dasar.tanggalLain, ...lain } };
+  const semua = tanggalSemua(x);
+  const tgl = (kunci: string) => semua[kunci] ?? "";
+  const [isi, setIsi] = useState(() => Object.fromEntries(daftar.map((j) => [j, nomorAwal(j, nomorLama[j], otomatis(tgl(j)), "Kontrak")])) as Partial<Record<JenisNomor, NilaiNomor>>);
+  const nilai = (j: JenisNomor): NilaiNomor => isi[j] ?? { manual: false, isi: "" };
   const nomor: NomorDokumen = Object.fromEntries(daftar.map((j) => [j, nomorLengkap(nilai(j), j, p.dana, tgl(j), otomatis(tgl(j)), "Kontrak")]));
   const ganda = nomorGanda(nomor, nomorDipakai, p.tahun, p);
-  const ubah = (j: JenisNomor, x: Partial<{ tanggal: string; nilai: NilaiNomor }>) => setIsi((v) => ({ ...v, [j]: { tanggal: tgl(j), nilai: nilai(j), ...v[j], ...x } }));
+  const onTanggal = (kunci: string) => (iso: string) => setLain((v) => ketikTanggal(x, v, kunci, iso));
   return {
     tgl,
+    /** tanggal satu dokumen untuk isian yang tidak memakai kolom() */
+    isian: (kunci: string) => ({ tanggal: tgl(kunci), onTanggal: onTanggal(kunci), bawaan: tanggalBawaan(x, kunci) }),
     no: (j: JenisNomor) => nomor[j] ?? "",
     /** nama dokumen yang nomornya belum diisi, lalu nomor yang kembar; null = siap */
     salah: (nama: Partial<Record<JenisNomor, string>>) => {
       const kosong = daftar.filter((j) => (nomor[j] ?? "").length < 3).map((j) => nama[j] ?? j);
       return kosong.length ? `Isi nomor ${kosong.join(", ")}` : (ganda[0]?.pesan ?? null);
     },
-    kolom: (j: JenisNomor, dok: string, min?: string) => (
+    kolom: (j: JenisNomor, dok: string, min?: string, max?: string) => (
       <IsianDokumen
         dok={dok}
         jenis={j}
         alur="Kontrak"
         dana={p.dana}
         tanggal={tgl(j)}
-        onTanggal={(tanggal) => ubah(j, { tanggal })}
+        onTanggal={onTanggal(j)}
+        bawaan={tanggalBawaan(x, j)}
         min={min || undefined}
+        max={max || undefined}
         nilai={nilai(j)}
-        onChange={(n) => ubah(j, { nilai: n })}
+        onChange={(n) => setIsi((v) => ({ ...v, [j]: n }))}
         otomatis={otomatis(tgl(j) || p.nd.tanggal)}
         kembar={ganda.find((g) => g.jenis === j)?.pesan}
       />
@@ -913,10 +920,19 @@ function useDokumen(p: Paket, awal: Partial<Record<JenisNomor, { nomor?: string;
   };
 }
 
-function Tgl({ label, value, onChange, min }: { label: string; value: string; onChange: (v: string) => void; min?: string }) {
+/** Tanggal tanpa nomor. Bila diisi sendiri, di bawahnya ada tombol kembali ke tanggal otomatis. */
+function Tgl({ label, isian, min }: { label: string; isian: { tanggal: string; onTanggal: (v: string) => void; bawaan: string }; min?: string }) {
+  const { tanggal: tgl, onTanggal, bawaan } = isian;
   return (
     <Field label={label}>
-      <input type="date" value={value} min={min} onChange={(e) => onChange(e.target.value)} />
+      <InputTanggal value={tgl} min={min} onChange={onTanggal} />
+      {bawaan && bawaan !== tgl && (
+        <small className="isian-catatan">
+          <button type="button" className="tautan" onClick={() => onTanggal(bawaan)}>
+            Otomatis: {tanggal(bawaan)}
+          </button>
+        </small>
+      )}
     </Field>
   );
 }
@@ -949,6 +965,12 @@ function urutanSalah(daftar: [string, string, string, string][]): string | null 
     if (min && nilai < min) return `${label} tidak boleh sebelum ${labelMin} (${tanggal(min)})`;
   }
   return null;
+}
+/** Dokumen pembayaran tidak boleh melewati hari terakhir kontrak (database memeriksa ulang) */
+function lewatKontrak(p: Paket, daftar: [string, string][]): string | null {
+  const selesai = p.kontrak?.spk?.selesai ?? "";
+  const lewat = selesai && daftar.find(([, t]) => t > selesai);
+  return lewat ? `${lewat[0]} (${tanggal(lewat[1])}) melewati hari terakhir kontrak (${tanggal(selesai)})` : null;
 }
 
 /* =====================================================================
@@ -1140,18 +1162,19 @@ function FormNdKontrak({ awal, danaAwal, onClose, onSaved }: { awal?: Paket; dan
    Tahap 2 — Dokumen Pengadaan & Undangan (Pejabat Pengadaan)
    ===================================================================== */
 function FormUndangan({ p, onClose }: { p: Paket; onClose: () => void }) {
-  const { pengguna, penggunaAktif, simpanTahapKontrak, toast } = useStore();
+  const { pengguna, penggunaAktif, referensi, simpanTahapKontrak, toast } = useStore();
   const pilihPp = !adalahPp(penggunaAktif.peran);
   const baru = p.tahap === 1;
   const u = p.kontrak?.undangan;
   const penyedia = useIsianPenyedia(p.penyediaId);
-  const dok = useDokumen(p, { dok: { nomor: u?.dokNomor, tanggal: u?.dokTanggal }, undangan: { nomor: u?.nomor, tanggal: u?.tanggal } });
+  const dok = useDokumen(p, 2, { dok: u?.dokNomor, undangan: u?.nomor }, { dok: u?.dokTanggal, undangan: u?.tanggal, masuk: u?.masukTanggal, bapp: u?.bukaTanggal, spk: u?.spkTanggal });
   const dokTgl = dok.tgl("dok");
   const tgl = dok.tgl("undangan");
-  const [masukTgl, setMasukTgl] = useState(u?.masukTanggal ?? "");
+  const masukTgl = dok.tgl("masuk");
   const [masukJam, setMasukJam] = useState(u?.masukJam ?? "09.00 - 15.00");
-  const [bukaTgl, setBukaTgl] = useState(u?.bukaTanggal ?? "");
-  const [spkTgl, setSpkTgl] = useState(u?.spkTanggal ?? "");
+  const bukaTgl = dok.tgl("bapp");
+  const spkTgl = dok.tgl("spk");
+  const jnsPenyedia = referensi.penyedia.find((x) => x.id === penyedia.pilih)?.jnsPkr;
   const [berlaku, setBerlaku] = useState(String(u?.berlakuHari ?? 12));
   const daftarPp = pengguna.filter((x) => x.peran === peranPp(p.dana) && x.aktif && !x.dihapus);
   const [ppId, setPpId] = useState(p.ppId ?? (daftarPp.length === 1 ? daftarPp[0].id : ""));
@@ -1208,13 +1231,18 @@ function FormUndangan({ p, onClose }: { p: Paket; onClose: () => void }) {
         </Field>
       )}
       <IsianPenyedia isian={penyedia} label="Penyedia yang diundang" />
+      {jnsPenyedia && jnsPenyedia !== jnsPkrPaket(p) && (
+        <p className="full peringatan-isian">
+          JNS PKR penyedia ini {jnsPenyedia} di Referensi, sedangkan SPK ini {jnsPkrPaket(p)} ({JNS_PKR[jnsPkrPaket(p)]}). Bila keliru, ubah JNS PKR lewat Ubah Nota Dinas.
+        </p>
+      )}
       {dok.kolom("dok", "Dokumen Pengadaan", p.nd.tanggal)}
       {dok.kolom("undangan", "Undangan", dokTgl || p.nd.tanggal)}
-      <Tgl label="Batas pemasukan penawaran" value={masukTgl} onChange={setMasukTgl} min={tgl} />
+      <Tgl label="Batas pemasukan penawaran" isian={dok.isian("masuk")} min={tgl} />
       <Teks label="Jam pemasukan penawaran" value={masukJam} onChange={setMasukJam} placeholder="09.00 - 15.00" />
-      <Tgl label="Rencana pembukaan penawaran" value={bukaTgl} onChange={setBukaTgl} min={masukTgl || tgl} />
+      <Tgl label="Rencana pembukaan penawaran" isian={dok.isian("bapp")} min={masukTgl || tgl} />
       <Hari label="Masa berlaku penawaran (hari kalender)" value={berlaku} onChange={setBerlaku} />
-      <Tgl label="Rencana penandatanganan SPK" value={spkTgl} onChange={setSpkTgl} min={bukaTgl || tgl} />
+      <Tgl label="Rencana penandatanganan SPK" isian={dok.isian("spk")} min={bukaTgl || tgl} />
       {!baru && <CatatanUbah p={p} />}
       <TabelLampiran judul="Barang/jasa yang diadakan (dari HPS)" item={p.item} harga="hps" ppn={p.ppn} onInfo={toast} />
     </Modal>
@@ -1231,7 +1259,8 @@ function FormPenawaran({ p, onClose }: { p: Paket; onClose: () => void }) {
   const w = p.kontrak?.penawaran;
   const jangka = p.kontrak?.nd?.jangkaHari ?? 0;
   const [nomor, setNomor] = useState(w?.nomor ?? "");
-  const [tgl, setTgl] = useState(w?.tanggal ?? "");
+  const surat = useDokumen(p, 3, {}, { penawaran: w?.tanggal }).isian("penawaran");
+  const tgl = surat.tanggal;
   const [hari, setHari] = useState(String(w?.hari ?? jangka));
   const [harga, setHarga] = useState<string[]>(() => p.item.map((x) => String(x.hargaTawar ?? x.hargaHps)));
   const [diubah, setDiubah] = useState(false);
@@ -1270,8 +1299,7 @@ function FormPenawaran({ p, onClose }: { p: Paket; onClose: () => void }) {
     >
       <IsianSurat
         dok="Surat Penawaran"
-        tanggal={tgl}
-        onTanggal={setTgl}
+        {...surat}
         min={u?.tanggal}
         max={u?.masukTanggal}
         nomor={nomor}
@@ -1310,13 +1338,13 @@ function FormEvaluasi({ p, onClose }: { p: Paket; onClose: () => void }) {
   const e0 = p.kontrak?.evaluasi;
   const minimal = p.kontrak?.penawaran?.tanggal ?? "";
   const tgl0 = e0 ? tanggalEvaluasi(e0) : undefined;
-  const dok = useDokumen(p, {
+  const dok = useDokumen(
+    p,
+    4,
+    { bapp: e0?.bappNomor, baep: e0?.baepNomor, baktn: e0?.baktnNomor, bahpl: e0?.bahplNomor },
     // tanggal pembukaan sudah diisi di jadwal undangan
-    bapp: { nomor: e0?.bappNomor, tanggal: tgl0?.bapp ?? p.kontrak?.undangan?.bukaTanggal },
-    baep: { nomor: e0?.baepNomor, tanggal: tgl0?.baep },
-    baktn: { nomor: e0?.baktnNomor, tanggal: tgl0?.baktn },
-    bahpl: { nomor: e0?.bahplNomor, tanggal: tgl0?.bahpl },
-  });
+    { bapp: tgl0?.bapp ?? p.kontrak?.undangan?.bukaTanggal, baep: tgl0?.baep, baktn: tgl0?.baktn, bahpl: tgl0?.bahpl },
+  );
   const [jam, setJam] = useState(e0?.jam ?? "13.00");
   const [ada, setAda] = useState<boolean[]>(() => (e0?.ada?.length === 6 ? e0.ada : ADA_BAWAAN));
   const [memenuhi, setMemenuhi] = useState(e0?.memenuhi ?? false);
@@ -1366,7 +1394,7 @@ function FormEvaluasi({ p, onClose }: { p: Paket; onClose: () => void }) {
       lebar="tabel"
       jaga={diubah}
       title={baru ? "Evaluasi, Negosiasi & BAHPL" : `Ubah Evaluasi ${p.id}`}
-      description="BA Pembukaan Penawaran, BA Evaluasi, BA Klarifikasi Teknis & Negosiasi Harga, dan BAHPL; tanggalnya diisi masing-masing. Harga hasil negosiasi tidak boleh melebihi penawaran."
+      description="BA Pembukaan Penawaran, BA Evaluasi, BA Klarifikasi Teknis & Negosiasi Harga, dan BAHPL. Harga hasil negosiasi tidak boleh melebihi penawaran."
       submitLabel={baru ? "Terbitkan BAHPL" : labelUbah(p)}
       onSubmit={simpan}
       onClose={onClose}
@@ -1423,7 +1451,7 @@ function FormSpk({ p, onClose }: { p: Paket; onClose: () => void }) {
   const minimal = tanggalEvaluasi(p.kontrak?.evaluasi).bahpl;
   const jangka = p.kontrak?.nd?.jangkaHari ?? 0;
   // tanggal SPK sudah direncanakan di jadwal undangan
-  const dok = useDokumen(p, { spk: { nomor: s?.nomor, tanggal: s?.tanggal ?? p.kontrak?.undangan?.spkTanggal }, sp: { nomor: s?.spNomor, tanggal: s?.spTanggal } });
+  const dok = useDokumen(p, 5, { spk: s?.nomor, sp: s?.spNomor }, { spk: s?.tanggal ?? p.kontrak?.undangan?.spkTanggal, sp: s?.spTanggal });
   const tgl = dok.tgl("spk");
   const spTgl = dok.tgl("sp");
   const selesai = tanggalSelesai(spTgl, jangka);
@@ -1468,23 +1496,20 @@ function FormSerahTerima({ p, onClose }: { p: Paket; onClose: () => void }) {
   const baru = p.tahap === 5;
   const t = p.kontrak?.terima;
   const minimal = p.kontrak?.spk?.spTanggal ?? "";
-  const dok = useDokumen(p, {
-    bap: { nomor: t?.bapNomor, tanggal: t?.bapTanggal },
-    bast: { nomor: t?.bastNomor, tanggal: t?.bastTanggal },
-    bsthp: { nomor: t?.bsthpNomor, tanggal: t?.bsthpTanggal },
-  });
+  const selesai = p.kontrak?.spk?.selesai ?? "";
+  const dok = useDokumen(p, 6, { bap: t?.bapNomor, bast: t?.bastNomor, bsthp: t?.bsthpNomor }, { bap: t?.bapTanggal, bast: t?.bastTanggal, bsthp: t?.bsthpTanggal });
   const bapTgl = dok.tgl("bap");
   const bastTgl = dok.tgl("bast");
   const bsthpTgl = dok.tgl("bsthp");
   const [centang, setCentang] = useState(t?.centang ?? true);
-  const telat = dendaTerlambat(p, bastTgl);
+  const lewat = lewatKontrak(p, [["Tanggal BA pemeriksaan", bapTgl], ["Tanggal BAST", bastTgl], ["Tanggal BAPHP", bsthpTgl]]);
 
   const simpan = async () => {
     const salah = urutanSalah([
       ["Tanggal BA pemeriksaan", bapTgl, minimal, "tanggal surat pesanan"],
       ["Tanggal BAST", bastTgl, bapTgl, "tanggal BA pemeriksaan"],
       ["Tanggal BAPHP", bsthpTgl, bastTgl, "tanggal BAST"],
-    ]) ?? dok.salah({ bap: "BA pemeriksaan", bast: "BAST", bsthp: "BAPHP" });
+    ]) ?? lewat ?? dok.salah({ bap: "BA pemeriksaan", bast: "BAST", bsthp: "BAPHP" });
     if (salah) return toast(salah);
     const r = await simpanTahapKontrak(p.id, 6, {
       bapNomor: dok.no("bap"),
@@ -1511,20 +1536,17 @@ function FormSerahTerima({ p, onClose }: { p: Paket; onClose: () => void }) {
       onClose={onClose}
     >
       <Ringkas p={p} nilai={totalNego(p).total} label="Nilai SPK" />
-      {dok.kolom("bap", "BA Pemeriksaan", minimal)}
+      {dok.kolom("bap", "BA Pemeriksaan", minimal, selesai)}
       <label className="full cek-baris">
         <input type="checkbox" checked={centang} onChange={(e) => setCentang(e.target.checked)} />
         Tanda √ otomatis di Lampiran BA Pemeriksaan (Memenuhi) dan Lampiran BAST (Keterangan). Kosongkan bila diisi tangan.
       </label>
-      {dok.kolom("bast", "BAST", bapTgl || minimal)}
-      {dok.kolom("bsthp", "BAPHP", bastTgl || minimal)}
-      {telat.hari > 0 ? (
-        <p className="full peringatan-isian">
-          BAST {telat.hari} hari setelah batas penyelesaian ({tanggal(p.kontrak?.spk?.selesai ?? "")}). Denda keterlambatan 1‰ × {telat.hari} hari × nilai SPK tanpa PPN ={" "}
-          <b>{rupiah(telat.denda)}</b>; potong dari pembayaran atau setorkan ke kas negara.
-        </p>
+      {dok.kolom("bast", "BAST", bapTgl || minimal, selesai)}
+      {dok.kolom("bsthp", "BAPHP", bastTgl || minimal, selesai)}
+      {lewat ? (
+        <p className="full unggah-galat">{lewat}, jadi belum bisa disimpan.</p>
       ) : (
-        <p className="full peringatan-isian netral">Batas penyelesaian pekerjaan: {tanggal(p.kontrak?.spk?.selesai ?? "")}.</p>
+        <p className="full peringatan-isian netral">Hari terakhir kontrak {tanggal(selesai)}. Tanggalnya boleh lebih awal, tetapi tidak boleh melewatinya.</p>
       )}
       {!baru && <CatatanUbah p={p} />}
       <TabelLampiran judul="Barang/jasa yang diserahterimakan" item={p.item} harga="beli" ppn={p.ppn} centang={centang} onInfo={toast} />
@@ -1540,11 +1562,13 @@ function FormPembayaran({ p, onClose, onAturDipa }: { p: Paket; onClose: () => v
   const baru = p.tahap === 6;
   const b = p.kontrak?.bayar;
   const minimal = p.kontrak?.terima?.bastTanggal ?? "";
-  const dok = useDokumen(p, { bayar: { nomor: b?.bapNomor, tanggal: b?.bapTanggal }, kw: { nomor: b?.kwNomor, tanggal: b?.kwTanggal } });
+  const selesai = p.kontrak?.spk?.selesai ?? "";
+  // surat permohonan yang tersimpan tanpa tanggal tetap tanpa tanggal
+  const dok = useDokumen(p, 7, { bayar: b?.bapNomor, kw: b?.kwNomor }, { mohon: b && (b.mohonTanggal ?? ""), bayar: b?.bapTanggal, kw: b?.kwTanggal });
   const kwTgl = dok.tgl("kw");
   const bapTgl = dok.tgl("bayar");
   const [mohonNomor, setMohonNomor] = useState(b?.mohonNomor ?? "");
-  const [mohonTgl, setMohonTgl] = useState(b?.mohonTanggal ?? "");
+  const mohonTgl = dok.tgl("mohon");
   const mohonGanda = nomorGanda({ mohon: mohonNomor.trim() }, nomorDipakai, p.tahun, p)[0]?.pesan;
   const penyedia = dataPenyedia(referensi.penyedia.find((x) => x.id === p.penyediaId));
   const kurangPeny = kurangPenyedia(penyedia);
@@ -1557,7 +1581,7 @@ function FormPembayaran({ p, onClose, onAturDipa }: { p: Paket; onClose: () => v
       ...(mohonTgl ? ([["Tanggal permohonan pembayaran", mohonTgl, minimal, "tanggal BAST"]] as [string, string, string, string][]) : []),
       ["Tanggal BA pembayaran", bapTgl, mohonTgl || minimal, mohonTgl ? "tanggal permohonan pembayaran" : "tanggal BAST"],
       ["Tanggal kuitansi", kwTgl, minimal, "tanggal BAST"],
-    ]) ?? dok.salah({ bayar: "BA pembayaran", kw: "kuitansi" });
+    ]) ?? lewatKontrak(p, [["Tanggal permohonan pembayaran", mohonTgl], ["Tanggal BA pembayaran", bapTgl], ["Tanggal kuitansi", kwTgl]]) ?? dok.salah({ bayar: "BA pembayaran", kw: "kuitansi" });
     if (salah) return toast(salah);
     if (mohonNomor.trim() && mohonNomor.trim().length < 3) return toast("Isi nomor permohonan pembayaran minimal 3 karakter, atau kosongkan");
     if (mohonGanda) return toast(mohonGanda);
@@ -1618,18 +1642,18 @@ function FormPembayaran({ p, onClose, onAturDipa }: { p: Paket; onClose: () => v
       )}
       <IsianSurat
         dok="Permohonan Pembayaran"
-        tanggal={mohonTgl}
-        onTanggal={setMohonTgl}
+        {...dok.isian("mohon")}
         min={minimal}
-        max={bapTgl || undefined}
+        max={(dok.isian("bayar").bawaan === bapTgl ? selesai : bapTgl) || undefined}
         nomor={mohonNomor}
         onNomor={setMohonNomor}
         kembar={mohonGanda}
         contoh="nomor dari penyedia"
         catatan="Surat dari penyedia; nomornya dicetak di BA Pembayaran. Boleh dikosongkan: tercetak titik-titik untuk ditulis tangan."
       />
-      {dok.kolom("bayar", "BA Pembayaran", mohonTgl || minimal)}
-      {dok.kolom("kw", "Kuitansi", minimal)}
+      {dok.kolom("bayar", "BA Pembayaran", mohonTgl || minimal, selesai)}
+      {dok.kolom("kw", "Kuitansi", minimal, selesai)}
+      {selesai && <p className="full peringatan-isian netral">Hari terakhir kontrak {tanggal(selesai)}. Tanggal dokumen pembayaran tidak boleh melewatinya.</p>}
     </Modal>
   );
 }

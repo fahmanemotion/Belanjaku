@@ -2,8 +2,9 @@
 
 /**
  * Baris isian menu Belanja: satu baris untuk satu kegiatan (Kwitansi atau SPK).
- *  - Kolom Tanggal & No. tiap dokumen langsung terlihat. Tanggal Kwitansi mengikuti baris ini sampai diubah; tanggal SPK
- *    diisi masing-masing.
+ *  - Kolom Tanggal & No. tiap dokumen langsung terlihat. Tanggalnya terisi otomatis mengikuti Nota Dinas sampai diubah sendiri
+ *    (polanya di lib/satuBaris.ts).
+ *  - JNS PKR SPK dibaca dari Referensi begitu penyedianya dipilih, dan tetap bisa diubah di sini.
  *  - Nomor dokumen : langsung terisi (bulan, tanggal, urut). Tulis manual membuka kolomnya untuk diketik; selama belum
  *    diketik, isinya tetap nomor otomatis. Pilihannya per kolom dan diingat di perangkat ini.
  *  - Tombol cara lain (Tulis manual, Rincian lain, Ketik manual) ada di atas kolomnya; untuk nomor dokumen lain di dalam selnya.
@@ -22,18 +23,20 @@ import IsianPenyedia, { useIsianPenyedia } from "@/components/IsianPenyedia";
 import { useIsianMak } from "@/components/IsianMak";
 import JendelaHps, { TombolHps, banyakHps, hargaDariHps, type IsiHps } from "@/components/JendelaHps";
 import { useStore } from "@/components/StoreProvider";
-import { CaraNomor, KelompokSpk, KolomDokumen, RencanaSpk, ingatManual, manualTerakhir, pesanTersimpan, type IsianKolom } from "@/components/TahapSpk";
+import { CaraNomor, KelompokSpk, KetTanggalSpk, KolomDokumen, RencanaSpk, ingatManual, manualTerakhir, pesanTersimpan, type IsianKolom } from "@/components/TahapSpk";
 import { Field, InputRupiah } from "@/components/ui";
 import { CatatanMakTahun, useMakTahun } from "@/components/usePokTahun";
 import { PERAN_PPK, akunSesuaiDana, peranPp, type Dana } from "@/lib/data";
 import { rupiah, rupiahSingkat, tanggal as tglIndo, tanggalBaru } from "@/lib/format";
 import { akunDariMak } from "@/lib/mak";
-import { BATAS_KWITANSI, BATAS_SPK, OPSI_JNS_PKR, bentukNomor, dataPenyedia, kurangPenyedia, nomorGanda, nomorOtomatis, tambahHari, tanggalSelesai } from "@/lib/pengadaan";
+import { BATAS_KWITANSI, BATAS_SPK, OPSI_JNS_PKR, bentukNomor, dataPenyedia, kurangPenyedia, nomorGanda, nomorOtomatis, tambahHari } from "@/lib/pengadaan";
 import {
   dokumenBaris,
   idPenyediaBaris,
   kelompokSpk,
+  ketikTanggal,
   ketikanSetelah,
+  ketikanTanggal,
   kolomManual,
   nomorBaris,
   nomorTercatat,
@@ -154,7 +157,7 @@ export default function BarisIsian({
   const awal = baris?.isian;
   const [k, setK] = useState<Ketikan>(() =>
     awal
-      ? { ...ketikanKosong(), ...awal, manual: kolomManual(awal), nomor: kolomManual(awal).includes("nd") ? awal.nomor : null }
+      ? { ...ketikanKosong(), ...awal, tanggalLain: ketikanTanggal(awal, awal.tanggalLain, dokumenBaris(awal.alur).map((d) => d.kunci)), manual: kolomManual(awal), nomor: kolomManual(awal).includes("nd") ? awal.nomor : null }
       : { ...ketikanKosong(unitAwal), manual: manualTerakhir("Kwitansi") },
   );
   const ubah = (x: Partial<Ketikan>) => setK((v) => ({ ...v, ...x }));
@@ -179,6 +182,13 @@ export default function BarisIsian({
     referensi.penyedia.find((p) => p.id === penyedia.pilih)?.bidang ??
     "";
 
+  const jnsReferensi = (id: string) => referensi.penyedia.find((p) => p.id === id)?.jnsPkr || undefined;
+  const gantiPenyedia = (id: string) => {
+    penyedia.ganti(id);
+    // pilihan sebelumnya hanya dipertahankan bila penyedia ini belum punya JNS PKR di Referensi
+    if (jnsReferensi(id)) ubah({ jnsPkr: undefined });
+  };
+
   const dokumen = dokumenBaris(k.alur);
   const ketikanNomor = (kunci: string) => (kunci === "nd" ? k.nomor : k.nomorLain[kunci]) ?? null;
   /** nomor yang benar-benar diketik; kolom manual yang belum disentuh masih memakai nomor otomatis */
@@ -197,6 +207,7 @@ export default function BarisIsian({
     penyedia: penyedia.pilih && penyedia.diubah ? penyedia.kirim : undefined,
     tanggal,
     jenis: k.jenis ?? (akunDariMak(makCocok).startsWith("53") ? "Belanja Modal" : "Belanja Barang"),
+    jnsPkr: k.jnsPkr ?? jnsReferensi(penyedia.pilih) ?? "BRG",
     syarat: k.syarat ?? syaratLama,
     ppkId: satuSatunya(k.ppkId, ppk),
     ppId: satuSatunya(k.ppId, pp),
@@ -287,10 +298,9 @@ export default function BarisIsian({
   const isi = (kunci: "pekerjaan" | "nomor" | "syarat" | "jenis" | "bukaJam") => (e: { target: { value: string } }) => ubah({ [kunci]: e.target.value });
   const isiHari = (kunci: "batas" | "jangka" | "berlaku") => (e: { target: { value: string } }) => ubah({ [kunci]: e.target.value.replace(/\D/g, "").slice(0, 3) });
   const isiNomor = (kunci: string, v: string) => (kunci === "nd" ? ubah({ nomor: v }) : ubah({ nomorLain: { ...k.nomorLain, [kunci]: v } }));
-  const isiTanggal = (kunci: string, v: string) => (kunci === "nd" ? ubah({ tanggal: v }) : ubah({ tanggalLain: { ...k.tanggalLain, [kunci]: v } }));
+  const isiTanggal = (kunci: string, v: string) => (kunci === "nd" ? ubah({ tanggal: v }) : ubah({ tanggalLain: ketikTanggal(x, k.tanggalLain, kunci, v) }));
   const merah = (nama: string) => !!salah?.di.includes(nama);
   const dataPenyediaTerbuka = !!penyedia.pilih && (penyedia.diubah || kurangPenyedia(penyedia.d).length > 0);
-  const selesai = spk ? tanggalSelesai(tanggalDokumen(x, "sp"), Number(k.jangka)) : "";
   const pejabat = (label: string, id: string, xs: { id: string; nama: string }[], pilih: (id: string) => void) => (
     <Field label={`${label} penanda tangan`}>
       <Combobox value={id} onChange={pilih} opsi={xs.map((u) => ({ value: u.id, label: u.nama }))} placeholder={`Pilih ${label}`} />
@@ -377,7 +387,7 @@ export default function BarisIsian({
             )}
           </Sel>
           <Sel nama="penyedia" label="Penyedia" salah={merah("penyedia")}>
-            <Combobox value={penyedia.pilih} onChange={penyedia.ganti} opsi={penyedia.opsi} placeholder="Pilih penyedia" teksCari="Cari penyedia…" />
+            <Combobox value={penyedia.pilih} onChange={gantiPenyedia} opsi={penyedia.opsi} placeholder="Pilih penyedia" teksCari="Cari penyedia…" />
           </Sel>
           <Sel
             nama="tanggal"
@@ -425,7 +435,7 @@ export default function BarisIsian({
         {spk && (
           <div className="bi-baris bi-spk">
             <Sel nama="jnspkr" label="JNS PKR">
-              <Combobox value={k.jnsPkr ?? "BRG"} onChange={(v) => ubah({ jnsPkr: v as JnsPkr })} opsi={OPSI_JNS_PKR} tanpaPapanKetik />
+              <Combobox value={x.jnsPkr ?? "BRG"} onChange={(v) => ubah({ jnsPkr: v as JnsPkr })} opsi={OPSI_JNS_PKR} tanpaPapanKetik />
             </Sel>
             <Sel nama="syarat" label="Bidang/sub bidang penyedia" salah={merah("syarat")}>
               <input value={x.syarat} onChange={isi("syarat")} placeholder="mis. Perlengkapan Rumah Tangga" />
@@ -465,19 +475,13 @@ export default function BarisIsian({
             {nomor.nd.lengkap ? (
               <>
                 {manual.includes("nd") ? "Nomor Nota Dinas" : "Nomor otomatis"}: <b className="mono">{nomor.nd.lengkap}</b>{" "}
-                {spk ? "Tiap dokumen memakai kodenya sendiri, dan nomornya menyesuaikan begitu tanggalnya diisi." : "Dokumen lain memakai kode SP, NT, BAPP, BAST, dan KW."}
+                {spk ? "Tiap dokumen memakai kodenya sendiri, dan nomornya mengikuti tanggalnya." : "Dokumen lain memakai kode SP, NT, BAPP, BAST, dan KW."}
               </>
             ) : (
               "Ketik 6 angka tengahnya (bulan, tanggal, nomor urut), atau nomor lengkap bila polanya berbeda."
             )}
           </p>
-          <p>
-            {selesai && (
-              <>
-                Pekerjaan selesai paling lambat <b>{tglIndo(selesai)}</b> ({k.jangka} hari sejak Surat Pesanan).
-              </>
-            )}
-          </p>
+          {spk && <KetTanggalSpk x={x} />}
           <p>
             {mak.diFa && (
               <>
