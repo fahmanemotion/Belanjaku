@@ -1,11 +1,13 @@
 "use client";
 
 /**
- * Modul Pajak — antara Validasi dan Pencairan, tiga tabel per sumber dana (RM | BLU). Perjadin tidak masuk.
+ * Modul Pajak — antara Validasi dan Pencairan, empat tabel per sumber dana (RM | BLU). Perjadin tidak masuk.
  *  - Daftar Kegiatan: semua kegiatan yang dokumen aslinya sudah divalidasi beserta nilai brutonya. Operator Pajak memeriksa hitungannya (ikon pensil:
  *    jendela Atur pajak kegiatan, sudah terisi menurut aturan), mencentang, lalu Validasi. Sejak itu nilai & pajaknya terkunci dan
  *    kegiatannya maju ke Pencairan (RM dicairkan otomatis, jadi langsung ke Pengesahan).
- *  - Riwayat Pajak: semua yang sudah divalidasi. Rekap Pajak: catatan bendahara, pajak yang sudah & belum dibayar (components/RekapPajak.tsx).
+ *  - Riwayat Pajak: semua yang sudah divalidasi.
+ *  - Rekap Pajak & Riwayat Rekap Pajak: catatan bendahara, pajak yang belum dibayar dan rekap yang sudah dibayar (components/RekapPajak.tsx,
+ *    components/RiwayatRekapPajak.tsx). Hanya penanda, tidak menahan Pencairan.
  * Hitungan & dasar hukumnya ada di lib/pajak.ts. Mengatur dan memvalidasi hanya untuk izin pajak.kelola; peran lain melihat.
  */
 import { useMemo, useState } from "react";
@@ -18,6 +20,7 @@ import PilihTahun, { DiTahunLain } from "@/components/PilihTahun";
 import { useStore } from "@/components/StoreProvider";
 import { DiTabelLain, EmptyRow, Field, InputDesimal, InputRupiah, Modal, PageHead, Paginasi, PilihDana, Saring, SearchBox, useHalaman } from "@/components/ui";
 import { JENIS_BERPAJAK, RincianPajak, TabelPajak, bruto, jumlahBaris, pajakBaris, type Baris, type IsiTabel } from "@/components/RekapPajak";
+import RiwayatRekapPajak, { totalRekap, type RekapBayar } from "@/components/RiwayatRekapPajak";
 import { usePajak } from "@/components/usePajak";
 import { diTahun, menungguDi, tahunTanggal, type Dana } from "@/lib/data";
 import { rupiah, rupiahSingkat } from "@/lib/format";
@@ -46,10 +49,10 @@ import {
 import type { JenisDokumen, Kegiatan } from "@/lib/types";
 
 type FilterCara = "Semua" | HasilPajak["cara"];
-type Tampilan = "daftar" | "riwayat" | "rekap";
+type Tampilan = "daftar" | "riwayat" | "rekap" | "dibayar";
 
 export default function Pajak() {
-  const { kegiatan, danaAktif: dana, pilihDana, tahunAktif: tahun, namaUnit } = useStore();
+  const { kegiatan, danaAktif: dana, pilihDana, tahunAktif: tahun, namaUnit, rekapPajak } = useStore();
   const { hitung } = usePajak();
   const [tampilan, setTampilan] = useState<Tampilan>("daftar");
   const lain: Dana = dana === "RM" ? "BLU" : "RM";
@@ -62,9 +65,17 @@ export default function Pajak() {
   const didana = (xs: Baris[], d: Dana) => xs.filter((b) => b.k.dana === d);
   const tunggu = didana(menunggu, dana);
   const riwayat = didana(divalidasi, dana);
-  /** yang dipotong pajaknya saja: catatan bendahara, sudah dan belum dibayar */
+  /** yang dipotong pajaknya saja, sudah dan belum dibayar */
   const rekap = riwayat.filter((b) => b.h.pajak > 0);
-  const belumBayar = rekap.filter((b) => !b.k.bayarPajak);
+  const belum = (xs: Baris[]) => xs.filter((b) => b.h.pajak > 0 && !b.k.bayarPajak);
+  const belumBayar = belum(riwayat);
+  /** rekap yang sudah dibayar mengikuti tahun anggaran kegiatannya, walaupun dibayar tahun berikutnya */
+  const rekapBayar = useMemo<RekapBayar[]>(
+    () => rekapPajak.map((r) => ({ r, isi: divalidasi.filter((b) => b.k.bayarPajak?.nomor === r.nomor) })).filter((x) => x.isi.length > 0),
+    [rekapPajak, divalidasi],
+  );
+  const rekapDana = (d: Dana) => rekapBayar.filter((x) => x.r.dana === d);
+  const dibayar = rekapDana(dana);
   const perPph = JENIS_PPH.map((j) => ({ j, n: jumlahBaris(rekap.filter((b) => b.h.pphJenis === j), (b) => b.h.pph) })).filter((x) => x.n > 0);
 
   const cari = (q: string) => (k: Kegiatan) => !q || [k.id, k.uraian, k.noDokumen, k.penyedia, k.mak, namaUnit(k.unit), k.pencairan?.nomor ?? "", k.bayarPajak?.nomor ?? ""].join(" ").toLowerCase().includes(q);
@@ -106,20 +117,21 @@ export default function Pajak() {
           <div className="lbl">Total pajak</div>
           <div className="big num">{rupiahSingkat(pajakBaris(rekap))}</div>
           <div className="note">
-            Sudah dibayar {rupiahSingkat(pajakBaris(rekap) - pajakBaris(belumBayar))} · belum {rupiahSingkat(pajakBaris(belumBayar))}
+            Sudah dibayar {rupiahSingkat(totalRekap(dibayar))} · belum {rupiahSingkat(pajakBaris(belumBayar))}
           </div>
         </div>
       </div>
 
       <TabelPerubahan tahap={["Pajak"]} />
 
-      {/* Pindah tabel: Daftar Kegiatan (belum divalidasi) → Riwayat Pajak (sudah divalidasi); Rekap Pajak = catatan untuk membayar */}
-      <div className="tab-tampilan tiga" role="group" aria-label="Tabel pajak">
+      {/* Pindah tabel: Daftar Kegiatan (belum divalidasi) → Riwayat Pajak (sudah divalidasi); Rekap Pajak (belum dibayar) → Riwayat Rekap Pajak */}
+      <div className="tab-tampilan empat" role="group" aria-label="Tabel pajak">
         {(
           [
             { id: "daftar", ikon: "percent", judul: `Daftar Kegiatan ${dana}`, ket: `${tunggu.length} menunggu validasi · bruto ${rupiahSingkat(bruto(tunggu))}`, n: tunggu.length },
             { id: "riwayat", ikon: "history", judul: `Riwayat Pajak ${dana}`, ket: `${riwayat.length} sudah divalidasi · bruto ${rupiahSingkat(bruto(riwayat))}`, n: 0 },
             { id: "rekap", ikon: "wallet", judul: `Rekap Pajak ${dana}`, ket: `${belumBayar.length} belum dibayar · ${rupiahSingkat(pajakBaris(belumBayar))}`, n: belumBayar.length },
+            { id: "dibayar", ikon: "check", judul: `Riwayat Rekap Pajak ${dana}`, ket: `${dibayar.length} rekap dibayar · ${rupiahSingkat(totalRekap(dibayar))}`, n: 0 },
           ] as const
         ).map((t) => (
           <button
@@ -143,18 +155,23 @@ export default function Pajak() {
           ? `Kegiatan yang divalidasi langsung masuk Riwayat Pajak dan ${dana === "RM" ? "Pengesahan (RM dicairkan otomatis)" : "Daftar Pencairan"}.`
           : tampilan === "riwayat"
             ? "Semua kegiatan yang pajaknya sudah divalidasi, termasuk yang tidak dipotong."
-            : "Catatan bendahara: pajak mana yang sudah dan belum dibayar. Tidak menahan Pencairan."}
+            : tampilan === "rekap"
+              ? "Catatan bendahara: pajak yang belum dibayar. Setelah Bayar Pajak, kegiatannya pindah ke Riwayat Rekap Pajak. Tidak menahan Pencairan."
+              : "Catatan bendahara: pajak yang sudah dibayar, satu baris untuk satu rekap. Klik barisnya untuk melihat kegiatannya."}
       </p>
 
       {tampilan === "daftar" ? (
         <DaftarKegiatan key={`d${dana}${tahun}`} baris={tunggu} barisLain={didana(menunggu, lain)} cocokCari={cari} />
+      ) : tampilan === "dibayar" ? (
+        <RiwayatRekapPajak key={`b${dana}${tahun}`} daftar={dibayar} daftarLain={rekapDana(lain)} />
       ) : (
         <TabelPajak
           key={`${tampilan}${dana}${tahun}`}
           catatan={tampilan === "rekap"}
-          baris={tampilan === "rekap" ? rekap : riwayat}
-          barisLain={didana(divalidasi, lain).filter((b) => tampilan === "riwayat" || b.h.pajak > 0)}
+          baris={tampilan === "rekap" ? belumBayar : riwayat}
+          barisLain={tampilan === "rekap" ? belum(didana(divalidasi, lain)) : didana(divalidasi, lain)}
           cocokCari={cari}
+          onDibayar={() => setTampilan("dibayar")}
         />
       )}
     </>

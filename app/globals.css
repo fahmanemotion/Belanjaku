@@ -1339,7 +1339,7 @@ button.doc-chip:hover { background: color-mix(in srgb, var(--accent) 10%, var(--
 .count.netral { background: var(--line); color: var(--ink); }
 /* Tab pindah tabel Daftar ⇄ Riwayat (Pencairan & Pengesahan) */
 .tab-tampilan { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; padding: 6px; background: var(--panel); border-radius: 20px; box-shadow: var(--shadow); }
-.tab-tampilan.tiga { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.tab-tampilan.empat { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .tab-tampilan button { display: flex; align-items: center; gap: 12px; min-height: 58px; padding: 10px 16px; border-radius: 15px; text-align: left; color: var(--muted); transition: background 0.15s, color 0.15s; }
 .tab-tampilan button:hover { background: var(--sub); color: var(--ink); }
 /* tab aktif oranye (warna aksen), badge angka hitam */
@@ -1350,8 +1350,11 @@ button.doc-chip:hover { background: color-mix(in srgb, var(--accent) 10%, var(--
 .tab-tampilan .tab-teks b { font-size: 14.5px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tab-tampilan .tab-teks small { font-size: 12px; opacity: 0.8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tab-catatan { margin: 8px 6px 14px; }
+@media (max-width: 1180px) {
+  .tab-tampilan.empat { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 @media (max-width: 760px) {
-  .tab-tampilan.tiga { grid-template-columns: minmax(0, 1fr); }
+  .tab-tampilan.empat .tab-teks b { white-space: normal; }
 }
 @media (max-width: 560px) {
   .tab-tampilan button { gap: 8px; padding: 9px 10px; min-height: 52px; }
@@ -1368,6 +1371,7 @@ button.doc-chip:hover { background: color-mix(in srgb, var(--accent) 10%, var(--
 /* Tabel rekapan di Riwayat */
 .tabel-rekap { min-width: 760px; }
 .tabel-rekap tr.bisa-klik { cursor: pointer; }
+.tabel-rekap-pajak td { vertical-align: middle; }
 .tabel-rekap td.main { min-width: 260px; }
 .uraian-rekap { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; }
 .judul-rekap { display: inline-flex; align-items: center; gap: 8px; }
