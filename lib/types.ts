@@ -1,10 +1,30 @@
 export type SumberDana = "RM" | "BLU" | "HBH";
 
 /**
- * Status dokumen belanja — diturunkan dari rekap di database:
- * dicatat pengadaan → masuk rekap pencairan → masuk rekap pengesahan.
+ * Status dokumen belanja, diturunkan dari datanya (lib/data.ts, statusBelanja):
+ * masuk dari Belanja → pajaknya divalidasi → masuk rekap pencairan → masuk rekap pengesahan.
+ * "Diperbaiki" = dibuka kembali sampai Belanja lewat pengajuan perubahan.
  */
-export type StatusBelanja = "Belum dicairkan" | "Dicairkan" | "Disahkan";
+export type StatusBelanja = "Diperbaiki" | "Menunggu pajak" | "Belum dicairkan" | "Dicairkan" | "Disahkan";
+
+/** Tahap yang dibuka satu per satu dari belakang bila ada perubahan; "Belanja" = sudah sampai awal, tinggal diperbaiki */
+export type TahapAlur = "Pengesahan" | "Pencairan" | "Pajak" | "Validasi" | "Belanja";
+
+/** Pengajuan perubahan yang sedang berjalan pada satu kegiatan (kolom pengajuan.perubahan) */
+export interface Perubahan {
+  /** Berjalan = menunggu tahap terakhirnya dibuka; Diperbaiki = semua tahap sudah dibuka, menunggu pencatatnya */
+  status: "Berjalan" | "Diperbaiki";
+  /** apa yang harus diubah */
+  alasan: string;
+  /** id pengguna yang mengajukan */
+  oleh: string;
+  /** waktu lokal ISO */
+  pada: string;
+  /** tahap terakhir saat diajukan */
+  dari: TahapAlur;
+  /** tahap yang sudah dibuka, berurutan */
+  langkah: { tahap: TahapAlur; oleh: string; pada: string }[];
+}
 
 export type JenisDokumen = "Kwitansi" | "Kontrak" | "Honorarium" | "Gaji" | "Remunerasi" | "Perjadin" | "Invoice";
 
@@ -13,7 +33,7 @@ export type JenisPencairan = "LS" | "GU" | "TUP";
 
 /**
  * Satu dokumen belanja yang mengalir lintas modul:
- * Belanja (dicatat bagian pengadaan) → Pencairan (rekap keuangan) → Pengesahan (rekap pengesahan).
+ * Belanja → Pajak (dihitung & divalidasi) → Pencairan (rekap keuangan) → Pengesahan (rekap pengesahan).
  * Semua tabel kegiatan (Dashboard, Belanja, Pencairan, Pengesahan) membaca data ini.
  */
 export interface Kegiatan {
@@ -35,11 +55,15 @@ export interface Kegiatan {
   /** tanggal dokumen (YYYY-MM-DD) */
   tanggal: string;
   status: StatusBelanja;
+  /** terisi setelah pajaknya divalidasi; sejak itu nilainya terkunci */
+  pajak?: { oleh: string; pada: string };
+  /** terisi selama ada perubahan yang diajukan */
+  perubahan?: Perubahan;
   /** terisi setelah masuk rekap pencairan */
   pencairan?: { nomor: string; tanggal: string; jenis: JenisPencairan };
   /** terisi setelah masuk rekap pengesahan */
   pengesahan?: { nomor: string; tanggal: string };
-  /** id pengguna pencatat dokumen — hanya dia yang boleh mengubah / menghapus selama belum dicairkan */
+  /** id pengguna pencatat dokumen — hanya dia yang boleh mengubah / menghapus selama pajaknya belum divalidasi */
   dibuatOleh: string;
   /** terisi bila dokumen terbit dari paket pengadaan (Kwitansi oleh PPK); diubah lewat paketnya di menu Belanja */
   paketId?: string;

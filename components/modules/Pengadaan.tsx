@@ -6,7 +6,7 @@
  *   2. Pejabat Pengadaan : Surat Pesanan kepada penyedia (pihak ketiga)
  *   3. Pejabat Pengadaan : Nota / Bukti Pembelian
  *   4. PPK               : Kwitansi, BAP & BAST beserta lampirannya
- *   5. Validasi          : Pejabat Pengadaan & PPK paket itu → dokumen belanja Kwitansi di Daftar Pencairan (components/ValidasiPaket.tsx)
+ *   5. Validasi          : Pejabat Pengadaan & PPK paket itu → dokumen belanja Kwitansi di menu Pajak (components/ValidasiPaket.tsx)
  * Pelaku di atas adalah penanda tangannya; Operator Pengadaan boleh mengerjakan tahap 1–4 paket mana pun, RM maupun BLU.
  * Semua peran dapat melihat dan mencetak dokumen; tombol aksi hanya tampil untuk pelaku tahapnya.
  * Tahap yang sudah terbit bisa diubah sampai paketnya selesai divalidasi (sejak v103); tahap terakhir bisa dibatalkan (dengan alasan).
@@ -38,10 +38,11 @@ import {
 } from "@/components/TabelBarang";
 import { CatatanMakBelumAda, TandaMakBelumAda } from "@/components/TandaMak";
 import { BadgeDana, Dialog, DiTabelLain, EmptyRow, Field, Modal, PageHead, Paginasi, PilihDana, Saring, SearchBox, Status, TONE_BELANJA, TabelLihatSaja, Tabs, useHalaman, type Tone } from "@/components/ui";
-import { PERAN_PPK, adalahOperator, adalahPp, adalahPpk, akunSesuaiDana, danaPeran, danaPpk, peranPp, sudahDicairkan, tujuanBelanja, type Dana } from "@/lib/data";
+import { PERAN_PPK, adalahOperator, adalahPp, adalahPpk, akunSesuaiDana, danaPeran, danaPpk, peranPp, sudahDicairkan, TUJUAN_VALIDASI, type Dana } from "@/lib/data";
 import { hariIni, rupiah, rupiahSingkat, tanggal, tanggalBaru } from "@/lib/format";
 import { akunDariMak } from "@/lib/mak";
 import {
+  NAMA_POSISI,
   BATAS_KWITANSI,
   lebihBatasKwitansi,
   TAHAP,
@@ -106,7 +107,7 @@ const MENUNGGU: Record<TahapPaket, string> = {
   1: "Menunggu Surat Pesanan",
   2: "Menunggu Nota Pembelian",
   3: "Menunggu Kwitansi",
-  4: "Menunggu validasi", // lalu Daftar Pencairan / Pengesahan (StatusValidasi & tujuanBelanja)
+  4: "Menunggu validasi", // lalu menu Pajak (StatusValidasi)
 };
 
 type FilterTahap = "Semua" | "1" | "2" | "3" | "4" | "Validasi";
@@ -126,8 +127,6 @@ export function useHakPaket() {
   const danaCocok = (p: Paket) => danaSaya === null || p.dana === danaSaya;
   const ppkPaket = (p: Paket) => bisaPpk && danaCocok(p) && (semua || p.ppkId === penggunaAktif.id);
   const ppPaket = (p: Paket) => bisaPp && danaCocok(p) && (semua || p.ppId === penggunaAktif.id);
-  /** tahap akhir masih bisa diubah / dibatalkan: belum dicairkan; Operator hanya selama belum divalidasi lengkap */
-  const akhirTerbuka = (p: Paket, k?: Kegiatan) => !k?.pencairan && !(operator && p.pengajuanId);
   /** paket yang harus dibuka rinciannya: menunggu validasi pengguna ini, atau dikembalikan untuk diperbaiki */
   const periksa = (p: Paket): string | null =>
     boleh("pengadaan.validasi") && validasiSaya(p, penggunaAktif).length > 0 ? "Periksa & validasi" : dikembalikan(p) && ppkPaket(p) ? "Perbaiki" : null;
@@ -148,8 +147,8 @@ export function useHakPaket() {
     catatNota: (p: Paket) => p.tahap === 2 && ppPaket(p),
     ubahNota: (p: Paket) => bisaDiubah(p, 3) && ppPaket(p),
     terbitKw: (p: Paket) => p.tahap === 3 && ppkPaket(p),
-    ubahKw: (p: Paket, k?: Kegiatan) => p.tahap === 4 && ppkPaket(p) && akhirTerbuka(p, k),
-    batal: (p: Paket, k?: Kegiatan) => (p.tahap === 2 || p.tahap === 3 ? ppPaket(p) : p.tahap === 4 ? ppkPaket(p) && akhirTerbuka(p, k) : false),
+    ubahKw: (p: Paket) => bisaDiubah(p, 4) && ppkPaket(p),
+    batal: (p: Paket) => (p.pengajuanId ? false : p.tahap === 2 || p.tahap === 3 ? ppPaket(p) : p.tahap === 4 && ppkPaket(p)),
     /** tindakan berikutnya yang menjadi tugas pengguna ini */
     berikut: (p: Paket): { label: string; jenis: JenisForm } | null =>
       terbitSp(p)
@@ -319,7 +318,7 @@ export default function Pengadaan() {
     <>
       <PageHead
         title="Kwitansi"
-        subtitle="Pengadaan dengan kwitansi, nilai sampai Rp50 juta: Nota Dinas & HPS, Surat Pesanan, Nota Pembelian, lalu Kwitansi, BAP & BAST. Setelah divalidasi Pejabat Pengadaan dan PPK, kwitansi masuk pencairan."
+        subtitle="Pengadaan dengan kwitansi, nilai sampai Rp50 juta: Nota Dinas & HPS, Surat Pesanan, Nota Pembelian, lalu Kwitansi, BAP & BAST. Setelah divalidasi Pejabat Pengadaan dan PPK, kwitansi masuk menu Pajak."
         actions={
           <>
             <PilihTahun />
@@ -538,7 +537,7 @@ export default function Pengadaan() {
                         ) : belumTervalidasi(x) || x.validasi?.kembali ? (
                           <StatusValidasi p={x} />
                         ) : (
-                          <span className="status-rekap">{x.tahap === 4 ? `Masuk ${tujuanBelanja(x.dana)}` : MENUNGGU[x.tahap]}</span>
+                          <span className="status-rekap">{x.tahap === 4 ? `Masuk ${TUJUAN_VALIDASI}` : MENUNGGU[x.tahap]}</span>
                         )}
                       </td>
                       <td className="full sel-aksi">
@@ -714,7 +713,7 @@ function DetailPaket({
                   <dd>
                     {k ? (
                       <>
-                        <span className="mono">{k.id}</span> <Status tone={TONE_BELANJA[k.status]}>{k.status}</Status>
+                        <span className="mono">{k.id}</span> <Status tone={TONE_BELANJA[k.status]}>{NAMA_POSISI[k.status]}</Status>
                         {k.pencairan && <span className="note"> · {k.pencairan.nomor}</span>}
                       </>
                     ) : (
@@ -729,12 +728,11 @@ function DetailPaket({
           )}
           <div className="tahap-aksi">
             {hak.terbitKw(p) && tombol("Terbitkan Kwitansi, BAP & BAST", "kw", "acc")}
-            {hak.ubahKw(p, k) && tombol("Ubah", "kw")}
-            {p.tahap === 4 && hak.batal(p, k) && tombol("Batalkan", "batal", "danger")}
+            {hak.ubahKw(p) && tombol("Ubah", "kw")}
+            {p.tahap === 4 && hak.batal(p) && tombol("Batalkan", "batal", "danger")}
             {p.tahap === 4 && tombolCetak(4)}
           </div>
-          {p.tahap === 4 && k?.pencairan && <p className="tahap-tunggu">Kwitansi sudah dicairkan sehingga tidak bisa diubah atau dibatalkan.</p>}
-          {!k?.pencairan && (hak.bisaPpk || hak.bisaPp) && <CatatanTerkunci p={p} bisaBatal={hak.batal(p, k)} />}
+          <CatatanTerkunci p={p} k={k} />
         </LangkahPaket>
         <LangkahValidasi no={5} p={p} />
       </ol>
@@ -1154,7 +1152,7 @@ function FormPembelian({ p, onClose }: { p: Paket; onClose: () => void }) {
 }
 
 /* =====================================================================
-   Tahap 4 — Kwitansi, BAP & BAST (PPK) → Daftar Pencairan
+   Tahap 4 — Kwitansi, BAP & BAST (PPK) → validasi → menu Pajak
    ===================================================================== */
 function FormKwitansi({ p, onClose }: { p: Paket; onClose: () => void }) {
   const { referensi, pengguna, nomorDipakai, simpanKwitansi, toast } = useStore();
@@ -1209,7 +1207,7 @@ function FormKwitansi({ p, onClose }: { p: Paket; onClose: () => void }) {
       title={baru ? "Terbitkan Kwitansi, BAP & BAST" : `Ubah Kwitansi ${p.id}`}
       description={
         baru
-          ? `Setelah disimpan, dokumennya menunggu validasi Pejabat Pengadaan dan PPK, lalu masuk ${tujuanBelanja(p.dana)}.`
+          ? `Setelah disimpan, dokumennya menunggu validasi Pejabat Pengadaan dan PPK, lalu masuk ${TUJUAN_VALIDASI}.`
           : p.pengajuanId
             ? "Perubahan nomor dan tanggal kwitansi ikut diperbarui pada dokumen belanjanya. Data penyedia dan pejabat ikut diperbarui dari data terbaru."
             : "Data penyedia dan pejabat ikut diperbarui dari data terbaru. Dokumen yang diubah Operator Pengadaan harus divalidasi ulang."
@@ -1276,9 +1274,7 @@ function FormBatal({ p, onClose }: { p: Paket; onClose: () => void }) {
     <Modal
       title={`Batalkan ${nama}?`}
       description={
-        p.pengajuanId
-          ? `Dokumen belanja ${p.pengajuanId} dikeluarkan dari ${tujuanBelanja(p.dana)}. Isian kwitansi tetap tersimpan sehingga bisa diperbaiki lalu diterbitkan ulang.`
-          : `Paket kembali ke tahap ${kembali} sehingga tahap itu bisa diperbaiki. Isian ${nama.toLowerCase()} tetap tersimpan untuk diterbitkan ulang.`
+        `Paket kembali ke tahap ${kembali} sehingga tahap itu bisa diperbaiki. Isian ${nama.toLowerCase()} tetap tersimpan untuk diterbitkan ulang.`
       }
       submitLabel={`Batalkan ${nama}`}
       bahaya

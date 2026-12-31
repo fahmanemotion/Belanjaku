@@ -23,7 +23,7 @@ export const JUMLAH_KOLOM_KEGIATAN = 7;
 /** Jumlah kolom kegiatan; tanpa kolom Sumber Dana pada tabel per sumber dana */
 export const kolomKegiatan = (tanpaDana = false) => JUMLAH_KOLOM_KEGIATAN - (tanpaDana ? 1 : 0);
 
-export function KepalaKegiatan({ tanpaDana = false }: { tanpaDana?: boolean }) {
+export function KepalaKegiatan({ tanpaDana = false, nilai = "Nilai" }: { tanpaDana?: boolean; /** mis. "Nilai Bruto" bila ada kolom pajak & netto */ nilai?: string }) {
   return (
     <>
       <th>Uraian Kegiatan</th>
@@ -32,7 +32,7 @@ export function KepalaKegiatan({ tanpaDana = false }: { tanpaDana?: boolean }) {
       <th>Penyedia / Penerima</th>
       {!tanpaDana && <th>Sumber Dana</th>}
       <th>Akun</th>
-      <th className="r">Nilai</th>
+      <th className="r">{nilai}</th>
     </>
   );
 }

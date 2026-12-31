@@ -10,7 +10,7 @@
  *   5. PPK               : SPK & Surat Pesanan (batas selesai = tanggal SP + jangka waktu − 1)
  *   6. PPK               : BA Pemeriksaan, BAST, BA Serah Terima Hasil Pekerjaan ke KPA
  *   7. PPK               : Resume Kontrak, BA Pembayaran, Kwitansi
- *   8. Validasi          : Pejabat Pengadaan & PPK paket itu → dokumen belanja jenis Kontrak (nomor SPK) di Daftar Pencairan
+ *   8. Validasi          : Pejabat Pengadaan & PPK paket itu → dokumen belanja jenis Kontrak (nomor SPK) di menu Pajak
  *                          (components/ValidasiPaket.tsx)
  * Tiap dokumen punya kolom Tanggal & No. sendiri (useDokumen): tanggalnya terisi menurut pola SPK sampai diubah, nomornya otomatis atau manual.
  * Pelaku di atas adalah penanda tangannya; Operator Pengadaan boleh mengerjakan tahap 1–7 paket mana pun, RM maupun BLU.
@@ -46,11 +46,12 @@ import {
   useCentangValidasi,
 } from "@/components/ValidasiPaket";
 import { BadgeDana, Dialog, DiTabelLain, EmptyRow, Field, InputRupiah, InputTanggal, Modal, PageHead, Paginasi, PilihDana, Saring, SearchBox, Status, TONE_BELANJA, TabelLihatSaja, Tabs, useHalaman, type Tone } from "@/components/ui";
-import { PERAN_PPK, adalahOperator, adalahPp, adalahPpk, akunSesuaiDana, danaPeran, danaPpk, peranPp, sudahDicairkan, tujuanBelanja, type Dana } from "@/lib/data";
+import { PERAN_PPK, adalahOperator, adalahPp, adalahPpk, akunSesuaiDana, danaPeran, danaPpk, peranPp, sudahDicairkan, TUJUAN_VALIDASI, type Dana } from "@/lib/data";
 import { rupiah, rupiahSingkat, tanggal, tanggalBaru } from "@/lib/format";
 import { ketikTanggal, ketikanTanggal, paketTerlambat, tanggalBawaan, tanggalPaket, tanggalSemua, tanpaTerlambat, type SumberTanggal } from "@/lib/satuBaris";
 import { akunDariMak } from "@/lib/mak";
 import {
+  NAMA_POSISI,
   ADA_BAWAAN,
   BATAS_KWITANSI,
   BATAS_SPK,
@@ -129,19 +130,17 @@ export function useHakKontrak() {
   const danaCocok = (p: Paket) => danaSaya === null || p.dana === danaSaya;
   const ppkPaket = (p: Paket) => bisaPpk && danaCocok(p) && (semua || p.ppkId === penggunaAktif.id);
   const ppPaket = (p: Paket) => bisaPp && danaCocok(p) && (semua || p.ppId === penggunaAktif.id);
-  /** tahap akhir masih bisa diubah / dibatalkan: belum dicairkan; Operator hanya selama belum divalidasi lengkap */
-  const akhirTerbuka = (p: Paket, k?: Kegiatan) => !k?.pencairan && !(operator && p.pengajuanId);
   /** paket yang harus dibuka rinciannya: menunggu validasi pengguna ini, atau dikembalikan untuk diperbaiki */
   const periksa = (p: Paket): string | null =>
     boleh("pengadaan.validasi") && validasiSaya(p, penggunaAktif).length > 0 ? "Periksa & validasi" : dikembalikan(p) && ppkPaket(p) ? "Perbaiki" : null;
   /** terbitkan (tahap berikutnya) atau ubah (tahap mana pun yang sudah terbit, sampai paketnya selesai divalidasi) */
-  const bisaIsi = (p: Paket, t: TahapKontrak, k?: Kegiatan) => {
-    if (t > p.tahap + 1 || (p.pengajuanId && t < 7)) return false;
+  const bisaIsi = (p: Paket, t: TahapKontrak) => {
+    if (t > p.tahap + 1 || p.pengajuanId) return false;
     if (t === 1) return ppkPaket(p);
     // Pejabat Pengadaan hanya menangani paket sumber dananya
     if (t === 2) return p.tahap === 1 ? bisaPp && (semua || penggunaAktif.peran === peranPp(p.dana)) : ppPaket(p);
     if (t <= 4) return ppPaket(p);
-    return ppkPaket(p) && (p.tahap < 7 || akhirTerbuka(p, k));
+    return ppkPaket(p);
   };
   return {
     operator,
@@ -151,7 +150,7 @@ export function useHakKontrak() {
     danaSaya,
     bisaIsi,
     hapus: (p: Paket) => p.tahap === 1 && ppkPaket(p),
-    batal: (p: Paket, k?: Kegiatan) => (p.tahap >= 2 && p.tahap <= 4 ? ppPaket(p) : p.tahap >= 5 ? ppkPaket(p) && (p.tahap < 7 || akhirTerbuka(p, k)) : false),
+    batal: (p: Paket) => (p.pengajuanId ? false : p.tahap >= 2 && p.tahap <= 4 ? ppPaket(p) : p.tahap >= 5 && ppkPaket(p)),
     /** tindakan berikutnya yang menjadi tugas pengguna ini */
     berikut: (p: Paket): TahapKontrak | null => {
       const t = (p.tahap + 1) as TahapKontrak;
@@ -327,7 +326,7 @@ export default function Kontrak() {
     <>
       <PageHead
         title="Kontrak (SPK)"
-        subtitle="Pengadaan langsung dengan Surat Perintah Kerja untuk nilai di atas Rp50 juta: undangan, penawaran, evaluasi & negosiasi, SPK, serah terima, sampai dokumen pembayaran. Setelah divalidasi Pejabat Pengadaan dan PPK, kontrak masuk pencairan."
+        subtitle="Pengadaan langsung dengan Surat Perintah Kerja untuk nilai di atas Rp50 juta: undangan, penawaran, evaluasi & negosiasi, SPK, serah terima, sampai dokumen pembayaran. Setelah divalidasi Pejabat Pengadaan dan PPK, kontrak masuk menu Pajak."
         actions={
           <>
             <PilihTahun />
@@ -563,7 +562,7 @@ export default function Kontrak() {
                         ) : belumTervalidasi(x) || x.validasi?.kembali ? (
                           <StatusValidasi p={x} />
                         ) : (
-                          <span className="status-rekap">{x.tahap === 7 ? `Masuk ${tujuanBelanja(x.dana)}` : TAHAP_KONTRAK[x.tahap - 1].menunggu}</span>
+                          <span className="status-rekap">{x.tahap === 7 ? `Masuk ${TUJUAN_VALIDASI}` : TAHAP_KONTRAK[x.tahap - 1].menunggu}</span>
                         )}
                       </td>
                       <td className="full sel-aksi">
@@ -627,7 +626,7 @@ function DetailKontrak({ p, onClose, onForm, onCetak }: { p: Paket; onClose: () 
 
   const aksi = (t: TahapKontrak) => (
     <div className="tahap-aksi">
-      {hak.bisaIsi(p, t, k) && (
+      {hak.bisaIsi(p, t) && (
         <button type="button" className={`btn ${p.tahap === t - 1 ? "acc" : "soft"} sm`} onClick={() => onForm({ jenis: "tahap", tahap: t })}>
           {p.tahap >= t && <Icon name="edit" />}
           {p.tahap >= t ? "Ubah" : AKSI_TAHAP[t]}
@@ -638,7 +637,7 @@ function DetailKontrak({ p, onClose, onForm, onCetak }: { p: Paket; onClose: () 
           Hapus paket
         </button>
       )}
-      {t > 1 && p.tahap === t && hak.batal(p, k) && (
+      {t > 1 && p.tahap === t && hak.batal(p) && (
         <button type="button" className="btn danger sm" onClick={() => onForm({ jenis: "batal" })}>
           Batalkan
         </button>
@@ -769,7 +768,7 @@ function DetailKontrak({ p, onClose, onForm, onCetak }: { p: Paket; onClose: () 
                   <dd>
                     {k ? (
                       <>
-                        <span className="mono">{k.id}</span> <Status tone={TONE_BELANJA[k.status]}>{k.status}</Status>
+                        <span className="mono">{k.id}</span> <Status tone={TONE_BELANJA[k.status]}>{NAMA_POSISI[k.status]}</Status>
                         {k.pencairan && <span className="note"> · {k.pencairan.nomor}</span>}
                       </>
                     ) : (
@@ -783,8 +782,7 @@ function DetailKontrak({ p, onClose, onForm, onCetak }: { p: Paket; onClose: () 
             tunggu("Resume Kontrak, BA Pembayaran, dan Kwitansi.")
           )}
           {aksi(7)}
-          {p.tahap === 7 && k?.pencairan && tunggu("Kontrak sudah dicairkan sehingga dokumennya tidak bisa diubah atau dibatalkan.")}
-          {!k?.pencairan && (hak.bisaPpk || hak.bisaPp) && <CatatanTerkunci p={p} bisaBatal={hak.batal(p, k)} />}
+          <CatatanTerkunci p={p} k={k} />
         </Langkah>
         <LangkahValidasi no={8} p={p} />
       </ol>
@@ -1581,7 +1579,7 @@ function FormSerahTerima({ p, onClose }: { p: Paket; onClose: () => void }) {
 }
 
 /* =====================================================================
-   Tahap 7 — Dokumen pembayaran (PPK) → Daftar Pencairan
+   Tahap 7 — Dokumen pembayaran (PPK) → validasi → menu Pajak
    ===================================================================== */
 function FormPembayaran({ p, onClose, onAturDipa }: { p: Paket; onClose: () => void; onAturDipa: () => void }) {
   const { nomorDipakai, referensi, pengaturanDokumen, boleh, simpanTahapKontrak, toast } = useStore();
@@ -1632,7 +1630,7 @@ function FormPembayaran({ p, onClose, onAturDipa }: { p: Paket; onClose: () => v
       title={baru ? "Dokumen Pembayaran" : `Ubah Dokumen Pembayaran ${p.id}`}
       description={
         baru
-          ? `Resume Kontrak, BA Pembayaran, dan Kwitansi. Setelah disimpan, dokumennya menunggu validasi Pejabat Pengadaan dan PPK, lalu masuk ${tujuanBelanja(p.dana)}.`
+          ? `Resume Kontrak, BA Pembayaran, dan Kwitansi. Setelah disimpan, dokumennya menunggu validasi Pejabat Pengadaan dan PPK, lalu masuk ${TUJUAN_VALIDASI}.`
           : p.pengajuanId
             ? "Perubahan tanggal BA pembayaran ikut diperbarui pada dokumen belanjanya. Data penyedia dan pejabat ikut diperbarui dari data terbaru."
             : "Data penyedia dan pejabat ikut diperbarui dari data terbaru. Dokumen yang diubah Operator Pengadaan harus divalidasi ulang."
@@ -1697,9 +1695,7 @@ function FormBatal({ p, onClose }: { p: Paket; onClose: () => void }) {
     <Modal
       title={`Batalkan ${nama}?`}
       description={
-        p.pengajuanId
-          ? `Dokumen belanja ${p.pengajuanId} dikeluarkan dari ${tujuanBelanja(p.dana)}. Isian dokumen pembayaran tetap tersimpan sehingga bisa diperbaiki lalu diterbitkan ulang.`
-          : `Kontrak kembali ke tahap ${kembali} sehingga tahap itu bisa diperbaiki. Isian ${nama.toLowerCase()} tetap tersimpan untuk diterbitkan ulang.`
+        `Kontrak kembali ke tahap ${kembali} sehingga tahap itu bisa diperbaiki. Isian ${nama.toLowerCase()} tetap tersimpan untuk diterbitkan ulang.`
       }
       submitLabel={`Batalkan ${nama}`}
       bahaya

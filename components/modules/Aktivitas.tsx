@@ -11,7 +11,7 @@ import Icon from "@/components/Icon";
 import { useStore } from "@/components/StoreProvider";
 import { Badge, BadgeDana, PageHead, Paginasi, Saring, SearchBox, Status, TONE_BELANJA, useHalaman } from "@/components/ui";
 import { JENIS_AKTIVITAS, MODUL_AKTIVITAS, labelModul } from "@/lib/data";
-import { namaTahap } from "@/lib/pengadaan";
+import { NAMA_POSISI, namaTahap } from "@/lib/pengadaan";
 import { hariIni, inisial, jam, rupiah, selisihHari, tanggal, tanggalJam, tanggalPanjang } from "@/lib/format";
 import type { Aktivitas as TAktivitas, JenisAktivitas, ModulAktivitas } from "@/lib/types";
 
@@ -241,7 +241,7 @@ export default function Aktivitas() {
               <div className="lacak-meta">
                 {dokLacak ? (
                   <>
-                    <Status tone={TONE_BELANJA[dokLacak.status]}>{dokLacak.status}</Status>
+                    <Status tone={TONE_BELANJA[dokLacak.status]}>{NAMA_POSISI[dokLacak.status]}</Status>
                     {(dokLacak.pengesahan ?? dokLacak.pencairan) && <span className="mono">{(dokLacak.pengesahan ?? dokLacak.pencairan)!.nomor}</span>}
                     <span>{rupiah(dokLacak.nilai)}</span>
                     <span>dicatat oleh {infoPengguna(dokLacak.dibuatOleh).nama}</span>

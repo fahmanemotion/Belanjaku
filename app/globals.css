@@ -1438,19 +1438,7 @@ button.doc-chip:hover { background: color-mix(in srgb, var(--accent) 10%, var(--
 .rincian-tabel tr.kurang td, .rincian-tabel tr.kurang td:last-child { background: color-mix(in srgb, var(--bad-bg) 75%, var(--panel)); }
 .rincian-tabel td.nilai-kurang b, .rincian-tabel td.nilai-kurang .sub-ref { color: var(--bad); }
 .rincian-tabel td.nilai-kurang .sub-ref { font-weight: 700; white-space: nowrap; }
-.rincian-ganti .btn.soft { background: var(--panel); }
 .mak-kurang { display: block; margin-top: 4px; font-size: 11.5px; font-weight: 600; color: var(--bad); }
-.ganti-mak { display: inline-flex; align-items: center; gap: 5px; margin-top: 7px; padding: 5px 11px; border-radius: 999px; font-size: 12px; font-weight: 600; color: var(--ink); background: var(--sub); }
-.ganti-mak:hover { background: var(--line); }
-.ganti-mak svg { width: 13px; height: 13px; }
-.ganti-mak.darurat { background: var(--bad); color: #fff; }
-.ganti-mak.darurat:hover { background: color-mix(in srgb, var(--bad) 85%, #000); }
-.rincian-tabel tr.rincian-ganti td, .rincian-tabel tr.rincian-ganti td:last-child { position: static; box-shadow: none; background: var(--sub); }
-.ganti-mak-isi { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
-.ganti-mak-judul { flex: 1 1 100%; font-size: 12.5px; color: var(--muted); }
-.ganti-mak-judul b { color: var(--ink); }
-.ganti-mak-combo { flex: 1 1 360px; min-width: 0; max-width: 620px; }
-.ganti-mak-combo .combo-input input { width: 100%; padding: 9px 38px 9px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); font-size: 14px; font-weight: 500; color: var(--ink); }
 /* Isian nilai rupiah (5.000.000) + terbilang */
 .form .isian-rupiah { font-variant-numeric: tabular-nums; letter-spacing: 0.01em; }
 .form .isian-catatan { font-size: 11.5px; font-weight: 500; color: var(--muted); line-height: 1.35; overflow-wrap: anywhere; }
@@ -2482,6 +2470,40 @@ button.doc-chip:hover { background: color-mix(in srgb, var(--accent) 10%, var(--
   .tabel-pajak td.main { min-width: 0; }
   .rincian-pajak { align-items: flex-start; }
   .rincian-pajak .pajak-catatan, .rincian-pajak .teks-peringatan { text-align: left; }
+}
+
+/* =====================================================================
+   Alur satu pintu: pengajuan perubahan, kolom pajak & netto di Pencairan
+   ===================================================================== */
+.tabel-kegiatan.tabel-netto { min-width: 1240px; }
+.tabel-netto th, .tabel-netto td { padding-left: 8px; padding-right: 8px; }
+.tabel-netto td.mono { white-space: normal; overflow-wrap: anywhere; min-width: 110px; }
+.tabel-netto .akun-ur { max-width: 100px; }
+.tabel-netto th.r { white-space: nowrap; }
+.status-rekap.tanda-perubahan { white-space: normal; max-width: 210px; line-height: 1.35; color: color-mix(in srgb, var(--warn) 65%, var(--ink)); }
+.tahap-tunggu.terkunci { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.tahap-tunggu.terkunci > span:first-child { flex: 1 1 260px; }
+.panel-perubahan { margin-bottom: 16px; }
+.tabel-perubahan { min-width: 960px; }
+.tabel-perubahan th.th-aksi, .tabel-perubahan td.sel-aksi { min-width: 230px; text-align: right; }
+.tabel-perubahan td { font-size: 13px; vertical-align: top; }
+.tabel-perubahan td.main { min-width: 230px; }
+.tabel-perubahan td[data-label="Yang Harus Diubah"] { min-width: 180px; max-width: 260px; overflow-wrap: anywhere; }
+.tabel-perubahan .aksi-baris { flex-wrap: wrap; justify-content: flex-end; }
+.jalur-mundur { display: flex; flex-wrap: wrap; gap: 4px 0; margin: 0 0 6px; padding: 0; list-style: none; font-size: 12px; color: var(--muted); }
+.jalur-mundur li { display: inline-flex; align-items: center; gap: 4px; }
+.jalur-mundur li:not(:last-child)::after { content: "→"; margin: 0 6px; color: var(--muted); }
+.jalur-mundur li svg { width: 13px; height: 13px; color: var(--good); }
+.jalur-mundur li.kini { font-weight: 700; color: var(--ink); }
+.modal .jalur-mundur { font-size: 13px; margin: 2px 0; }
+.modal .jalur-mundur li:first-child:not(.lewat) { font-weight: 700; color: var(--ink); }
+.pengingat-butir.ubah svg, .pengingat-butir.buka svg { color: var(--warn); }
+@media (max-width: 767px) {
+  .tabel-kegiatan.tabel-netto, .tabel-perubahan { min-width: 0; }
+  .tabel-kegiatan.tabel-netto td { padding-left: 0; padding-right: 0; }
+  .tabel-perubahan td.main, .tabel-perubahan td.sel-aksi { min-width: 0; }
+  .tabel-perubahan td[data-label="Yang Harus Diubah"] { max-width: none; }
+  .tabel-perubahan .aksi-baris { justify-content: flex-start; }
 }
 
 /* =====================================================================

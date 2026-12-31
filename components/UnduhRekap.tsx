@@ -10,6 +10,7 @@ import Combobox from "@/components/Combobox";
 import Icon from "@/components/Icon";
 import { useStore } from "@/components/StoreProvider";
 import { Field, Modal } from "@/components/ui";
+import { usePajak } from "@/components/usePajak";
 import { DAFTAR_DANA, INSTANSI, NAMA_DANA, type Dana } from "@/lib/data";
 import { rupiah } from "@/lib/format";
 import { JUDUL_MENU, NAMA_ACUAN, lembarRekap, namaBerkasRekap, opsiJenis, opsiPeriode, opsiStatus, saringRekap, type AcuanTanggal, type MenuRekap, type SaringanRekap } from "@/lib/unduhRekap";
@@ -32,7 +33,8 @@ export default function TombolUnduhRekap({ menu }: { menu: MenuRekap }) {
 
 function JendelaUnduh({ menu, onClose }: { menu: MenuRekap; onClose: () => void }) {
   const { paket, kegiatan, rekap, barisBelanja, referensi, namaUnit, namaAkun, danaAktif, tahunAktif: tahun, toast } = useStore();
-  const jenisAda = opsiJenis(menu);
+  const { potongan } = usePajak();
+  const jenisAda = opsiJenis();
   const periodeAda = useMemo(() => opsiPeriode(tahun), [tahun]);
   const [dana, setDana] = useState<Dana | typeof SEMUA>(danaAktif);
   const [jenis, setJenis] = useState<string[]>(jenisAda.map((j) => j.value));
@@ -52,10 +54,11 @@ function JendelaUnduh({ menu, onClose }: { menu: MenuRekap; onClose: () => void 
     rekap,
     namaUnit,
     namaAkun,
+    potongan,
     namaPenyedia: (id) => referensi.penyedia.find((x) => x.id === id)?.nama,
   });
 
-  const satuan = belanja ? "paket" : "kegiatan";
+  const satuan = "kegiatan";
   const banyak = hasil.reduce((n, h) => n + h.baris.length, 0);
   const tanpaTanggal = hasil.reduce((n, h) => n + h.tanpaTanggal, 0);
   const terbalik = dari !== "" && sampai !== "" && dari > sampai;
@@ -115,7 +118,7 @@ function JendelaUnduh({ menu, onClose }: { menu: MenuRekap; onClose: () => void 
           />
         </Field>
       )}
-      <Field label={belanja ? "Periode nota dinas" : "Periode"} full={!belanja}>
+      <Field label={belanja ? "Periode nota dinas / dokumen" : "Periode"} full={!belanja}>
         <Combobox
           value={periode?.value ?? "Tanggal pilihan sendiri"}
           onChange={(v) => {

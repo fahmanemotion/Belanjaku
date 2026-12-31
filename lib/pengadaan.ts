@@ -3,7 +3,7 @@
  * Perhitungan jumlah dan PPN di sini SAMA dengan fungsi database
  * (app.jumlah_item, app.total_ppn di supabase/migrations/20261020090000_pengadaan_kwitansi.sql).
  */
-import { cairOtomatis, sudahDicairkan } from "./data";
+import { statusBelanja } from "./data";
 import { rupiah, terbilang } from "./format";
 import type { AlurPaket, BagianValidasi, DataPejabat, DataPenyedia, ItemPaket, JnsPkr, Kegiatan, Paket, Pengguna, Rekap, RefPenyedia, StatusBelanja, TahapKontrak, TahapPaket } from "./types";
 
@@ -92,17 +92,19 @@ export const namaTahap = (p: Pick<Paket, "alur" | "tahap">) =>
   (p.alur === "Kontrak" ? TAHAP_KONTRAK[p.tahap - 1]?.nama : TAHAP[p.tahap - 1]?.nama) ?? `Tahap ${p.tahap}`;
 
 /* ---------- Validasi tahap akhir (sama dengan public.validasi_paket di database) ----------
-   Kwitansi (tahap 4) dan dokumen pembayaran Kontrak (tahap 7) baru menjadi dokumen belanja di Pencairan setelah
+   Kwitansi (tahap 4) dan dokumen pembayaran Kontrak (tahap 7) baru menjadi dokumen belanja di menu Pajak setelah
    Pejabat Pengadaan dan PPK paket itu memvalidasinya (urutannya bebas), siapa pun yang mengerjakan dokumennya. */
 export const NAMA_BAGIAN: Record<BagianValidasi, string> = { pp: "Pejabat Pengadaan", ppk: "PPK" };
 const BAGIAN: BagianValidasi[] = ["pp", "ppk"];
-/** Dokumennya lengkap tetapi belum masuk Pencairan: menunggu validasi atau dikembalikan */
+/** Dokumennya lengkap tetapi belum masuk menu Pajak: menunggu validasi atau dikembalikan */
 export const belumTervalidasi = (p: Paket) => p.tahap === (p.alur === "Kontrak" ? 7 : 4) && !p.pengajuanId;
 /** Posisi paket di alur: dokumen dikerjakan → divalidasi → menjadi dokumen belanja (status belanjanya) */
 export type Posisi = "Dikerjakan" | "Validasi" | StatusBelanja;
 export const NAMA_POSISI: Record<Posisi, string> = {
   Dikerjakan: "Dokumen dikerjakan",
   Validasi: "Menunggu validasi",
+  Diperbaiki: "Dibuka untuk diperbaiki",
+  "Menunggu pajak": "Menunggu pajak",
   "Belum dicairkan": "Menunggu pencairan",
   Dicairkan: "Dicairkan",
   Disahkan: "Disahkan",
@@ -111,12 +113,11 @@ export const NAMA_POSISI: Record<Posisi, string> = {
 export function posisiPaket(p: Paket, k?: Kegiatan): Posisi {
   if (belumTervalidasi(p)) return "Validasi";
   if (!p.pengajuanId) return "Dikerjakan";
-  if (k?.pengesahan) return "Disahkan";
-  return cairOtomatis(p.dana) || (k && sudahDicairkan(k)) ? "Dicairkan" : "Belum dicairkan";
+  return k ? statusBelanja(k) : "Menunggu pajak";
 }
 /** Dikembalikan validator dan belum disimpan ulang */
 export const dikembalikan = (p: Paket) => belumTervalidasi(p) && Boolean(p.validasi?.kembali);
-/** Validasi yang masih ditunggu; kosong bila paket belum lengkap, dikembalikan, atau sudah masuk Pencairan */
+/** Validasi yang masih ditunggu; kosong bila paket belum lengkap, dikembalikan, atau sudah masuk menu Pajak */
 export const sisaValidasi = (p: Paket): BagianValidasi[] => (belumTervalidasi(p) && !p.validasi?.kembali ? BAGIAN.filter((b) => !p.validasi?.[b]) : []);
 /** Bagian yang bisa divalidasi pengguna ini: pejabat paket itu sendiri, atau Administrator (semua yang tersisa) */
 export const validasiSaya = (p: Paket, u: Pick<Pengguna, "id" | "peran">): BagianValidasi[] =>

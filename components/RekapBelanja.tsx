@@ -3,15 +3,12 @@
 /**
  * Rekap berceklist — dipakai bersama modul Pencairan dan Pengesahan.
  *
- * Alur kegiatan (dokumen belanja):
- *   Belanja    : bagian pengadaan mencatat kegiatan                                  → Belum dicairkan
- *   Pencairan  : Operator Pencairan mencentang kegiatan yang dibayarkan ke penyedia /
- *                pihak ketiga (ceklist bar) lalu klik "Cairkan". Kegiatan hilang dari
- *                Daftar Pencairan, pindah ke Riwayat Pencairan, dan masuk Daftar Pengesahan → Dicairkan
- *   Pengesahan : Operator Pengesahan mencentang kegiatan yang sudah dicairkan lalu klik
- *                "Sahkan". Kegiatan pindah ke Riwayat Pengesahan                        → Disahkan
- *   Belanja RM : tidak dicentang di Daftar Pencairan — begitu dicatat dianggap sudah dicairkan, langsung tampil di
- *                Riwayat Pencairan RM ("Pencairan otomatis") dan masuk Daftar Pengesahan. Saat disahkan, database
+ * Alur kegiatan: Belanja → Pajak → Pencairan → Pengesahan. Yang sampai di sini sudah divalidasi pajaknya (Perjadin tidak kena pajak).
+ *   Pencairan  : Operator Pencairan mencentang kegiatan yang dibayarkan (ceklist bar) lalu klik "Cairkan". Tampil nilai bruto, pajak
+ *                yang dipotong, dan netto yang dibayarkan. Kegiatan pindah ke Riwayat Pencairan dan masuk Daftar Pengesahan → Dicairkan
+ *   Pengesahan : Operator Pengesahan mencentang kegiatan yang sudah dicairkan lalu klik "Sahkan". Kegiatan pindah ke Riwayat → Disahkan
+ *   Belanja RM : tidak dicentang di Daftar Pencairan — begitu pajaknya divalidasi (Perjadin: begitu dicatat) dianggap sudah dicairkan,
+ *                langsung tampil di Riwayat Pencairan RM ("Pencairan otomatis") dan masuk Daftar Pengesahan. Saat disahkan, database
  *                membuat rekap pencairan RM otomatis yang tanggal & No. dokumennya mengikuti pengesahan.
  * Administrator boleh mencairkan maupun mengesahkan. Operator Pencairan dan Operator Pengesahan
  * masing-masing hanya satu akun aktif.
@@ -26,18 +23,18 @@
  * Setiap "Cairkan"/"Sahkan" membentuk rekap bernomor (CAIR-… / SAH-…). Satu rekap berisi satu
  * sumber dana. Tabel dipisah per sumber dana (tombol RM | BLU): Daftar dan Riwayat hanya berisi kegiatan /
  * rekap dana yang dipilih, dan yang dicentang di tabel itu menjadi satu rekap untuk dana tersebut.
- * Rekap yang keliru dapat dibatalkan (wajib alasan) sehingga kegiatannya kembali ke daftar.
- * Database (RPC buat_rekap_* / batal_rekap_*) memeriksa ulang semua aturan ini.
+ * Rekap tidak bisa dibatalkan. Kegiatan yang keliru dikeluarkan satu per satu lewat pengajuan perubahan (components/Perubahan.tsx).
+ * Database (RPC buat_rekap_* & buka_perubahan) memeriksa ulang semua aturan ini.
  */
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import CetakKegiatan from "@/components/CetakKegiatan";
-import FormBelanja, { KonfirmasiHapus } from "@/components/FormBelanja";
 import Icon, { type IconName } from "@/components/Icon";
 import { KepalaKegiatan, SelKegiatan, kolomKegiatan } from "@/components/KolomKegiatan";
-import Combobox, { type OpsiCombo } from "@/components/Combobox";
+import { TabelPerubahan, TandaPerubahan, TombolPerubahan } from "@/components/Perubahan";
 import PilihTahun, { DiTahunLain } from "@/components/PilihTahun";
 import { useStore } from "@/components/StoreProvider";
-import { useMakBelumAda, useMakTahun } from "@/components/usePokTahun";
+import { usePajak } from "@/components/usePajak";
+import { useMakBelumAda } from "@/components/usePokTahun";
 import TombolUnduhRekap from "@/components/UnduhRekap";
 import { Badge, BadgeDana, DiTabelLain, EmptyRow, Field, Modal, PageHead, Paginasi, PilihDana, Saring, SearchBox, Status, useHalaman, type Tone } from "@/components/ui";
 import type { Izin } from "@/lib/akses";
@@ -49,13 +46,13 @@ import {
   JENIS_PENCAIRAN,
   NAMA_DANA,
   NOMOR_OTOMATIS,
-  adalahLangsung,
   cairOtomatis,
   diTahun,
   infoJenisDokumen,
   jenisBelanjaDariAkun,
   jumlah,
   labelRekap,
+  menungguDi,
   sudahDicairkan,
   tahunTanggal,
   type Dana,
@@ -99,7 +96,7 @@ interface Konfig {
 const KONFIG: Record<JenisRekap, Konfig> = {
   pencairan: {
     judul: "Pencairan",
-    subjudul: "Centang kegiatan, lalu cairkan sekaligus. Honor, gaji, perjadin & invoice dicatat di sini.",
+    subjudul: "Kegiatan yang pajaknya sudah divalidasi, dibayarkan sebesar nilai netto. Centang kegiatan, lalu cairkan sekaligus.",
     izin: "pencairan.rekap",
     ikon: "wallet",
     tombol: "Cairkan",
@@ -113,11 +110,11 @@ const KONFIG: Record<JenisRekap, Konfig> = {
     refSingkat: "No. Dokumen",
     contohRef: "mis. Pencairan.BLU 01/DES/PIP.MKS-2026",
     contohCatatan: "mis. Pencairan Honor BLU Des / Pencairan BLU Barang Des",
-    kosong: "Belum ada kegiatan {dana} yang menunggu dicairkan. Kegiatan masuk dari menu Belanja setelah divalidasi, atau dicatat langsung di sini (honorarium, gaji, remunerasi, perjadin & invoice).",
+    kosong: "Belum ada kegiatan {dana} yang menunggu dicairkan. Kegiatan masuk ke sini setelah pajaknya divalidasi di menu Pajak; Perjadin langsung dari menu Belanja.",
   },
   pengesahan: {
     judul: "Pengesahan",
-    subjudul: "Kegiatan yang sudah dicairkan dan menunggu disahkan (belanja RM masuk langsung setelah dicatat). Centang kegiatan, lalu sahkan sekaligus.",
+    subjudul: "Kegiatan yang sudah dicairkan dan menunggu disahkan (belanja RM masuk langsung setelah pajaknya divalidasi). Centang kegiatan, lalu sahkan sekaligus.",
     izin: "pengesahan.sahkan",
     ikon: "stamp",
     tombol: "Sahkan",
@@ -131,14 +128,14 @@ const KONFIG: Record<JenisRekap, Konfig> = {
     refSingkat: "No. dokumen pengesahan",
     contohRef: "mis. SP3B BLU / SP2B / SPM GU Nihil",
     contohCatatan: "mis. Pengesahan belanja BLU bulan Oktober",
-    kosong: "Belum ada kegiatan {dana} yang menunggu disahkan. Kegiatan masuk ke sini setelah dicairkan di modul Pencairan (belanja RM langsung setelah dicatat).",
+    kosong: "Belum ada kegiatan {dana} yang menunggu disahkan. Kegiatan masuk ke sini setelah dicairkan di modul Pencairan (belanja RM langsung setelah pajaknya divalidasi).",
   },
 };
 
 const jml = (n: number) => desimal(n, 0);
 const totalNilai = (xs: Kegiatan[]) => jumlah(xs.map((k) => k.nilai));
 /** Belanja RM yang dicairkan otomatis dan menunggu pengesahan (rekap pencairannya baru dibuat saat disahkan) */
-const tungguOtomatis = (k: Kegiatan) => cairOtomatis(k.dana) && !k.pencairan && !k.pengesahan;
+const tungguOtomatis = (k: Kegiatan) => cairOtomatis(k.dana) && !k.pencairan && menungguDi(k) === "Pengesahan";
 const lawan = (d: Dana): Dana => (d === "RM" ? "BLU" : "RM");
 
 /* =========================================================
@@ -150,6 +147,8 @@ export default function RekapBelanja({ jenis }: { jenis: JenisRekap }) {
   const { kegiatan: kegiatanSemua, rekap, boleh, danaAktif: dana, pilihDana, tahunAktif: tahun } = useStore();
   // Pencairan: Operator Pencairan; Pengesahan: Operator Pengesahan; Bendahara Pengeluaran (& Pembantu) dan Administrator: keduanya
   const bisa = boleh(K.izin);
+  const { potongan } = usePajak();
+  const tujuan = cair ? "Pencairan" : "Pengesahan";
 
   // Hanya kegiatan tahun anggaran terpilih (menurut tanggal dokumen), jadi satu rekap selalu berisi satu tahun anggaran
   const kegiatan = useMemo(() => kegiatanSemua.filter((k) => diTahun(k.tanggal, tahun)), [kegiatanSemua, tahun]);
@@ -157,17 +156,17 @@ export default function RekapBelanja({ jenis }: { jenis: JenisRekap }) {
   const menungguTahunLain = useMemo(
     () =>
       kegiatanSemua
-        .filter((k) => !diTahun(k.tanggal, tahun) && (cair ? !sudahDicairkan(k) : sudahDicairkan(k) && !k.pengesahan))
+        .filter((k) => !diTahun(k.tanggal, tahun) && menungguDi(k) === tujuan)
         .map((k) => tahunTanggal(k.tanggal)),
-    [kegiatanSemua, tahun, cair],
+    [kegiatanSemua, tahun, tujuan],
   );
-  // Pencairan: belum dicairkan. Pengesahan: sudah dicairkan, belum disahkan. (kedua sumber dana)
+  // Pencairan: pajaknya sudah divalidasi, belum dicairkan. Pengesahan: sudah dicairkan, belum disahkan. (kedua sumber dana)
   const menungguSemua = useMemo(() => {
     // Belanja RM dianggap sudah dicairkan: tidak pernah menunggu di Daftar Pencairan, langsung menunggu pengesahan
-    const xs = kegiatan.filter((k) => (cair ? !sudahDicairkan(k) : sudahDicairkan(k) && !k.pengesahan));
+    const xs = kegiatan.filter((k) => menungguDi(k) === tujuan);
     // Pengesahan: kegiatan dari rekap pencairan yang sama diletakkan berdekatan
     return cair ? xs : [...xs].sort((a, b) => (b.pencairan?.nomor ?? "").localeCompare(a.pencairan?.nomor ?? "") || a.id.localeCompare(b.id));
-  }, [kegiatan, cair]);
+  }, [kegiatan, cair, tujuan]);
   /** nomor rekap → tahun anggaran kegiatan di dalamnya (dokumen 2026 yang diproses Januari 2027 tetap TA 2026) */
   const tahunRekap = useMemo(() => {
     const peta = new Map<string, Set<number>>();
@@ -207,27 +206,25 @@ export default function RekapBelanja({ jenis }: { jenis: JenisRekap }) {
   const [isiForm, setIsiForm] = useState<Kegiatan[] | null>(null);
   /** nomor rekap yang baru dibuat (disorot di Riwayat) */
   const [baru, setBaru] = useState<string[]>([]);
-  /** Honorarium, gaji, remunerasi, perjadin & invoice: dicatat langsung dari menu Pencairan, tanpa paket pengadaan */
-  const bisaLangsung = cair && boleh("belanja.langsung");
-  const [catat, setCatat] = useState(false);
 
   // Centang berlaku per tabel: hanya kegiatan dana yang sedang dibuka yang ikut dicairkan/disahkan.
   // Centang di tabel dana lain tetap tersimpan; yang sudah tidak menunggu (diproses pengguna lain) diabaikan.
   const terpilih = useMemo(() => {
     const s = new Set(dipilih);
-    return menunggu.filter((k) => s.has(k.id));
+    return menunggu.filter((k) => s.has(k.id) && !k.perubahan);
   }, [menunggu, dipilih]);
 
   // Ringkasan dana yang dipilih: alur belum dicairkan → dicairkan → disahkan
-  const belumCair = kegDana.filter((k) => !sudahDicairkan(k));
+  const belumCair = kegDana.filter((k) => menungguDi(k) === "Pencairan");
   const sudahCair = kegDana.filter(sudahDicairkan);
   const tungguSah = kegDana.filter((k) => sudahDicairkan(k) && !k.pengesahan);
   const sudahSah = kegDana.filter((k) => k.pengesahan);
+  const kartuNetto = (xs: Kegiatan[]) => rupiahSingkat(totalNilai(xs) - jumlah(xs.map(potongan)));
   const kartu = cair
     ? [
         otomatis
           ? { lbl: "Dicairkan otomatis · RM", xs: otomatisTunggu, note: `${jml(otomatisTunggu.length)} kegiatan · tanggal & nomor mengikuti pengesahan` }
-          : { lbl: `Menunggu pencairan · ${dana}`, xs: menunggu, note: `${jml(menunggu.length)} kegiatan` },
+          : { lbl: `Menunggu pencairan · ${dana}`, xs: menunggu, note: `${jml(menunggu.length)} kegiatan · netto ${kartuNetto(menunggu)}` },
         { lbl: "Sudah dicairkan", xs: sudahCair, note: `${jml(sudahCair.length)} kegiatan · ${jml(daftarRekap.length)} rekap` },
         { lbl: "Menunggu pengesahan", xs: tungguSah, note: `${jml(tungguSah.length)} kegiatan` },
         { lbl: "Disahkan", xs: sudahSah, note: `${jml(sudahSah.length)} kegiatan` },
@@ -236,9 +233,9 @@ export default function RekapBelanja({ jenis }: { jenis: JenisRekap }) {
         { lbl: `Menunggu pengesahan · ${dana}`, xs: menunggu, note: `${jml(menunggu.length)} kegiatan` },
         { lbl: "Sudah disahkan", xs: sudahSah, note: `${jml(sudahSah.length)} kegiatan · ${jml(daftarRekap.length)} rekap` },
         cairOtomatis(dana)
-          ? { lbl: "Dicairkan otomatis", xs: tungguSah.filter((k) => !k.pencairan), note: "belanja RM langsung dari pencatatan" }
+          ? { lbl: "Dicairkan otomatis", xs: tungguSah.filter((k) => !k.pencairan), note: "belanja RM setelah pajaknya divalidasi" }
           : { lbl: "Belum dicairkan", xs: belumCair, note: `${jml(belumCair.length)} kegiatan di Daftar Pencairan` },
-        { lbl: `Masuk Pencairan · ${dana}`, xs: kegDana, note: `${jml(kegDana.length)} kegiatan` },
+        { lbl: `Lolos pajak · ${dana}`, xs: [...belumCair, ...sudahCair], note: `${jml(belumCair.length + sudahCair.length)} kegiatan` },
       ];
 
   // Ringkasan di tombol RM | BLU mengikuti tampilan yang akan dibuka: Daftar → menunggu, Riwayat → rekap
@@ -260,12 +257,6 @@ export default function RekapBelanja({ jenis }: { jenis: JenisRekap }) {
         actions={
           <>
             {/* tahun & Download selalu di ujung kanan, sama dengan menu Belanja */}
-            {bisaLangsung && (
-              <button type="button" className="btn acc" onClick={() => setCatat(true)}>
-                <Icon name="plus" />
-                Catat Honor, Gaji, Perjadin &amp; Invoice
-              </button>
-            )}
             <PilihTahun />
             <TombolUnduhRekap menu={jenis} />
           </>
@@ -285,6 +276,8 @@ export default function RekapBelanja({ jenis }: { jenis: JenisRekap }) {
           </div>
         ))}
       </div>
+
+      <TabelPerubahan tahap={[tujuan]} />
 
       {/* Pindah tabel: Daftar (belum diproses) ⇄ Riwayat (sudah diproses) */}
       <div className="tab-tampilan" role="group" aria-label={`Tabel ${K.judul.toLowerCase()}`}>
@@ -316,11 +309,11 @@ export default function RekapBelanja({ jenis }: { jenis: JenisRekap }) {
       </div>
       <p className="note tab-catatan">
         {otomatis
-          ? "Belanja RM tidak perlu dicentang di Daftar Pencairan: begitu dicatat dianggap sudah dicairkan, langsung tampil di Riwayat Pencairan RM dan masuk Daftar Pengesahan. Tanggal & nomor pencairannya mengikuti pengesahan."
+          ? "Belanja RM tidak perlu dicentang di Daftar Pencairan: begitu pajaknya divalidasi (Perjadin: begitu dicatat) dianggap sudah dicairkan, langsung tampil di Riwayat Pencairan RM dan masuk Daftar Pengesahan. Tanggal & nomor pencairannya mengikuti pengesahan."
           : cair
             ? "Kegiatan yang sudah dicairkan pindah ke Riwayat Pencairan dan masuk Daftar Pengesahan — tidak muncul lagi di Daftar Pencairan."
             : cairOtomatis(dana)
-              ? "Belanja RM masuk ke sini langsung setelah dicatat (dicairkan otomatis). Saat disahkan, rekap pencairan RM dibuat otomatis mengikuti tanggal & nomor pengesahan."
+              ? "Belanja RM masuk ke sini langsung setelah pajaknya divalidasi (dicairkan otomatis). Saat disahkan, rekap pencairan RM dibuat otomatis mengikuti tanggal & nomor pengesahan."
               : "Kegiatan yang sudah disahkan pindah ke Riwayat Pengesahan — tidak muncul lagi di Daftar Pengesahan."}
       </p>
 
@@ -347,23 +340,7 @@ export default function RekapBelanja({ jenis }: { jenis: JenisRekap }) {
           otomatis={otomatisTunggu}
           // pencarian di Riwayat cocok di tabel dana lain: tetap di Riwayat
           onPindahDana={pilihDana}
-          bisa={bisa}
           baru={baru}
-        />
-      )}
-
-      {catat && (
-        <FormBelanja
-          langsung
-          danaAwal={dana}
-          onClose={() => setCatat(false)}
-          onSaved={(d) => {
-            setCatat(false);
-            // catatan baru langsung terlihat: BLU di Daftar Pencairan, RM di Riwayat (pencairan otomatis)
-            if (d !== "RM" && d !== "BLU") return;
-            if (d !== dana) pilihDana(d);
-            setTampilan(cairOtomatis(d) ? "riwayat" : "daftar");
-          }}
         />
       )}
 
@@ -416,10 +393,9 @@ function DaftarRekap({
 }) {
   const K = KONFIG[jenis];
   const cair = jenis === "pencairan";
-  const { namaUnit, infoPengguna, penggunaAktif, izinUbah, tahunAktif: tahun } = useStore();
+  const { namaUnit, infoPengguna, penggunaAktif, tahunAktif: tahun } = useStore();
+  const { potongan } = usePajak();
   const makBelumAda = useMakBelumAda(tahun);
-  const [diedit, setDiedit] = useState<Kegiatan | null>(null);
-  const [dihapus, setDihapus] = useState<Kegiatan | null>(null);
   const [dicetak, setDicetak] = useState<Kegiatan | null>(null);
   const [dok, setDok] = useState<FilterDok>("Semua");
   const [unit, setUnit] = useState("Semua");
@@ -466,7 +442,8 @@ function DaftarRekap({
   };
 
   const pilih = new Set(dipilih);
-  const halIni = hal.tampil;
+  /** yang perubahannya sedang berjalan tidak ikut diproses */
+  const halIni = hal.tampil.filter((k) => !k.perubahan);
   const semuaHal = halIni.length > 0 && halIni.every((k) => pilih.has(k.id));
   const sebagianHal = !semuaHal && halIni.some((k) => pilih.has(k.id));
   const toggle = (id: string) => setDipilih(pilih.has(id) ? dipilih.filter((x) => x !== id) : [...dipilih, id]);
@@ -474,8 +451,10 @@ function DaftarRekap({
     setDipilih(semuaHal ? dipilih.filter((x) => !halIni.some((k) => k.id === x)) : [...new Set([...dipilih, ...halIni.map((k) => k.id)])]);
 
   const total = totalNilai(baris);
+  const bisaDipilih = baris.filter((k) => !k.perubahan);
   const jmlBelumAda = menunggu.filter((k) => makBelumAda(k.mak)).length;
-  const kolom = kolomKegiatan(true) + 1 + (bisa ? 1 : 0);
+  const kolom = kolomKegiatan(true) + (cair ? 3 : 1) + (bisa ? 1 : 0);
+  const pajakBaris = jumlah(baris.map(potongan));
   const labelKolom = cair ? "Tgl. Dokumen" : "Pencairan";
 
   return (
@@ -486,7 +465,8 @@ function DaftarRekap({
             {K.daftar} {dana}
           </h3>
           <p className="sub">
-            {jml(baris.length)} kegiatan {NAMA_DANA[dana]} menunggu {K.proses} · total {rupiah(total)}
+            {jml(baris.length)} kegiatan {NAMA_DANA[dana]} menunggu {K.proses} · {cair ? "bruto" : "total"} {rupiah(total)}
+            {cair && ` · dibayarkan ${rupiah(total - pajakBaris)}`}
           </p>
         </div>
         <div className="tbar filter-kegiatan">
@@ -530,7 +510,7 @@ function DaftarRekap({
       )}
 
       <div className="tw stack">
-        <table className={`tabel-kegiatan ${bisa ? "tabel-pilih" : ""}`}>
+        <table className={`tabel-kegiatan ${cair ? "tabel-netto" : ""} ${bisa ? "tabel-pilih" : ""}`}>
           <thead>
             <tr>
               {bisa && (
@@ -547,7 +527,8 @@ function DaftarRekap({
                   />
                 </th>
               )}
-              <KepalaKegiatan tanpaDana />
+              <KepalaKegiatan tanpaDana nilai={cair ? "Nilai Bruto" : undefined} />
+              {cair && <KepalaNetto />}
               <th>{labelKolom}</th>
             </tr>
           </thead>
@@ -556,20 +537,23 @@ function DaftarRekap({
               <EmptyRow cols={kolom}>
                 {menunggu.length === 0
                   ? cair && cairOtomatis(dana)
-                    ? "Belanja RM tidak dicentang di sini: begitu dicatat dianggap sudah dicairkan dan langsung tampil di Riwayat Pencairan RM, siap disahkan."
+                    ? "Belanja RM tidak dicentang di sini: begitu pajaknya divalidasi dianggap sudah dicairkan dan langsung tampil di Riwayat Pencairan RM, siap disahkan."
                     : K.kosong.replace("{dana}", `${dana} TA ${tahun}`)
                   : `Tidak ada kegiatan ${dana} yang cocok dengan filter.`}
               </EmptyRow>
             ) : (
-              halIni.map((k) => {
-                const cek = pilih.has(k.id);
+              hal.tampil.map((k) => {
+                const bebas = bisa && !k.perubahan;
+                const cek = bebas && pilih.has(k.id);
                 return (
-                  <tr key={k.id} className={bisa ? `bisa ${cek ? "dipilih" : ""}` : undefined} onClick={bisa ? () => toggle(k.id) : undefined}>
+                  <tr key={k.id} className={bebas ? `bisa ${cek ? "dipilih" : ""}` : undefined} onClick={bebas ? () => toggle(k.id) : undefined}>
                     {bisa && (
                       <td className="pick">
                         <input
                           type="checkbox"
                           checked={cek}
+                          disabled={!bebas}
+                          title={bebas ? undefined : "Perubahannya masih berjalan"}
                           onChange={() => toggle(k.id)}
                           onClick={(e) => e.stopPropagation()}
                           aria-label={`Pilih ${k.id} ${k.uraian}`}
@@ -577,6 +561,7 @@ function DaftarRekap({
                       </td>
                     )}
                     <SelKegiatan k={k} tanpaDana makBelumAda={makBelumAda(k.mak)} />
+                    {cair && <SelNetto k={k} pajak={potongan(k)} />}
                     <td data-label={labelKolom}>
                       {cair ? (
                         <>
@@ -586,19 +571,10 @@ function DaftarRekap({
                       ) : (
                         <InfoPencairan k={k} />
                       )}
-                      {/* catatan sendiri yang bukan dari paket (honorarium, gaji, remunerasi, perjadin & invoice): ubah / hapus langsung dari sini.
-                          Baris bisa diklik, jadi klik di ikon ditahan. */}
+                      <TandaPerubahan k={k} />
+                      {/* baris bisa diklik, jadi klik di ikon ditahan */}
                       <span className="ikon-aksi aksi-langsung" onClick={(e) => e.stopPropagation()}>
-                        {izinUbah(k).boleh && (
-                          <>
-                            <button type="button" className="ib-aksi" aria-label={`Ubah ${k.id}`} title={`Ubah ${k.id}`} onClick={() => setDiedit(k)}>
-                              <Icon name="edit" />
-                            </button>
-                            <button type="button" className="ib-aksi bahaya" aria-label={`Hapus ${k.id}`} title={`Hapus ${k.id}`} onClick={() => setDihapus(k)}>
-                              <Icon name="trash" />
-                            </button>
-                          </>
-                        )}
+                        <TombolPerubahan k={k} />
                         <TombolCetak k={k} onClick={() => setDicetak(k)} />
                       </span>
                     </td>
@@ -615,6 +591,7 @@ function DaftarRekap({
                   {hal.jumlahHalaman > 1 && <span className="note"> (semua halaman)</span>}
                 </td>
                 <td className="r num">{rupiah(total)}</td>
+                {cair && <JumlahNetto bruto={total} pajak={pajakBaris} />}
                 <td />
               </tr>
             </tfoot>
@@ -627,7 +604,13 @@ function DaftarRekap({
         <div className={`pickbar ${terpilih.length ? "aktif" : ""}`}>
           <div>
             <b>{terpilih.length ? `${jml(terpilih.length)} kegiatan ${dana} dipilih` : `Belum ada kegiatan ${dana} dipilih`}</b>
-            <span className="num">{terpilih.length ? rupiah(totalNilai(terpilih)) : `Centang kegiatan yang akan ${K.kata}`}</span>
+            <span className="num">
+              {!terpilih.length
+                ? `Centang kegiatan yang akan ${K.kata}`
+                : cair
+                  ? `Bruto ${rupiah(totalNilai(terpilih))} · dibayarkan ${rupiah(totalNilai(terpilih) - jumlah(terpilih.map(potongan)))}`
+                  : rupiah(totalNilai(terpilih))}
+            </span>
           </div>
           <div className="tbar">
             {terpilih.length > 0 ? (
@@ -635,9 +618,9 @@ function DaftarRekap({
                 Batal pilih
               </button>
             ) : (
-              baris.length > 0 && (
-                <button type="button" className="btn soft sm" onClick={() => setDipilih([...new Set([...dipilih, ...baris.map((k) => k.id)])])}>
-                  Pilih semua ({jml(baris.length)})
+              bisaDipilih.length > 0 && (
+                <button type="button" className="btn soft sm" onClick={() => setDipilih([...new Set([...dipilih, ...bisaDipilih.map((k) => k.id)])])}>
+                  Pilih semua ({jml(bisaDipilih.length)})
                 </button>
               )
             )}
@@ -649,18 +632,6 @@ function DaftarRekap({
         </div>
       )}
 
-      {diedit && (
-        <FormBelanja
-          awal={diedit}
-          langsung={adalahLangsung(diedit.jenisDokumen)}
-          onClose={() => setDiedit(null)}
-          onSaved={(d) => {
-            setDiedit(null);
-            if (d !== dana && (d === "RM" || d === "BLU")) onPindahDana(d);
-          }}
-        />
-      )}
-      {dihapus && <KonfirmasiHapus k={dihapus} onClose={() => setDihapus(null)} />}
       {dicetak && <CetakKegiatan k={dicetak} onClose={() => setDicetak(null)} />}
     </section>
   );
@@ -674,6 +645,30 @@ function TombolCetak({ k, onClick }: { k: Kegiatan; onClick: () => void }) {
     </button>
   );
 }
+
+/* ---------- Kolom Pajak & Netto di menu Pencairan ---------- */
+const KepalaNetto = () => (
+  <>
+    <th className="r">Pajak</th>
+    <th className="r">Netto Dibayarkan</th>
+  </>
+);
+const SelNetto = ({ k, pajak }: { k: Kegiatan; pajak: number }) => (
+  <>
+    <td className="r num" data-label="Pajak">
+      {pajak > 0 ? rupiah(pajak) : "—"}
+    </td>
+    <td className="r num" data-label="Netto Dibayarkan">
+      <b>{rupiah(k.nilai - pajak)}</b>
+    </td>
+  </>
+);
+const JumlahNetto = ({ bruto, pajak }: { bruto: number; pajak: number }) => (
+  <>
+    <td className="r num">{rupiah(pajak)}</td>
+    <td className="r num">{rupiah(bruto - pajak)}</td>
+  </>
+);
 
 /** Nomor, jenis, dan tanggal rekap pencairan sebuah kegiatan */
 export function InfoPencairan({ k }: { k: Kegiatan }) {
@@ -726,13 +721,8 @@ function FormRekap({
 }) {
   const K = KONFIG[jenis];
   const cair = jenis === "pencairan";
-  const { buatRekap, cekAnggaran, gantiMak, toast, kegiatan, boleh, rekap } = useStore();
-  // Data terbaru kegiatan terpilih (MAK bisa diganti dari modal rincian saat pengesahan)
-  const isiKini = useMemo(() => isi.map((k) => kegiatan.find((x) => x.id === k.id) ?? k), [isi, kegiatan]);
-  const grup = DAFTAR_DANA.map((d) => ({ dana: d, isi: isiKini.filter((k) => k.dana === d) })).filter((g) => g.isi.length > 0);
-  /** bertambah setiap kali MAK diganti → sisa anggaran diperiksa ulang */
-  const [versi, setVersi] = useState(0);
-
+  const { buatRekap, cekAnggaran, toast, rekap } = useStore();
+  const grup = DAFTAR_DANA.map((d) => ({ dana: d, isi: isi.filter((k) => k.dana === d) })).filter((g) => g.isi.length > 0);
   // Sahkan: sisa anggaran MAK (FA Detail aktif) diperiksa dulu; tombol terkunci bila ada MAK yang kurang
   const [anggaran, setAnggaran] = useState<StatusAnggaran>(cair ? { status: "-" } : { status: "memuat" });
   useEffect(() => {
@@ -744,22 +734,13 @@ function FormRekap({
     return () => {
       batal = true;
     };
-  }, [cair, isi, cekAnggaran, versi]);
-  /** Ganti MAK satu kegiatan dari modal rincian, lalu periksa ulang sisa anggaran */
-  const gantiMakKegiatan = async (id: string, mak: string, alasan?: string) => {
-    const k = await gantiMak(id, mak, alasan);
-    if (!k) return false;
-    setAnggaran({ status: "memuat" });
-    setVersi((v) => v + 1);
-    toast(`MAK ${k.id} diganti ke ${k.mak}`);
-    return true;
-  };
+  }, [cair, isi, cekAnggaran]);
   const kurang = anggaran.status === "siap" ? anggaran.data.filter((a) => !cukup(a)) : [];
   const terkunci = !cair && (anggaran.status === "memuat" || kurang.length > 0);
   const banyak = grup.length > 1;
   // Pengesahan tidak boleh bertanggal sebelum tanggal pencairan terakhir (belanja RM: tanggal dokumen) kegiatan terpilih
   const batasAwal = (k: Kegiatan) => [k.pencairan?.tanggal ?? "", cairOtomatis(k.dana) ? k.tanggal : ""].sort()[1];
-  const minTanggal = cair ? "" : isiKini.reduce((m, k) => (batasAwal(k) > m ? batasAwal(k) : m), "");
+  const minTanggal = cair ? "" : isi.reduce((m, k) => (batasAwal(k) > m ? batasAwal(k) : m), "");
   const [tgl, setTgl] = useState(() => {
     const h = hariIni();
     return minTanggal && h < minTanggal ? minTanggal : h;
@@ -839,7 +820,7 @@ function FormRekap({
 
   const judulForm = `${K.tombol} ${jml(isi.length)} kegiatan${banyak ? "" : ` ${grup[0].dana}`}`;
   // Sahkan belanja RM (dicairkan otomatis): rekap pencairannya dibuat mengikuti pengesahan ini
-  const adaOtomatis = !cair && isiKini.some((k) => !k.pencairan && cairOtomatis(k.dana));
+  const adaOtomatis = !cair && isi.some((k) => !k.pencairan && cairOtomatis(k.dana));
   const catatanOtomatis = adaOtomatis
     ? " Rekap pencairan RM dibuat otomatis dengan tanggal, No. dokumen, dan catatan yang sama, lalu tampil di Riwayat Pencairan RM."
     : "";
@@ -889,7 +870,7 @@ function FormRekap({
       <Field label="Catatan (opsional)" full>
         <textarea rows={2} maxLength={500} value={catatan} onChange={(e) => setCatatan(e.target.value)} placeholder={contohCatatan} />
       </Field>
-      <RingkasanJenis grup={grup} banyak={banyak} proses={K.proses} onIntip={() => setIntip(true)} />
+      <RingkasanJenis grup={grup} banyak={banyak} proses={K.proses} dibayarkan={cair} onIntip={() => setIntip(true)} />
       <CekAnggaran anggaran={anggaran} />
     </Modal>
     {/* di luar form Cairkan/Sahkan: lapisan modal tersendiri (tidak boleh ada form bersarang) */}
@@ -901,7 +882,6 @@ function FormRekap({
         grup={grup}
         banyak={banyak}
         anggaran={cair ? undefined : anggaran}
-        onGantiMak={!cair && boleh("pengesahan.sahkan") ? gantiMakKegiatan : undefined}
         onClose={() => setIntip(false)}
       />
     )}
@@ -931,15 +911,20 @@ function RingkasanJenis({
   grup,
   banyak,
   proses,
+  dibayarkan,
   onIntip,
 }: {
   grup: { dana: Dana; isi: Kegiatan[] }[];
   banyak: boolean;
   proses: string;
+  /** tampilkan pajak yang dipotong dan netto yang dibayarkan (pencairan) */
+  dibayarkan: boolean;
   onIntip: () => void;
 }) {
+  const { potongan } = usePajak();
   const semua = grup.flatMap((g) => g.isi);
   const total = totalNilai(semua);
+  const pajak = jumlah(semua.map(potongan));
 
   return (
     <div className="full ringkas ringkas-jenis">
@@ -976,6 +961,18 @@ function RingkasanJenis({
         </span>
         <b className="num">{rupiah(total)}</b>
       </div>
+      {dibayarkan && (
+        <>
+          <div>
+            <span>Pajak dipotong</span>
+            <span className="num">{rupiah(pajak)}</span>
+          </div>
+          <div className="total">
+            <span>Dibayarkan (netto)</span>
+            <b className="num">{rupiah(total - pajak)}</b>
+          </div>
+        </>
+      )}
       <button type="button" className="intip-rinci" onClick={onIntip}>
         <Icon name="eye" />
         Intip rincian {jml(semua.length)} kegiatan
@@ -987,8 +984,8 @@ function RingkasanJenis({
 /**
  * Tabel lengkap kegiatan yang akan dicairkan/disahkan — modal besar di atas form.
  * Dikelompokkan per jenis belanja (subtotal), bisa dicari, dan diunduh ke Excel.
- * Pengesahan: kegiatan yang MAK-nya kekurangan sisa anggaran ditandai merah dan MAK-nya bisa langsung diganti.
- * Esc: tutup daftar pilihan MAK → batalkan ganti MAK → tutup modal ini (form di belakangnya tetap terbuka).
+ * Pengesahan: kegiatan yang MAK-nya kekurangan sisa anggaran ditandai merah. Pencairan: ada kolom pajak & netto.
+ * Esc menutup modal ini saja (form di belakangnya tetap terbuka).
  */
 function RincianKegiatan({
   judul,
@@ -997,7 +994,6 @@ function RincianKegiatan({
   grup,
   banyak,
   anggaran,
-  onGantiMak,
   onClose,
 }: {
   judul: string;
@@ -1007,21 +1003,14 @@ function RincianKegiatan({
   banyak: boolean;
   /** hasil cek sisa anggaran per MAK (hanya pengesahan) */
   anggaran?: StatusAnggaran;
-  /** ganti MAK satu kegiatan; true bila berhasil (hanya pemegang izin pengesahan.sahkan) */
-  onGantiMak?: (id: string, mak: string, alasan?: string) => Promise<boolean>;
   onClose: () => void;
 }) {
   const { namaUnit, namaAkun } = useStore();
   const [cari, setCari] = useState("");
-  const [ubahId, setUbahId] = useState<string | null>(null);
-  const [makBaru, setMakBaru] = useState("");
-  const [menyimpan, setMenyimpan] = useState(false);
-  /** pilihan MAK pengganti dari FA Detail tahun dokumen yang sedang diganti */
-  const { daftarMak, memuat: memuatMak } = useMakTahun(grup.flatMap((g) => g.isi).find((k) => k.id === ubahId)?.tanggal);
+  const { potongan } = usePajak();
+  const cair = proses === "pencairan";
   const tutupRef = useRef(onClose);
   tutupRef.current = onClose;
-  const ubahRef = useRef(ubahId);
-  ubahRef.current = ubahId;
   const tombolTutup = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
@@ -1029,11 +1018,8 @@ function RincianKegiatan({
     // fase capture + stopPropagation: Esc tidak sampai ke form Cairkan/Sahkan di belakang
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
-      // daftar pilihan MAK sedang terbuka: biar Combobox yang menutupnya (ia menghentikan Esc sendiri)
-      if (e.target instanceof Element && e.target.closest(".combo.buka")) return;
       e.stopPropagation();
-      if (ubahRef.current) setUbahId(null);
-      else tutupRef.current();
+      tutupRef.current();
     };
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
@@ -1048,22 +1034,9 @@ function RincianKegiatan({
   };
   const makKurang = anggaran?.status === "siap" ? anggaran.data.filter((a) => !cukup(a)) : [];
   const makTanpaFa = makKurang.filter((a) => !a.ada).length;
-  const opsiMak = (k: Kegiatan): OpsiCombo[] =>
-    daftarMak
-      .filter((m) => m.dana === k.dana && m.kode !== k.mak)
-      .map((m) => ({ value: m.kode, label: m.kode, mono: true, keterangan: `${m.akunUraian} · ${m.subKomponen.uraian}`, info: `sisa ${rupiahSingkat(m.sisa)}` }));
-  const simpanMak = async (k: Kegiatan) => {
-    if (!onGantiMak || !makBaru) return;
-    setMenyimpan(true);
-    const a = statusMak(k);
-    const alasan = !a || cukup(a) ? undefined : a.ada ? "Sisa anggaran MAK lama tidak mencukupi saat pengesahan" : "MAK lama belum ada di FA Detail saat pengesahan";
-    const ok = await onGantiMak(k.id, makBaru, alasan);
-    setMenyimpan(false);
-    if (ok) setUbahId(null);
-  };
-
   const semua = grup.flatMap((g) => g.isi);
   const total = totalNilai(semua);
+  const pajak = jumlah(semua.map(potongan));
   const q = cari.trim().toLowerCase();
   const cocok = (k: Kegiatan) =>
     !q || [k.uraian, k.noDokumen, k.jenisDokumen, namaUnit(k.unit), k.mak, k.penyedia, namaAkun(k.akun)].join(" ").toLowerCase().includes(q);
@@ -1081,21 +1054,24 @@ function RincianKegiatan({
   const hal = useHalaman(urut, q);
   /** halaman tempat kegiatan bertanda merah berada, supaya tidak terlewat */
   const halamanKurang = [...new Set(urut.flatMap((x, i) => (kurangKegiatan(x.k) ? [Math.floor(i / hal.ukuran) + 1] : [])))];
-  const KOLOM = 8;
+  const KOLOM = cair ? 10 : 8;
+  /** sel-sel sebelum kolom Nilai */
+  const AWAL = 7;
 
   const unduh = () => {
-    const kepala = ["No", "Tanggal", "Uraian Kegiatan", "No. Dokumen", "Jenis Dokumen", "Unit Kerja", "MAK", "Uraian Akun", "Penyedia / Penerima", "Jenis Belanja", "Sumber Dana", "Nilai"];
+    const kepala = ["No", "Tanggal", "Uraian Kegiatan", "No. Dokumen", "Jenis Dokumen", "Unit Kerja", "MAK", "Uraian Akun", "Penyedia / Penerima", "Jenis Belanja", "Sumber Dana", ...(cair ? ["Nilai Bruto", "Pajak", "Netto"] : ["Nilai"])];
+    const uang = (bruto: number, potong: number) => (cair ? [bruto, potong, bruto - potong] : [bruto]);
     let no = 0;
     const baris = grup.flatMap((g) =>
       perJenis(g.isi).flatMap((j) =>
-        j.isi.map((k) => [++no, tanggal(k.tanggal), k.uraian, k.noDokumen, k.jenisDokumen, namaUnit(k.unit), k.mak, namaAkun(k.akun), k.penyedia, infoJenis(j.jenis).nama, k.dana, k.nilai]),
+        j.isi.map((k) => [++no, tanggal(k.tanggal), k.uraian, k.noDokumen, k.jenisDokumen, namaUnit(k.unit), k.mak, namaAkun(k.akun), k.penyedia, infoJenis(j.jenis).nama, k.dana, ...uang(k.nilai, potongan(k))]),
       ),
     );
     const blob = buatXlsx([
       {
         nama: "Rincian",
-        lebar: [6, 14, 44, 28, 14, 28, 30, 30, 28, 18, 12, 16],
-        baris: [kepala, ...baris, [null, null, `Total ${proses} · ${semua.length} kegiatan`, null, null, null, null, null, null, null, null, total]],
+        lebar: [6, 14, 44, 28, 14, 28, 30, 30, 28, 18, 12, 16, ...(cair ? [16, 16] : [])],
+        baris: [kepala, ...baris, [null, null, `Total ${proses} · ${semua.length} kegiatan`, null, null, null, null, null, null, null, null, ...uang(total, pajak)]],
         judul: true,
         teks: [3, 6],
         tebal: [baris.length + 1],
@@ -1114,7 +1090,13 @@ function RincianKegiatan({
           </button>
         </div>
         <p>
-          Tanggal {proses} {tanggal(tanggalRekap)} · total <b className="num">{rupiah(total)}</b>. Dikelompokkan per jenis belanja.
+          Tanggal {proses} {tanggal(tanggalRekap)} · {cair ? "bruto" : "total"} <b className="num">{rupiah(total)}</b>
+          {cair && (
+            <>
+              , dibayarkan <b className="num">{rupiah(total - pajak)}</b>
+            </>
+          )}
+          . Dikelompokkan per jenis belanja.
         </p>
         {anggaran?.status === "memuat" && <div className="rincian-info">Memeriksa sisa anggaran per MAK…</div>}
         {anggaran?.status === "gagal" && (
@@ -1131,7 +1113,7 @@ function RincianKegiatan({
                 <b>{jml(semua.filter(kurangKegiatan).length)} kegiatan</b> memakai {jml(makKurang.length)} MAK yang{" "}
                 {makTanpaFa === 0 ? "sisa anggarannya tidak mencukupi" : makTanpaFa === makKurang.length ? "belum ada di FA Detail" : "belum ada di FA Detail atau sisa anggarannya tidak mencukupi"}{" "}
                 (ditandai merah{hal.jumlahHalaman > 1 && halamanKurang.length > 0 && `, di halaman ${halamanKurang.join(", ")}`}), sehingga belum bisa disahkan. {makTanpaFa > 0 && "Minta Perencanaan mengunggah revisi FA Detail yang memuat MAK itu. "}
-                {onGantiMak ? "Ganti MAK-nya lewat tombol Ganti MAK, atau lepas centangnya dari Daftar Pengesahan." : "Lepas centangnya dari Daftar Pengesahan."}
+                Lepas centangnya dari Daftar Pengesahan; bila MAK-nya harus diganti, ajukan perubahan kegiatannya.
               </span>
             </div>
           ) : (
@@ -1166,7 +1148,8 @@ function RincianKegiatan({
                 <th>Unit Kerja</th>
                 <th>MAK / Akun</th>
                 <th>Penyedia / Penerima</th>
-                <th className="r">Nilai</th>
+                <th className="r">{cair ? "Nilai Bruto" : "Nilai"}</th>
+                {cair && <KepalaNetto />}
               </tr>
             </thead>
             <tbody>
@@ -1208,61 +1191,23 @@ function RincianKegiatan({
                                     : "Belum ada di FA Detail"}
                                 </small>
                               )}
-                              {onGantiMak && ubahId !== k.id && (
-                                <button
-                                  type="button"
-                                  className={`ganti-mak ${kurang ? "darurat" : ""}`}
-                                  onClick={() => {
-                                    setUbahId(k.id);
-                                    setMakBaru("");
-                                  }}
-                                >
-                                  <Icon name="edit" />
-                                  Ganti MAK
-                                </button>
-                              )}
                             </td>
                             <td>{k.penyedia || "-"}</td>
                             <td className={`r num ${kurang ? "nilai-kurang" : ""}`}>
                               <b>{rupiah(k.nilai)}</b>
                               {kurang && <small className="sub-ref">{a?.ada ? "pagu kurang" : "tanpa pagu"}</small>}
                             </td>
+                            {cair && <SelNetto k={k} pajak={potongan(k)} />}
                           </tr>
-                          {onGantiMak && ubahId === k.id && (
-                            <tr className="rincian-ganti">
-                              <td colSpan={KOLOM}>
-                                <div className="ganti-mak-isi">
-                                  <span className="ganti-mak-judul">
-                                    MAK baru untuk <b>{k.uraian}</b> · sumber dana {k.dana}
-                                  </span>
-                                  <div className="ganti-mak-combo">
-                                    <Combobox
-                                      value={makBaru}
-                                      onChange={setMakBaru}
-                                      opsi={opsiMak(k)}
-                                      placeholder="Pilih MAK pengganti"
-                                      teksCari="Cari kode MAK atau uraian akun…"
-                                      kosong={memuatMak ? "Memuat MAK…" : `Tidak ada MAK ${k.dana} lain di Kertas Kerja POK`}
-                                    />
-                                  </div>
-                                  <button type="button" className="btn soft sm" onClick={() => setUbahId(null)} disabled={menyimpan}>
-                                    Batal
-                                  </button>
-                                  <button type="button" className="btn dark sm" onClick={() => simpanMak(k)} disabled={!makBaru || menyimpan}>
-                                    {menyimpan ? "Menyimpan…" : "Simpan MAK"}
-                                  </button>
-                                </div>
-                              </td>
-                            </tr>
-                          )}
                         </Fragment>
                       );
                     })}
                     {/* subtotal di akhir kelompoknya, jadi hanya di halaman terakhir kelompok itu */}
                     {x.baris.at(-1)?.no === x.isi.length && (
                       <tr className="rincian-sub">
-                        <td colSpan={KOLOM - 1}>Subtotal {x.label}</td>
+                        <td colSpan={AWAL}>Subtotal {x.label}</td>
                         <td className="r num">{rupiah(totalNilai(x.isi))}</td>
+                        {cair && <JumlahNetto bruto={totalNilai(x.isi)} pajak={jumlah(x.isi.map(potongan))} />}
                       </tr>
                     )}
                   </Fragment>
@@ -1270,11 +1215,12 @@ function RincianKegiatan({
             </tbody>
             <tfoot>
               <tr>
-                <td colSpan={KOLOM - 1}>
+                <td colSpan={AWAL}>
                   Total {proses} · {jml(semua.length)} kegiatan
                   {q && ` (menampilkan ${jml(tampil)} hasil pencarian)`}
                 </td>
                 <td className="r num">{rupiah(total)}</td>
+                {cair && <JumlahNetto bruto={total} pajak={pajak} />}
               </tr>
             </tfoot>
           </table>
@@ -1369,7 +1315,7 @@ function CekAnggaran({ anggaran }: { anggaran: StatusAnggaran }) {
             {paguKurang.length > 0 && (
               <>
                 Sisa anggaran tidak mencukupi untuk {jml(paguKurang.length)} MAK, sehingga belum bisa disahkan. Buka{" "}
-                <b>Intip rincian</b> untuk melihat kegiatannya dan mengganti MAK, hapus centang kegiatan pada MAK tersebut, atau unggah FA Detail terbaru.
+                <b>Intip rincian</b> untuk melihat kegiatannya, lalu hapus centangnya. Setelah itu unggah FA Detail terbaru, atau ajukan perubahan bila MAK-nya harus diganti.
               </>
             )}
           </span>
@@ -1390,7 +1336,6 @@ function RiwayatRekap({
   tahunLain,
   otomatis,
   onPindahDana,
-  bisa,
   baru,
 }: {
   jenis: JenisRekap;
@@ -1404,17 +1349,21 @@ function RiwayatRekap({
   /** Pencairan RM: belanja yang dicairkan otomatis dan belum disahkan (baris "Pencairan otomatis" paling atas) */
   otomatis: Kegiatan[];
   onPindahDana: (d: Dana) => void;
-  bisa: boolean;
   baru: string[];
 }) {
   const K = KONFIG[jenis];
   const cair = jenis === "pencairan";
   const { kegiatan, infoPengguna, tahunAktif: tahun } = useStore();
+  const { potongan } = usePajak();
+  /** Pencairan: yang benar-benar dibayarkan, di bawah nominal brutonya */
+  const netto = (r: Rekap, dok: Kegiatan[]) => {
+    const pajak = cair ? jumlah(dok.map(potongan)) : 0;
+    return pajak > 0 && <small className="sub-ref">dibayarkan {rupiah(r.total - pajak)}</small>;
+  };
   const [bayar, setBayar] = useState<FilterBayar>("Semua");
   const [cari, setCari] = useState("");
   /** nomor rekap yang sedang dibuka (tabel rekapan diganti daftar kegiatannya) */
   const [aktif, setAktif] = useState<string | null>(null);
-  const [dibatalkan, setDibatalkan] = useState<Rekap | null>(null);
 
   // Kegiatan per nomor rekap
   const isi = useMemo(() => {
@@ -1506,10 +1455,8 @@ function RiwayatRekap({
           r={rekapAktif}
           jenis={jenis}
           dok={rekapAktif.nomor === NOMOR_OTOMATIS ? otomatis : (isi.get(rekapAktif.nomor) ?? [])}
-          bisa={bisa}
           baru={baru.includes(rekapAktif.nomor)}
           onKembali={() => gantiTampilan(null)}
-          onBatal={() => setDibatalkan(rekapAktif)}
         />
       ) : (
         <>
@@ -1564,7 +1511,7 @@ function RiwayatRekap({
                           <span className="badge i">{dana}</span>
                         </span>
                         <small>
-                          {jml(otomatis.length)} kegiatan · LS · dianggap sudah dicairkan saat dicatat, siap disahkan
+                          {jml(otomatis.length)} kegiatan · LS · pajaknya sudah divalidasi, siap disahkan
                         </small>
                         <span className="status-rekap-baris">
                           <Status tone="w">Menunggu pengesahan</Status>
@@ -1576,6 +1523,7 @@ function RiwayatRekap({
                     </td>
                     <td className="r num" data-label={labelNominal}>
                       <b>{rupiah(rekapOtomatis.total)}</b>
+                      {netto(rekapOtomatis, otomatis)}
                     </td>
                     <td className="r aksi-rekap">
                       <button
@@ -1598,7 +1546,7 @@ function RiwayatRekap({
                   <EmptyRow cols={4}>
                     {daftar.length === 0
                       ? cair && cairOtomatis(dana)
-                        ? `Belum ada belanja ${dana}. Belanja ${dana} yang dicatat otomatis tampil di sini sebagai Pencairan otomatis, siap disahkan.`
+                        ? `Belum ada belanja ${dana}. Belanja ${dana} yang pajaknya sudah divalidasi tampil di sini sebagai Pencairan otomatis, siap disahkan.`
                         : `Belum ada rekap ${K.proses} ${dana}. Rekap terbentuk saat kegiatan di Daftar dicentang lalu ${K.kata}.`
                       : `Tidak ada rekap ${dana} yang cocok dengan filter.`}
                   </EmptyRow>
@@ -1642,6 +1590,7 @@ function RiwayatRekap({
                         </td>
                         <td className="r num" data-label={labelNominal}>
                           <b>{rupiah(r.total)}</b>
+                          {netto(r, dok)}
                         </td>
                         <td className="r aksi-rekap">
                           <button
@@ -1680,17 +1629,6 @@ function RiwayatRekap({
         </>
       )}
 
-      {dibatalkan && (
-        <KonfirmasiBatal
-          r={dibatalkan}
-          jenis={jenis}
-          onClose={() => setDibatalkan(null)}
-          onBatal={() => {
-            setDibatalkan(null);
-            gantiTampilan(null);
-          }}
-        />
-      )}
     </section>
   );
 }
@@ -1700,29 +1638,23 @@ function DetailRekap({
   r,
   jenis,
   dok,
-  bisa,
   baru,
   onKembali,
-  onBatal,
 }: {
   r: Rekap;
   jenis: JenisRekap;
   dok: Kegiatan[];
-  bisa: boolean;
   baru: boolean;
   onKembali: () => void;
-  onBatal: () => void;
 }) {
   const K = KONFIG[jenis];
   const cair = jenis === "pencairan";
   const { infoPengguna, rekap } = useStore();
   const [dicetak, setDicetak] = useState<Kegiatan | null>(null);
-  /** baris semu "Pencairan otomatis" (belanja RM yang belum disahkan): tanpa nomor, tanggal, dan tombol batal */
+  const { potongan } = usePajak();
+  const pajak = jumlah(dok.map(potongan));
+  /** baris semu "Pencairan otomatis" (belanja RM yang belum disahkan): tanpa nomor & tanggal */
   const semu = r.nomor === NOMOR_OTOMATIS;
-  // Rekap pencairan yang sebagian kegiatannya sudah disahkan tidak boleh dibatalkan
-  const disahkan = cair ? dok.filter((k) => k.pengesahan) : [];
-  const nomorSah = [...new Set(disahkan.map((k) => k.pengesahan!.nomor))];
-  const terkunci = cair && disahkan.length > 0;
   // Pengesahan RM: rekap pencairan otomatis yang mengikutinya
   const cairIkut = cair ? undefined : rekap.find((x) => x.jenisRekap === "pencairan" && x.dariPengesahan === r.nomor);
   const kolomAkhir = cair ? "Pengesahan" : "Pencairan";
@@ -1744,21 +1676,16 @@ function DetailRekap({
           <p className="sub">
             {semu ? (
               <>
-                Belanja {r.dana} yang dianggap sudah dicairkan saat dicatat dan menunggu pengesahan · {jml(r.jumlah)} kegiatan · total {rupiah(r.total)}
+                Belanja {r.dana} yang dicairkan otomatis dan menunggu pengesahan · {jml(r.jumlah)} kegiatan · bruto {rupiah(r.total)} · dibayarkan {rupiah(r.total - pajak)}
               </>
             ) : (
               <>
-                Daftar kegiatan yang sudah {K.kata} · <span className="mono">{r.nomor}</span> · {jml(r.jumlah)} kegiatan · total {rupiah(r.total)}
+                Daftar kegiatan yang sudah {K.kata} · <span className="mono">{r.nomor}</span> · {jml(r.jumlah)} kegiatan · {cair ? "bruto" : "total"} {rupiah(r.total)}
+                {cair && ` · dibayarkan ${rupiah(r.total - pajak)}`}
               </>
             )}
           </p>
         </div>
-        {bisa && !semu && (
-          <button type="button" className="btn danger sm" disabled={terkunci} onClick={onBatal} title={terkunci ? "Batalkan rekap pengesahannya terlebih dahulu" : undefined}>
-            <Icon name="close" />
-            Batalkan rekap
-          </button>
-        )}
       </div>
 
       <dl className="info-rekap-detail">
@@ -1799,7 +1726,7 @@ function DetailRekap({
         <div>
           <dt>Dibuat oleh</dt>
           <dd>
-            {semu ? "Otomatis saat belanja dicatat" : infoPengguna(r.dibuatOleh).nama}
+            {semu ? "Otomatis setelah pajaknya divalidasi" : infoPengguna(r.dibuatOleh).nama}
             {!semu && <small>{tanggalJam(r.dibuatPada)}</small>}
           </dd>
         </div>
@@ -1819,33 +1746,24 @@ function DetailRekap({
           </span>
         </p>
       )}
-      {terkunci && (
-        <p className="info-akses">
-          <Icon name="lock" />
-          <span>
-            {r.dariPengesahan
-              ? `Rekap ini dibuat otomatis mengikuti ${r.dariPengesahan}. Untuk membatalkannya, batalkan rekap pengesahan tersebut — rekap pencairan ini ikut terhapus.`
-              : `Rekap ini tidak bisa dibatalkan karena sebagian kegiatannya sudah disahkan (${nomorSah.join(", ")}). Batalkan rekap pengesahannya terlebih dahulu.`}
-          </span>
-        </p>
-      )}
-
       <section className="ada-paginasi" ref={hal.ref} aria-label="Kegiatan dalam rekap">
       <div className="tw stack">
-        <table className="tabel-kegiatan">
+        <table className={`tabel-kegiatan ${cair ? "tabel-netto" : ""}`}>
           <thead>
             <tr>
-              <KepalaKegiatan tanpaDana />
+              <KepalaKegiatan tanpaDana nilai={cair ? "Nilai Bruto" : undefined} />
+              {cair && <KepalaNetto />}
               <th>{kolomAkhir}</th>
             </tr>
           </thead>
           <tbody>
             {dok.length === 0 ? (
-              <EmptyRow cols={kolomKegiatan(true) + 1}>Rincian kegiatan rekap ini tidak ditemukan.</EmptyRow>
+              <EmptyRow cols={kolomKegiatan(true) + (cair ? 3 : 1)}>Rincian kegiatan rekap ini tidak ditemukan.</EmptyRow>
             ) : (
               hal.tampil.map((k) => (
                 <tr key={k.id}>
                   <SelKegiatan k={k} tanpaDana />
+                  {cair && <SelNetto k={k} pajak={potongan(k)} />}
                   <td data-label={kolomAkhir}>
                     {cair ? (
                       k.pengesahan ? (
@@ -1861,7 +1779,9 @@ function DetailRekap({
                     ) : (
                       <InfoPencairan k={k} />
                     )}
+                    <TandaPerubahan k={k} />
                     <span className="ikon-aksi aksi-langsung">
+                      <TombolPerubahan k={k} />
                       <TombolCetak k={k} onClick={() => setDicetak(k)} />
                     </span>
                   </td>
@@ -1877,6 +1797,7 @@ function DetailRekap({
                   {hal.jumlahHalaman > 1 && <span className="note"> (semua halaman)</span>}
                 </td>
                 <td className="r num">{rupiah(totalNilai(dok))}</td>
+                {cair && <JumlahNetto bruto={totalNilai(dok)} pajak={pajak} />}
                 <td />
               </tr>
             </tfoot>
@@ -1887,69 +1808,5 @@ function DetailRekap({
       </section>
       {dicetak && <CetakKegiatan k={dicetak} onClose={() => setDicetak(null)} />}
     </>
-  );
-}
-
-/* ---------- Konfirmasi batal rekap (wajib alasan, tercatat di Riwayat Aktivitas) ---------- */
-function KonfirmasiBatal({ r, jenis, onClose, onBatal }: { r: Rekap; jenis: JenisRekap; onClose: () => void; onBatal: () => void }) {
-  const K = KONFIG[jenis];
-  const { batalRekap, toast, rekap } = useStore();
-  const [alasan, setAlasan] = useState("");
-  const cairIkut = jenis === "pengesahan" ? rekap.find((x) => x.jenisRekap === "pencairan" && x.dariPengesahan === r.nomor) : undefined;
-
-  return (
-    <Modal
-      title={`Batalkan ${labelRekap(r)}?`}
-      description={`${jml(r.jumlah)} kegiatan dalam rekap ini kembali ke ${K.daftar}. Nomor ${r.nomor} tidak dipakai lagi; pembatalan dan alasannya tercatat di Riwayat Aktivitas.${
-        cairIkut ? ` Rekap pencairan otomatis ${cairIkut.nomor} ikut dibatalkan; belanja RM-nya kembali ke baris Pencairan otomatis.` : ""
-      }`}
-      submitLabel="Batalkan rekap"
-      bahaya
-      onSubmit={async () => {
-        if (alasan.trim().length < 5) {
-          toast("Tuliskan alasan pembatalan (minimal 5 karakter)");
-          return;
-        }
-        if (!(await batalRekap(jenis, r.nomor, alasan))) return;
-        toast(`${labelRekap(r)} (${r.nomor}) dibatalkan · ${jml(r.jumlah)} kegiatan kembali ke ${K.daftar}`);
-        onBatal();
-      }}
-      onClose={onClose}
-    >
-      <div className="full ringkas">
-        <div>
-          <span>Nomor rekap</span>
-          <b className="mono">{r.nomor}</b>
-        </div>
-        <div>
-          <span>Tanggal {K.proses}</span>
-          <b>{tanggal(r.tanggal)}</b>
-        </div>
-        <div>
-          <span>Sumber dana</span>
-          <b>
-            {r.dana}
-            {r.jenisBayar ? ` · ${r.jenisBayar}` : ""}
-          </b>
-        </div>
-        {r.referensi && (
-          <div>
-            <span>{K.refSingkat}</span>
-            <b className="mono">{r.referensi}</b>
-          </div>
-        )}
-        <div>
-          <span>Jumlah kegiatan</span>
-          <b>{jml(r.jumlah)}</b>
-        </div>
-        <div className="total">
-          <span>Total</span>
-          <b className="num">{rupiah(r.total)}</b>
-        </div>
-      </div>
-      <Field label="Alasan pembatalan" full>
-        <textarea rows={2} value={alasan} onChange={(e) => setAlasan(e.target.value)} placeholder="mis. Salah pilih kegiatan, SP2D belum terbit" />
-      </Field>
-    </Modal>
   );
 }

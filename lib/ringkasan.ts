@@ -1,7 +1,7 @@
 /**
  * Angka kartu "Belanja BLU / RM" di Dashboard, dihitung dengan aturan yang sama seperti kartu di menunya:
  *   Total Belanja    = semua paket Kwitansi & SPK di menu Belanja (sejak Nota Dinas) + honorarium, gaji, remunerasi, perjadin & invoice
- *                      yang dicatat langsung di menu Pencairan
+ *                      yang dicatat tanpa pengadaan
  *   Nilai Pencairan  = "Sudah dicairkan" di menu Pencairan (tetap dihitung setelah disahkan)
  *   Nilai Pengesahan = "Sudah disahkan" di menu Pengesahan
  */

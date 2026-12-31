@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * Formulir catat / ubah dokumen belanja dan konfirmasi hapusnya (menu Pencairan & Pengesahan).
+ * Formulir catat / ubah dokumen belanja dan konfirmasi hapusnya (menu Belanja).
  *   `langsung`      : honorarium, gaji, remunerasi, perjadin & invoice, tanpa paket pengadaan (izin belanja.langsung);
  *                     penerimanya per nama dari Referensi → Nominatif Pegawai & Narasumber (components/IsianPenerima.tsx),
  *                     khusus invoice dari Referensi → Penyedia
@@ -14,7 +14,7 @@ import IsianPenerima, { hitungPenerima, type PilihanPenerima } from "@/component
 import { useStore, type KegiatanBaru } from "@/components/StoreProvider";
 import { CatatanMakTahun, useMakTahun } from "@/components/usePokTahun";
 import { Field, InputRupiah, Modal } from "@/components/ui";
-import { JENIS_DOKUMEN, adalahLangsung, akunSesuaiDana, cairOtomatis, infoJenisDokumen, memakaiPenerima, tahunTanggal, type Dana } from "@/lib/data";
+import { JENIS_DOKUMEN, adalahLangsung, akunSesuaiDana, cairOtomatis, infoJenisDokumen, lolosPajak, memakaiPenerima, tahunTanggal, type Dana } from "@/lib/data";
 import { rupiah, tanggalBaru, terbilang } from "@/lib/format";
 import { akunDariMak } from "@/lib/mak";
 import { PesanGanda } from "@/components/IsianDokumen";
@@ -29,7 +29,7 @@ export function KonfirmasiHapus({ k, onClose }: { k: Kegiatan; onClose: () => vo
   return (
     <Modal
       title={`Hapus ${k.id}?`}
-      description="Dokumen akan hilang dari daftar belanja serta daftar pencairan/pengesahan. Isi dokumen dan alasan penghapusan tetap tersimpan di Riwayat Aktivitas."
+      description="Dokumen akan hilang dari menu Belanja dan Pajak. Isi dokumen dan alasan penghapusan tetap tersimpan di Riwayat Aktivitas."
       submitLabel="Hapus dokumen"
       bahaya
       onSubmit={async () => {
@@ -182,11 +182,7 @@ export default function FormBelanja({
     } else {
       const baru = await tambahKegiatan(data);
       if (!baru) return;
-      toast(
-        cairOtomatis(data.dana)
-          ? `${baru.id} tersimpan di tabel ${data.dana} · dicairkan otomatis dan masuk Daftar Pengesahan`
-          : `${baru.id} tersimpan di tabel ${data.dana} dan masuk Daftar Pencairan`,
-      );
+      toast(`${baru.id} tersimpan di tabel ${data.dana} dan masuk ${lolosPajak(baru) ? (cairOtomatis(baru.dana) ? "Pengesahan (dicairkan otomatis)" : "Daftar Pencairan") : "menu Pajak"}`);
     }
     // dokumen tersimpan langsung terlihat: tahun anggaran mengikuti tanggal dokumennya
     if (tahunTanggal(data.tanggal) !== tahunAktif) pilihTahun(tahunTanggal(data.tanggal));
@@ -200,8 +196,8 @@ export default function FormBelanja({
         awal
           ? "Dokumen masih bisa diubah selama belum dicairkan (RM: belum disahkan). Setiap perubahan tercatat di Riwayat Aktivitas beserta nilai sebelum dan sesudahnya."
           : langsung
-            ? "Dicatat langsung tanpa paket pengadaan dan tanpa validasi PPK & Pejabat Pengadaan. Setelah disimpan, dokumen BLU masuk Daftar Pencairan, sedangkan dokumen RM dianggap sudah dicairkan dan langsung masuk Daftar Pengesahan. Hanya Anda yang dapat mengubah atau menghapusnya selama belum diproses."
-            : "Isi rincian dokumen belanja kebutuhan unit kerja. Setelah disimpan, dokumen BLU masuk Daftar Pencairan, sedangkan dokumen RM dianggap sudah dicairkan dan langsung masuk Daftar Pengesahan. Hanya Anda yang dapat mengubah atau menghapusnya selama belum dicairkan (RM: belum disahkan)."
+            ? "Dicatat langsung tanpa paket pengadaan dan tanpa validasi PPK & Pejabat Pengadaan. Setelah disimpan, dokumen masuk menu Pajak untuk dihitung dan divalidasi pajaknya; Perjadin tidak kena pajak, jadi langsung ke Pencairan. Hanya Anda yang dapat mengubah atau menghapusnya sebelum pajaknya divalidasi."
+            : "Isi rincian dokumen belanja kebutuhan unit kerja. Setelah disimpan, dokumen masuk menu Pajak. Hanya Anda yang dapat mengubah atau menghapusnya sebelum pajaknya divalidasi."
       }
       submitLabel={awal ? "Simpan Perubahan" : "Simpan Dokumen"}
       onSubmit={simpan}

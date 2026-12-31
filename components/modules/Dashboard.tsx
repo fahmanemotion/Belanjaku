@@ -43,6 +43,7 @@ import type { JenisDokumen } from "@/lib/types";
 import { JUMLAH_KOLOM_KEGIATAN, KepalaKegiatan, SelKegiatan } from "@/components/KolomKegiatan";
 import { desimal, hariIni, rupiah, rupiahSingkat, tanggalJam, tanggalPanjang } from "@/lib/format";
 import type { BarisPok, DataPok, InfoMak } from "@/lib/mak";
+import { NAMA_POSISI } from "@/lib/pengadaan";
 
 const LABEL_FILTER: Record<FilterDana, string> = { Gabung: "RM + BLU", RM: "Rupiah Murni", BLU: "PNBP BLU" };
 
@@ -469,7 +470,7 @@ function TabelKegiatan({ judul, tahun }: { judul: ReactNode; tahun: number }) {
         <div>
           {judul}
           <p className="sub">
-            TA {tahun} · {jml(baris.length)} kegiatan masuk Pencairan · total {rupiah(total)}
+            TA {tahun} · {jml(baris.length)} kegiatan masuk dari Belanja · total {rupiah(total)}
             {sumber !== "Semua" && ` · ${sumber}`}
             {jenisBel !== "Semua" && ` · ${NAMA_JENIS_BELANJA[jenisBel]}`}
             {dok !== "Semua" && ` · ${dok}`}
@@ -523,7 +524,7 @@ function TabelKegiatan({ judul, tahun }: { judul: ReactNode; tahun: number }) {
                 <tr key={k.id}>
                   <SelKegiatan k={k} />
                   <td data-label="Status">
-                    <Status tone={TONE_BELANJA[k.status]}>{k.status}</Status>
+                    <Status tone={TONE_BELANJA[k.status]}>{NAMA_POSISI[k.status]}</Status>
                     {(k.pengesahan ?? k.pencairan) && <span className="status-rekap mono">{(k.pengesahan ?? k.pencairan)?.nomor}</span>}
                   </td>
                 </tr>

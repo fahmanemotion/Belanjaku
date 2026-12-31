@@ -1,29 +1,56 @@
 "use client";
 
 /**
- * Lonceng pengingat di bilah atas. Isinya dihitung langsung dari data paket (tidak disimpan), jadi hilang sendiri setelah dikerjakan:
+ * Lonceng pengingat di bilah atas. Isinya dihitung langsung dari datanya (tidak disimpan), jadi hilang sendiri setelah dikerjakan:
  *   PPK & Pejabat Pengadaan : paket yang menunggu validasinya, dan (tanpa angka) paket yang sedang dikerjakan
  *   Operator Pengadaan      : paket yang dikembalikan untuk diperbaiki, dan baris Belanja yang menunggu HPS
+ *   Operator Pajak          : kegiatan yang menunggu validasi pajak
+ *   Semua petugas           : pengajuan perubahan yang tahapnya menjadi tugasnya, atau yang harus diperbaikinya
  */
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import Icon from "./Icon";
+import Icon, { type IconName } from "./Icon";
 import { useStore } from "./StoreProvider";
-import { adalahOperator, danaPeran, type Dana } from "@/lib/data";
+import { useHakPerubahan } from "./Perubahan";
+import { adalahOperator, danaPeran, menungguDi, tahunTanggal, type Dana } from "@/lib/data";
 import { belumTervalidasi, validasiSaya } from "@/lib/pengadaan";
+import { MENU_TAHAP, tahapTerakhir } from "@/lib/perubahan";
 import type { BarisBelanja } from "@/lib/satuBaris";
-import type { Paket, Pengguna } from "@/lib/types";
+import type { Kegiatan, Paket, Pengguna } from "@/lib/types";
 
-type Jenis = "validasi" | "perbaiki" | "hps" | "jalan";
+type Jenis = "validasi" | "perbaiki" | "ubah" | "buka" | "pajak" | "hps" | "jalan";
 export interface ButirPengingat {
   kunci: string;
   jenis: Jenis;
-  alur: Paket["alur"];
+  /** mis. Kwitansi, Kontrak, kegiatan */
+  apa: string;
+  ikon: IconName;
+  href: string;
   dana: Dana;
   tahun: number;
   jumlah: number;
 }
-const TEKS: Record<Jenis, string> = { validasi: "menunggu validasi Anda", perbaiki: "dikembalikan, perlu diperbaiki", hps: "menunggu upload HPS", jalan: "sedang dikerjakan" };
+const TEKS: Record<Jenis, string> = {
+  validasi: "menunggu validasi Anda",
+  perbaiki: "dikembalikan, perlu diperbaiki",
+  ubah: "dibuka untuk Anda perbaiki",
+  buka: "diajukan perubahannya, menunggu Anda",
+  pajak: "menunggu validasi pajak",
+  hps: "menunggu upload HPS",
+  jalan: "sedang dikerjakan",
+};
+const URUT: Jenis[] = ["validasi", "perbaiki", "ubah", "buka", "pajak", "hps", "jalan"];
+/** satu butir per jenis, sumber dana, dan tahun */
+function kelompokkan(xs: Omit<ButirPengingat, "kunci" | "jumlah">[]): ButirPengingat[] {
+  const peta = new Map<string, ButirPengingat>();
+  for (const x of xs) {
+    const kunci = [x.jenis, x.href, x.apa, x.dana, x.tahun].join("|");
+    const b = peta.get(kunci);
+    if (b) b.jumlah++;
+    else peta.set(kunci, { ...x, kunci, jumlah: 1 });
+  }
+  return [...peta.values()].sort((a, b) => URUT.indexOf(a.jenis) - URUT.indexOf(b.jenis) || b.tahun - a.tahun || a.kunci.localeCompare(b.kunci));
+}
 
 export function susunPengingat(paket: Paket[], u: Pick<Pengguna, "id" | "peran">, baris: BarisBelanja[] = []): ButirPengingat[] {
   const admin = u.peran === "Administrator";
@@ -37,27 +64,42 @@ export function susunPengingat(paket: Paket[], u: Pick<Pengguna, "id" | "peran">
     const milik = p.ppkId === u.id || p.ppId === u.id || (danaSaya === p.dana && u.peran.startsWith("Pejabat") && p.tahap === 1);
     return milik && !belumTervalidasi(p) ? "jalan" : null;
   };
-  const peta = new Map<string, ButirPengingat>();
   const butir = [
     ...paket.map((p) => ({ p, jenis: jenisUntuk(p) })),
     ...(admin || adalahOperator(u.peran) ? baris.map((p) => ({ p, jenis: "hps" as const })) : []),
   ];
-  for (const { p, jenis } of butir) {
-    if (!jenis) continue;
-    const kunci = [jenis, p.alur, p.dana, p.tahun].join("|");
-    const b = peta.get(kunci) ?? { kunci, jenis, alur: p.alur, dana: p.dana as Dana, tahun: p.tahun, jumlah: 0 };
-    b.jumlah++;
-    peta.set(kunci, b);
-  }
-  const urut: Jenis[] = ["validasi", "perbaiki", "hps", "jalan"];
-  return [...peta.values()].sort((a, b) => urut.indexOf(a.jenis) - urut.indexOf(b.jenis) || b.tahun - a.tahun || a.kunci.localeCompare(b.kunci));
+  return kelompokkan(
+    butir.flatMap(({ p, jenis }) =>
+      jenis ? [{ jenis, apa: p.alur, ikon: jenis === "hps" ? "upload" : p.alur === "Kontrak" ? "contract" : "box", href: "/belanja", dana: p.dana as Dana, tahun: p.tahun }] : [],
+    ),
+  );
+}
+
+/** Kegiatan yang menunggu validasi pajak, dan pengajuan perubahan yang menunggu pengguna ini */
+export function pengingatKegiatan(kegiatan: Kegiatan[], u: Pick<Pengguna, "id" | "peran">, bisaBuka: (k: Kegiatan) => boolean): ButirPengingat[] {
+  const pajak = u.peran === "Operator Pajak" || u.peran === "Administrator";
+  return kelompokkan(
+    kegiatan.flatMap((k): Omit<ButirPengingat, "kunci" | "jumlah">[] => {
+      const dasar = { apa: "kegiatan", dana: k.dana as Dana, tahun: tahunTanggal(k.tanggal) };
+      if (k.perubahan)
+        return k.perubahan.status === "Diperbaiki"
+          ? k.dibuatOleh === u.id
+            ? [{ ...dasar, jenis: "ubah", ikon: "undo", href: "/belanja" }]
+            : []
+          : bisaBuka(k)
+            ? [{ ...dasar, jenis: "buka", ikon: "undo", href: MENU_TAHAP[tahapTerakhir(k)] }]
+            : [];
+      return pajak && menungguDi(k) === "Pajak" ? [{ ...dasar, jenis: "pajak", ikon: "percent", href: "/pajak" }] : [];
+    }),
+  );
 }
 
 export default function Pengingat() {
-  const { paket, barisBelanja, penggunaAktif, tahunAktif, pilihDana, pilihTahun } = useStore();
+  const { paket, kegiatan, barisBelanja, penggunaAktif, tahunAktif, pilihDana, pilihTahun } = useStore();
   const [buka, setBuka] = useState(false);
   const wrap = useRef<HTMLDivElement>(null);
-  const butir = susunPengingat(paket, penggunaAktif, barisBelanja);
+  const hak = useHakPerubahan();
+  const butir = [...pengingatKegiatan(kegiatan, penggunaAktif, hak.buka), ...susunPengingat(paket, penggunaAktif, barisBelanja)].sort((a, b) => URUT.indexOf(a.jenis) - URUT.indexOf(b.jenis));
   const perlu = butir.filter((b) => b.jenis !== "jalan").reduce((s, b) => s + b.jumlah, 0);
 
   useEffect(() => {
@@ -92,7 +134,7 @@ export default function Pengingat() {
           {butir.map((b) => (
             <Link
               key={b.kunci}
-              href="/belanja"
+              href={b.href}
               className={`pengingat-butir ${b.jenis}`}
               onClick={() => {
                 pilihDana(b.dana);
@@ -100,10 +142,10 @@ export default function Pengingat() {
                 setBuka(false);
               }}
             >
-              <Icon name={b.jenis === "hps" ? "upload" : b.alur === "Kontrak" ? "contract" : "box"} />
+              <Icon name={b.ikon} />
               <span>
                 <b>
-                  {b.jumlah} {b.alur} {b.dana}
+                  {b.jumlah} {b.apa} {b.dana}
                 </b>{" "}
                 {TEKS[b.jenis]}
                 {b.tahun !== tahunAktif && ` (TA ${b.tahun})`}

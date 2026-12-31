@@ -4,17 +4,18 @@
  * Validasi tahap akhir Kwitansi & Kontrak — dipakai bersama kedua modul.
  *
  * Dokumen boleh dikerjakan Operator Pengadaan atau PPK / Pejabat Pengadaan sendiri. Setelah lengkap, Pejabat Pengadaan dan PPK
- * paket itu mencentangnya (satu per satu atau semua) lalu Validasi; setelah keduanya, paket masuk Pencairan (RM: Pengesahan).
+ * paket itu mencentangnya (satu per satu atau semua) lalu Validasi; setelah keduanya, paket masuk menu Pajak.
  * Yang keliru dikembalikan dengan catatan dan harus disimpan ulang sebelum bisa divalidasi. Database memeriksa ulang semuanya.
  */
 import { useState } from "react";
 import Icon from "@/components/Icon";
 import { useStore } from "@/components/StoreProvider";
 import { Field, Modal } from "@/components/ui";
-import { tujuanBelanja, type Dana } from "@/lib/data";
+import { TandaPerubahan, TombolPerubahan } from "@/components/Perubahan";
+import { TUJUAN_VALIDASI, type Dana } from "@/lib/data";
 import { rupiah, tanggalJam } from "@/lib/format";
 import { NAMA_BAGIAN, belumTervalidasi, nilaiPaket, sebutBagian, sisaValidasi, validasiSaya } from "@/lib/pengadaan";
-import type { BagianValidasi, Paket } from "@/lib/types";
+import type { BagianValidasi, Kegiatan, Paket } from "@/lib/types";
 
 /** Keterangan di kolom Tahap: apa yang ditunggu paket yang dokumennya sudah lengkap */
 export function StatusValidasi({ p }: { p: Paket }) {
@@ -70,13 +71,15 @@ export function CatatanUbah({ p, harga }: { p: Paket; /** harga tahap berikutnya
   );
 }
 
-/** Di bawah tahap akhir paket yang sudah divalidasi: cara membuka lagi tahap-tahapnya */
-export function CatatanTerkunci({ p, bisaBatal }: { p: Paket; bisaBatal: boolean }) {
+/** Di bawah tahap akhir paket yang sudah divalidasi: dokumennya terkunci, hanya terbuka lewat pengajuan perubahan */
+export function CatatanTerkunci({ p, k }: { p: Paket; k?: Kegiatan }) {
   if (!p.pengajuanId) return null;
   return (
-    <p className="tahap-tunggu">
-      Sudah divalidasi, jadi tahap sebelumnya terkunci. Bila ada yang harus diubah, {bisaBatal ? "klik Batalkan di tahap ini" : "minta PPK membatalkan tahap ini"} lebih dulu.
-    </p>
+    <div className="tahap-tunggu terkunci">
+      <span>Sudah divalidasi, jadi dokumennya terkunci. Bila ada yang harus diubah, ajukan perubahan; tahapnya dibuka satu per satu dari yang terakhir.</span>
+      {k && <TandaPerubahan k={k} />}
+      {k && <TombolPerubahan k={k} teks />}
+    </div>
   );
 }
 
@@ -170,19 +173,18 @@ export function BarValidasi({ c, dana, satuan }: { c: Centang; dana: Dana; satua
 function KonfirmasiValidasi({ isi, onClose, onSelesai }: { isi: Paket[]; onClose: () => void; onSelesai: () => void }) {
   const { penggunaAktif, validasiPaket, toast } = useStore();
   const admin = penggunaAktif.peran === "Administrator";
-  const tujuan = tujuanBelanja(isi[0].dana);
-  /** yang masih ditunggu sesudah pengguna ini memvalidasi; kosong = langsung masuk Pencairan */
+  /** yang masih ditunggu sesudah pengguna ini memvalidasi; kosong = langsung masuk menu Pajak */
   const sesudah = (p: Paket): BagianValidasi[] => sisaValidasi(p).filter((b) => !validasiSaya(p, penggunaAktif).includes(b));
   return (
     <Modal
       title={isi.length === 1 ? `Validasi ${isi[0].id}?` : `Validasi ${isi.length} paket?`}
-      description={`Pastikan isi dokumennya sudah benar. Setelah divalidasi Pejabat Pengadaan dan PPK, paket masuk ${tujuan}.${admin ? " Sebagai Administrator, Anda memvalidasi semua bagian yang tersisa." : ""}`}
+      description={`Pastikan isi dokumennya sudah benar. Setelah divalidasi Pejabat Pengadaan dan PPK, paket masuk ${TUJUAN_VALIDASI}.${admin ? " Sebagai Administrator, Anda memvalidasi semua bagian yang tersisa." : ""}`}
       submitLabel="Ya, dokumennya benar"
       onSubmit={async () => {
         const r = await validasiPaket(isi.map((p) => p.id));
         if (!r) return;
         const tunggu = r.paket.length - r.masuk;
-        toast([r.masuk > 0 && `${r.masuk} paket masuk ${tujuan}`, tunggu > 0 && `${tunggu} paket divalidasi, menunggu ${sebutBagian(sisaValidasi(r.paket.find((p) => !p.pengajuanId)!))}`].filter(Boolean).join(" · "));
+        toast([r.masuk > 0 && `${r.masuk} paket masuk ${TUJUAN_VALIDASI}`, tunggu > 0 && `${tunggu} paket divalidasi, menunggu ${sebutBagian(sisaValidasi(r.paket.find((p) => !p.pengajuanId)!))}`].filter(Boolean).join(" · "));
         onSelesai();
       }}
       onClose={onClose}
@@ -193,7 +195,7 @@ function KonfirmasiValidasi({ isi, onClose, onSelesai }: { isi: Paket[]; onClose
             <span>
               <b>{p.pekerjaan}</b>
               <small>
-                <span className="mono">{p.id}</span> · {sesudah(p).length ? `lalu menunggu ${sebutBagian(sesudah(p))}` : `langsung masuk ${tujuan}`}
+                <span className="mono">{p.id}</span> · {sesudah(p).length ? `lalu menunggu ${sebutBagian(sesudah(p))}` : `langsung masuk ${TUJUAN_VALIDASI}`}
               </small>
             </span>
             <b className="num">{rupiah(nilaiPaket(p))}</b>
@@ -240,7 +242,7 @@ export function LangkahValidasi({ no, p }: { no: number; p: Paket }) {
   const [form, setForm] = useState<"validasi" | "kembali" | null>(null);
   const tunggu = belumTervalidasi(p);
   const saya = boleh("pengadaan.validasi") ? validasiSaya(p, penggunaAktif) : [];
-  // pejabat yang sudah memvalidasi pun masih bisa mengembalikan selama paket belum masuk Pencairan
+  // pejabat yang sudah memvalidasi pun masih bisa mengembalikan selama paket belum masuk menu Pajak
   const bisaKembali = boleh("pengadaan.validasi") && tunggu && !p.validasi?.kembali && (penggunaAktif.peran === "Administrator" || p.ppkId === penggunaAktif.id || p.ppId === penggunaAktif.id);
   const status = p.pengajuanId ? "selesai" : tunggu ? "berjalan" : "belum";
   const baris = (b: BagianValidasi, id?: string) => {
@@ -281,7 +283,7 @@ export function LangkahValidasi({ no, p }: { no: number; p: Paket }) {
             {baris("ppk", p.ppkId)}
           </dl>
         ) : (
-          <p className="tahap-tunggu">Setelah dokumennya lengkap, Pejabat Pengadaan dan PPK memeriksa lalu memvalidasi; paket kemudian masuk {tujuanBelanja(p.dana)}.</p>
+          <p className="tahap-tunggu">Setelah dokumennya lengkap, Pejabat Pengadaan dan PPK memeriksa lalu memvalidasi; paket kemudian masuk {TUJUAN_VALIDASI}.</p>
         )}
         {(saya.length > 0 || bisaKembali) && (
           <div className="tahap-aksi">

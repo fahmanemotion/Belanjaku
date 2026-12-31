@@ -19,7 +19,6 @@
  * Dasar pengenaan = nilai kegiatan sebelum PPN. Kwitansi & Kontrak membawa keterangan PPN dari paketnya; yang tanpa PPN tidak dipotong PPN.
  * Batas nilai juga dibandingkan dengan nilai sebelum PPN. PPN 12% × 11/12 = 11% dari nilai sebelum PPN.
  */
-import { sudahDicairkan } from "./data";
 import { desimal, rupiah } from "./format";
 import { PERSEN_PPN } from "./pengadaan";
 import type { JnsPkr, Kegiatan, Paket } from "./types";
@@ -186,11 +185,12 @@ export interface PajakBelanja {
   pphNilai?: number;
   /** nilai kegiatan saat pajaknya disimpan */
   nilaiDasar: number;
+  /** hasil hitungan aturan yang dikunci saat divalidasi, bukan tulisan Operator Pajak */
+  dariAturan?: boolean;
 }
 export type IsianPajak = Pick<PajakBelanja, "ppnPersen" | "pphJenis" | "pphPersen" | "pphNilai">;
-
-/** Masuk rekap pajak: sudah dicairkan (belanja RM dicairkan otomatis) dan bukan Perjadin */
-export const masukRekapPajak = (k: Pick<Kegiatan, "dana" | "pencairan" | "jenisDokumen">) => sudahDicairkan(k) && k.jenisDokumen !== "Perjadin";
+/** Yang dikirim saat validasi: potongan yang sedang tampil beserta nilai kegiatan yang menjadi dasarnya */
+export type PajakDivalidasi = IsianPajak & { id: string; nilai: number; aturan: boolean };
 
 /** Keterangan di luar kegiatannya sendiri yang ikut menentukan pajaknya */
 export interface KeteranganPajak {
@@ -255,7 +255,7 @@ export interface HasilPajak {
   rincian?: RincianPph21[];
 }
 
-export function hitungPajak(k: Kegiatan, aturan: AturanPajak, simpan?: IsianPajak & { nilaiDasar?: number }, ket: KeteranganPajak = {}): HasilPajak {
+export function hitungPajak(k: Kegiatan, aturan: AturanPajak, simpan?: IsianPajak & Partial<Pick<PajakBelanja, "nilaiDasar" | "dariAturan">>, ket: KeteranganPajak = {}): HasilPajak {
   const kelompok = kelompokPajak(k, ket);
   const a = aturan[kelompok];
   const adaPpn = ppnPaket(ket.paket);
@@ -268,7 +268,7 @@ export function hitungPajak(k: Kegiatan, aturan: AturanPajak, simpan?: IsianPaja
 
   if (simpan) {
     const dalam = simpan.ppnPersen > 0 ? simpan.ppnPersen : adaPpn ? PERSEN_PPN : 0;
-    return susun({ cara: "manual", dpp: sebelumPpn(k.nilai, dalam), ppnPersen: simpan.ppnPersen, pphJenis: simpan.pphJenis, pphPersen: simpan.pphPersen }, dalam, simpan.pphNilai);
+    return susun({ cara: simpan.dariAturan ? "aturan" : "manual", dpp: sebelumPpn(k.nilai, dalam), ppnPersen: simpan.ppnPersen, pphJenis: simpan.pphJenis, pphPersen: simpan.pphPersen }, dalam, simpan.pphNilai);
   }
   const dalam = adaPpn === null ? (a.cara === "aturan" ? a.ppn : 0) : adaPpn ? PERSEN_PPN : 0;
   const dpp = sebelumPpn(k.nilai, dalam);
@@ -292,6 +292,17 @@ export function hitungPajak(k: Kegiatan, aturan: AturanPajak, simpan?: IsianPaja
     dalam,
   );
 }
+
+/** Potongan satu kegiatan untuk validasi; "belum" tidak bisa divalidasi */
+export const isiValidasi = (k: Kegiatan, h: HasilPajak): PajakDivalidasi => ({
+  id: k.id,
+  nilai: k.nilai,
+  aturan: h.cara === "aturan",
+  ppnPersen: h.ppnPersen,
+  pphJenis: h.pphJenis,
+  // beda golongan = tidak ada satu persen, jadi jumlahnya yang dikunci
+  ...(h.pphPersen === undefined ? { pphNilai: h.pph } : { pphPersen: h.pphPersen }),
+});
 
 /** 1.5 → "1,5%" */
 export const persen = (n: number) => `${desimal(n, 2)}%`;

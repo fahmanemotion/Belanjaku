@@ -67,12 +67,13 @@ interface BarisVPengajuan {
   pencairan_jenis: JenisPencairan | null;
   pengesahan_nomor: string | null;
   pengesahan_tanggal: string | null;
-  /** kolom baru v22 (kosong bila database belum diperbarui) */
-  paket_id?: string | null;
+  paket_id: string | null;
+  pajak_validasi: Kegiatan["pajak"] | null;
+  perubahan: Kegiatan["perubahan"] | null;
 }
 
 export function keKegiatan(r: BarisVPengajuan): Kegiatan {
-  return {
+  return rapikanKegiatan({
     id: r.id,
     uraian: r.uraian,
     noDokumen: r.no_dokumen,
@@ -85,16 +86,18 @@ export function keKegiatan(r: BarisVPengajuan): Kegiatan {
     unit: r.unit,
     nilai: Number(r.nilai),
     tanggal: r.tanggal,
-    status: statusBelanja(r.dana, r.status),
+    status: r.status,
+    pajak: r.pajak_validasi ?? undefined,
+    perubahan: r.perubahan ?? undefined,
     dibuatOleh: r.dibuat_oleh,
     pencairan: r.pencairan_nomor ? { nomor: r.pencairan_nomor, tanggal: r.pencairan_tanggal!, jenis: r.pencairan_jenis! } : undefined,
     pengesahan: r.pengesahan_nomor ? { nomor: r.pengesahan_nomor, tanggal: r.pengesahan_tanggal! } : undefined,
     paketId: r.paket_id ?? undefined,
-  };
+  });
 }
 
-/** Dokumen hasil RPC (sudah berbentuk Kegiatan; angka dijamin number) */
-export const rapikanKegiatan = (k: Kegiatan): Kegiatan => ({ ...k, nilai: Number(k.nilai), status: statusBelanja(k.dana, k.status) });
+/** Dokumen hasil RPC (sudah berbentuk Kegiatan): angka dijamin number, statusnya mengikuti alur Belanja → Pajak → Pencairan → Pengesahan */
+export const rapikanKegiatan = (k: Kegiatan): Kegiatan => ({ ...k, nilai: Number(k.nilai), status: statusBelanja(k) });
 
 /** Rekap hasil RPC (sudah berbentuk Rekap; angka dijamin number) */
 export const rapikanRekap = (r: Rekap): Rekap => ({ ...r, jumlah: Number(r.jumlah), total: Number(r.total) });
@@ -273,10 +276,10 @@ export async function muatBlokir(sb: SupabaseClient): Promise<BlokirManual[]> {
 
 /** Potongan pajak yang ditulis per kegiatan, aturan pajak tiap tahun, dan hitungan PPh 21 tiap dokumen Honorarium */
 export async function muatPajak(sb: SupabaseClient): Promise<{ belanja: PajakBelanja[]; aturan: AturanPajakTahun[]; pph21: Pph21Dokumen[] }> {
-  type Baris = { pengajuan_id: string; ppn_persen: number; pph_jenis: string; pph_persen: number | null; pph_nilai: number | null; nilai_dasar: number };
+  type Baris = { pengajuan_id: string; ppn_persen: number; pph_jenis: string; pph_persen: number | null; pph_nilai: number | null; nilai_dasar: number; dari_aturan: boolean };
   const [belanja, aturan, pph21] = await Promise.all([
     ambilSemua<Baris>((dari, sampai) =>
-      sb.from("pajak_belanja").select("pengajuan_id, ppn_persen, pph_jenis, pph_persen, pph_nilai, nilai_dasar").order("pengajuan_id").range(dari, sampai),
+      sb.from("pajak_belanja").select("pengajuan_id, ppn_persen, pph_jenis, pph_persen, pph_nilai, nilai_dasar, dari_aturan").order("pengajuan_id").range(dari, sampai),
     ),
     sb.from("aturan_pajak").select("tahun, isi").order("tahun"),
     sb.rpc("pph21_honorarium"),
@@ -291,6 +294,7 @@ export async function muatPajak(sb: SupabaseClient): Promise<{ belanja: PajakBel
       pphPersen: b.pph_persen === null ? undefined : Number(b.pph_persen),
       pphNilai: b.pph_nilai === null ? undefined : Number(b.pph_nilai),
       nilaiDasar: Number(b.nilai_dasar),
+      dariAturan: b.dari_aturan,
     })),
     aturan: (aturan.data ?? []) as AturanPajakTahun[],
     pph21: (pph21.data ?? []) as Pph21Dokumen[],

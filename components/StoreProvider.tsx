@@ -42,7 +42,7 @@ import {
 import { susunBarisPok, susunDaftarMak, type BarisPok, type DataPok, type InfoMak } from "@/lib/mak";
 import { paguDariRpc, type PaguTarget } from "@/lib/target";
 import { terapkanBlokir } from "@/lib/blokir";
-import type { AturanPajakTahun, IsianPajak, PajakBelanja, Pph21Dokumen } from "@/lib/pajak";
+import type { AturanPajakTahun, IsianPajak, PajakBelanja, PajakDivalidasi, Pph21Dokumen } from "@/lib/pajak";
 import { nomorLangsung, nomorPaket, type NomorDipakai } from "@/lib/pengadaan";
 import { nomorMenunggu, type BarisBelanja, type IsianBaris } from "@/lib/satuBaris";
 import { wajibGantiSandi as perluGantiSandi, type StatusSandi } from "@/lib/sandi";
@@ -66,6 +66,7 @@ import type {
   Rekap,
   TargetPenarikan,
   BlokirManual,
+  TahapAlur,
 } from "@/lib/types";
 
 export type KegiatanBaru = Omit<Kegiatan, "id" | "status" | "pencairan" | "pengesahan" | "dibuatOleh" | "penyedia"> & {
@@ -191,6 +192,8 @@ interface StoreValue {
   pph21Honor: Pph21Dokumen[];
   /** tulis potongan pajak satu kegiatan; null = kembali mengikuti aturan (izin pajak.kelola). false bila gagal */
   simpanPajak: (id: string, isi: IsianPajak | null) => Promise<boolean>;
+  /** validasi pajak beberapa kegiatan sekaligus; potongannya dikunci dan kegiatannya maju ke Pencairan. Hasil = banyaknya, 0 = gagal */
+  validasiPajak: (isi: PajakDivalidasi[]) => Promise<number>;
 
   /* Sesi & hak akses */
   /** pemeriksaan sesi awal selesai (mencegah halaman login berkedip) */
@@ -228,11 +231,14 @@ interface StoreValue {
 
   /* Pencairan & Pengesahan (rekap berceklist) */
   buatRekap: (jenis: JenisRekap, ids: string[], isian: IsianRekap) => Promise<Rekap | null>;
-  batalRekap: (jenis: JenisRekap, nomor: string, alasan: string) => Promise<boolean>;
   /** sisa anggaran per MAK untuk kegiatan yang akan disahkan (pemeriksaan yang sama dengan saat Sahkan) */
   cekAnggaran: (ids: string[]) => Promise<{ ok: true; data: AnggaranMak[] } | { ok: false; pesan: string }>;
-  /** ganti MAK kegiatan yang belum disahkan (izin pengesahan.sahkan), mis. karena sisa anggaran MAK lama kurang */
-  gantiMak: (id: string, mak: string, alasan?: string) => Promise<Kegiatan | null>;
+  /** ajukan perubahan kegiatan yang sudah maju; satu-satunya jalan mundur (lib/perubahan.ts) */
+  ajukanPerubahan: (id: string, alasan: string) => Promise<Kegiatan | null>;
+  /** buka satu tahap terakhirnya; `null` = gagal, `kegiatan` kosong = paketnya kembali ke Belanja */
+  bukaPerubahan: (id: string, tahap: TahapAlur) => Promise<{ kegiatan?: Kegiatan } | null>;
+  /** tolak, hentikan, atau nyatakan selesai tanpa perubahan */
+  tutupPerubahan: (id: string, alasan: string) => Promise<boolean>;
 
   /* Pengadaan alur Kontrak (SPK): tahap 2–4 Pejabat Pengadaan, tahap 5–7 PPK (tahap 7 masuk Daftar Pencairan) */
   simpanNdKontrak: (id: string | null, data: IsianNdKontrak) => Promise<HasilPaket>;
@@ -246,7 +252,7 @@ interface StoreValue {
   simpanPesanan: (id: string, data: IsianPesanan) => Promise<HasilPaket>;
   simpanPembelian: (id: string, data: IsianPembelian) => Promise<HasilPaket>;
   simpanKwitansi: (id: string, data: IsianKwitansi) => Promise<HasilPaket>;
-  /** mundur satu tahap (isian tetap tersimpan); tahap 4 menghapus dokumen belanjanya */
+  /** mundur satu tahap selama paketnya belum selesai divalidasi (isian tetap tersimpan) */
   batalTahapPaket: (id: string, alasan: string) => Promise<Paket | null>;
 
   /* Menu Belanja: satu baris satu kegiatan */
@@ -261,7 +267,7 @@ interface StoreValue {
   /** lanjutkan SPK mulai tahap `dari`, satu atau beberapa tahap sekaligus (semua atau tidak sama sekali) */
   lanjutkanBelanja: (id: string, dari: number, tahap: Record<string, unknown>[], ubah?: Record<string, unknown>) => Promise<HasilPaket>;
   hapusPaket: (id: string, alasan: string) => Promise<boolean>;
-  /** PPK / Pejabat Pengadaan memvalidasi paket yang dokumennya lengkap; yang validasinya lengkap masuk Pencairan */
+  /** PPK / Pejabat Pengadaan memvalidasi paket yang dokumennya lengkap; yang validasinya lengkap masuk menu Pajak */
   validasiPaket: (ids: string[]) => Promise<{ paket: Paket[]; masuk: number } | null>;
   /** kembalikan dokumen untuk diperbaiki, dengan catatan */
   kembalikanPaket: (id: string, catatan: string) => Promise<boolean>;
@@ -792,7 +798,7 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
   };
 
   const izinUbah: StoreValue["izinUbah"] = (k) => {
-    if (k.paketId) return { boleh: false, alasan: `${k.id} terbit dari paket pengadaan ${k.paketId}; ubah atau batalkan lewat rincian paketnya di menu Belanja` };
+    if (k.paketId) return { boleh: false, alasan: `${k.id} terbit dari paket pengadaan ${k.paketId}; ubah lewat rincian paketnya di menu Belanja` };
     if (!bolehCatat(k.jenisDokumen))
       return { boleh: false, alasan: `Peran ${penggunaAktif.peran} tidak dapat mengubah atau menghapus dokumen ${k.jenisDokumen}` };
     // dokumen milik akun yang dihapus / nonaktif ditangani Administrator (sama dengan app.wajib_pemilik)
@@ -800,7 +806,8 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
     const ambilAlih = penggunaAktif.peran === "Administrator" && !!pencatat && (!pencatat.aktif || !!pencatat.dihapus);
     if (k.dibuatOleh !== penggunaAktif.id && !ambilAlih)
       return { boleh: false, alasan: `Hanya ${infoPengguna(k.dibuatOleh).nama} (pencatat dokumen) yang dapat mengubah atau menghapus ${k.id}` };
-    if (k.pencairan) return { boleh: false, alasan: `${k.id} sudah dicairkan pada ${k.pencairan.nomor} sehingga tidak bisa diubah atau dihapus` };
+    if (k.pencairan) return { boleh: false, alasan: `${k.id} sudah dicairkan pada ${k.pencairan.nomor}. Ajukan perubahan bila isinya harus diubah.` };
+    if (k.pajak) return { boleh: false, alasan: `Pajak ${k.id} sudah divalidasi. Ajukan perubahan bila isinya harus diubah.` };
     return { boleh: true };
   };
 
@@ -923,29 +930,57 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
     return true;
   };
 
-  const gantiMak: StoreValue["gantiMak"] = async (id, mak, alasan) => {
-    if (!wajib("pengesahan.sahkan", "mengganti MAK kegiatan")) return null;
-    const r = await rpc<{ pengajuan: Kegiatan; paket?: Paket | null; aktivitas: Aktivitas[] }>("ganti_mak_pengajuan", { p_id: id, p_mak: mak, p_alasan: alasan ?? null });
+  const validasiPajak: StoreValue["validasiPajak"] = async (isi) => {
+    if (!wajib("pajak.kelola", "memvalidasi pajak belanja")) return 0;
+    const r = await rpc<{ pengajuan: Kegiatan[]; aktivitas: Aktivitas[] }>("validasi_pajak", { p_data: isi });
+    if (!r) return 0;
+    // potongannya dimuat lebih dulu supaya nettonya sudah benar begitu kegiatannya pindah tabel
+    await segarkan.pajak().catch((e) => toast(pesanGalat(e)));
+    r.pengajuan.forEach((k) => pasangKegiatan(rapikanKegiatan(k)));
+    tambahLog(r.aktivitas);
+    return r.pengajuan.length;
+  };
+
+  /* ---------- Pengajuan perubahan ---------- */
+  const ajukanPerubahan: StoreValue["ajukanPerubahan"] = async (id, alasan) => {
+    const r = await rpc<{ pengajuan: Kegiatan; aktivitas: Aktivitas[] }>("ajukan_perubahan", { p_id: id, p_alasan: alasan.trim() });
     if (!r) return null;
     const k = rapikanKegiatan(r.pengajuan);
     pasangKegiatan(k);
-    if (r.paket) pasangPaket(rapikanPaket(r.paket)); // MAK paketnya ikut berganti
     tambahLog(r.aktivitas);
     return k;
   };
 
-  const batalRekap: StoreValue["batalRekap"] = async (jenis, nomor, alasan) => {
-    const cair = jenis === "pencairan";
-    if (!wajib(cair ? "pencairan.rekap" : "pengesahan.sahkan", "membatalkan rekap")) return false;
-    // Batal pengesahan RM ikut menghapus rekap pencairan otomatisnya (rekapPencairanBatal)
-    const r = await rpc<{ pengajuan: Kegiatan[]; aktivitas: Aktivitas[]; rekapPencairanBatal?: string[] }>(
-      cair ? "batal_rekap_pencairan" : "batal_rekap_pengesahan",
-      { p_nomor: nomor, p_alasan: alasan.trim() },
+  const bukaPerubahan: StoreValue["bukaPerubahan"] = async (id, tahap) => {
+    const r = await rpc<{
+      pengajuan?: Kegiatan;
+      /** Validasi dibuka: dokumen belanjanya ditarik, paketnya kembali ke Belanja */
+      pengajuanDihapus?: string;
+      paket?: Paket;
+      /** rekap yang isinya berkurang; `rekap` kosong = rekapnya ikut hilang karena tidak berisi lagi */
+      rekap: { jenis: JenisRekap; nomor: string; rekap: Rekap | null }[];
+      aktivitas: Aktivitas[];
+    }>("buka_perubahan", { p_id: id, p_tahap: tahap });
+    if (!r) return null;
+    setRekap((prev) =>
+      prev.flatMap((x) => {
+        const baru = r.rekap.find((y) => y.jenis === x.jenisRekap && y.nomor === x.nomor);
+        return !baru ? [x] : baru.rekap ? [rapikanRekap(baru.rekap)] : [];
+      }),
     );
+    if (r.pengajuanDihapus) setKegiatan((prev) => prev.filter((x) => x.id !== r.pengajuanDihapus));
+    if (r.paket) pasangPaket(rapikanPaket(r.paket));
+    const k = r.pengajuan && rapikanKegiatan(r.pengajuan);
+    if (k) pasangKegiatan(k);
+    tambahLog(r.aktivitas);
+    if (tahap === "Pajak") segarkan.pajak().catch(() => {});
+    return { kegiatan: k };
+  };
+
+  const tutupPerubahan: StoreValue["tutupPerubahan"] = async (id, alasan) => {
+    const r = await rpc<{ pengajuan: Kegiatan; aktivitas: Aktivitas[] }>("tutup_perubahan", { p_id: id, p_alasan: alasan.trim() });
     if (!r) return false;
-    const ikut = new Set(r.rekapPencairanBatal ?? []);
-    r.pengajuan.forEach((k) => pasangKegiatan(rapikanKegiatan(k)));
-    setRekap((prev) => prev.filter((x) => !(x.jenisRekap === jenis && x.nomor === nomor) && !(x.jenisRekap === "pencairan" && ikut.has(x.nomor))));
+    pasangKegiatan(rapikanKegiatan(r.pengajuan));
     tambahLog(r.aktivitas);
     return true;
   };
@@ -1046,11 +1081,10 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
     return { berubah: r.berubah };
   };
   const batalTahapPaket: StoreValue["batalTahapPaket"] = async (id, alasan) => {
-    const r = await rpc<{ paket: Paket; aktivitas: Aktivitas[]; pengajuanDihapus?: string }>("batal_tahap_paket", { p_id: id, p_alasan: alasan.trim() });
+    const r = await rpc<{ paket: Paket; aktivitas: Aktivitas[] }>("batal_tahap_paket", { p_id: id, p_alasan: alasan.trim() });
     if (!r) return null;
     const p = rapikanPaket(r.paket);
     pasangPaket(p);
-    if (r.pengajuanDihapus) setKegiatan((prev) => prev.filter((x) => x.id !== r.pengajuanDihapus));
     tambahLog(r.aktivitas);
     return p;
   };
@@ -1301,9 +1335,10 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
     hapusKegiatan,
     izinUbah,
     buatRekap,
-    batalRekap,
     cekAnggaran,
-    gantiMak,
+    ajukanPerubahan,
+    bukaPerubahan,
+    tutupPerubahan,
     simpanNdKontrak,
     simpanTahapKontrak,
     pengaturanDokumen,
@@ -1344,6 +1379,7 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
     aturanPajak,
     pph21Honor,
     simpanPajak,
+    validasiPajak,
     daftarMak,
     barisPok,
     cariMak,

@@ -3,7 +3,7 @@
  * Satu berkas berisi satu lembar per sumber dana (RM | BLU); isinya satu tahun anggaran, disaring menurut tanggal, jenis dokumen, dan status.
  * Hanya menyaring dan menyusun tabelnya; jendela pilihannya ada di components/UnduhRekap.tsx.
  */
-import { JENIS_DOKUMEN, NAMA_BULAN, NAMA_DANA, NOMOR_OTOMATIS, diTahun, labelRekap, sudahDicairkan, type Dana } from "./data";
+import { JENIS_DOKUMEN, NAMA_BULAN, NAMA_DANA, NOMOR_OTOMATIS, diTahun, labelRekap, menungguDi, sudahDicairkan, type Dana } from "./data";
 import { tanggal } from "./format";
 import { NAMA_POSISI, dikembalikan, namaTahap, nilaiPaket, posisiPaket, type Posisi } from "./pengadaan";
 import type { JenisRekap, Kegiatan, Paket, Rekap } from "./types";
@@ -17,7 +17,7 @@ export type AcuanTanggal = "proses" | "dokumen";
 
 export interface SaringanRekap {
   dana: Dana[];
-  /** jenis dokumen yang ikut (nilai Paket.alur di menu Belanja, Kegiatan.jenisDokumen di menu lain) */
+  /** jenis dokumen yang ikut (Kegiatan.jenisDokumen; paket memakai Paket.alur) */
   jenis: string[];
   /** "Semua" atau salah satu nilai opsiStatus */
   status: string;
@@ -34,22 +34,20 @@ export interface SumberRekap {
   rekap: Rekap[];
   namaUnit: (kode: string) => string;
   namaAkun: (kode: string) => string;
+  /** pajak yang sudah divalidasi, dipotong dari pembayarannya */
+  potongan: (k: Kegiatan) => number;
   /** penyedia paket yang belum terbit dokumen belanjanya */
   namaPenyedia: (id: string) => string | undefined;
 }
 
 export const JUDUL_MENU: Record<MenuRekap, string> = { belanja: "Belanja", pencairan: "Pencairan", pengesahan: "Pengesahan" };
 export const NAMA_ACUAN: Record<MenuRekap, Record<AcuanTanggal, string>> = {
-  belanja: { proses: "Tanggal nota dinas", dokumen: "Tanggal nota dinas" },
+  belanja: { proses: "Tanggal nota dinas / dokumen", dokumen: "Tanggal nota dinas / dokumen" },
   pencairan: { proses: "Tanggal pencairan", dokumen: "Tanggal dokumen" },
   pengesahan: { proses: "Tanggal pengesahan", dokumen: "Tanggal dokumen" },
 };
 
-/** Jenis dokumen di menu itu: Belanja hanya Kwitansi & SPK, sisanya dicatat langsung di Pencairan */
-export const opsiJenis = (menu: MenuRekap): { value: string; label: string }[] => {
-  const nama = (j: string) => (j === "Kontrak" ? "SPK / Kontrak" : j);
-  return JENIS_DOKUMEN.filter((j) => menu !== "belanja" || j.value === "Kwitansi" || j.value === "Kontrak").map((j) => ({ value: j.value, label: nama(j.value) }));
-};
+export const opsiJenis = (): { value: string; label: string }[] => JENIS_DOKUMEN.map((j) => ({ value: j.value, label: j.value === "Kontrak" ? "SPK / Kontrak" : j.value }));
 
 /** "Tunggu" = belum diproses di menu itu (belum punya tanggal prosesnya) */
 export const opsiStatus = (menu: MenuRekap): { value: string; label: string }[] =>
@@ -112,18 +110,18 @@ const KOLOM_KEGIATAN: Kolom[] = [
 const NILAI: Kolom = { nama: "Nilai (Rp)", lebar: 17, jenis: "uang" };
 const KOLOM: Record<MenuRekap, Kolom[]> = {
   belanja: [
-    { nama: "No. Paket", lebar: 15 },
+    { nama: "No. Paket / Dokumen", lebar: 15 },
     { nama: "Jenis Dokumen", lebar: 15, jenis: "tengah" },
     { nama: "Tgl Nota Dinas", lebar: 14, jenis: "tanggal" },
     { nama: "No. Nota Dinas", lebar: 28 },
-    { nama: "Pekerjaan", lebar: 38 },
+    { nama: "Pekerjaan / Kegiatan", lebar: 38 },
     { nama: "Unit Kerja", lebar: 20 },
     { nama: "MAK", lebar: 29 },
-    { nama: "Penyedia", lebar: 26 },
+    { nama: "Penyedia / Penerima", lebar: 26 },
     { nama: "Tgl SPK / Surat Pesanan", lebar: 14, jenis: "tanggal" },
     { nama: "No. SPK / Surat Pesanan", lebar: 28 },
-    { nama: "Tgl Kwitansi", lebar: 14, jenis: "tanggal" },
-    { nama: "No. Kwitansi", lebar: 28 },
+    { nama: "Tgl Kwitansi / Dokumen", lebar: 14, jenis: "tanggal" },
+    { nama: "No. Kwitansi / Dokumen", lebar: 28 },
     NILAI,
     { nama: "Status", lebar: 24 },
   ],
@@ -133,7 +131,9 @@ const KOLOM: Record<MenuRekap, Kolom[]> = {
     { nama: "Rekap Pencairan", lebar: 16 },
     { nama: "No. Dokumen Pencairan", lebar: 28 },
     { nama: "Cara Bayar", lebar: 9, jenis: "tengah" },
-    NILAI,
+    { nama: "Nilai Bruto (Rp)", lebar: 17, jenis: "uang" },
+    { nama: "Pajak (Rp)", lebar: 15, jenis: "uang" },
+    { nama: "Netto Dibayarkan (Rp)", lebar: 17, jenis: "uang" },
     { nama: "Status", lebar: 16 },
   ],
   pengesahan: [
@@ -184,8 +184,20 @@ function barisPaket(p: Paket, k: Kegiatan | undefined, s: SumberRekap): BarisRek
   };
 }
 
+/** Honorarium, gaji, remunerasi, perjadin & invoice di rekap Belanja: tidak punya nota dinas maupun surat pesanan */
+const barisLangsung = (k: Kegiatan, s: SumberRekap): BarisRekap => ({
+  dana: k.dana,
+  jenis: k.jenisDokumen,
+  status: k.status,
+  tgl: { proses: k.tanggal, dokumen: k.tanggal },
+  id: k.id,
+  nilai: k.nilai,
+  sel: [k.id, k.jenisDokumen === "Kontrak" ? "SPK" : k.jenisDokumen, "", "", k.uraian, s.namaUnit(k.unit), k.mak, k.penyedia, "", "", k.tanggal, k.noDokumen, k.nilai, NAMA_POSISI[k.status]],
+});
+
 function barisKegiatan(menu: JenisRekap, k: Kegiatan, s: SumberRekap, peta: Map<string, Rekap>): BarisRekap {
   const cair = menu === "pencairan";
+  const pajak = cair ? s.potongan(k) : 0;
   const label = (nomor: string | undefined, jenisRekap: JenisRekap) => (nomor ? labelRekap({ nomor, jenisRekap }) : "");
   const proses = cair ? k.pencairan : k.pengesahan;
   const kosongCair = sudahDicairkan(k) ? label(NOMOR_OTOMATIS, "pencairan") : "";
@@ -203,7 +215,7 @@ function barisKegiatan(menu: JenisRekap, k: Kegiatan, s: SumberRekap, peta: Map<
     id: k.id,
     nilai: k.nilai,
     sel: cair
-      ? [...awal, k.pencairan?.tanggal ?? "", rekapCair, referensi, k.pencairan?.jenis ?? "", k.nilai, namaStatus]
+      ? [...awal, k.pencairan?.tanggal ?? "", rekapCair, referensi, k.pencairan?.jenis ?? "", k.nilai, pajak, k.nilai - pajak, namaStatus]
       : [...awal, k.pencairan?.tanggal ?? "", rekapCair, k.pengesahan?.tanggal ?? "", label(k.pengesahan?.nomor, "pengesahan"), referensi, k.nilai, namaStatus],
   };
 }
@@ -222,10 +234,11 @@ export function saringRekap(menu: MenuRekap, f: SaringanRekap, s: SumberRekap): 
   if (menu === "belanja") {
     const petaKegiatan = new Map(s.kegiatan.map((k) => [k.id, k]));
     semua = s.paket.filter((p) => p.tahun === s.tahun).map((p) => barisPaket(p, p.pengajuanId ? petaKegiatan.get(p.pengajuanId) : undefined, s));
+    semua.push(...s.kegiatan.filter((k) => !k.paketId && diTahun(k.tanggal, s.tahun)).map((k) => barisLangsung(k, s)));
   } else {
     const petaRekap = new Map(s.rekap.map((r) => [r.nomor, r]));
-    // Pengesahan hanya berisi kegiatan yang sudah dicairkan, sama dengan menunya
-    semua = s.kegiatan.filter((k) => diTahun(k.tanggal, s.tahun) && (menu === "pencairan" || sudahDicairkan(k))).map((k) => barisKegiatan(menu, k, s, petaRekap));
+    // sama dengan menunya: Pencairan berisi yang pajaknya sudah divalidasi, Pengesahan yang sudah dicairkan
+    semua = s.kegiatan.filter((k) => diTahun(k.tanggal, s.tahun) && (sudahDicairkan(k) || (menu === "pencairan" && menungguDi(k) === "Pencairan"))).map((k) => barisKegiatan(menu, k, s, petaRekap));
   }
   const dibatasi = Boolean(f.dari || f.sampai);
   // yang belum punya tanggal prosesnya di urutan terakhir
@@ -246,10 +259,10 @@ export function saringRekap(menu: MenuRekap, f: SaringanRekap, s: SumberRekap): 
 export function lembarRekap(menu: MenuRekap, f: SaringanRekap, tahun: number, hasil: HasilRekap[], instansi: string): LembarTulis[] {
   const kolom: Kolom[] = [{ nama: "No", lebar: 5, jenis: "tengah" }, ...KOLOM[menu]];
   const indeks = (j: Kolom["jenis"]) => kolom.flatMap((k, i) => (k.jenis === j ? [i] : []));
-  const jenis = opsiJenis(menu);
+  const jenis = opsiJenis();
   const teksJenis = f.jenis.length === jenis.length ? "semua" : jenis.filter((j) => f.jenis.includes(j.value)).map((j) => j.label).join(", ");
   const teksStatus = f.status === "Semua" ? "semua" : (opsiStatus(menu).find((o) => o.value === f.status)?.label ?? f.status);
-  const uang = indeks("uang")[0];
+  const uang = indeks("uang");
   return hasil.map((h) => {
     const atas: Sel[][] = [
       [`REKAP ${JUDUL_MENU[menu].toUpperCase()} ${h.dana} (${NAMA_DANA[h.dana]})`],
@@ -259,12 +272,12 @@ export function lembarRekap(menu: MenuRekap, f: SaringanRekap, tahun: number, ha
       [],
     ];
     const isi = h.baris.map((b, i): Sel[] => [i + 1, ...b.sel]);
-    const total: Sel[] = kolom.map((_, i) => (i === uang ? h.total : i === 1 ? "TOTAL" : i === kolom.length - 1 ? `${h.baris.length} ${menu === "belanja" ? "paket" : "kegiatan"}` : null));
+    const total: Sel[] = kolom.map((_, i) => (uang.includes(i) ? isi.reduce((n, b) => n + Number(b[i]), 0) : i === 1 ? "TOTAL" : i === kolom.length - 1 ? `${h.baris.length} kegiatan` : null));
     return {
       nama: `${JUDUL_MENU[menu]} ${h.dana}`,
       lebar: kolom.map((k) => k.lebar),
       baris: [...atas, kolom.map((k) => k.nama), ...isi, total],
-      tabel: { kepala: atas.length, total: atas.length + 1 + isi.length, uang: indeks("uang"), tanggal: indeks("tanggal"), tengah: indeks("tengah") },
+      tabel: { kepala: atas.length, total: atas.length + 1 + isi.length, uang, tanggal: indeks("tanggal"), tengah: indeks("tengah") },
     };
   });
 }

@@ -37,7 +37,7 @@ export function PageHead({ title, subtitle, actions }: { title: ReactNode; subti
 export type Tone = "g" | "w" | "b" | "i" | "m" | "p" | "";
 
 /** Warna status dokumen belanja, sama di semua menu */
-export const TONE_BELANJA: Record<StatusBelanja, Tone> = { "Belum dicairkan": "w", Dicairkan: "i", Disahkan: "g" };
+export const TONE_BELANJA: Record<StatusBelanja, Tone> = { Diperbaiki: "b", "Menunggu pajak": "w", "Belum dicairkan": "w", Dicairkan: "i", Disahkan: "g" };
 
 export function Status({ tone, children }: { tone: Tone; children: ReactNode }) {
   return <span className={`st ${tone}`}>{children}</span>;

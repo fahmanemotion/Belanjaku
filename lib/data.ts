@@ -126,7 +126,7 @@ export const JENIS_DOKUMEN: {
   { value: "Invoice", info: "tagihan listrik, air, internet", tone: "i", ikon: "file", contohNo: "nomor tagihan / invoice" },
 ];
 
-/** Dicatat langsung oleh bendahara / Operator Pencairan dari menu Pencairan, tanpa paket pengadaan (izin belanja.langsung).
+/** Dicatat langsung oleh bendahara / Operator Pencairan di menu Belanja, tanpa paket pengadaan (izin belanja.langsung).
     Database memeriksa daftar yang sama di app.wajib_catat. */
 export const JENIS_LANGSUNG: JenisDokumen[] = ["Honorarium", "Gaji", "Remunerasi", "Perjadin", "Invoice"];
 export const adalahLangsung = (j: string | null | undefined): boolean => (JENIS_LANGSUNG as string[]).includes(j ?? "");
@@ -186,22 +186,33 @@ export const adalahPengelola = (p: string | null | undefined): boolean =>
 /** Peran yang hanya boleh dipegang SATU akun aktif (database juga menolak akun aktif kedua) */
 export const PERAN_SATU_AKUN: Peran[] = ["Operator Pencairan", "Operator Pengesahan"];
 
-/** Urutan status dokumen belanja: dicatat pengadaan → dicairkan → disahkan */
-export const STATUS_BELANJA: StatusBelanja[] = ["Belum dicairkan", "Dicairkan", "Disahkan"];
+/** Urutan status dokumen belanja */
+export const STATUS_BELANJA: StatusBelanja[] = ["Diperbaiki", "Menunggu pajak", "Belum dicairkan", "Dicairkan", "Disahkan"];
 
 /**
- * Belanja RM tidak dicentang di Daftar Pencairan: begitu dicatat dianggap sudah dicairkan operator — langsung tampil
- * di Riwayat Pencairan RM dan siap disahkan. Rekap pencairannya (tanggal, No. dokumen) dibuat otomatis oleh database
- * mengikuti pengesahan. Belanja BLU tetap dicairkan lewat Daftar Pencairan.
+ * Belanja RM tidak dicentang di Daftar Pencairan: begitu pajaknya divalidasi (Perjadin: begitu dicatat) dianggap sudah dicairkan, langsung
+ * tampil di Riwayat Pencairan RM dan siap disahkan. Rekap pencairannya (tanggal, No. dokumen) dibuat otomatis oleh database mengikuti
+ * pengesahan. Belanja BLU dicairkan lewat Daftar Pencairan.
  */
 export const cairOtomatis = (dana: string) => dana === "RM";
-/** Sudah dicairkan: punya rekap pencairan, atau belanja RM (dicairkan otomatis) */
-export const sudahDicairkan = (k: Pick<Kegiatan, "dana" | "pencairan">) => Boolean(k.pencairan) || cairOtomatis(k.dana);
-/** Tujuan dokumen belanja yang baru terbit: BLU → Daftar Pencairan, RM → Daftar Pengesahan (dicairkan otomatis) */
-export const tujuanBelanja = (dana: string) => (cairOtomatis(dana) ? "Daftar Pengesahan" : "Daftar Pencairan");
-/** Status belanja untuk tampilan: belanja RM yang belum disahkan berstatus Dicairkan */
-export const statusBelanja = (dana: string, status: StatusBelanja): StatusBelanja =>
-  cairOtomatis(dana) && status === "Belum dicairkan" ? "Dicairkan" : status;
+/** Boleh maju ke Pencairan: pajaknya sudah divalidasi, atau Perjadin yang tidak kena pajak (sama dengan app.lolos_pajak) */
+export const lolosPajak = (k: Pick<Kegiatan, "jenisDokumen" | "pajak">) => k.jenisDokumen === "Perjadin" || Boolean(k.pajak);
+
+type DataPosisi = Pick<Kegiatan, "dana" | "jenisDokumen" | "pajak" | "perubahan" | "pencairan" | "pengesahan">;
+/** Menu tempat kegiatan ini menunggu sekarang; "Selesai" = sudah disahkan */
+export function menungguDi(k: DataPosisi): "Belanja" | "Pajak" | "Pencairan" | "Pengesahan" | "Selesai" {
+  if (k.pengesahan) return "Selesai";
+  if (k.pencairan) return "Pengesahan";
+  if (k.perubahan?.status === "Diperbaiki") return "Belanja";
+  if (!lolosPajak(k)) return "Pajak";
+  return cairOtomatis(k.dana) ? "Pengesahan" : "Pencairan";
+}
+/** Sudah dicairkan: punya rekap pencairan, atau belanja RM yang pajaknya sudah divalidasi (dicairkan otomatis) */
+export const sudahDicairkan = (k: DataPosisi) => ["Pengesahan", "Selesai"].includes(menungguDi(k));
+/** Paket yang selesai divalidasi masuk ke sini */
+export const TUJUAN_VALIDASI = "menu Pajak";
+export const statusBelanja = (k: DataPosisi): StatusBelanja =>
+  ({ Belanja: "Diperbaiki", Pajak: "Menunggu pajak", Pencairan: "Belum dicairkan", Pengesahan: "Dicairkan", Selesai: "Disahkan" } as const)[menungguDi(k)];
 
 /** Nomor semu baris "Pencairan otomatis" di Riwayat Pencairan RM: belanja RM yang belum disahkan (belum punya rekap) */
 export const NOMOR_OTOMATIS = "OTOMATIS";
