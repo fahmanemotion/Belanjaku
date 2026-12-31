@@ -11,7 +11,7 @@
  *  3. Tabel semua paket satu sumber dana: posisinya di alur dan tindakan berikutnya, memakai jendela, form, dan hak akses kedua
  *     menu itu (useJendelaKwitansi & useJendelaKontrak).
  *
- * Kwitansi & SPK divalidasi Pejabat Pengadaan & PPK sebelum masuk menu Pajak. Yang sudah maju hanya kembali ke sini lewat pengajuan
+ * Kwitansi & SPK divalidasi Pejabat Pengadaan & PPK sebelum masuk menu Validasi. Yang sudah maju hanya kembali ke sini lewat pengajuan
  * perubahan (components/Perubahan.tsx).
  */
 import { useMemo, useState } from "react";
@@ -44,7 +44,7 @@ import {
   useHalaman,
   type Tone,
 } from "@/components/ui";
-import { adalahPp, adalahPpk, cairOtomatis, diTahun, menungguDi, type Dana } from "@/lib/data";
+import { adalahPp, adalahPpk, cairOtomatis, diTahun, menungguDi, sebutSetor, type Dana } from "@/lib/data";
 import { rupiah, rupiahSingkat, tanggal } from "@/lib/format";
 import { NAMA_POSISI, TAHAP, TAHAP_KONTRAK, dataPejabat, dokumenTahap, kurangPejabat, nilaiPaket, posisiPaket, type Posisi } from "@/lib/pengadaan";
 import { kelompokSpk, sampaiTahap, type BarisBelanja, type KetikanDokumen } from "@/lib/satuBaris";
@@ -231,7 +231,7 @@ export default function Belanja() {
   };
   const langsungDana = langsung.filter((k) => k.dana === dana);
   const tugasDana = (d: Dana) => paket.filter((p) => p.dana === d && tugas(p)).length;
-  const urutan = (["Dikerjakan", "Validasi", "Menunggu pajak", "Belum dicairkan", "Dicairkan", "Disahkan"] as Posisi[]).filter((x) => x !== "Belum dicairkan" || !cairOtomatis(dana));
+  const urutan = (["Dikerjakan", "Validasi", "Menunggu dokumen", "Menunggu pajak", "Belum dicairkan", "Dicairkan", "Disahkan"] as Posisi[]).filter((x) => x !== "Belum dicairkan" || !cairOtomatis(dana));
   const keterangan = bisaBaris
     ? `Baris baru mengikuti tabel yang dibuka (sekarang ${dana}).`
     : hakKw.bisaPpk || hakKw.bisaPp
@@ -246,7 +246,7 @@ export default function Belanja() {
           bisaBaris
             ? "Isi satu baris untuk satu kegiatan dan upload HPS-nya (boleh menyusul). Kwitansi terbit sekaligus, SPK disimpan dalam tiga tahap."
             : hanyaLangsung
-              ? "Catat honorarium, gaji, remunerasi, perjadin & invoice di sini, lalu masuk menu Pajak."
+              ? "Catat honorarium, gaji, remunerasi, perjadin & invoice di sini, lalu masuk menu Validasi."
               : "Pintu masuk semua kegiatan beserta posisinya: Kwitansi & SPK, serta honorarium, gaji, remunerasi, perjadin & invoice."
         }
         actions={
@@ -338,8 +338,8 @@ export default function Belanja() {
       )}
       <p className="note tab-catatan">
         {tabel === "pengadaan"
-          ? "Setelah divalidasi Pejabat Pengadaan dan PPK, kegiatannya masuk menu Pajak, lalu Pencairan dan Pengesahan."
-          : "Setelah dicatat, kegiatannya masuk menu Pajak, lalu Pencairan dan Pengesahan. Perjadin tidak kena pajak, jadi langsung ke Pencairan."}
+          ? "Setelah divalidasi Pejabat Pengadaan dan PPK, dokumen aslinya disetor ke keuangan dan divalidasi, lalu Pajak, Pencairan, dan Pengesahan."
+          : "Setelah dicatat, dokumen aslinya disetor ke keuangan dan divalidasi, lalu Pajak, Pencairan, dan Pengesahan. Perjadin tidak lewat Pajak."}
       </p>
 
       {tabel === "langsung" ? (
@@ -625,6 +625,7 @@ function PosisiPaket({ p, k }: { p: Paket; k?: Kegiatan }) {
         <span className="posisi-ket">
           <span className="mono">{p.pengajuanId}</span>
           {k?.pengesahan ? ` · ${k.pengesahan.nomor}` : k?.pencairan ? ` · ${k.pencairan.nomor}` : k && ` · di menu ${menungguDi(k)}`}
+          {k?.status === "Menunggu dokumen" && ` · ${sebutSetor(k)}`}
         </span>
       )}
       {k && <TandaPerubahan k={k} />}

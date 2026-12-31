@@ -15,7 +15,7 @@ import IsianPenerima, { hitungPenerima, type PilihanPenerima } from "@/component
 import { useStore, type KegiatanBaru } from "@/components/StoreProvider";
 import { useMakTahun } from "@/components/usePokTahun";
 import { Field, InputRupiah, Modal } from "@/components/ui";
-import { JENIS_DOKUMEN, adalahLangsung, akunJenis, akunSesuaiDana, cairOtomatis, infoJenisDokumen, lolosPajak, memakaiPenerima, tahunTanggal, type Dana } from "@/lib/data";
+import { JENIS_DOKUMEN, adalahLangsung, akunJenis, akunSesuaiDana, infoJenisDokumen, memakaiPenerima, tahunTanggal, type Dana } from "@/lib/data";
 import { rupiah, tanggalBaru, terbilang } from "@/lib/format";
 import { akunDariMak } from "@/lib/mak";
 import { PesanGanda } from "@/components/IsianDokumen";
@@ -184,7 +184,7 @@ export default function FormBelanja({
     } else {
       const baru = await tambahKegiatan(data);
       if (!baru) return;
-      toast(`${baru.id} tersimpan di tabel ${data.dana} dan masuk ${lolosPajak(baru) ? (cairOtomatis(baru.dana) ? "Pengesahan (dicairkan otomatis)" : "Daftar Pencairan") : "menu Pajak"}`);
+      toast(`${baru.id} tersimpan di tabel ${data.dana} dan masuk menu Validasi`);
     }
     // dokumen tersimpan langsung terlihat: tahun anggaran mengikuti tanggal dokumennya
     if (tahunTanggal(data.tanggal) !== tahunAktif) pilihTahun(tahunTanggal(data.tanggal));
@@ -196,10 +196,10 @@ export default function FormBelanja({
       title={awal ? `Ubah ${awal.id}` : langsung ? "Catat Honor, Gaji, Remunerasi, Perjadin & Invoice" : "Catat Dokumen Belanja"}
       description={
         awal
-          ? "Dokumen masih bisa diubah selama belum dicairkan (RM: belum disahkan). Setiap perubahan tercatat di Riwayat Aktivitas beserta nilai sebelum dan sesudahnya."
+          ? "Dokumen masih bisa diubah selama dokumen aslinya belum divalidasi. Setiap perubahan tercatat di Riwayat Aktivitas beserta nilai sebelum dan sesudahnya."
           : langsung
-            ? "Dicatat langsung tanpa paket pengadaan dan tanpa validasi PPK & Pejabat Pengadaan. Setelah disimpan, dokumen masuk menu Pajak untuk dihitung dan divalidasi pajaknya; Perjadin tidak kena pajak, jadi langsung ke Pencairan. Hanya Anda yang dapat mengubah atau menghapusnya sebelum pajaknya divalidasi."
-            : "Isi rincian dokumen belanja kebutuhan unit kerja. Setelah disimpan, dokumen masuk menu Pajak. Hanya Anda yang dapat mengubah atau menghapusnya sebelum pajaknya divalidasi."
+            ? "Dicatat langsung tanpa paket pengadaan dan tanpa validasi PPK & Pejabat Pengadaan. Setelah disimpan, dokumen masuk menu Validasi untuk dicocokkan dengan aslinya, lalu Pajak dan Pencairan (Perjadin tidak lewat Pajak). Hanya Anda yang dapat mengubah atau menghapusnya sebelum dokumen aslinya divalidasi."
+            : "Isi rincian dokumen belanja kebutuhan unit kerja. Setelah disimpan, dokumen masuk menu Validasi. Hanya Anda yang dapat mengubah atau menghapusnya sebelum dokumen aslinya divalidasi."
       }
       submitLabel={awal ? "Simpan Perubahan" : "Simpan Dokumen"}
       onSubmit={simpan}

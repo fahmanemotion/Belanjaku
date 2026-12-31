@@ -2,9 +2,9 @@
 
 /**
  * Menu Belanja, tabel kedua: honorarium, gaji, remunerasi, perjadin & invoice yang dicatat bendahara atau Operator Pencairan tanpa paket
- * pengadaan (izin belanja.langsung), beserta posisinya di alur Belanja → Pajak → Pencairan → Pengesahan. Kwitansi/Kontrak lama yang dulu
+ * pengadaan (izin belanja.langsung), beserta posisinya di alur Belanja → Validasi → Pajak → Pencairan → Pengesahan. Kwitansi/Kontrak lama yang dulu
  * dicatat tanpa paket (sebelum v83) ikut tampil di sini.
- * Isinya diubah atau dihapus pencatatnya sebelum pajaknya divalidasi; sesudah itu lewat pengajuan perubahan.
+ * Isinya diubah atau dihapus pencatatnya sebelum dokumen aslinya divalidasi; sesudah itu lewat pengajuan perubahan.
  */
 import { useMemo, useState } from "react";
 import CetakKegiatan from "@/components/CetakKegiatan";
@@ -16,7 +16,7 @@ import { DiTahunLain } from "@/components/PilihTahun";
 import { useStore } from "@/components/StoreProvider";
 import { useMakBelumAda } from "@/components/usePokTahun";
 import { DiTabelLain, EmptyRow, Paginasi, Saring, SearchBox, Status, TONE_BELANJA, useHalaman } from "@/components/ui";
-import { JENIS_DOKUMEN, STATUS_BELANJA, adalahLangsung, cairOtomatis, diTahun, tahunTanggal, type Dana } from "@/lib/data";
+import { JENIS_DOKUMEN, STATUS_BELANJA, adalahLangsung, cairOtomatis, diTahun, sebutSetor, tahunTanggal, type Dana } from "@/lib/data";
 import { rupiah, tanggal } from "@/lib/format";
 import { NAMA_POSISI } from "@/lib/pengadaan";
 import type { JenisDokumen, Kegiatan, StatusBelanja } from "@/lib/types";
@@ -99,7 +99,7 @@ export default function TabelLangsung({ onPindahDana }: { onPindahDana: (d: Dana
         <span>
           Masuk sebagai <b>{penggunaAktif.nama}</b> ({penggunaAktif.peran}) ·{" "}
           {boleh("belanja.langsung")
-            ? "Catatan Anda bisa diubah atau dihapus sampai pajaknya divalidasi. Perjadin tidak kena pajak, jadi langsung ke Pencairan."
+            ? "Catatan Anda bisa diubah atau dihapus sampai dokumen aslinya divalidasi. Serahkan dokumen aslinya ke keuangan."
             : "Dicatat bendahara atau Operator Pencairan. Anda dapat memantau posisinya."}
         </span>
       </p>
@@ -130,6 +130,7 @@ export default function TabelLangsung({ onPindahDana }: { onPindahDana: (d: Dana
                     <span className="oleh">
                       {k.pengesahan?.nomor ?? k.pencairan?.nomor ?? `${tanggal(k.tanggal)}, ${infoPengguna(k.dibuatOleh).nama}`}
                     </span>
+                    {k.status === "Menunggu dokumen" && <span className="oleh">{sebutSetor(k)}</span>}
                     {k.status !== "Diperbaiki" && <TandaPerubahan k={k} />}
                   </td>
                   <td className="full sel-aksi">

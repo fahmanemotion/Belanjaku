@@ -7,7 +7,7 @@
  *   Pencairan  : Operator Pencairan mencentang kegiatan yang dibayarkan (ceklist bar) lalu klik "Cairkan". Tampil nilai bruto, pajak
  *                yang dipotong, dan netto yang dibayarkan. Kegiatan pindah ke Riwayat Pencairan dan masuk Daftar Pengesahan → Dicairkan
  *   Pengesahan : Operator Pengesahan mencentang kegiatan yang sudah dicairkan lalu klik "Sahkan". Kegiatan pindah ke Riwayat → Disahkan
- *   Belanja RM : tidak dicentang di Daftar Pencairan — begitu pajaknya divalidasi (Perjadin: begitu dicatat) dianggap sudah dicairkan,
+ *   Belanja RM : tidak dicentang di Daftar Pencairan — begitu pajaknya divalidasi (Perjadin: begitu dokumennya divalidasi) dianggap sudah dicairkan,
  *                langsung tampil di Riwayat Pencairan RM ("Pencairan otomatis") dan masuk Daftar Pengesahan. Saat disahkan, database
  *                membuat rekap pencairan RM otomatis yang tanggal & No. dokumennya mengikuti pengesahan.
  * Administrator boleh mencairkan maupun mengesahkan. Operator Pencairan dan Operator Pengesahan
@@ -110,7 +110,7 @@ const KONFIG: Record<JenisRekap, Konfig> = {
     refSingkat: "No. Dokumen",
     contohRef: "mis. Pencairan.BLU 01/DES/PIP.MKS-2026",
     contohCatatan: "mis. Pencairan Honor BLU Des / Pencairan BLU Barang Des",
-    kosong: "Belum ada kegiatan {dana} yang menunggu dicairkan. Kegiatan masuk ke sini setelah pajaknya divalidasi di menu Pajak; Perjadin langsung dari menu Belanja.",
+    kosong: "Belum ada kegiatan {dana} yang menunggu dicairkan. Kegiatan masuk ke sini setelah pajaknya divalidasi di menu Pajak; Perjadin langsung dari menu Validasi.",
   },
   pengesahan: {
     judul: "Pengesahan",
@@ -309,7 +309,7 @@ export default function RekapBelanja({ jenis }: { jenis: JenisRekap }) {
       </div>
       <p className="note tab-catatan">
         {otomatis
-          ? "Belanja RM tidak perlu dicentang di Daftar Pencairan: begitu pajaknya divalidasi (Perjadin: begitu dicatat) dianggap sudah dicairkan, langsung tampil di Riwayat Pencairan RM dan masuk Daftar Pengesahan. Tanggal & nomor pencairannya mengikuti pengesahan."
+          ? "Belanja RM tidak perlu dicentang di Daftar Pencairan: begitu pajaknya divalidasi (Perjadin: begitu dokumennya divalidasi) dianggap sudah dicairkan, langsung tampil di Riwayat Pencairan RM dan masuk Daftar Pengesahan. Tanggal & nomor pencairannya mengikuti pengesahan."
           : cair
             ? "Kegiatan yang sudah dicairkan pindah ke Riwayat Pencairan dan masuk Daftar Pengesahan — tidak muncul lagi di Daftar Pencairan."
             : cairOtomatis(dana)

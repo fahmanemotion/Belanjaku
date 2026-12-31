@@ -16,7 +16,9 @@
  *                         Pejabat Pengadaan sekaligus), daftar Menunggu HPS, dan tabel semua paket Kwitansi & SPK. Semua peran melihat;
  *                         tahap berikutnya dikerjakan menurut izin pengadaan.ppk / pengadaan.pp / pengadaan.validasi
  *   Validasi            : setelah tahap akhir, Pejabat Pengadaan dan PPK paket itu mencentang & memvalidasi (atau mengembalikan dengan
- *                         catatan); setelah keduanya, kegiatannya masuk menu Pajak (→ Menunggu pajak)
+ *                         catatan); setelah keduanya, kegiatannya masuk menu Validasi (→ Menunggu dokumen)
+ *   Validator Dokumen   : mencocokkan dokumen asli setiap kegiatan (sudah disetor ke keuangan & isinya sesuai) sebelum pajaknya dihitung
+ *                         (→ Menunggu pajak) — boleh banyak akun. Administrator juga bisa; peran lain hanya melihat
  *   Bendahara Pengeluaran & Bendahara Pengeluaran Pembantu : mencairkan dan mengesahkan                — boleh banyak akun
  *   Operator Pencairan  : (membantu bendahara) mencentang belanja di Daftar Pencairan → Cairkan    (→ Dicairkan)       — satu akun aktif
  *                         Bendahara & Operator Pencairan tidak dibatasi sumber dana.
@@ -24,7 +26,7 @@
  *                         (tanpa pengadaan) dan mengelola daftar Pegawai & Narasumber di Referensi. Di menu Belanja ketiganya langsung melihat
  *                         tabel itu, tanpa tab Pengadaan
  *   Operator Pengesahan : (membantu bendahara) mencentang belanja yang sudah dicairkan → Sahkan    (→ Disahkan)        — satu akun aktif
- *   Operator Pajak      : menghitung & memvalidasi pajak semua kegiatan dari Belanja (tanpa Perjadin) sebelum dicairkan (→ Belum dicairkan)
+ *   Operator Pajak      : menghitung & memvalidasi pajak semua kegiatan yang dokumennya sudah divalidasi (tanpa Perjadin) sebelum dicairkan (→ Belum dicairkan)
  *                         — boleh banyak akun. Administrator & kedua bendahara juga bisa; peran lain hanya melihat
  *   Perubahan           : kegiatan yang sudah maju hanya mundur lewat pengajuan perubahan, satu tahap demi satu tahap (lib/perubahan.ts)
  *   Manajemen           : memantau seluruh modul (mis. KPA & PPSPM bila ingin ikut melihat)
@@ -38,7 +40,7 @@
  */
 import type { Peran } from "./types";
 
-export type Modul = "dashboard" | "perencanaan" | "pengadaan" | "kontrak" | "belanja" | "aktivitas" | "pencairan" | "pengesahan" | "pajak" | "referensi" | "pengguna";
+export type Modul = "dashboard" | "perencanaan" | "pengadaan" | "kontrak" | "belanja" | "validasi" | "aktivitas" | "pencairan" | "pengesahan" | "pajak" | "referensi" | "pengguna";
 
 export type Izin =
   /** ubah & hapus Kwitansi/Kontrak lama yang dicatat langsung sebelum v83; yang baru selalu lewat paket & validasi */
@@ -51,6 +53,8 @@ export type Izin =
   | "pencairan.rekap"
   /** mencentang belanja yang sudah dicairkan lalu membuat rekap pengesahan; membuka tahap Pengesahan pada pengajuan perubahan */
   | "pengesahan.sahkan"
+  /** menandai dokumen asli disetor & memvalidasinya (menu Validasi); membuka tahap Validasi Dokumen pada pengajuan perubahan */
+  | "dokumen.validasi"
   /** mengatur & memvalidasi pajak kegiatan (menu Pajak); membuka tahap Pajak pada pengajuan perubahan */
   | "pajak.kelola"
   /** menambah, mengubah, menghapus data referensi (selain Pegawai & Narasumber) */
@@ -69,7 +73,7 @@ export type Izin =
   | "pengadaan.ppk"
   /** Mengerjakan dokumen Pejabat Pengadaan: Surat Pesanan ke penyedia & Nota Pembelian (Kontrak: undangan s.d. BAHPL) */
   | "pengadaan.pp"
-  /** memvalidasi atau mengembalikan dokumen yang sudah lengkap sebelum masuk menu Pajak (hanya paket yang ditandatanganinya) */
+  /** memvalidasi atau mengembalikan dokumen yang sudah lengkap sebelum masuk menu Validasi (hanya paket yang ditandatanganinya) */
   | "pengadaan.validasi";
 
 interface AturanPeran {
@@ -81,11 +85,12 @@ interface AturanPeran {
 
 export const AKSES: Record<Peran, AturanPeran> = {
   Administrator: {
-    modul: ["dashboard", "perencanaan", "pengadaan", "kontrak", "belanja", "aktivitas", "pencairan", "pengesahan", "pajak", "referensi", "pengguna"],
+    modul: ["dashboard", "perencanaan", "pengadaan", "kontrak", "belanja", "validasi", "aktivitas", "pencairan", "pengesahan", "pajak", "referensi", "pengguna"],
     izin: [
       "belanja.buat",
       "belanja.langsung",
       "belanja.lihatSemua",
+      "dokumen.validasi",
       "pencairan.rekap",
       "pengesahan.sahkan",
       "pajak.kelola",
@@ -102,7 +107,7 @@ export const AKSES: Record<Peran, AturanPeran> = {
     tugas: "Kelola pengguna & referensi; boleh menjalankan pengadaan, mencatat, mencairkan, dan mengesahkan",
   },
   Perencanaan: {
-    modul: ["dashboard", "perencanaan", "belanja", "aktivitas", "pencairan", "pengesahan", "pajak", "referensi"],
+    modul: ["dashboard", "perencanaan", "belanja", "validasi", "aktivitas", "pencairan", "pengesahan", "pajak", "referensi"],
     izin: ["belanja.lihatSemua", "aktivitas.semua", "pok.unggah", "target.kelola"],
     tugas: "Isi target penarikan dana per jenis belanja per bulan (Hal. III DIPA) dan unggah FA Detail SAKTI",
   },
@@ -111,53 +116,58 @@ export const AKSES: Record<Peran, AturanPeran> = {
     izin: ["belanja.buat", "belanja.lihatSemua", "pengadaan.ppk", "pengadaan.pp"],
     tugas: "Kerjakan semua dokumen Kwitansi & Kontrak, RM maupun BLU, untuk divalidasi PPK & Pejabat Pengadaan",
   },
+  "Validator Dokumen": {
+    modul: ["dashboard", "pengadaan", "kontrak", "belanja", "validasi", "aktivitas", "pencairan", "pengesahan", "pajak", "referensi"],
+    izin: ["belanja.lihatSemua", "dokumen.validasi", "aktivitas.semua"],
+    tugas: "Cocokkan dokumen asli yang disetor ke keuangan dengan data di aplikasi sebelum pajaknya dihitung",
+  },
   "Operator Pencairan": {
-    modul: ["dashboard", "pengadaan", "kontrak", "belanja", "aktivitas", "pencairan", "pengesahan", "pajak", "referensi"],
+    modul: ["dashboard", "pengadaan", "kontrak", "belanja", "validasi", "aktivitas", "pencairan", "pengesahan", "pajak", "referensi"],
     izin: ["belanja.langsung", "belanja.lihatSemua", "pencairan.rekap", "aktivitas.semua", "referensi.penerima"],
     tugas: "Catat honorarium, gaji, remunerasi, perjadin & invoice; centang belanja lalu cairkan",
   },
   "Operator Pengesahan": {
-    modul: ["dashboard", "pengadaan", "kontrak", "belanja", "aktivitas", "pencairan", "pengesahan", "pajak", "referensi"],
+    modul: ["dashboard", "pengadaan", "kontrak", "belanja", "validasi", "aktivitas", "pencairan", "pengesahan", "pajak", "referensi"],
     izin: ["belanja.lihatSemua", "pengesahan.sahkan", "aktivitas.semua"],
     tugas: "Centang belanja yang sudah dicairkan lalu sahkan",
   },
   "Operator Pajak": {
-    modul: ["dashboard", "pengadaan", "kontrak", "belanja", "aktivitas", "pencairan", "pengesahan", "pajak", "referensi"],
+    modul: ["dashboard", "pengadaan", "kontrak", "belanja", "validasi", "aktivitas", "pencairan", "pengesahan", "pajak", "referensi"],
     izin: ["belanja.lihatSemua", "pajak.kelola", "aktivitas.semua"],
     tugas: "Hitung dan validasi pajak setiap kegiatan sebelum dicairkan",
   },
   "Bendahara Pengeluaran": {
-    modul: ["dashboard", "pengadaan", "kontrak", "belanja", "aktivitas", "pencairan", "pengesahan", "pajak", "referensi"],
+    modul: ["dashboard", "pengadaan", "kontrak", "belanja", "validasi", "aktivitas", "pencairan", "pengesahan", "pajak", "referensi"],
     izin: ["belanja.langsung", "belanja.lihatSemua", "pencairan.rekap", "pengesahan.sahkan", "pajak.kelola", "aktivitas.semua", "referensi.penerima"],
     tugas: "Catat honorarium, gaji, remunerasi, perjadin & invoice; cairkan dan sahkan belanja, dibantu Operator Pencairan & Operator Pengesahan",
   },
   "Bendahara Pengeluaran Pembantu": {
-    modul: ["dashboard", "pengadaan", "kontrak", "belanja", "aktivitas", "pencairan", "pengesahan", "pajak", "referensi"],
+    modul: ["dashboard", "pengadaan", "kontrak", "belanja", "validasi", "aktivitas", "pencairan", "pengesahan", "pajak", "referensi"],
     izin: ["belanja.langsung", "belanja.lihatSemua", "pencairan.rekap", "pengesahan.sahkan", "pajak.kelola", "aktivitas.semua", "referensi.penerima"],
     tugas: "Catat honorarium, gaji, remunerasi, perjadin & invoice; cairkan dan sahkan belanja, sama seperti Bendahara Pengeluaran",
   },
   "Pejabat Pengadaan RM": {
-    modul: ["dashboard", "pengadaan", "kontrak", "belanja", "aktivitas", "pencairan", "pengesahan", "pajak", "referensi"],
+    modul: ["dashboard", "pengadaan", "kontrak", "belanja", "validasi", "aktivitas", "pencairan", "pengesahan", "pajak", "referensi"],
     izin: ["belanja.lihatSemua", "aktivitas.semua", "pengadaan.pp", "pengadaan.validasi"],
-    tugas: "Validasi dokumen Kwitansi & Kontrak RM sebelum masuk menu Pajak; bisa juga mengerjakan Surat Pesanan & Nota Pembelian sendiri",
+    tugas: "Validasi dokumen Kwitansi & Kontrak RM sebelum masuk menu Validasi; bisa juga mengerjakan Surat Pesanan & Nota Pembelian sendiri",
   },
   "Pejabat Pengadaan BLU": {
-    modul: ["dashboard", "pengadaan", "kontrak", "belanja", "aktivitas", "pencairan", "pengesahan", "pajak", "referensi"],
+    modul: ["dashboard", "pengadaan", "kontrak", "belanja", "validasi", "aktivitas", "pencairan", "pengesahan", "pajak", "referensi"],
     izin: ["belanja.lihatSemua", "aktivitas.semua", "pengadaan.pp", "pengadaan.validasi"],
-    tugas: "Validasi dokumen Kwitansi & Kontrak BLU sebelum masuk menu Pajak; bisa juga mengerjakan Surat Pesanan & Nota Pembelian sendiri",
+    tugas: "Validasi dokumen Kwitansi & Kontrak BLU sebelum masuk menu Validasi; bisa juga mengerjakan Surat Pesanan & Nota Pembelian sendiri",
   },
   "PPK RM": {
-    modul: ["dashboard", "pengadaan", "kontrak", "belanja", "aktivitas", "pencairan", "pengesahan", "pajak", "referensi"],
+    modul: ["dashboard", "pengadaan", "kontrak", "belanja", "validasi", "aktivitas", "pencairan", "pengesahan", "pajak", "referensi"],
     izin: ["belanja.lihatSemua", "aktivitas.semua", "pengadaan.ppk", "pengadaan.validasi"],
-    tugas: "Validasi dokumen Kwitansi & Kontrak RM sebelum masuk menu Pajak; bisa juga mengerjakan Nota Dinas s.d. Kwitansi sendiri",
+    tugas: "Validasi dokumen Kwitansi & Kontrak RM sebelum masuk menu Validasi; bisa juga mengerjakan Nota Dinas s.d. Kwitansi sendiri",
   },
   "PPK BLU": {
-    modul: ["dashboard", "pengadaan", "kontrak", "belanja", "aktivitas", "pencairan", "pengesahan", "pajak", "referensi"],
+    modul: ["dashboard", "pengadaan", "kontrak", "belanja", "validasi", "aktivitas", "pencairan", "pengesahan", "pajak", "referensi"],
     izin: ["belanja.lihatSemua", "aktivitas.semua", "pengadaan.ppk", "pengadaan.validasi"],
-    tugas: "Validasi dokumen Kwitansi & Kontrak BLU sebelum masuk menu Pajak; bisa juga mengerjakan Nota Dinas s.d. Kwitansi sendiri",
+    tugas: "Validasi dokumen Kwitansi & Kontrak BLU sebelum masuk menu Validasi; bisa juga mengerjakan Nota Dinas s.d. Kwitansi sendiri",
   },
   Manajemen: {
-    modul: ["dashboard", "pengadaan", "kontrak", "belanja", "aktivitas", "pencairan", "pengesahan", "pajak", "referensi"],
+    modul: ["dashboard", "pengadaan", "kontrak", "belanja", "validasi", "aktivitas", "pencairan", "pengesahan", "pajak", "referensi"],
     izin: ["belanja.lihatSemua", "aktivitas.semua"],
     tugas: "Pantau pengadaan, dokumen belanja, pencairan, dan pengesahan",
   },
@@ -177,6 +187,6 @@ export const bolehIzin = (peran: Peran, izin: Izin) => AKSES[peran]?.izin.includ
 /** Modul dari alamat halaman, mis. "/belanja" → "belanja" */
 export function modulDariPath(path: string): Modul | null {
   const seg = path.split("/")[1] ?? "";
-  const semua: Modul[] = ["dashboard", "perencanaan", "pengadaan", "kontrak", "belanja", "aktivitas", "pencairan", "pengesahan", "pajak", "referensi", "pengguna"];
+  const semua: Modul[] = ["dashboard", "perencanaan", "pengadaan", "kontrak", "belanja", "validasi", "aktivitas", "pencairan", "pengesahan", "pajak", "referensi", "pengguna"];
   return (semua as string[]).includes(seg) ? (seg as Modul) : null;
 }

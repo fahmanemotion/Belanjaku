@@ -72,6 +72,8 @@ interface BarisVPengajuan {
   perubahan: Kegiatan["perubahan"] | null;
   pajak_nomor: string | null;
   pajak_tanggal: string | null;
+  dokumen_setor: Kegiatan["setor"] | null;
+  dokumen_validasi: Kegiatan["dokumen"] | null;
 }
 
 export function keKegiatan(r: BarisVPengajuan): Kegiatan {
@@ -89,6 +91,8 @@ export function keKegiatan(r: BarisVPengajuan): Kegiatan {
     nilai: Number(r.nilai),
     tanggal: r.tanggal,
     status: r.status,
+    setor: r.dokumen_setor ?? undefined,
+    dokumen: r.dokumen_validasi ?? undefined,
     pajak: r.pajak_validasi ?? undefined,
     bayarPajak: r.pajak_nomor ? { nomor: r.pajak_nomor, tanggal: r.pajak_tanggal! } : undefined,
     perubahan: r.perubahan ?? undefined,
@@ -99,7 +103,7 @@ export function keKegiatan(r: BarisVPengajuan): Kegiatan {
   });
 }
 
-/** Dokumen hasil RPC (sudah berbentuk Kegiatan): angka dijamin number, statusnya mengikuti alur Belanja → Pajak → Pencairan → Pengesahan */
+/** Dokumen hasil RPC (sudah berbentuk Kegiatan): angka dijamin number, statusnya mengikuti alur Belanja → Validasi → Pajak → Pencairan → Pengesahan */
 export const rapikanKegiatan = (k: Kegiatan): Kegiatan => ({ ...k, nilai: Number(k.nilai), status: statusBelanja(k) });
 
 /** Rekap hasil RPC (sudah berbentuk Rekap; angka dijamin number) */

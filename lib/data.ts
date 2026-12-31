@@ -174,6 +174,7 @@ export const PERAN: Peran[] = [
   "Bendahara Pengeluaran Pembantu",
   "Perencanaan",
   "Operator Pengadaan",
+  "Validator Dokumen",
   "Operator Pencairan",
   "Operator Pengesahan",
   "Operator Pajak",
@@ -203,32 +204,35 @@ export const adalahPengelola = (p: string | null | undefined): boolean =>
 export const PERAN_SATU_AKUN: Peran[] = ["Operator Pencairan", "Operator Pengesahan"];
 
 /** Urutan status dokumen belanja */
-export const STATUS_BELANJA: StatusBelanja[] = ["Diperbaiki", "Menunggu pajak", "Belum dicairkan", "Dicairkan", "Disahkan"];
+export const STATUS_BELANJA: StatusBelanja[] = ["Diperbaiki", "Menunggu dokumen", "Menunggu pajak", "Belum dicairkan", "Dicairkan", "Disahkan"];
 
 /**
- * Belanja RM tidak dicentang di Daftar Pencairan: begitu pajaknya divalidasi (Perjadin: begitu dicatat) dianggap sudah dicairkan, langsung
+ * Belanja RM tidak dicentang di Daftar Pencairan: begitu pajaknya divalidasi (Perjadin: begitu dokumennya divalidasi) dianggap sudah dicairkan, langsung
  * tampil di Riwayat Pencairan RM dan siap disahkan. Rekap pencairannya (tanggal, No. dokumen) dibuat otomatis oleh database mengikuti
  * pengesahan. Belanja BLU dicairkan lewat Daftar Pencairan.
  */
 export const cairOtomatis = (dana: string) => dana === "RM";
-/** Boleh maju ke Pencairan: pajaknya sudah divalidasi, atau Perjadin yang tidak kena pajak (sama dengan app.lolos_pajak) */
-export const lolosPajak = (k: Pick<Kegiatan, "jenisDokumen" | "pajak">) => k.jenisDokumen === "Perjadin" || Boolean(k.pajak);
+/** Boleh maju ke Pencairan: pajaknya sudah divalidasi; Perjadin (tidak kena pajak) cukup dokumennya (sama dengan app.lolos_pajak) */
+export const lolosPajak = (k: Pick<Kegiatan, "jenisDokumen" | "pajak" | "dokumen">) => Boolean(k.jenisDokumen === "Perjadin" ? k.dokumen : k.pajak);
 
-type DataPosisi = Pick<Kegiatan, "dana" | "jenisDokumen" | "pajak" | "perubahan" | "pencairan" | "pengesahan">;
+type DataPosisi = Pick<Kegiatan, "dana" | "jenisDokumen" | "dokumen" | "pajak" | "perubahan" | "pencairan" | "pengesahan">;
 /** Menu tempat kegiatan ini menunggu sekarang; "Selesai" = sudah disahkan */
-export function menungguDi(k: DataPosisi): "Belanja" | "Pajak" | "Pencairan" | "Pengesahan" | "Selesai" {
+export function menungguDi(k: DataPosisi): "Belanja" | "Validasi" | "Pajak" | "Pencairan" | "Pengesahan" | "Selesai" {
   if (k.pengesahan) return "Selesai";
   if (k.pencairan) return "Pengesahan";
   if (k.perubahan?.status === "Diperbaiki") return "Belanja";
+  if (!k.dokumen && !k.pajak) return "Validasi";
   if (!lolosPajak(k)) return "Pajak";
   return cairOtomatis(k.dana) ? "Pengesahan" : "Pencairan";
 }
 /** Sudah dicairkan: punya rekap pencairan, atau belanja RM yang pajaknya sudah divalidasi (dicairkan otomatis) */
 export const sudahDicairkan = (k: DataPosisi) => ["Pengesahan", "Selesai"].includes(menungguDi(k));
-/** Paket yang selesai divalidasi masuk ke sini */
-export const TUJUAN_VALIDASI = "menu Pajak";
+/** Keterangan selama menunggu Validator Dokumen */
+export const sebutSetor = (k: Pick<Kegiatan, "setor">) => (k.setor ? "dokumen asli sudah disetor" : "dokumen asli belum disetor");
+/** Paket yang selesai divalidasi PPK & Pejabat Pengadaan masuk ke sini */
+export const TUJUAN_VALIDASI = "menu Validasi";
 export const statusBelanja = (k: DataPosisi): StatusBelanja =>
-  ({ Belanja: "Diperbaiki", Pajak: "Menunggu pajak", Pencairan: "Belum dicairkan", Pengesahan: "Dicairkan", Selesai: "Disahkan" } as const)[menungguDi(k)];
+  ({ Belanja: "Diperbaiki", Validasi: "Menunggu dokumen", Pajak: "Menunggu pajak", Pencairan: "Belum dicairkan", Pengesahan: "Dicairkan", Selesai: "Disahkan" } as const)[menungguDi(k)];
 
 /** Nomor semu baris "Pencairan otomatis" di Riwayat Pencairan RM: belanja RM yang belum disahkan (belum punya rekap) */
 export const NOMOR_OTOMATIS = "OTOMATIS";
@@ -261,7 +265,7 @@ export const JENIS_AKTIVITAS: { value: JenisAktivitas; label: string; tone: "g" 
   { value: "Sesi", label: "Masuk / keluar", tone: "m" },
 ];
 
-export const MODUL_AKTIVITAS: ModulAktivitas[] = ["Pengadaan", "Belanja", "Pencairan", "Pengesahan", "Pajak", "Pengguna", "Referensi", "Sistem"];
+export const MODUL_AKTIVITAS: ModulAktivitas[] = ["Pengadaan", "Belanja", "Validasi", "Pencairan", "Pengesahan", "Pajak", "Pengguna", "Referensi", "Sistem"];
 /** Nama modul di Riwayat Aktivitas: catatan paket dari menu Kwitansi maupun Kontrak tersimpan sebagai "Pengadaan" */
 export const labelModul = (m: ModulAktivitas): string => (m === "Pengadaan" ? "Kwitansi & Kontrak" : m);
 

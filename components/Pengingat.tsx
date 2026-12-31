@@ -4,6 +4,7 @@
  * Lonceng pengingat di bilah atas. Isinya dihitung langsung dari datanya (tidak disimpan), jadi hilang sendiri setelah dikerjakan:
  *   PPK & Pejabat Pengadaan : paket yang menunggu validasinya, dan (tanpa angka) paket yang sedang dikerjakan
  *   Operator Pengadaan      : paket yang dikembalikan untuk diperbaiki, dan baris Belanja yang menunggu HPS
+ *   Validator Dokumen       : kegiatan yang dokumen aslinya belum divalidasi
  *   Operator Pajak          : kegiatan yang menunggu validasi pajak
  *   Semua petugas           : pengajuan perubahan yang tahapnya menjadi tugasnya, atau yang harus diperbaikinya
  */
@@ -18,7 +19,7 @@ import { MENU_TAHAP, tahapTerakhir } from "@/lib/perubahan";
 import type { BarisBelanja } from "@/lib/satuBaris";
 import type { Kegiatan, Paket, Pengguna } from "@/lib/types";
 
-type Jenis = "validasi" | "perbaiki" | "ubah" | "buka" | "pajak" | "hps" | "jalan";
+type Jenis = "validasi" | "perbaiki" | "ubah" | "buka" | "dokumen" | "pajak" | "hps" | "jalan";
 export interface ButirPengingat {
   kunci: string;
   jenis: Jenis;
@@ -35,11 +36,12 @@ const TEKS: Record<Jenis, string> = {
   perbaiki: "dikembalikan, perlu diperbaiki",
   ubah: "dibuka untuk Anda perbaiki",
   buka: "diajukan perubahannya, menunggu Anda",
+  dokumen: "menunggu validasi dokumen",
   pajak: "menunggu validasi pajak",
   hps: "menunggu upload HPS",
   jalan: "sedang dikerjakan",
 };
-const URUT: Jenis[] = ["validasi", "perbaiki", "ubah", "buka", "pajak", "hps", "jalan"];
+const URUT: Jenis[] = ["validasi", "perbaiki", "ubah", "buka", "dokumen", "pajak", "hps", "jalan"];
 /** satu butir per jenis, sumber dana, dan tahun */
 function kelompokkan(xs: Omit<ButirPengingat, "kunci" | "jumlah">[]): ButirPengingat[] {
   const peta = new Map<string, ButirPengingat>();
@@ -75,9 +77,10 @@ export function susunPengingat(paket: Paket[], u: Pick<Pengguna, "id" | "peran">
   );
 }
 
-/** Kegiatan yang menunggu validasi pajak, dan pengajuan perubahan yang menunggu pengguna ini */
+/** Kegiatan yang menunggu validasi dokumen atau pajak, dan pengajuan perubahan yang menunggu pengguna ini */
 export function pengingatKegiatan(kegiatan: Kegiatan[], u: Pick<Pengguna, "id" | "peran">, bisaBuka: (k: Kegiatan) => boolean): ButirPengingat[] {
   const pajak = u.peran === "Operator Pajak" || u.peran === "Administrator";
+  const dokumen = u.peran === "Validator Dokumen" || u.peran === "Administrator";
   return kelompokkan(
     kegiatan.flatMap((k): Omit<ButirPengingat, "kunci" | "jumlah">[] => {
       const dasar = { apa: "kegiatan", dana: k.dana as Dana, tahun: tahunTanggal(k.tanggal) };
@@ -89,7 +92,9 @@ export function pengingatKegiatan(kegiatan: Kegiatan[], u: Pick<Pengguna, "id" |
           : bisaBuka(k)
             ? [{ ...dasar, jenis: "buka", ikon: "undo", href: MENU_TAHAP[tahapTerakhir(k)] }]
             : [];
-      return pajak && menungguDi(k) === "Pajak" ? [{ ...dasar, jenis: "pajak", ikon: "percent", href: "/pajak" }] : [];
+      const di = menungguDi(k);
+      if (dokumen && di === "Validasi") return [{ ...dasar, jenis: "dokumen", ikon: "clipboard", href: "/validasi" }];
+      return pajak && di === "Pajak" ? [{ ...dasar, jenis: "pajak", ikon: "percent", href: "/pajak" }] : [];
     }),
   );
 }

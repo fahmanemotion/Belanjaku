@@ -1,5 +1,5 @@
 /**
- * Pajak belanja yang sudah dicairkan (menu Pajak). Perjadin tidak masuk.
+ * Pajak belanja sebelum dicairkan (menu Pajak). Perjadin tidak masuk.
  *
  * Pajak yang dipungut PIP Makassar (sejak v117) dan dasar hukumnya:
  *  - PPh 21    honor narasumber      tiga kategori (sejak v119), honorarium dihitung database per penerima (pph21_honorarium):

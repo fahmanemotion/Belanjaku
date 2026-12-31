@@ -1,8 +1,8 @@
 "use client";
 
 /**
- * Modul Pajak — antara Belanja dan Pencairan, tiga tabel per sumber dana (RM | BLU). Perjadin tidak masuk.
- *  - Daftar Kegiatan: semua kegiatan yang masuk dari Belanja beserta nilai brutonya. Operator Pajak memeriksa hitungannya (ikon pensil:
+ * Modul Pajak — antara Validasi dan Pencairan, tiga tabel per sumber dana (RM | BLU). Perjadin tidak masuk.
+ *  - Daftar Kegiatan: semua kegiatan yang dokumen aslinya sudah divalidasi beserta nilai brutonya. Operator Pajak memeriksa hitungannya (ikon pensil:
  *    jendela Atur pajak kegiatan, sudah terisi menurut aturan), mencentang, lalu Validasi. Sejak itu nilai & pajaknya terkunci dan
  *    kegiatannya maju ke Pencairan (RM dicairkan otomatis, jadi langsung ke Pengesahan).
  *  - Riwayat Pajak: semua yang sudah divalidasi. Rekap Pajak: catatan bendahara, pajak yang sudah & belum dibayar (components/RekapPajak.tsx).
@@ -296,7 +296,7 @@ function DaftarKegiatan({ baris, barisLain, cocokCari }: IsiTabel) {
           <tbody>
             {tampil.length === 0 ? (
               <EmptyRow cols={kolom}>
-                {baris.length ? `Tidak ada kegiatan ${dana} yang cocok dengan filter.` : `Tidak ada kegiatan ${dana} TA ${tahun} yang menunggu validasi pajak. Kegiatan masuk ke sini dari menu Belanja.`}
+                {baris.length ? `Tidak ada kegiatan ${dana} yang cocok dengan filter.` : `Tidak ada kegiatan ${dana} TA ${tahun} yang menunggu validasi pajak. Kegiatan masuk ke sini setelah dokumen aslinya divalidasi di menu Validasi.`}
               </EmptyRow>
             ) : (
               hal.tampil.map((b) => {

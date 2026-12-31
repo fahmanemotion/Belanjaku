@@ -18,6 +18,7 @@ export const MODUL: { kode: Modul; href: string; label: string; icon: IconName }
   { kode: "pengadaan", href: "/pengadaan", label: "Kwitansi", icon: "box" },
   { kode: "kontrak", href: "/kontrak", label: "Kontrak", icon: "contract" },
   { kode: "belanja", href: "/belanja", label: "Belanja", icon: "cart" },
+  { kode: "validasi", href: "/validasi", label: "Validasi", icon: "clipboard" },
   { kode: "pajak", href: "/pajak", label: "Pajak", icon: "percent" },
   { kode: "pencairan", href: "/pencairan", label: "Pencairan", icon: "wallet" },
   { kode: "pengesahan", href: "/pengesahan", label: "Pengesahan", icon: "stamp" },

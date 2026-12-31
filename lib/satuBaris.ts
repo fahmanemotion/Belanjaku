@@ -582,6 +582,20 @@ function dokumenPaket(p: Paket): { nomor: Record<string, string | undefined>; ta
   };
 }
 
+/** Semua dokumen paket yang bernomor atau bertanggal, berurutan: untuk dicocokkan dengan dokumen aslinya (menu Validasi) */
+export function daftarDokumen(p: Paket): { kunci: string; nama: string; nomor?: string; tanggal?: string }[] {
+  const { nomor, tanggal } =
+    p.alur === "Kontrak"
+      ? dokumenPaket(p)
+      : {
+          nomor: nomorDokumen(p) as Record<string, string | undefined>,
+          tanggal: { nd: p.nd.tanggal, sp: p.sp?.tanggal, nota: p.nota?.tanggal, bap: p.bap?.tanggal, bast: p.bast?.tanggal, kw: p.kwitansi?.tanggal } as Record<string, string | undefined>,
+        };
+  return dokumenBaris(p.alur, p.tahap)
+    .filter((d) => d.pola && (nomor[d.kunci] || tanggal[d.kunci]))
+    .map((d) => ({ kunci: d.kunci, nama: d.nama, nomor: nomor[d.kunci], tanggal: tanggal[d.kunci] }));
+}
+
 /** Tanggal dokumen paket yang tersimpan sampai tahap tertentu ("" = tersimpan tanpa tanggal): dasar tanggal otomatis tahap sesudahnya */
 export function tanggalPaket(p: Paket, sampai: number): SumberTanggal {
   const { tanggal } = dokumenPaket(p);

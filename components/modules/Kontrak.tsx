@@ -10,7 +10,7 @@
  *   5. PPK               : SPK & Surat Pesanan (batas selesai = tanggal SP + jangka waktu − 1)
  *   6. PPK               : BA Pemeriksaan, BAST, BA Serah Terima Hasil Pekerjaan ke KPA
  *   7. PPK               : Resume Kontrak, BA Pembayaran, Kwitansi
- *   8. Validasi          : Pejabat Pengadaan & PPK paket itu → dokumen belanja jenis Kontrak (nomor SPK) di menu Pajak
+ *   8. Validasi          : Pejabat Pengadaan & PPK paket itu → dokumen belanja jenis Kontrak (nomor SPK) di menu Validasi
  *                          (components/ValidasiPaket.tsx)
  * Tiap dokumen punya kolom Tanggal & No. sendiri (useDokumen): tanggalnya terisi menurut pola SPK sampai diubah, nomornya otomatis atau manual.
  * Pelaku di atas adalah penanda tangannya; Operator Pengadaan boleh mengerjakan tahap 1–7 paket mana pun, RM maupun BLU.
@@ -326,7 +326,7 @@ export default function Kontrak() {
     <>
       <PageHead
         title="Kontrak (SPK)"
-        subtitle="Pengadaan langsung dengan Surat Perintah Kerja untuk nilai di atas Rp50 juta: undangan, penawaran, evaluasi & negosiasi, SPK, serah terima, sampai dokumen pembayaran. Setelah divalidasi Pejabat Pengadaan dan PPK, kontrak masuk menu Pajak."
+        subtitle="Pengadaan langsung dengan Surat Perintah Kerja untuk nilai di atas Rp50 juta: undangan, penawaran, evaluasi & negosiasi, SPK, serah terima, sampai dokumen pembayaran. Setelah divalidasi Pejabat Pengadaan dan PPK, kontrak masuk menu Validasi."
         actions={
           <>
             <PilihTahun />
@@ -1579,7 +1579,7 @@ function FormSerahTerima({ p, onClose }: { p: Paket; onClose: () => void }) {
 }
 
 /* =====================================================================
-   Tahap 7 — Dokumen pembayaran (PPK) → validasi → menu Pajak
+   Tahap 7 — Dokumen pembayaran (PPK) → validasi → menu Validasi
    ===================================================================== */
 function FormPembayaran({ p, onClose, onAturDipa }: { p: Paket; onClose: () => void; onAturDipa: () => void }) {
   const { nomorDipakai, referensi, pengaturanDokumen, boleh, simpanTahapKontrak, toast } = useStore();

@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * Pengajuan perubahan (aturannya di lib/perubahan.ts), dipakai menu Belanja, Pajak, Pencairan, dan Pengesahan:
+ * Pengajuan perubahan (aturannya di lib/perubahan.ts), dipakai menu Belanja, Validasi, Pajak, Pencairan, dan Pengesahan:
  *   TombolPerubahan : ikon di baris kegiatan yang sudah maju → jendela alasan beserta jalur mundurnya
  *   TandaPerubahan  : keterangan di baris selama perubahannya berjalan
  *   TabelPerubahan  : pengajuan yang menunggu tindakan di menu itu (buka tahap, tolak, perbaiki)
@@ -14,7 +14,7 @@ import { useStore } from "@/components/StoreProvider";
 import { Badge, BadgeDana, Field, Modal, Paginasi, Status, useHalaman } from "@/components/ui";
 import { adalahLangsung, diTahun, infoJenisDokumen } from "@/lib/data";
 import { rupiah, tanggalJam } from "@/lib/format";
-import { PEMBUKA, bisaAjukan, caraTutup, jalurMundur, pemegangTahap, tahapTerakhir } from "@/lib/perubahan";
+import { PEMBUKA, bisaAjukan, caraTutup, jalurMundur, pemegangTahap, sebutTahap, tahapTerakhir } from "@/lib/perubahan";
 import type { Kegiatan, TahapAlur } from "@/lib/types";
 
 /** Hak pengguna ini atas pengajuan perubahan satu kegiatan */
@@ -28,7 +28,7 @@ export function useHakPerubahan() {
   };
 }
 
-/** Pengesahan → Pencairan → Pajak → Belanja; yang sudah dibuka bertanda centang, yang ditunggu ditebalkan */
+/** Pengesahan → Pencairan → Pajak → Validasi Dokumen → Belanja; yang sudah dibuka bertanda centang, yang ditunggu ditebalkan */
 function Jalur({ k, dari }: { k: Kegiatan; dari?: TahapAlur }) {
   const dibuka = new Set((k.perubahan?.langkah ?? []).map((x) => x.tahap));
   const kini = k.perubahan ? tahapTerakhir(k) : undefined;
@@ -37,7 +37,7 @@ function Jalur({ k, dari }: { k: Kegiatan; dari?: TahapAlur }) {
       {jalurMundur(k, dari ?? k.perubahan?.dari).map((t) => (
         <li key={t} className={dibuka.has(t) ? "lewat" : t === kini ? "kini" : undefined}>
           {dibuka.has(t) && <Icon name="check" />}
-          {t}
+          {sebutTahap(t)}
         </li>
       ))}
     </ol>
@@ -48,7 +48,7 @@ export function TandaPerubahan({ k }: { k: Kegiatan }) {
   if (!k.perubahan) return null;
   return (
     <span className="status-rekap tanda-perubahan" title={k.perubahan.alasan}>
-      {k.perubahan.status === "Diperbaiki" ? "Dibuka untuk diperbaiki" : `Perubahan diajukan, menunggu dibuka di ${tahapTerakhir(k)}`}
+      {k.perubahan.status === "Diperbaiki" ? "Dibuka untuk diperbaiki" : `Perubahan diajukan, menunggu dibuka di ${sebutTahap(tahapTerakhir(k))}`}
     </span>
   );
 }
@@ -68,7 +68,7 @@ export function TombolPerubahan({ k, teks = false }: { k: Kegiatan; /** tombol b
   );
 }
 
-function FormAjukan({ k, onClose }: { k: Kegiatan; onClose: () => void }) {
+export function FormAjukan({ k, tidakSesuai = false, onClose }: { k: Kegiatan; /** diajukan Validator Dokumen karena dokumen aslinya berbeda */ tidakSesuai?: boolean; onClose: () => void }) {
   const { ajukanPerubahan, infoPengguna, toast } = useStore();
   const [alasan, setAlasan] = useState("");
   const tahap = tahapTerakhir(k);
@@ -76,18 +76,20 @@ function FormAjukan({ k, onClose }: { k: Kegiatan; onClose: () => void }) {
   return createPortal(
     <div onClick={(e) => e.stopPropagation()}>
       <Modal
-        title={`Ajukan perubahan ${k.id}?`}
+        title={tidakSesuai ? `Kembalikan ${k.id}?` : `Ajukan perubahan ${k.id}?`}
         description={
           tahap === "Belanja"
             ? `Kegiatan ini dikembalikan ke ${infoPengguna(k.dibuatOleh).nama} (pencatatnya) untuk diperbaiki.`
-            : "Tahapnya dibuka satu per satu dari yang terakhir oleh petugasnya. Setelah diperbaiki, kegiatan ini maju lagi lewat semua tahap."
+            : tidakSesuai
+              ? "Dokumen aslinya tidak sesuai. PPK atau Pejabat Pengadaan membuka validasinya, lalu dokumennya diperbaiki di Belanja dan divalidasi ulang."
+              : "Tahapnya dibuka satu per satu dari yang terakhir oleh petugasnya. Setelah diperbaiki, kegiatan ini maju lagi lewat semua tahap."
         }
-        submitLabel="Ajukan perubahan"
+        submitLabel={tidakSesuai ? "Kembalikan" : "Ajukan perubahan"}
         onSubmit={async () => {
           if (alasan.trim().length < 5) return toast("Tuliskan apa yang harus diubah (minimal 5 karakter)");
           const h = await ajukanPerubahan(k.id, alasan);
           if (!h) return;
-          toast(tahap === "Belanja" ? `${k.id} dikembalikan ke pencatatnya` : `Perubahan ${k.id} diajukan, menunggu tahap ${tahap} dibuka`);
+          toast(tahap === "Belanja" ? `${k.id} dikembalikan ke pencatatnya` : `Perubahan ${k.id} diajukan, menunggu tahap ${sebutTahap(tahap)} dibuka`);
           onClose();
         }}
         onClose={onClose}
@@ -98,11 +100,13 @@ function FormAjukan({ k, onClose }: { k: Kegiatan; onClose: () => void }) {
             <b className="num">{rupiah(k.nilai)}</b>
           </div>
         </div>
-        <div className="full">
-          <Jalur k={k} dari={tahap} />
-        </div>
-        <Field label="Yang harus diubah" full>
-          <textarea rows={3} maxLength={500} value={alasan} onChange={(e) => setAlasan(e.target.value)} placeholder="mis. Nilai honor keliru, seharusnya untuk 2 orang" />
+        {jalurMundur(k, tahap).length > 1 && (
+          <div className="full">
+            <Jalur k={k} dari={tahap} />
+          </div>
+        )}
+        <Field label={tidakSesuai ? "Yang tidak sesuai" : "Yang harus diubah"} full>
+          <textarea rows={3} maxLength={500} value={alasan} onChange={(e) => setAlasan(e.target.value)} placeholder={tidakSesuai ? "mis. Kwitansi asli belum bertanda tangan, nilainya berbeda" : "mis. Nilai honor keliru, seharusnya untuk 2 orang"} />
         </Field>
       </Modal>
     </div>,
@@ -178,8 +182,8 @@ export function TabelPerubahan({ tahap }: { tahap: TahapAlur[] }) {
                   <td className="full sel-aksi">
                     <div className="aksi-baris">
                       {hak.buka(k) && (
-                        <button type="button" className="btn acc sm" aria-label={`Buka tahap ${t} ${k.id}`} onClick={() => setAksi({ k, jenis: "buka" })}>
-                          Buka tahap {t}
+                        <button type="button" className="btn acc sm" aria-label={`Buka tahap ${sebutTahap(t)} ${k.id}`} onClick={() => setAksi({ k, jenis: "buka" })}>
+                          Buka tahap {sebutTahap(t)}
                         </button>
                       )}
                       {ubah && (
@@ -227,6 +231,8 @@ const akibat = (k: Kegiatan, t: TahapAlur): string => {
       return `Validasi pajaknya dicabut. Pajaknya dihitung dan divalidasi lagi setelah kegiatannya diperbaiki.${
         k.bayarPajak ? ` Pajaknya sudah ditandai dibayar (${k.bayarPajak.nomor}); tanda itu ikut dilepas dan harus dibayar lagi di Rekap Pajak.` : ""
       }`;
+    case "Validasi Dokumen":
+      return "Validasi dokumen aslinya dicabut dan dokumennya dikembalikan. Setelah diperbaiki, dokumen aslinya disetor dan dicocokkan lagi.";
     default:
       return `Validasi PPK dan Pejabat Pengadaan dicabut dan ${k.id} ditarik. Paketnya kembali ke Belanja untuk diperbaiki, lalu divalidasi ulang.`;
   }
@@ -237,14 +243,14 @@ function KonfirmasiBuka({ k, onClose }: { k: Kegiatan; onClose: () => void }) {
   const [t] = useState(() => tahapTerakhir(k));
   return (
     <Modal
-      title={`Buka tahap ${t} untuk ${k.id}?`}
+      title={`Buka tahap ${sebutTahap(t)} untuk ${k.id}?`}
       description={akibat(k, t)}
-      submitLabel={`Buka tahap ${t}`}
+      submitLabel={`Buka tahap ${sebutTahap(t)}`}
       onSubmit={async () => {
         const r = await bukaPerubahan(k.id, t);
         if (!r) return;
         const lalu = r.kegiatan ? tahapTerakhir(r.kegiatan) : "Belanja";
-        toast(`Tahap ${t} ${k.id} dibuka, ${lalu === "Belanja" ? "sekarang diperbaiki di menu Belanja" : `lalu menunggu tahap ${lalu}`}`);
+        toast(`Tahap ${sebutTahap(t)} ${k.id} dibuka, ${lalu === "Belanja" ? "sekarang diperbaiki di menu Belanja" : `lalu menunggu tahap ${sebutTahap(lalu)}`}`);
         onClose();
       }}
       onClose={onClose}

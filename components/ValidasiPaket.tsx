@@ -4,7 +4,7 @@
  * Validasi tahap akhir Kwitansi & Kontrak — dipakai bersama kedua modul.
  *
  * Dokumen boleh dikerjakan Operator Pengadaan atau PPK / Pejabat Pengadaan sendiri. Setelah lengkap, Pejabat Pengadaan dan PPK
- * paket itu mencentangnya (satu per satu atau semua) lalu Validasi; setelah keduanya, paket masuk menu Pajak.
+ * paket itu mencentangnya (satu per satu atau semua) lalu Validasi; setelah keduanya, paket masuk menu Validasi.
  * Yang keliru dikembalikan dengan catatan dan harus disimpan ulang sebelum bisa divalidasi. Database memeriksa ulang semuanya.
  */
 import { useState } from "react";
@@ -173,7 +173,7 @@ export function BarValidasi({ c, dana, satuan }: { c: Centang; dana: Dana; satua
 function KonfirmasiValidasi({ isi, onClose, onSelesai }: { isi: Paket[]; onClose: () => void; onSelesai: () => void }) {
   const { penggunaAktif, validasiPaket, toast } = useStore();
   const admin = penggunaAktif.peran === "Administrator";
-  /** yang masih ditunggu sesudah pengguna ini memvalidasi; kosong = langsung masuk menu Pajak */
+  /** yang masih ditunggu sesudah pengguna ini memvalidasi; kosong = langsung masuk menu Validasi */
   const sesudah = (p: Paket): BagianValidasi[] => sisaValidasi(p).filter((b) => !validasiSaya(p, penggunaAktif).includes(b));
   return (
     <Modal
@@ -242,7 +242,7 @@ export function LangkahValidasi({ no, p }: { no: number; p: Paket }) {
   const [form, setForm] = useState<"validasi" | "kembali" | null>(null);
   const tunggu = belumTervalidasi(p);
   const saya = boleh("pengadaan.validasi") ? validasiSaya(p, penggunaAktif) : [];
-  // pejabat yang sudah memvalidasi pun masih bisa mengembalikan selama paket belum masuk menu Pajak
+  // pejabat yang sudah memvalidasi pun masih bisa mengembalikan selama paket belum masuk menu Validasi
   const bisaKembali = boleh("pengadaan.validasi") && tunggu && !p.validasi?.kembali && (penggunaAktif.peran === "Administrator" || p.ppkId === penggunaAktif.id || p.ppId === penggunaAktif.id);
   const status = p.pengajuanId ? "selesai" : tunggu ? "berjalan" : "belum";
   const baris = (b: BagianValidasi, id?: string) => {

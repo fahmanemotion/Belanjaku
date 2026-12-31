@@ -205,6 +205,10 @@ interface StoreValue {
   aturanPajak: AturanPajakTahun[];
   /** PPh 21 tiap dokumen Honorarium per golongan penerimanya, dihitung database */
   pph21Honor: Pph21Dokumen[];
+  /** tandai dokumen asli sudah disetor ke keuangan; tanggal null = tandanya dibatalkan (izin dokumen.validasi). false bila gagal */
+  tandaiSetor: (ids: string[], setor: { tanggal: string; penyetor: string } | null) => Promise<boolean>;
+  /** dokumen asli sesuai: kegiatannya maju ke Pajak (Perjadin ke Pencairan). `setor` untuk yang belum ditandai disetor. Hasil = banyaknya, 0 = gagal */
+  validasiDokumen: (isi: Pick<Kegiatan, "id" | "nilai" | "noDokumen">[], setor: { tanggal: string; penyetor: string } | null) => Promise<number>;
   /** tulis potongan pajak satu kegiatan; null = kembali mengikuti aturan (izin pajak.kelola). false bila gagal */
   simpanPajak: (id: string, isi: IsianPajak | null) => Promise<boolean>;
   /** validasi pajak beberapa kegiatan sekaligus; potongannya dikunci dan kegiatannya maju ke Pencairan. Hasil = banyaknya, 0 = gagal */
@@ -288,7 +292,7 @@ interface StoreValue {
   /** lanjutkan SPK mulai tahap `dari`, satu atau beberapa tahap sekaligus (semua atau tidak sama sekali) */
   lanjutkanBelanja: (id: string, dari: number, tahap: Record<string, unknown>[], ubah?: Record<string, unknown>) => Promise<HasilPaket>;
   hapusPaket: (id: string, alasan: string) => Promise<boolean>;
-  /** PPK / Pejabat Pengadaan memvalidasi paket yang dokumennya lengkap; yang validasinya lengkap masuk menu Pajak */
+  /** PPK / Pejabat Pengadaan memvalidasi paket yang dokumennya lengkap; yang validasinya lengkap masuk menu Validasi */
   validasiPaket: (ids: string[]) => Promise<{ paket: Paket[]; masuk: number } | null>;
   /** kembalikan dokumen untuk diperbaiki, dengan catatan */
   kembalikanPaket: (id: string, catatan: string) => Promise<boolean>;
@@ -843,6 +847,7 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
       return { boleh: false, alasan: `Hanya ${infoPengguna(k.dibuatOleh).nama} (pencatat dokumen) yang dapat mengubah atau menghapus ${k.id}` };
     if (k.pencairan) return { boleh: false, alasan: `${k.id} sudah dicairkan pada ${k.pencairan.nomor}. Ajukan perubahan bila isinya harus diubah.` };
     if (k.pajak) return { boleh: false, alasan: `Pajak ${k.id} sudah divalidasi. Ajukan perubahan bila isinya harus diubah.` };
+    if (k.dokumen) return { boleh: false, alasan: `Dokumen asli ${k.id} sudah divalidasi. Ajukan perubahan bila isinya harus diubah.` };
     return { boleh: true };
   };
 
@@ -964,6 +969,27 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
     tambahLog(r.aktivitas);
     await segarkan.pajak().catch((e) => toast(pesanGalat(e)));
     return true;
+  };
+
+  type BalasanDokumen = { pengajuan: Kegiatan[]; aktivitas: Aktivitas[] };
+  const terimaDokumen = (r: BalasanDokumen) => {
+    r.pengajuan.forEach((k) => pasangKegiatan(rapikanKegiatan(k)));
+    tambahLog(r.aktivitas);
+    return r.pengajuan.length;
+  };
+  const tandaiSetor: StoreValue["tandaiSetor"] = async (ids, setor) => {
+    if (!wajib("dokumen.validasi", "memeriksa dokumen asli")) return false;
+    const r = await rpc<BalasanDokumen>("tandai_dokumen_setor", { p_ids: ids, p_tanggal: setor?.tanggal || null, p_penyetor: setor?.penyetor.trim() || null });
+    return r ? terimaDokumen(r) > 0 : false;
+  };
+  const validasiDokumen: StoreValue["validasiDokumen"] = async (isi, setor) => {
+    if (!wajib("dokumen.validasi", "memvalidasi dokumen asli")) return 0;
+    const r = await rpc<BalasanDokumen>("validasi_dokumen", {
+      p_data: isi.map(({ id, nilai, noDokumen }) => ({ id, nilai, noDokumen })),
+      p_tanggal: setor?.tanggal || null,
+      p_penyetor: setor?.penyetor.trim() || null,
+    });
+    return r ? terimaDokumen(r) : 0;
   };
 
   const validasiPajak: StoreValue["validasiPajak"] = async (isi) => {
@@ -1449,6 +1475,8 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
     pajakBelanja,
     aturanPajak,
     pph21Honor,
+    tandaiSetor,
+    validasiDokumen,
     simpanPajak,
     validasiPajak,
     rekapPajak,

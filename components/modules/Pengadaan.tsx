@@ -6,7 +6,7 @@
  *   2. Pejabat Pengadaan : Surat Pesanan kepada penyedia (pihak ketiga)
  *   3. Pejabat Pengadaan : Nota / Bukti Pembelian
  *   4. PPK               : Kwitansi, BAP & BAST beserta lampirannya
- *   5. Validasi          : Pejabat Pengadaan & PPK paket itu → dokumen belanja Kwitansi di menu Pajak (components/ValidasiPaket.tsx)
+ *   5. Validasi          : Pejabat Pengadaan & PPK paket itu → dokumen belanja Kwitansi di menu Validasi (components/ValidasiPaket.tsx)
  * Pelaku di atas adalah penanda tangannya; Operator Pengadaan boleh mengerjakan tahap 1–4 paket mana pun, RM maupun BLU.
  * Semua peran dapat melihat dan mencetak dokumen; tombol aksi hanya tampil untuk pelaku tahapnya.
  * Tahap yang sudah terbit bisa diubah sampai paketnya selesai divalidasi (sejak v103); tahap terakhir bisa dibatalkan (dengan alasan).
@@ -107,7 +107,7 @@ const MENUNGGU: Record<TahapPaket, string> = {
   1: "Menunggu Surat Pesanan",
   2: "Menunggu Nota Pembelian",
   3: "Menunggu Kwitansi",
-  4: "Menunggu validasi", // lalu menu Pajak (StatusValidasi)
+  4: "Menunggu validasi", // lalu menu Validasi (StatusValidasi)
 };
 
 type FilterTahap = "Semua" | "1" | "2" | "3" | "4" | "Validasi";
@@ -318,7 +318,7 @@ export default function Pengadaan() {
     <>
       <PageHead
         title="Kwitansi"
-        subtitle="Pengadaan dengan kwitansi, nilai sampai Rp50 juta: Nota Dinas & HPS, Surat Pesanan, Nota Pembelian, lalu Kwitansi, BAP & BAST. Setelah divalidasi Pejabat Pengadaan dan PPK, kwitansi masuk menu Pajak."
+        subtitle="Pengadaan dengan kwitansi, nilai sampai Rp50 juta: Nota Dinas & HPS, Surat Pesanan, Nota Pembelian, lalu Kwitansi, BAP & BAST. Setelah divalidasi Pejabat Pengadaan dan PPK, kwitansi masuk menu Validasi."
         actions={
           <>
             <PilihTahun />
@@ -1152,7 +1152,7 @@ function FormPembelian({ p, onClose }: { p: Paket; onClose: () => void }) {
 }
 
 /* =====================================================================
-   Tahap 4 — Kwitansi, BAP & BAST (PPK) → validasi → menu Pajak
+   Tahap 4 — Kwitansi, BAP & BAST (PPK) → validasi → menu Validasi
    ===================================================================== */
 function FormKwitansi({ p, onClose }: { p: Paket; onClose: () => void }) {
   const { referensi, pengguna, nomorDipakai, simpanKwitansi, toast } = useStore();

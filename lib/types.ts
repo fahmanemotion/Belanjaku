@@ -2,13 +2,16 @@ export type SumberDana = "RM" | "BLU" | "HBH";
 
 /**
  * Status dokumen belanja, diturunkan dari datanya (lib/data.ts, statusBelanja):
- * masuk dari Belanja → pajaknya divalidasi → masuk rekap pencairan → masuk rekap pengesahan.
+ * masuk dari Belanja → dokumen aslinya divalidasi → pajaknya divalidasi → masuk rekap pencairan → masuk rekap pengesahan.
  * "Diperbaiki" = dibuka kembali sampai Belanja lewat pengajuan perubahan.
  */
-export type StatusBelanja = "Diperbaiki" | "Menunggu pajak" | "Belum dicairkan" | "Dicairkan" | "Disahkan";
+export type StatusBelanja = "Diperbaiki" | "Menunggu dokumen" | "Menunggu pajak" | "Belum dicairkan" | "Dicairkan" | "Disahkan";
 
-/** Tahap yang dibuka satu per satu dari belakang bila ada perubahan; "Belanja" = sudah sampai awal, tinggal diperbaiki */
-export type TahapAlur = "Pengesahan" | "Pencairan" | "Pajak" | "Validasi" | "Belanja";
+/**
+ * Tahap yang dibuka satu per satu dari belakang bila ada perubahan; "Belanja" = sudah sampai awal, tinggal diperbaiki.
+ * "Validasi" = validasi PPK & Pejabat Pengadaan atas paketnya; "Validasi Dokumen" = dokumen aslinya dicocokkan Validator Dokumen.
+ */
+export type TahapAlur = "Pengesahan" | "Pencairan" | "Pajak" | "Validasi Dokumen" | "Validasi" | "Belanja";
 
 /** Pengajuan perubahan yang sedang berjalan pada satu kegiatan (kolom pengajuan.perubahan) */
 export interface Perubahan {
@@ -33,7 +36,7 @@ export type JenisPencairan = "LS" | "GU" | "TUP";
 
 /**
  * Satu dokumen belanja yang mengalir lintas modul:
- * Belanja → Pajak (dihitung & divalidasi) → Pencairan (rekap keuangan) → Pengesahan (rekap pengesahan).
+ * Belanja → Validasi (dokumen asli dicocokkan) → Pajak (dihitung & divalidasi) → Pencairan (rekap keuangan) → Pengesahan (rekap pengesahan).
  * Semua tabel kegiatan (Dashboard, Belanja, Pencairan, Pengesahan) membaca data ini.
  */
 export interface Kegiatan {
@@ -55,7 +58,11 @@ export interface Kegiatan {
   /** tanggal dokumen (YYYY-MM-DD) */
   tanggal: string;
   status: StatusBelanja;
-  /** terisi setelah pajaknya divalidasi; sejak itu nilainya terkunci */
+  /** terisi setelah dokumen aslinya disetor ke keuangan (dicatat Validator Dokumen) */
+  setor?: { tanggal: string; penyetor?: string; oleh: string; pada: string };
+  /** terisi setelah dokumen aslinya dinyatakan sesuai; sejak itu isinya terkunci */
+  dokumen?: { oleh: string; pada: string };
+  /** terisi setelah pajaknya divalidasi */
   pajak?: { oleh: string; pada: string };
   /** terisi setelah pajaknya dibayar dalam satu rekap pajak */
   bayarPajak?: { nomor: string; tanggal: string };
@@ -65,7 +72,7 @@ export interface Kegiatan {
   pencairan?: { nomor: string; tanggal: string; jenis: JenisPencairan };
   /** terisi setelah masuk rekap pengesahan */
   pengesahan?: { nomor: string; tanggal: string };
-  /** id pengguna pencatat dokumen — hanya dia yang boleh mengubah / menghapus selama pajaknya belum divalidasi */
+  /** id pengguna pencatat dokumen — hanya dia yang boleh mengubah / menghapus selama dokumen aslinya belum divalidasi */
   dibuatOleh: string;
   /** terisi bila dokumen terbit dari paket pengadaan (Kwitansi oleh PPK); diubah lewat paketnya di menu Belanja */
   paketId?: string;
@@ -152,7 +159,7 @@ export type JenisAktivitas =
   | "Referensi"
   | "Sesi";
 
-export type ModulAktivitas = "Belanja" | "Pengadaan" | "Pencairan" | "Pengesahan" | "Pajak" | "Pengguna" | "Referensi" | "Sistem";
+export type ModulAktivitas = "Belanja" | "Pengadaan" | "Validasi" | "Pencairan" | "Pengesahan" | "Pajak" | "Pengguna" | "Referensi" | "Sistem";
 
 /** Satu kolom yang berubah: nilai sebelum → sesudah (sudah dalam bentuk teks siap tampil) */
 export interface PerubahanKolom {
@@ -187,7 +194,9 @@ export type Peran =
   | "Operator Pengadaan"
   | "Operator Pencairan"
   | "Operator Pengesahan"
-  /** mencatat pajak belanja yang sudah dicairkan (menu Pajak) */
+  /** mencocokkan dokumen asli dengan data di aplikasi sebelum pajaknya dihitung (menu Validasi) */
+  | "Validator Dokumen"
+  /** menghitung & memvalidasi pajak kegiatan sebelum dicairkan (menu Pajak) */
   | "Operator Pajak"
   /** mencairkan & mengesahkan; Operator Pencairan / Pengesahan membantu tugasnya */
   | "Bendahara Pengeluaran"
