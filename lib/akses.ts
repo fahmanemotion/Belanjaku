@@ -18,7 +18,7 @@
  *   Validasi            : setelah tahap akhir, Pejabat Pengadaan dan PPK paket itu mencentang & memvalidasi (atau mengembalikan dengan
  *                         catatan); setelah keduanya, kegiatannya masuk menu Validasi (→ Menunggu dokumen)
  *   Validator Dokumen   : mencocokkan dokumen asli setiap kegiatan (sudah disetor ke keuangan & isinya sesuai) sebelum pajaknya dihitung
- *                         (→ Menunggu pajak) — boleh banyak akun. Administrator juga bisa; peran lain hanya melihat
+ *                         (→ Menunggu pajak) — boleh banyak akun. Administrator & kedua bendahara juga bisa; peran lain hanya melihat
  *   Bendahara Pengeluaran & Bendahara Pengeluaran Pembantu : mencairkan dan mengesahkan                — boleh banyak akun
  *   Operator Pencairan  : (membantu bendahara) mencentang belanja di Daftar Pencairan → Cairkan    (→ Dicairkan)       — satu akun aktif
  *                         Bendahara & Operator Pencairan tidak dibatasi sumber dana.
@@ -138,12 +138,12 @@ export const AKSES: Record<Peran, AturanPeran> = {
   },
   "Bendahara Pengeluaran": {
     modul: ["dashboard", "pengadaan", "kontrak", "belanja", "validasi", "aktivitas", "pencairan", "pengesahan", "pajak", "referensi"],
-    izin: ["belanja.langsung", "belanja.lihatSemua", "pencairan.rekap", "pengesahan.sahkan", "pajak.kelola", "aktivitas.semua", "referensi.penerima"],
+    izin: ["belanja.langsung", "belanja.lihatSemua", "dokumen.validasi", "pencairan.rekap", "pengesahan.sahkan", "pajak.kelola", "aktivitas.semua", "referensi.penerima"],
     tugas: "Catat honorarium, gaji, remunerasi, perjadin & invoice; cairkan dan sahkan belanja, dibantu Operator Pencairan & Operator Pengesahan",
   },
   "Bendahara Pengeluaran Pembantu": {
     modul: ["dashboard", "pengadaan", "kontrak", "belanja", "validasi", "aktivitas", "pencairan", "pengesahan", "pajak", "referensi"],
-    izin: ["belanja.langsung", "belanja.lihatSemua", "pencairan.rekap", "pengesahan.sahkan", "pajak.kelola", "aktivitas.semua", "referensi.penerima"],
+    izin: ["belanja.langsung", "belanja.lihatSemua", "dokumen.validasi", "pencairan.rekap", "pengesahan.sahkan", "pajak.kelola", "aktivitas.semua", "referensi.penerima"],
     tugas: "Catat honorarium, gaji, remunerasi, perjadin & invoice; cairkan dan sahkan belanja, sama seperti Bendahara Pengeluaran",
   },
   "Pejabat Pengadaan RM": {

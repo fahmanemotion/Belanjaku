@@ -42,14 +42,14 @@ perjadin & invoice ───────────────────┘ 
 | Tahap | Yang terjadi | Dikerjakan |
 | --- | --- | --- |
 | **Belanja** | Semua kegiatan masuk dari sini, dua tabel: *Pengadaan* (Kwitansi & SPK, divalidasi Pejabat Pengadaan dan PPK) dan *Honor, Gaji, Perjadin & Invoice*. Bendahara & Operator Pencairan hanya melihat tabel kedua, tanpa pilihan tab | Operator Pengadaan, PPK, Pejabat Pengadaan; bendahara & Operator Pencairan |
-| **Validasi** | *Daftar Dokumen*: dokumen asli dicek **sudah disetor ke keuangan** dan **isinya sesuai** dengan data di aplikasi. Yang sesuai masuk Pajak, yang tidak sesuai dikembalikan dengan alasannya | Validator Dokumen |
+| **Validasi** | *Daftar Dokumen*: dokumen asli dicek **sudah disetor ke keuangan** dan **isinya sesuai** dengan data di aplikasi. Yang sesuai masuk Pajak, yang tidak sesuai dikembalikan dengan alasannya | Validator Dokumen, bendahara |
 | **Pajak** | *Daftar Kegiatan* (bruto) dihitung lalu **divalidasi**; potongannya dikunci, lalu langsung masuk *Riwayat Pajak* dan Pencairan. *Rekap Pajak* = catatan bendahara, pajak yang sudah & belum dibayar | Operator Pajak |
 | **Pencairan** | Hanya yang pajaknya sudah divalidasi, dibayarkan sebesar **netto**. **RM dicairkan otomatis** begitu pajaknya divalidasi | Operator Pencairan, bendahara |
 | **Pengesahan** | Yang sudah dicairkan, menurut sisa anggaran per MAK | Operator Pengesahan, bendahara |
 
 **Perjadin tidak kena pajak**: dari Validasi langsung ke Pencairan (RM: dicairkan otomatis).
 
-**Menu Validasi** (`components/modules/Validasi.tsx`; Validator Dokumen & Administrator, peran lain melihat). Klik **Periksa** pada satu kegiatan, atau
+**Menu Validasi** (`components/modules/Validasi.tsx`; Validator Dokumen, kedua bendahara & Administrator; peran lain melihat). Klik **Periksa** pada satu kegiatan, atau
 centang beberapa lalu **Periksa Dokumen**. Jendelanya menampilkan data kegiatan dan, untuk Kwitansi & SPK, nomor serta tanggal tiap dokumennya, lalu
 dua ceklis: *Dokumen asli sudah disetor ke keuangan* (tanggal & siapa yang menyerahkan; boleh disimpan dulu) dan *Isi dokumen asli sesuai dengan data
 di aplikasi*. Baru setelah keduanya tercentang kegiatannya bisa divalidasi. **Tidak sesuai, kembalikan** memakai pengajuan perubahan yang sama: honor,
@@ -552,6 +552,7 @@ barunya di-push:
 - `20261231160000_validasi_dokumen.sql` (v130): peran **Validator Dokumen** (izin `dokumen.validasi`), kolom `pengajuan.dokumen_setor` & `dokumen_validasi`,
   RPC `tandai_dokumen_setor` & `validasi_dokumen`, dan tahap Validasi Dokumen di alur maju maupun mundur. Yang pajaknya sudah divalidasi tetap di tempatnya.
   **Jalankan sebelum menerbitkan v130.** Aman dijalankan ulang.
+- `20261231170000_bendahara_validasi_dokumen.sql` (v130): izin `dokumen.validasi` juga untuk kedua bendahara.
 - `20261230260000_jenis_pekerjaan_spk.sql` (v104): `simpan_nota_dinas_kontrak` menerima `jnsPkr` (BRG / KONST). Jalankan sebelum menerbitkan versinya.
   Aman dijalankan ulang; paket yang sudah ada tidak berubah.
 
@@ -613,7 +614,7 @@ Font (Bricolage Grotesque, Onest, JetBrains Mono) dimuat dari Google Fonts; tanp
 |---|---|---|---|
 | PPK RM / PPK BLU | boleh banyak | Semua kecuali Pengguna | **Validasi** dokumen Kwitansi & Kontrak paketnya sebelum masuk menu Validasi (atau kembalikan dengan catatan); bisa juga mengerjakan sendiri Nota Dinas & HPS, lalu Kwitansi, BAP & BAST (ubah, batalkan, hapus sesuai tahap); selebihnya memantau. **Dibatasi per sumber dana**: PPK RM hanya paket RM, PPK BLU hanya paket BLU (database juga menolak) |
 | Pejabat Pengadaan RM / BLU | boleh banyak | Semua kecuali Pengguna | **Validasi** dokumen Kwitansi & Kontrak paketnya sebelum masuk menu Validasi (atau kembalikan dengan catatan); bisa juga mengerjakan sendiri Surat Pesanan & Nota Pembelian, serta undangan s.d. BAHPL di Kontrak. **Dibatasi per sumber dana** paket; selebihnya memantau |
-| Bendahara Pengeluaran | boleh banyak | Semua kecuali Pengguna | **Belanja, Pajak, Pencairan dan Pengesahan**: catat honorarium, gaji, remunerasi, perjadin & invoice di menu Belanja; validasi pajak, cairkan, sahkan; buka tahapnya bila ada pengajuan perubahan; kelola **Referensi → Nominatif Pegawai & Narasumber** |
+| Bendahara Pengeluaran | boleh banyak | Semua kecuali Pengguna | **Belanja, Validasi, Pajak, Pencairan dan Pengesahan**: catat honorarium, gaji, remunerasi, perjadin & invoice di menu Belanja; validasi dokumen asli dan pajak, cairkan, sahkan; buka tahapnya bila ada pengajuan perubahan; kelola **Referensi → Nominatif Pegawai & Narasumber** |
 | Bendahara Pengeluaran Pembantu | boleh banyak | Semua kecuali Pengguna | Sama dengan Bendahara Pengeluaran |
 | Perencanaan | boleh banyak | Dashboard, Perencanaan, Belanja, Validasi, Pajak, Aktivitas, Pencairan, Pengesahan, Referensi | **Isi target penarikan dana** per jenis belanja per bulan (Halaman III DIPA) di menu Perencanaan; **upload FA Detail**; selebihnya memantau |
 | Operator Pengadaan | boleh banyak | Dashboard, Kwitansi, Kontrak, Belanja, Aktivitas, Referensi | Kerjakan **semua dokumen Kwitansi & Kontrak**, RM maupun BLU menurut tabel yang dibuka, untuk **unit kerja mana pun**; perbaiki yang dikembalikan; tidak bisa memvalidasi; melihat aktivitas semua dokumen belanja & pengadaan |
