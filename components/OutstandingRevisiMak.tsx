@@ -39,7 +39,7 @@ export default function OutstandingRevisiMak({ tahun, daftar, pok, terkunci }: {
   const kosong = pok.memuat
     ? `Memuat FA Detail TA ${tahun}…`
     : !pok.dataPok
-      ? `FA Detail TA ${tahun} belum diunggah, jadi MAK kegiatan belum bisa dibandingkan.`
+      ? `FA Detail TA ${tahun} belum diunggah, jadi MAK kegiatan belum bisa dibandingkan. Unggah di tabel Rencana Penarikan Dana.`
       : daftar.length === 0
         ? `Semua kegiatan TA ${tahun} memakai MAK yang sudah ada di FA Detail. Tidak ada yang perlu direvisi.`
         : "Tidak ada kegiatan yang cocok dengan saringan ini.";

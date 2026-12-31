@@ -450,6 +450,8 @@ export default function Perencanaan() {
       </section>
       )}
 
+      {/* hanya di tabel Rencana Penarikan Dana (v138); disembunyikan, bukan dilepas, supaya isian blokir yang sedang diketik tidak hilang */}
+      <div hidden={tabel !== "rpd"}>
       <section className="panel" aria-label="Kertas Kerja POK">
         <div className="ph">
           <div>
@@ -508,6 +510,7 @@ export default function Perencanaan() {
       </section>
 
       <BlokirAnggaran tahun={tahun} pok={pok} />
+      </div>
 
       {unggah && (
         <UnggahFaDetail
