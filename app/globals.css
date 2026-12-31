@@ -2545,6 +2545,7 @@ button.doc-chip:hover { background: color-mix(in srgb, var(--accent) 10%, var(--
   .tabel-perubahan td.main, .tabel-perubahan td.sel-aksi { min-width: 0; }
   .tabel-perubahan td[data-label="Yang Harus Diubah"] { max-width: none; }
   .tabel-perubahan .st { white-space: normal; align-items: baseline; }
+  .tabel-perubahan .st::before { flex: none; }
   .tabel-perubahan .aksi-baris { justify-content: flex-start; }
 }
 
