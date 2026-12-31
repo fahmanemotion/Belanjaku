@@ -646,11 +646,11 @@ function TombolCetak({ k, onClick }: { k: Kegiatan; onClick: () => void }) {
   );
 }
 
-/* ---------- Kolom Pajak & Netto di menu Pencairan ---------- */
+/* ---------- Kolom Pajak & Netto di menu Pencairan. Netto berwarna hijau: angka yang ditransfer ke penyedia / penerima ---------- */
 const KepalaNetto = () => (
   <>
     <th className="r">Pajak</th>
-    <th className="r">Netto Dibayarkan</th>
+    <th className="r netto">Netto Dibayarkan</th>
   </>
 );
 const SelNetto = ({ k, pajak }: { k: Kegiatan; pajak: number }) => (
@@ -658,7 +658,7 @@ const SelNetto = ({ k, pajak }: { k: Kegiatan; pajak: number }) => (
     <td className="r num" data-label="Pajak">
       {pajak > 0 ? rupiah(pajak) : "—"}
     </td>
-    <td className="r num" data-label="Netto Dibayarkan">
+    <td className="r num netto" data-label="Netto Dibayarkan">
       <b>{rupiah(k.nilai - pajak)}</b>
     </td>
   </>
@@ -666,7 +666,7 @@ const SelNetto = ({ k, pajak }: { k: Kegiatan; pajak: number }) => (
 const JumlahNetto = ({ bruto, pajak }: { bruto: number; pajak: number }) => (
   <>
     <td className="r num">{rupiah(pajak)}</td>
-    <td className="r num">{rupiah(bruto - pajak)}</td>
+    <td className="r num netto">{rupiah(bruto - pajak)}</td>
   </>
 );
 
@@ -967,7 +967,7 @@ function RingkasanJenis({
             <span>Pajak dipotong</span>
             <span className="num">{rupiah(pajak)}</span>
           </div>
-          <div className="total">
+          <div className="total netto">
             <span>Dibayarkan (netto)</span>
             <b className="num">{rupiah(total - pajak)}</b>
           </div>
@@ -1138,7 +1138,7 @@ function RincianKegiatan({
         </div>
         <section ref={hal.ref} aria-label="Daftar kegiatan">
         <div className="tw rincian-tw">
-          <table className="rincian-tabel">
+          <table className={`rincian-tabel ${cair ? "rincian-netto" : ""}`}>
             <thead>
               <tr>
                 <th className="r">No</th>
@@ -1358,7 +1358,7 @@ function RiwayatRekap({
   /** Pencairan: yang benar-benar dibayarkan, di bawah nominal brutonya */
   const netto = (r: Rekap, dok: Kegiatan[]) => {
     const pajak = cair ? jumlah(dok.map(potongan)) : 0;
-    return pajak > 0 && <small className="sub-ref">dibayarkan {rupiah(r.total - pajak)}</small>;
+    return pajak > 0 && <small className="sub-ref netto">dibayarkan {rupiah(r.total - pajak)}</small>;
   };
   const [bayar, setBayar] = useState<FilterBayar>("Semua");
   const [cari, setCari] = useState("");

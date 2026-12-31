@@ -2510,6 +2510,15 @@ button.doc-chip:hover { background: color-mix(in srgb, var(--accent) 10%, var(--
 .tabel-netto td.mono { white-space: normal; overflow-wrap: anywhere; min-width: 110px; }
 .tabel-netto .akun-ur { max-width: 100px; }
 .tabel-netto th.r { white-space: nowrap; }
+/* Netto Dibayarkan: hijau supaya jelas inilah angka yang ditransfer ke penyedia / penerima */
+.tabel-netto th.netto, .tabel-netto td.netto, .tabel-netto td.netto[data-label]::before, .rincian-netto th.netto, .rincian-tabel.rincian-netto td.num.netto, .sub-ref.netto, .ringkas .total.netto span, .ringkas .total.netto b { color: color-mix(in srgb, var(--good) 82%, var(--ink)); }
+.tabel-netto th.netto, .rincian-netto th.netto, .sub-ref.netto { font-weight: 700; }
+/* jendela Rincian pencairan: sepuluh kolom muat tanpa digeser, jadi Bruto & Pajak tidak tertutup kolom Netto */
+.rincian-netto th, .rincian-tabel.rincian-netto td { padding-left: 8px; padding-right: 8px; }
+.rincian-tabel.rincian-netto td .mono { white-space: normal; overflow-wrap: anywhere; }
+.rincian-tabel.rincian-netto td.rincian-uraian { min-width: 150px; }
+.rincian-tabel.rincian-netto td.num { white-space: nowrap; }
+.rincian-netto th:nth-child(6) { min-width: 112px; }
 .status-rekap.tanda-perubahan { white-space: normal; max-width: 210px; line-height: 1.35; color: color-mix(in srgb, var(--warn) 65%, var(--ink)); }
 .tahap-tunggu.terkunci { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .tahap-tunggu.terkunci > span:first-child { flex: 1 1 260px; }
