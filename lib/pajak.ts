@@ -1,15 +1,16 @@
 /**
  * Pajak belanja yang sudah dicairkan (menu Pajak). Perjadin tidak masuk.
  *
- * Pajak yang dipungut PIP Makassar (sejak v117, lihat DASAR_PAJAK):
- *  - PPh 21    honor narasumber      menurut golongan penerimanya (dihitung database: pph21_honorarium)
- *  - PPh 22    pengadaan barang      1,5% di atas Rp2 juta
- *  - PPh 23    pemeliharaan & jasa   2%
- *  - PPh Final pekerjaan konstruksi  1,75% (atau 2,65% / 4% menurut sertifikat penyedianya)
+ * Pajak yang dipungut PIP Makassar (sejak v117) dan dasar hukumnya:
+ *  - PPh 21    honor narasumber      menurut golongan penerimanya, dihitung database (pph21_honorarium): PP 80/2010 Pasal 4; PMK 168/2023 Pasal 12 & 16
+ *  - PPh 22    pengadaan barang      1,5% di atas Rp2 juta: PMK 51/2025 Pasal 3
+ *  - PPh 23    pemeliharaan & jasa   2%: PMK 141/PMK.03/2015 Pasal 1
+ *  - PPh Final pekerjaan konstruksi  1,75% (atau 2,65% / 4% menurut sertifikat penyedianya): PP 51/2008 yang diubah PP 9/2022, Pasal 3
+ *  - PPN       barang & jasa         11% (12% × 11/12) di atas Rp2 juta: PMK 59/PMK.03/2022 Pasal 18; PMK 131/2024
  *
  * Potongan tiap kegiatan ditentukan salah satu dari:
- *  - Aturan : tarif kelompok belanjanya, diatur per tahun lewat tombol Aturan pajak;
- *  - Manual : persen (atau rupiah untuk PPh) yang ditulis khusus kegiatan itu; mengalahkan aturan.
+ *  - Aturan : tarif kelompok belanjanya (ATURAN_BAWAAN, atau isi tabel aturan_pajak bila ada); mengisi jendela Atur pajak kegiatan sebelum dicatat;
+ *  - Manual : persen (atau rupiah untuk PPh) yang dicatat untuk kegiatan itu; mengalahkan aturan.
  * Kelompok dengan cara "manual" (bawaan: gaji, remunerasi) selalu menunggu diisi per kegiatan.
  *
  * Dasar pengenaan = nilai kegiatan sebelum PPN. Kwitansi & Kontrak membawa keterangan PPN dari paketnya; yang tanpa PPN tidak dipotong PPN.
@@ -66,36 +67,17 @@ export const INFO_PPH: Record<JenisPph, { untuk: string; tarif: { persen: number
   },
 };
 
-/** Dasar hukum yang ditampilkan di jendela Aturan pajak */
-export const DASAR_PAJAK: { pajak: string; untuk: string; tarif: string; dasar: string }[] = [
-  {
-    pajak: "PPh 21",
-    untuk: "Honor narasumber",
-    tarif: "PNS golongan I–II 0%, III 5%, IV 15% dari honor, final. Bukan PNS 5% × 50% honor = 2,5% (naik bertahap bila honornya di atas Rp120 juta).",
-    dasar: "PP 80/2010 Pasal 4; PMK 168/2023 Pasal 12 & 16",
-  },
-  { pajak: "PPh 22", untuk: "Pengadaan barang", tarif: "1,5% bila di atas Rp2 juta.", dasar: "PMK 51/2025 Pasal 3" },
-  { pajak: "PPh 23", untuk: "Pemeliharaan & jasa", tarif: "2%, berapa pun nilainya.", dasar: "PMK 141/PMK.03/2015 Pasal 1" },
-  {
-    pajak: "PPh Final",
-    untuk: "Pekerjaan konstruksi",
-    tarif: "1,75% bersertifikat kualifikasi kecil, 2,65% menengah/besar/spesialis, 4% tanpa sertifikat.",
-    dasar: "PP 51/2008 yang diubah PP 9/2022, Pasal 3",
-  },
-  { pajak: "PPN", untuk: "Barang & jasa ber-PPN", tarif: "11% (12% × 11/12) bila di atas Rp2 juta.", dasar: "PMK 59/PMK.03/2022 Pasal 18; PMK 131/2024" },
-];
-
 export type KelompokPajak = "barang" | "jasa" | "konstruksi" | "honorarium" | "gaji" | "remunerasi" | "invoice";
-export const KELOMPOK_PAJAK: { kode: KelompokPajak; nama: string; isi: string }[] = [
-  { kode: "barang", nama: "Barang & modal", isi: "Kwitansi & Kontrak akun barang, persediaan, peralatan" },
-  { kode: "jasa", nama: "Pemeliharaan & jasa", isi: "Kwitansi & Kontrak akun pemeliharaan, jasa, sewa" },
-  { kode: "konstruksi", nama: "Konstruksi", isi: "SPK ber-JNS PKR KONST, atau akun gedung, jalan, jaringan" },
-  { kode: "honorarium", nama: "Honorarium", isi: "narasumber, mengajar, panitia" },
-  { kode: "gaji", nama: "Gaji", isi: "potongan berbeda tiap pegawai" },
-  { kode: "remunerasi", nama: "Remunerasi", isi: "potongan berbeda tiap pegawai" },
-  { kode: "invoice", nama: "Invoice", isi: "listrik, air, internet" },
-];
-export const namaKelompok = (k: KelompokPajak) => KELOMPOK_PAJAK.find((x) => x.kode === k)!.nama;
+const NAMA_KELOMPOK: Record<KelompokPajak, string> = {
+  barang: "Barang & modal",
+  jasa: "Pemeliharaan & jasa",
+  konstruksi: "Konstruksi",
+  honorarium: "Honorarium",
+  gaji: "Gaji",
+  remunerasi: "Remunerasi",
+  invoice: "Invoice",
+};
+export const namaKelompok = (k: KelompokPajak) => NAMA_KELOMPOK[k];
 
 export interface AturanKelompok {
   /** "manual" = selalu ditulis per kegiatan */

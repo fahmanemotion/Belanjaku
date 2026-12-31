@@ -143,6 +143,8 @@ export type Peran =
   | "Operator Pengadaan"
   | "Operator Pencairan"
   | "Operator Pengesahan"
+  /** mencatat pajak belanja yang sudah dicairkan (menu Pajak) */
+  | "Operator Pajak"
   /** mencairkan & mengesahkan; Operator Pencairan / Pengesahan membantu tugasnya */
   | "Bendahara Pengeluaran"
   | "Bendahara Pengeluaran Pembantu"

@@ -159,6 +159,7 @@ export const PERAN: Peran[] = [
   "Operator Pengadaan",
   "Operator Pencairan",
   "Operator Pengesahan",
+  "Operator Pajak",
   "Manajemen",
 ];
 

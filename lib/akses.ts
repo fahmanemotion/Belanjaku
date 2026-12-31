@@ -23,8 +23,8 @@
  *                         Ketiganya juga mencatat honorarium, gaji, remunerasi, perjadin & invoice (listrik, air, internet) langsung di menu Pencairan
  *                         (tanpa pengadaan) dan mengelola daftar Pegawai & Narasumber di Referensi
  *   Operator Pengesahan : (membantu bendahara) mencentang belanja yang sudah dicairkan → Sahkan    (→ Disahkan)        — satu akun aktif
- *   Menu Pajak          : rekap pajak belanja yang sudah dicairkan (tanpa Perjadin). Administrator, kedua bendahara & Operator Pencairan
- *                         menulis potongannya; peran lain yang punya menu Pencairan hanya melihat
+ *   Operator Pajak      : mencatat pajak tiap belanja yang sudah dicairkan (tanpa Perjadin) di menu Pajak — boleh banyak akun.
+ *                         Administrator & kedua bendahara juga bisa; peran lain yang punya menu Pajak hanya melihat rekapnya
  *   Manajemen           : memantau seluruh modul (mis. KPA & PPSPM bila ingin ikut melihat)
  *   Perencanaan         : target penarikan dana per jenis belanja per bulan (Hal. III DIPA) & unggah FA Detail SAKTI;
  *                         menu Perencanaan hanya untuk peran ini & Administrator
@@ -49,7 +49,7 @@ export type Izin =
   | "pencairan.rekap"
   /** mencentang belanja yang sudah dicairkan lalu membuat / membatalkan rekap pengesahan */
   | "pengesahan.sahkan"
-  /** menulis potongan pajak per kegiatan & mengubah aturan pajak (menu Pajak); peran lain hanya melihat rekapnya */
+  /** mencatat potongan pajak per kegiatan (menu Pajak); peran lain hanya melihat rekapnya */
   | "pajak.kelola"
   /** menambah, mengubah, menghapus data referensi (selain Pegawai & Narasumber) */
   | "referensi.kelola"
@@ -111,13 +111,18 @@ export const AKSES: Record<Peran, AturanPeran> = {
   },
   "Operator Pencairan": {
     modul: ["dashboard", "pengadaan", "kontrak", "belanja", "aktivitas", "pencairan", "pengesahan", "pajak", "referensi"],
-    izin: ["belanja.langsung", "belanja.lihatSemua", "pencairan.rekap", "pajak.kelola", "aktivitas.semua", "referensi.penerima"],
+    izin: ["belanja.langsung", "belanja.lihatSemua", "pencairan.rekap", "aktivitas.semua", "referensi.penerima"],
     tugas: "Catat honorarium, gaji, remunerasi, perjadin & invoice; centang belanja lalu cairkan",
   },
   "Operator Pengesahan": {
     modul: ["dashboard", "pengadaan", "kontrak", "belanja", "aktivitas", "pencairan", "pengesahan", "pajak", "referensi"],
     izin: ["belanja.lihatSemua", "pengesahan.sahkan", "aktivitas.semua"],
     tugas: "Centang belanja yang sudah dicairkan lalu sahkan",
+  },
+  "Operator Pajak": {
+    modul: ["dashboard", "pengadaan", "kontrak", "belanja", "aktivitas", "pencairan", "pengesahan", "pajak", "referensi"],
+    izin: ["belanja.lihatSemua", "pajak.kelola", "aktivitas.semua"],
+    tugas: "Catat pajak tiap belanja yang sudah dicairkan di menu Pajak",
   },
   "Bendahara Pengeluaran": {
     modul: ["dashboard", "pengadaan", "kontrak", "belanja", "aktivitas", "pencairan", "pengesahan", "pajak", "referensi"],

@@ -77,8 +77,11 @@ perjadin & invoice ───────────────────┘ 
 - **Pajak** (sejak v102; `lib/pajak.ts`, `components/modules/Pajak.tsx`) — rekap pajak semua belanja yang **sudah dicairkan** (Dicairkan maupun Disahkan;
   RM dicairkan otomatis), tabel RM dan BLU terpisah. **Perjadin tidak masuk.** Kolom **Pajak** memuat PPN dan PPh, **Total Netto** = nilai − pajak;
   saringan jenis dokumen dan cara potong, kartu serta total di kaki tabel mengikuti saringan. Potongan tiap kegiatan:
-  - **Aturan** — tarif dan batas nilai tiap kelompok belanja dari tombol **Aturan pajak**, per tahun anggaran; tahun yang belum diatur memakai aturan
-    tahun sebelumnya. Bawaannya (sejak v117) mengikuti pajak yang dipungut PIP Makassar; dasar hukumnya juga ditampilkan di jendela itu:
+  - **Dicatat Operator Pajak** (sejak v118; Administrator & kedua bendahara juga bisa) lewat ikon pensil: jendela **Atur pajak kegiatan** terbuka
+    sudah terisi PPN, jenis PPh, dan tarif menurut aturan di bawah; tinggal diperiksa, diubah bila perlu (persen, pilihan tarif resmi, atau rupiah),
+    lalu disimpan. Yang sudah dicatat bertanda **Manual** dan bisa dikembalikan ke aturan; yang belum bertanda **Aturan** atau **Belum diisi**.
+  - **Aturan** — tarif tiap kelompok belanja (`ATURAN_BAWAAN` di `lib/pajak.ts`), menurut pajak yang dipungut PIP Makassar (sejak v117). Tidak ada
+    jendela pengaturannya sejak v118; isi tabel `aturan_pajak` (kosong) tetap dibaca bila suatu saat diperlukan tarif khusus satu tahun anggaran:
 
     | Pajak | Untuk | Tarif | Dasar hukum |
     | --- | --- | --- | --- |
@@ -93,11 +96,9 @@ perjadin & invoice ───────────────────┘ 
   - **Honorarium** dihitung database per penerima (`pph21_honorarium`, tanpa nama atau jumlah per orang) menurut golongannya di Referensi: pegawai PNS
     dari kolom Golongan, narasumber dari pilihan **Golongan (untuk PPh 21)**. Bertanda **Belum diisi** bila golongannya kosong, ada pegawai bukan PNS
     (PPPK, pegawai BLU, lainnya; PPh 21-nya digabung dengan gaji memakai tarif efektif bulanan), atau jumlah per orang belum dirinci padahal golongannya berbeda.
-  - **Manual** — ikon pensil di barisnya: PPN dan PPh dalam persen (PPh juga bisa dalam rupiah), dengan pilihan tarif resmi tiap jenis PPh; mengalahkan
-    aturan dan bisa dikembalikan ke aturan.
   - Gaji dan remunerasi bawaannya ditulis manual; selama kosong bertanda **Belum diisi** dan dihitung Rp0.
-  Dasar pengenaan = nilai sebelum PPN; dokumen yang paketnya tanpa PPN tidak dipotong PPN. Diatur Administrator, kedua bendahara, dan Operator
-  Pencairan (izin `pajak.kelola`); peran lain yang punya menu Pencairan hanya melihat. Tabel `pajak_belanja` & `aturan_pajak`.
+  Dasar pengenaan = nilai sebelum PPN; dokumen yang paketnya tanpa PPN tidak dipotong PPN. Izin mencatat: `pajak.kelola`;
+  peran lain yang punya menu Pajak hanya melihat. Tabel `pajak_belanja` & `aturan_pajak`.
 - Bendahara Pengeluaran, Bendahara Pengeluaran Pembantu, dan Administrator boleh mencairkan maupun mengesahkan. Operator Pencairan dan Operator Pengesahan masing-masing **hanya satu akun aktif**.
 - **Tabel per sumber dana**: Kwitansi, Kontrak, Belanja, Pencairan, Pengesahan, dan Pajak punya **tabel RM** dan **tabel BLU** sendiri.
   Tombol **RM | BLU** di bawah judul halaman memindah tabel (ringkasan jumlah & nilai tiap dana tampil di tombolnya); kartu
@@ -502,6 +503,8 @@ barunya di-push:
   `penyedia.jns_pkr` beserta penyimpanannya. Paket yang sudah ada tidak diubah. Jalankan sebelum menerbitkan versinya.
 - `20261231100000_aturan_pajak_pip.sql` (v117): `pph21_honorarium` (baru; PPh 21 honorarium menurut golongan penerima) dan penyesuaian `simpan_aturan_pajak`.
   Tidak ada tabel atau data yang berubah. Jalankan sebelum menerbitkan versinya. Aman dijalankan ulang.
+- `20261231110000_peran_operator_pajak.sql` (v118): peran baru **Operator Pajak** (izin `pajak.kelola`), dan izin itu dicabut dari Operator Pencairan.
+  Akun dan data tidak berubah. Jalankan sebelum menerbitkan versinya. Aman dijalankan ulang.
 - `20261230260000_jenis_pekerjaan_spk.sql` (v104): `simpan_nota_dinas_kontrak` menerima `jnsPkr` (BRG / KONST). Jalankan sebelum menerbitkan versinya.
   Aman dijalankan ulang; paket yang sudah ada tidak berubah.
 
@@ -569,6 +572,7 @@ Font (Bricolage Grotesque, Onest, JetBrains Mono) dimuat dari Google Fonts; tanp
 | Operator Pengadaan | boleh banyak | Dashboard, Kwitansi, Kontrak, Belanja, Aktivitas, Referensi | Kerjakan **semua dokumen Kwitansi & Kontrak**, RM maupun BLU menurut tabel yang dibuka, untuk **unit kerja mana pun**; perbaiki yang dikembalikan; tidak bisa memvalidasi; melihat aktivitas semua dokumen belanja & pengadaan |
 | Operator Pencairan | **1 akun aktif** | Semua kecuali Pengguna | Membantu bendahara. **Pencairan**: catat honorarium, gaji, remunerasi, perjadin & invoice; centang kegiatan → Cairkan; batalkan rekap pencairan; kelola **Referensi → Nominatif Pegawai & Narasumber** |
 | Operator Pengesahan | **1 akun aktif** | Semua kecuali Pengguna | Membantu bendahara. **Pengesahan**: centang kegiatan yang sudah dicairkan → Sahkan; batalkan rekap pengesahan |
+| Operator Pajak | boleh banyak | Semua kecuali Pengguna | **Pajak**: catat potongan PPN & PPh tiap belanja yang sudah dicairkan (honor narasumber PPh 21, barang PPh 22, pemeliharaan & jasa PPh 23, konstruksi PPh Final); selebihnya memantau |
 | Manajemen | boleh banyak | Semua kecuali Pengguna | Memantau & mencetak (hanya melihat); dipakai juga untuk KPA & PPSPM bila ingin ikut memantau |
 | Administrator | boleh banyak (minimal 1) | Semua modul | Kelola pengguna & referensi, semua tahap pengadaan, catat dokumen belanja, pencairan **dan** pengesahan, **upload FA Detail**, **isi target penarikan dana** |
 

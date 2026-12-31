@@ -42,7 +42,7 @@ import {
 import { susunBarisPok, susunDaftarMak, type BarisPok, type DataPok, type InfoMak } from "@/lib/mak";
 import { paguDariRpc, type PaguTarget } from "@/lib/target";
 import { terapkanBlokir } from "@/lib/blokir";
-import type { AturanPajak, AturanPajakTahun, IsianPajak, PajakBelanja, Pph21Dokumen } from "@/lib/pajak";
+import type { AturanPajakTahun, IsianPajak, PajakBelanja, Pph21Dokumen } from "@/lib/pajak";
 import { nomorLangsung, nomorPaket, type NomorDipakai } from "@/lib/pengadaan";
 import { nomorMenunggu, type BarisBelanja, type IsianBaris } from "@/lib/satuBaris";
 import { wajibGantiSandi as perluGantiSandi, type StatusSandi } from "@/lib/sandi";
@@ -191,8 +191,6 @@ interface StoreValue {
   pph21Honor: Pph21Dokumen[];
   /** tulis potongan pajak satu kegiatan; null = kembali mengikuti aturan (izin pajak.kelola). false bila gagal */
   simpanPajak: (id: string, isi: IsianPajak | null) => Promise<boolean>;
-  /** simpan aturan pajak satu tahun anggaran (izin pajak.kelola); null bila gagal */
-  simpanAturanPajak: (tahun: number, isi: AturanPajak) => Promise<{ berubah: boolean } | null>;
 
   /* Sesi & hak akses */
   /** pemeriksaan sesi awal selesai (mencegah halaman login berkedip) */
@@ -925,15 +923,6 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
     return true;
   };
 
-  const simpanAturanPajak: StoreValue["simpanAturanPajak"] = async (tahun, isi) => {
-    if (!wajib("pajak.kelola", "mengubah aturan pajak")) return null;
-    const r = await rpc<{ berubah: boolean; aktivitas: Aktivitas[] }>("simpan_aturan_pajak", { p_tahun: tahun, p_isi: isi });
-    if (!r) return null;
-    tambahLog(r.aktivitas);
-    await segarkan.pajak().catch((e) => toast(pesanGalat(e)));
-    return { berubah: r.berubah };
-  };
-
   const gantiMak: StoreValue["gantiMak"] = async (id, mak, alasan) => {
     if (!wajib("pengesahan.sahkan", "mengganti MAK kegiatan")) return null;
     const r = await rpc<{ pengajuan: Kegiatan; paket?: Paket | null; aktivitas: Aktivitas[] }>("ganti_mak_pengajuan", { p_id: id, p_mak: mak, p_alasan: alasan ?? null });
@@ -1355,7 +1344,6 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
     aturanPajak,
     pph21Honor,
     simpanPajak,
-    simpanAturanPajak,
     daftarMak,
     barisPok,
     cariMak,

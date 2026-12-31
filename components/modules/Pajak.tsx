@@ -4,9 +4,8 @@
  * Modul Pajak — rekap pajak belanja yang sudah dicairkan, satu tabel per sumber dana (RM | BLU). Perjadin tidak masuk.
  *  - Kolom Pajak: PPN + PPh menurut aturan kelompoknya atau yang ditulis manual; Total Netto = nilai − pajak.
  *    Honor narasumber PPh 21, barang PPh 22, pemeliharaan & jasa PPh 23, konstruksi PPh Final.
- *  - Ikon pensil : melihat hitungannya, menulis potongan satu kegiatan sendiri (persen, PPh juga rupiah), atau mengembalikannya ke aturan.
- *  - Aturan pajak: tarif dan batas nilai tiap kelompok belanja untuk tahun anggaran yang dibuka, beserta dasar hukumnya.
- * Hitungannya ada di lib/pajak.ts. Tombolnya hanya untuk izin pajak.kelola; peran lain melihat rekapnya.
+ *  - Ikon pensil: jendela Atur pajak kegiatan, sudah terisi menurut aturan; Operator Pajak memeriksa, mengubah bila perlu, lalu menyimpan.
+ * Hitungan & dasar hukumnya ada di lib/pajak.ts. Ikonnya hanya untuk izin pajak.kelola; peran lain melihat rekapnya.
  */
 import { useMemo, useState } from "react";
 import Combobox from "@/components/Combobox";
@@ -19,12 +18,9 @@ import { Badge, DiTabelLain, EmptyRow, Field, InputDesimal, InputRupiah, Modal, 
 import { JENIS_DOKUMEN, diTahun, tahunTanggal, type Dana } from "@/lib/data";
 import { rupiah, rupiahSingkat } from "@/lib/format";
 import {
-  ATURAN_BAWAAN,
-  DASAR_PAJAK,
   GOLONGAN_PPH21,
   INFO_PPH,
   JENIS_PPH,
-  KELOMPOK_PAJAK,
   aturanTahun,
   hitungPajak,
   labelPph,
@@ -33,12 +29,10 @@ import {
   namaPph,
   persen,
   persenPph21,
-  type AturanKelompok,
   type AturanPajak,
   type HasilPajak,
   type IsianPajak,
   type JenisPph,
-  type KelompokPajak,
   type KeteranganPajak,
 } from "@/lib/pajak";
 import type { JenisDokumen, Kegiatan } from "@/lib/types";
@@ -65,7 +59,6 @@ export default function Pajak() {
   const [cara, setCara] = useState<FilterCara>("Semua");
   const [cari, setCari] = useState("");
   const [atur, setAtur] = useState<string | null>(null);
-  const [aturan, setAturan] = useState(false);
   const bisaAtur = boleh("pajak.kelola");
   const lain: Dana = dana === "RM" ? "BLU" : "RM";
 
@@ -132,18 +125,8 @@ export default function Pajak() {
     <>
       <PageHead
         title="Pajak"
-        subtitle="Rekap pajak semua belanja yang sudah dicairkan, kecuali Perjadin. Potongannya mengikuti aturan atau ditulis manual per kegiatan."
-        actions={
-          <>
-            <PilihTahun onGanti={hal.awal} />
-            {bisaAtur && (
-              <button type="button" className="btn acc" onClick={() => setAturan(true)}>
-                <Icon name="percent" />
-                Aturan pajak
-              </button>
-            )}
-          </>
-        }
+        subtitle="Rekap pajak semua belanja yang sudah dicairkan, kecuali Perjadin. Potongannya dicatat Operator Pajak per kegiatan."
+        actions={<PilihTahun onGanti={hal.awal} />}
       />
 
       <PilihDana value={dana} onChange={gantiDana} info={{ RM: infoDana("RM"), BLU: infoDana("BLU") }} />
@@ -214,7 +197,7 @@ export default function Pajak() {
         <p className="info-akses">
           <Icon name="shield" />
           <span>
-            Masuk sebagai <b>{penggunaAktif.nama}</b> ({penggunaAktif.peran}) · {bisaAtur ? "Ikon pensil untuk melihat atau menulis potongan satu kegiatan." : "Anda dapat melihat rekap pajaknya."}
+            Masuk sebagai <b>{penggunaAktif.nama}</b> ({penggunaAktif.peran}) · {bisaAtur ? "Ikon pensil untuk mencatat pajak satu kegiatan." : "Anda dapat melihat rekap pajaknya."}
           </span>
         </p>
         {belum > 0 && (
@@ -294,7 +277,6 @@ export default function Pajak() {
       </section>
 
       {diatur && <FormPajak key={diatur.k.id} k={diatur.k} h={diatur.h} aturan={berlaku} ket={diatur.ket} onClose={() => setAtur(null)} />}
-      {aturan && <FormAturan tahun={tahun} awal={berlaku} onClose={() => setAturan(false)} />}
     </>
   );
 }
@@ -329,11 +311,11 @@ const isi = (n: number | undefined) => (n ? String(n) : "");
 /** Jenis PPh beserta kegunaannya */
 const OPSI_PPH = [{ value: "", label: "Tanpa PPh" }, ...JENIS_PPH.map((j) => ({ value: j, label: namaPph(j), keterangan: INFO_PPH[j].untuk }))];
 
-/** Potongan satu kegiatan: mengikuti aturan kelompoknya, atau ditulis manual */
+/** Potongan satu kegiatan: selalu terbuka siap ditulis, terisi yang sudah dicatat atau yang sesuai aturannya; bisa dikembalikan ke aturan */
 function FormPajak({ k, h, aturan, ket, onClose }: { k: Kegiatan; h: HasilPajak; aturan: AturanPajak; ket: KeteranganPajak; onClose: () => void }) {
   const { simpanPajak, toast } = useStore();
   const ikut = aturan[h.kelompok].cara === "aturan";
-  const [cara, setCara] = useState<"manual" | "aturan">(h.cara === "aturan" ? "aturan" : "manual");
+  const [cara, setCara] = useState<"manual" | "aturan">("manual");
   const [ppn, setPpn] = useState(isi(h.ppnPersen));
   const [pph, setPph] = useState<JenisPph | "">(h.pphJenis);
   const [dalamRp, setDalamRp] = useState(h.pphPersen === undefined);
@@ -357,6 +339,8 @@ function FormPajak({ k, h, aturan, ket, onClose }: { k: Kegiatan; h: HasilPajak;
           : hasil.pph > hasil.dpp
             ? "Nilai PPh melebihi nilai kegiatan sebelum PPN"
             : "";
+  // keterangan aturannya tetap tampil selama belum dicatat, supaya jelas asal isian awalnya
+  const asal = cara === "aturan" ? hasil : h;
   const tarif = pph === "" ? [] : INFO_PPH[pph].tarif;
   const tarifDipilih = persenPph === "" ? undefined : tarif.find((t) => t.persen === angka(persenPph));
 
@@ -441,8 +425,8 @@ function FormPajak({ k, h, aturan, ket, onClose }: { k: Kegiatan; h: HasilPajak;
           <span>PPN {hasil.ppnPersen > 0 && persen(hasil.ppnPersen)}</span>
           <span className="num">{rupiah(hasil.ppn)}</span>
         </div>
-        {/* rincian per golongan ditampilkan selama dipakai menghitung, atau untuk membantu mengisi yang belum terhitung */}
-        {(cara === "aturan" || h.cara === "belum" ? ket.rincian : undefined)?.map((r) => {
+        {/* honorarium: hitungan per golongan menurut aturan, asal isian awalnya */}
+        {(asal.cara === "manual" ? undefined : ket.rincian)?.map((r) => {
           const p = persenPph21(r);
           return (
             <div key={r.gol} className="ringkas-gol">
@@ -463,146 +447,11 @@ function FormPajak({ k, h, aturan, ket, onClose }: { k: Kegiatan; h: HasilPajak;
           <b className="num">{rupiah(hasil.netto)}</b>
         </div>
       </div>
-      {hasil.catatan && (
+      {asal.catatan && (
         <p className="full isian-catatan">
-          {hasil.cara === "belum" ? "Belum bisa dihitung otomatis" : "Tidak dipotong"} karena {hasil.catatan}.
+          {asal.cara === "belum" ? "Belum bisa dihitung otomatis" : "Menurut aturan tidak dipotong"} karena {asal.catatan}.
         </p>
       )}
-      {cara === "manual" && h.cara === "belum" && h.catatan && <p className="full isian-catatan">Ditulis manual karena {h.catatan}.</p>}
-      {salah && <p className="peringatan-isian">{salah}</p>}
-    </Modal>
-  );
-}
-
-type IsianAturan = Record<"ppn" | "ppnBatas" | "pph" | "pphBatas", string> & Pick<AturanKelompok, "cara" | "pphJenis">;
-const keIsian = (a: AturanKelompok): IsianAturan => ({ cara: a.cara, pphJenis: a.pphJenis, ppn: String(a.ppn), ppnBatas: String(a.ppnBatas), pph: String(a.pph), pphBatas: String(a.pphBatas) });
-const semuaIsian = (a: AturanPajak) => Object.fromEntries(KELOMPOK_PAJAK.map((g) => [g.kode, keIsian(a[g.kode])])) as Record<KelompokPajak, IsianAturan>;
-
-/** Tarif & batas nilai tiap kelompok belanja untuk satu tahun anggaran */
-function FormAturan({ tahun, awal, onClose }: { tahun: number; awal: AturanPajak; onClose: () => void }) {
-  const { simpanAturanPajak, toast } = useStore();
-  const [x, setX] = useState(() => semuaIsian(awal));
-  const ubah = (g: KelompokPajak, v: Partial<IsianAturan>) => setX((s) => ({ ...s, [g]: { ...s[g], ...v } }));
-
-  const salah = KELOMPOK_PAJAK.map(({ kode, nama }) => {
-    const a = x[kode];
-    if (a.cara === "manual" || kode === "honorarium") return "";
-    if (angka(a.ppn) > 20) return `${nama}: PPN paling besar 20%`;
-    if (angka(a.pph) > 50) return `${nama}: PPh paling besar 50%`;
-    return "";
-  }).find(Boolean);
-
-  const simpan = async () => {
-    const hasil = Object.fromEntries(
-      KELOMPOK_PAJAK.map(({ kode }) => {
-        const a = x[kode];
-        if (kode === "honorarium") return [kode, { ...ATURAN_BAWAAN.honorarium, cara: a.cara }];
-        const tanpaPph = a.pphJenis === "";
-        return [kode, { cara: a.cara, ppn: angka(a.ppn), ppnBatas: angka(a.ppnBatas), pphJenis: a.pphJenis, pph: tanpaPph ? 0 : angka(a.pph), pphBatas: tanpaPph ? 0 : angka(a.pphBatas) }];
-      }),
-    ) as AturanPajak;
-    const r = await simpanAturanPajak(tahun, hasil);
-    if (!r) return;
-    toast(r.berubah ? `Aturan pajak TA ${tahun} disimpan` : "Aturan pajak tidak berubah");
-    onClose();
-  };
-
-  return (
-    <Modal
-      title={`Aturan pajak TA ${tahun}`}
-      description="Berlaku untuk semua kegiatan RM dan BLU yang potongannya tidak ditulis manual. Persen dihitung dari nilai sebelum PPN, dan hanya dipotong bila nilainya di atas batas."
-      submitLabel="Simpan aturan"
-      onSubmit={simpan}
-      onClose={onClose}
-      lebar="tabel"
-      nonaktif={!!salah}
-    >
-      <div className="aturan-pajak full" role="table" aria-label={`Aturan pajak TA ${tahun}`}>
-        <div className="ap-kepala" role="row">
-          {["Kelompok belanja", "Cara potong", "PPN (%)", "PPN di atas (Rp)", "Jenis PPh", "PPh (%)", "PPh di atas (Rp)"].map((t) => (
-            <span key={t} role="columnheader">
-              {t}
-            </span>
-          ))}
-        </div>
-        {KELOMPOK_PAJAK.map(({ kode, nama, isi: ket }) => {
-          const a = x[kode];
-          return (
-            <div key={kode} className="ap-baris" role="row">
-              <div className="ap-nama" role="rowheader">
-                <b>{nama}</b>
-                <small>{ket}</small>
-              </div>
-              <div role="cell" data-label="Cara potong">
-                <Combobox
-                  label={`Cara potong ${nama}`}
-                  tanpaPapanKetik
-                  value={a.cara}
-                  onChange={(v) => ubah(kode, { cara: v as AturanKelompok["cara"] })}
-                  opsi={[
-                    { value: "aturan", label: "Otomatis" },
-                    { value: "manual", label: "Manual" },
-                  ]}
-                />
-              </div>
-              {a.cara === "manual" ? (
-                <p className="ap-manual" role="cell">
-                  Persennya ditulis di tiap kegiatan.
-                </p>
-              ) : kode === "honorarium" ? (
-                <p className="ap-manual" role="cell">
-                  PPh 21 dihitung menurut golongan tiap penerimanya. Pegawai yang bukan PNS ditulis manual.
-                </p>
-              ) : (
-                <>
-                  <div role="cell" data-label="PPN (%)">
-                    <InputDesimal aria-label={`PPN ${nama} dalam persen`} value={a.ppn} onChange={(v) => ubah(kode, { ppn: v })} desimal={2} maks={2} />
-                  </div>
-                  <div role="cell" data-label="PPN di atas (Rp)">
-                    <InputRupiah aria-label={`Batas PPN ${nama}`} value={a.ppnBatas === "0" ? "" : a.ppnBatas} onChange={(v) => ubah(kode, { ppnBatas: v })} maks={12} />
-                  </div>
-                  <div role="cell" data-label="Jenis PPh">
-                    <Combobox label={`Jenis PPh ${nama}`} tanpaPapanKetik value={a.pphJenis} onChange={(v) => ubah(kode, { pphJenis: v as JenisPph | "" })} opsi={OPSI_PPH} />
-                  </div>
-                  {a.pphJenis !== "" && (
-                    <>
-                      <div role="cell" data-label="PPh (%)">
-                        <InputDesimal aria-label={`PPh ${nama} dalam persen`} value={a.pph} onChange={(v) => ubah(kode, { pph: v })} desimal={2} maks={2} />
-                      </div>
-                      <div role="cell" data-label="PPh di atas (Rp)">
-                        <InputRupiah aria-label={`Batas PPh ${nama}`} value={a.pphBatas === "0" ? "" : a.pphBatas} onChange={(v) => ubah(kode, { pphBatas: v })} maks={12} />
-                      </div>
-                    </>
-                  )}
-                </>
-              )}
-            </div>
-          );
-        })}
-      </div>
-      <p className="full isian-catatan">
-        Konstruksi memakai 1,75% (kualifikasi kecil); tarif lainnya dipilih lewat ikon pensil di kegiatannya.{" "}
-        <button type="button" className="bi-aksi" onClick={() => setX(semuaIsian(ATURAN_BAWAAN))}>
-          Kembalikan tarif bawaan
-        </button>
-      </p>
-      <section className="full dasar-pajak" aria-label="Dasar hukum tarif bawaan">
-        <h4>Dasar hukum tarif bawaan</h4>
-        <dl>
-          {DASAR_PAJAK.map((d) => (
-            <div key={d.pajak}>
-              <dt>
-                {d.pajak}
-                <small>{d.untuk}</small>
-              </dt>
-              <dd>
-                {d.tarif}
-                <small>{d.dasar}</small>
-              </dd>
-            </div>
-          ))}
-        </dl>
-      </section>
       {salah && <p className="peringatan-isian">{salah}</p>}
     </Modal>
   );
