@@ -6,6 +6,7 @@
  *   Operator Pengadaan      : paket yang dikembalikan untuk diperbaiki, dan baris Belanja yang menunggu HPS
  *   Validator Dokumen       : kegiatan yang dokumen aslinya belum divalidasi
  *   Operator Pajak          : kegiatan yang menunggu validasi pajak
+ *   Perencanaan             : kegiatan yang MAK-nya belum ada di FA Detail (Outstanding Revisi MAK)
  *   Semua petugas           : pengajuan perubahan yang tahapnya menjadi tugasnya, atau yang harus diperbaikinya
  */
 import Link from "next/link";
@@ -16,10 +17,11 @@ import { useHakPerubahan } from "./Perubahan";
 import { adalahOperator, danaPeran, menungguDi, tahunTanggal, type Dana } from "@/lib/data";
 import { belumTervalidasi, validasiSaya } from "@/lib/pengadaan";
 import { MENU_TAHAP, tahapTerakhir } from "@/lib/perubahan";
+import { kegiatanRevisi } from "@/lib/revisiMak";
 import type { BarisBelanja } from "@/lib/satuBaris";
 import type { Kegiatan, Paket, Pengguna } from "@/lib/types";
 
-type Jenis = "validasi" | "perbaiki" | "ubah" | "buka" | "dokumen" | "pajak" | "hps" | "jalan";
+type Jenis = "validasi" | "perbaiki" | "ubah" | "buka" | "dokumen" | "pajak" | "revisi" | "hps" | "jalan";
 export interface ButirPengingat {
   kunci: string;
   jenis: Jenis;
@@ -38,10 +40,11 @@ const TEKS: Record<Jenis, string> = {
   buka: "diajukan perubahannya, menunggu Anda",
   dokumen: "menunggu validasi dokumen",
   pajak: "menunggu validasi pajak",
+  revisi: "menunggu revisi MAK di FA Detail",
   hps: "menunggu upload HPS",
   jalan: "sedang dikerjakan",
 };
-const URUT: Jenis[] = ["validasi", "perbaiki", "ubah", "buka", "dokumen", "pajak", "hps", "jalan"];
+const URUT: Jenis[] = ["validasi", "perbaiki", "ubah", "buka", "dokumen", "pajak", "revisi", "hps", "jalan"];
 /** satu butir per jenis, sumber dana, dan tahun */
 function kelompokkan(xs: Omit<ButirPengingat, "kunci" | "jumlah">[]): ButirPengingat[] {
   const peta = new Map<string, ButirPengingat>();
@@ -99,12 +102,20 @@ export function pengingatKegiatan(kegiatan: Kegiatan[], u: Pick<Pengguna, "id" |
   );
 }
 
+/** Kegiatan yang MAK-nya di luar FA Detail aktif (tahun terbaru yang diunggah); hanya bagi yang bisa mengunggah revisinya */
+export function pengingatRevisi(data: { kegiatan: Kegiatan[]; paket: Paket[]; baris: BarisBelanja[] }, tahunFa: number | undefined, kodeFa: string[]): ButirPengingat[] {
+  if (!tahunFa) return [];
+  const ada = new Set(kodeFa);
+  return kelompokkan(kegiatanRevisi(data, tahunFa, (mak) => !ada.has(mak)).map((x) => ({ jenis: "revisi", apa: "kegiatan", ikon: "calendar", href: "/perencanaan", dana: x.dana, tahun: tahunFa })));
+}
+
 export default function Pengingat() {
-  const { paket, kegiatan, barisBelanja, penggunaAktif, tahunAktif, pilihDana, pilihTahun } = useStore();
+  const { paket, kegiatan, barisBelanja, penggunaAktif, tahunAktif, pilihDana, pilihTahun, pilihTabelPerencanaan, dataPokFa, daftarMak, boleh } = useStore();
   const [buka, setBuka] = useState(false);
   const wrap = useRef<HTMLDivElement>(null);
   const hak = useHakPerubahan();
-  const butir = [...pengingatKegiatan(kegiatan, penggunaAktif, hak.buka), ...susunPengingat(paket, penggunaAktif, barisBelanja)].sort((a, b) => URUT.indexOf(a.jenis) - URUT.indexOf(b.jenis));
+  const revisi = boleh("pok.unggah") ? pengingatRevisi({ kegiatan, paket, baris: barisBelanja }, dataPokFa?.sumber.tahun, daftarMak.map((m) => m.kode)) : [];
+  const butir = [...pengingatKegiatan(kegiatan, penggunaAktif, hak.buka), ...revisi, ...susunPengingat(paket, penggunaAktif, barisBelanja)].sort((a, b) => URUT.indexOf(a.jenis) - URUT.indexOf(b.jenis));
   const perlu = butir.filter((b) => b.jenis !== "jalan").reduce((s, b) => s + b.jumlah, 0);
 
   useEffect(() => {
@@ -143,6 +154,7 @@ export default function Pengingat() {
               className={`pengingat-butir ${b.jenis}`}
               onClick={() => {
                 pilihDana(b.dana);
+                if (b.jenis === "revisi") pilihTabelPerencanaan("revisi");
                 if (b.tahun !== tahunAktif) pilihTahun(b.tahun);
                 setBuka(false);
               }}

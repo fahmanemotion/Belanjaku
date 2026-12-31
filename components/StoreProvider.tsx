@@ -350,6 +350,9 @@ interface StoreValue {
   /* Tabel per sumber dana (Pengadaan, Belanja, Pencairan, Pengesahan) */
   /** sumber dana tabel yang sedang dibuka — sama di keempat modul dan diingat di browser ini */
   danaAktif: Dana;
+  /** tabel yang tampil di menu Perencanaan; lonceng membuka langsung Outstanding Revisi MAK */
+  tabelPerencanaan: TabelPerencanaan;
+  pilihTabelPerencanaan: (t: TabelPerencanaan) => void;
   pilihDana: (d: Dana) => void;
 
   /* Tahun anggaran: satu pilihan untuk semua menu (components/PilihTahun.tsx) */
@@ -375,6 +378,8 @@ const PROFIL_KOSONG: Pengguna = { id: "", nama: "", email: "", peran: "Operator 
 const KUNCI_DANA = "belanjaku:dana-tabel";
 /** kunci penyimpanan tab browser untuk tahun anggaran terpilih */
 const KUNCI_TAHUN = "belanjaku:tahun-anggaran";
+export type TabelPerencanaan = "rpd" | "revisi";
+
 const REFERENSI_KOSONG: Referensi = { akun: [], unit: [], penyedia: [], pegawai: [], narasumber: [], dana: [] };
 
 /** Pesan galat login Supabase Auth dalam bahasa Indonesia */
@@ -442,6 +447,7 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
 
   /* ---------- Tabel per sumber dana: pilihan RM / BLU diingat di browser ini ---------- */
   const [danaAktif, setDanaAktif] = useState<Dana>("RM");
+  const [tabelPerencanaan, setTabelPerencanaan] = useState<TabelPerencanaan>("rpd");
   useEffect(() => {
     try {
       const d = window.localStorage.getItem(KUNCI_DANA);
@@ -502,6 +508,7 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
     setPengaturanDokumen([]);
     // pengguna berikutnya di tab ini mulai dari tahun berjalan
     setTahunAktif(tahunBerjalan());
+    setTabelPerencanaan("rpd");
     try {
       window.sessionStorage.removeItem(KUNCI_TAHUN);
     } catch {
@@ -1522,6 +1529,8 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
     namaAkun,
     infoPengguna,
     danaAktif,
+    tabelPerencanaan,
+    pilihTabelPerencanaan: setTabelPerencanaan,
     pilihDana,
     tahunAktif,
     pilihTahun,

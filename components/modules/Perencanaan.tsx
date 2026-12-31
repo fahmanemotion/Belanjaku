@@ -2,6 +2,8 @@
 
 /**
  * PERENCANAAN — Rencana Penarikan Dana (Halaman III DIPA) & Kertas Kerja POK (FA Detail SAKTI)
+ * - Dua tabel di atas bergantian lewat tombolnya (v137): Rencana Penarikan Dana, dan Outstanding Revisi MAK = kegiatan yang MAK-nya
+ *   belum ada di FA Detail (components/OutstandingRevisiMak.tsx).
  * - Target per jenis belanja per bulan: diisi Perencanaan / Administrator (izin target.kelola),
  *   langsung di sel tabel atau lewat Draft Excel → Upload Excel.
  * - Aturan RPD: target baru bisa diisi setelah FA Detail tahun anggaran yang sama diunggah, dan total target
@@ -17,11 +19,12 @@ import BlokirAnggaran from "@/components/BlokirAnggaran";
 import PilihTahun from "@/components/PilihTahun";
 import { useStore } from "@/components/StoreProvider";
 import UnggahFaDetail from "@/components/UnggahFaDetail";
-import MakMenungguRevisi from "@/components/MakMenungguRevisi";
+import OutstandingRevisiMak from "@/components/OutstandingRevisiMak";
 import { InputRupiah, PageHead } from "@/components/ui";
 import { usePokTahun } from "@/components/usePokTahun";
 import { BULAN_12, NAMA_BULAN, faDetailUsang, jumlah, type Dana } from "@/lib/data";
 import { desimal, rupiah, rupiahSingkat, tanggalJam } from "@/lib/format";
+import { kegiatanRevisi } from "@/lib/revisiMak";
 import {
   BARIS_TARGET,
   bacaExcelTarget,
@@ -37,12 +40,17 @@ import type { TargetPenarikan } from "@/lib/types";
 import { simpanBerkas } from "@/lib/xlsx";
 
 export default function Perencanaan() {
-  const { target, blokir, boleh, simpanTarget, muatPaguTarget, dataPokFa, tahunAktif: tahun, pilihTahun, versiPok, toast } = useStore();
+  const { target, blokir, boleh, simpanTarget, muatPaguTarget, dataPokFa, tahunAktif: tahun, pilihTahun, versiPok, kegiatan, paket, barisBelanja, tabelPerencanaan: tabel, pilihTabelPerencanaan: setTabel, toast } = useStore();
   const bisaIsi = boleh("target.kelola");
   const bisaUnggah = boleh("pok.unggah");
   /** FA Detail tahun anggaran terpilih (ringkasan di bawah & blokir anggaran) */
   const pok = usePokTahun(tahun);
   const { dataPok, daftarMak } = pok;
+  const revisi = useMemo(() => {
+    if (!dataPok) return [];
+    const ada = new Set(daftarMak.map((m) => m.kode));
+    return kegiatanRevisi({ kegiatan, paket, baris: barisBelanja }, tahun, (mak) => !ada.has(mak));
+  }, [dataPok, daftarMak, kegiatan, paket, barisBelanja, tahun]);
   const tersimpan = useMemo(() => isianDariTarget(target, tahun), [target, tahun]);
   const [isian, setIsian] = useState<IsianTarget>(tersimpan);
   const [diubah, setDiubah] = useState(false);
@@ -227,6 +235,7 @@ export default function Perencanaan() {
     );
   };
 
+  const kunciTahun = diubah ? "Simpan atau batalkan perubahan target sebelum ganti tahun" : undefined;
   const catatan = !adaFa
     ? memuatPagu
       ? "Memeriksa FA Detail…"
@@ -244,6 +253,27 @@ export default function Perencanaan() {
         subtitle="Rencana penarikan dana per jenis belanja per bulan (Halaman III DIPA) dan Kertas Kerja POK dari FA Detail SAKTI. Target dipakai grafik Target vs Realisasi di Dashboard."
       />
 
+      <div className="tab-tampilan" role="group" aria-label="Tabel perencanaan">
+        <button type="button" className={tabel === "rpd" ? "on" : ""} aria-pressed={tabel === "rpd"} onClick={() => setTabel("rpd")}>
+          <Icon name="calendar" />
+          <span className="tab-teks">
+            <b>Rencana Penarikan Dana</b>
+            <small>{diubah ? "Ada perubahan yang belum disimpan" : `Halaman III DIPA · ${rupiahSingkat(total)}`}</small>
+          </span>
+        </button>
+        <button type="button" className={tabel === "revisi" ? "on" : ""} aria-pressed={tabel === "revisi"} onClick={() => setTabel("revisi")}>
+          <Icon name="clipboard" />
+          <span className="tab-teks">
+            <b>Outstanding Revisi MAK</b>
+            <small>{revisi.length ? `Belum ada di FA Detail · ${rupiahSingkat(jumlah(revisi.map((x) => x.nilai ?? 0)))}` : pok.memuat ? "Memeriksa FA Detail…" : dataPok ? "Semua MAK sudah ada di FA Detail" : `FA Detail TA ${tahun} belum diunggah`}</small>
+          </span>
+          {revisi.length > 0 && <span className="count">{revisi.length}</span>}
+        </button>
+      </div>
+
+      {tabel === "revisi" ? (
+        <OutstandingRevisiMak tahun={tahun} daftar={revisi} pok={pok} terkunci={kunciTahun} />
+      ) : (
       <section className="panel target-panel" aria-label="Rencana penarikan dana">
         <div className="ph">
           <div>
@@ -261,7 +291,7 @@ export default function Perencanaan() {
             </p>
           </div>
           <div className="tbar">
-            <PilihTahun terkunci={diubah ? "Simpan atau batalkan perubahan target sebelum ganti tahun" : undefined} />
+            <PilihTahun terkunci={kunciTahun} />
             {bisaIsi && (
               <>
                 <button
@@ -306,7 +336,7 @@ export default function Perencanaan() {
               <span>
                 <b>Upload FA Detail TA {tahun} terlebih dahulu.</b> Rencana penarikan dana baru bisa diisi setelah pagu dari FA Detail SAKTI tersedia, agar
                 target per jenis belanja bisa disesuaikan dengan pagunya.
-                {!bisaUnggah && " Upload dilakukan Perencanaan, Operator Pengadaan, atau Administrator."}
+                {!bisaUnggah && " Upload dilakukan Perencanaan atau Administrator."}
               </span>
               {bisaUnggah && (
                 <button type="button" className="btn dark sm" onClick={() => setUnggah(true)}>
@@ -418,8 +448,7 @@ export default function Perencanaan() {
           </div>
         )}
       </section>
-
-      <MakMenungguRevisi tahun={tahun} />
+      )}
 
       <section className="panel" aria-label="Kertas Kerja POK">
         <div className="ph">
@@ -474,7 +503,7 @@ export default function Perencanaan() {
         )}
         <p className="note" style={{ marginTop: 12 }}>
           Rincian per MAK ada di <Link href="/dashboard">Dashboard → Kertas Kerja POK</Link>.
-          {!bisaUnggah && " Upload dilakukan Perencanaan, Operator Pengadaan, atau Administrator."}
+          {!bisaUnggah && " Upload dilakukan Perencanaan atau Administrator."}
         </p>
       </section>
 

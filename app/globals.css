@@ -1353,6 +1353,7 @@ button.doc-chip:hover { background: color-mix(in srgb, var(--accent) 10%, var(--
 .tab-tampilan .tab-teks b { font-size: 14.5px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tab-tampilan .tab-teks small { font-size: 12px; opacity: 0.8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tab-catatan { margin: 8px 6px 14px; }
+.tab-tampilan + .panel { margin-top: 14px; }
 @media (max-width: 1180px) {
   .tab-tampilan.empat { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

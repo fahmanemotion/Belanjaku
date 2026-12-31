@@ -431,7 +431,10 @@ buat sebagai SPK; SPK dengan total HPS di atas **Rp500 juta (BLU)** atau **Rp200
   dokumennya bertanda **Belum ada di FA Detail**.
 - **Pengesahan menolaknya** sampai Perencanaan mengunggah revisi FA Detail yang memuat MAK itu; setelah itu tandanya hilang dan dokumennya bisa
   disahkan selama sisa anggarannya cukup. Bila kode di revisi berbeda, MAK-nya diperbaiki lewat **pengajuan perubahan** (lihat *Alur satu pintu*).
-- Menu **Perencanaan** menampilkan daftar **MAK menunggu revisi FA Detail** beserta dokumen dan nilainya.
+- Menu **Perencanaan** punya tombol pindah tabel (sejak v137): *Rencana Penarikan Dana* dan **Outstanding Revisi MAK**, yaitu daftar kegiatan yang
+  MAK-nya belum ada di FA Detail: kode MAK, bagian yang belum ada (mis. *Akun 522151*), posisi, pencatat, dan nilainya. Memuat belanja yang belum
+  disahkan, paket yang belum menjadi belanja, dan baris yang menunggu HPS. Kegiatannya hilang sendiri setelah revisi FA Detail diunggah. Jumlahnya
+  juga tampil di lonceng Perencanaan & Administrator (`lib/revisiMak.ts`, `components/OutstandingRevisiMak.tsx`).
 - Pilihan MAK dari FA Detail dipersempit menurut jenis dokumennya (`akunJenis` di `lib/data.ts`, sejak v124): **Honorarium & Honor Narsum** BLU 525111, RM 522151
   (jasa profesi), 521213 (honor output kegiatan) & 521115 (honor pengelola anggaran), dikelompokkan per akun (v125); **Gaji & Remunerasi** BLU 525111. Yang lain menampilkan semua akun sumber dananya. Ini hanya menyaring pilihan; akun lain lewat **Tulis manual**.
 
