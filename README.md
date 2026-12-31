@@ -418,8 +418,8 @@ buat sebagai SPK; HPS SPK di atas pagu; pembelian/penawaran di atas HPS; negosia
 - **Pengesahan menolaknya** sampai Perencanaan mengunggah revisi FA Detail yang memuat MAK itu; setelah itu tandanya hilang dan dokumennya bisa
   disahkan selama sisa anggarannya cukup. Bila kode di revisi berbeda, MAK-nya diperbaiki lewat **pengajuan perubahan** (lihat *Alur satu pintu*).
 - Menu **Perencanaan** menampilkan daftar **MAK menunggu revisi FA Detail** beserta dokumen dan nilainya.
-- Pilihan MAK dari FA Detail dipersempit menurut jenis dokumennya (`akunJenis` di `lib/data.ts`, sejak v124): **Honorarium** BLU 525111, RM 522151 &
-  523111; **Gaji & Remunerasi** BLU 525111. Yang lain menampilkan semua akun sumber dananya. Ini hanya menyaring pilihan; akun lain lewat **Tulis manual**.
+- Pilihan MAK dari FA Detail dipersempit menurut jenis dokumennya (`akunJenis` di `lib/data.ts`, sejak v124): **Honorarium** BLU 525111, RM 522151
+  (jasa profesi), 521213 (honor output kegiatan) & 521115 (honor pengelola anggaran), dikelompokkan per akun (v125); **Gaji & Remunerasi** BLU 525111. Yang lain menampilkan semua akun sumber dananya. Ini hanya menyaring pilihan; akun lain lewat **Tulis manual**.
 
 ## Cara kerja singkat
 

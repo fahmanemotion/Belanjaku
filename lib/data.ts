@@ -134,15 +134,21 @@ export const adalahLangsung = (j: string | null | undefined): boolean => (JENIS_
 /** Jenis langsung yang dibayarkan kepada orang (Referensi → Nominatif Pegawai & Narasumber); Invoice memakai Referensi → Penyedia */
 export const memakaiPenerima = (j: string | null | undefined): boolean => adalahLangsung(j) && j !== "Invoice";
 /**
- * Akun yang dipakai jenis dokumen ini, supaya pilihan MAK-nya pendek (keputusan PIP, v124). Yang tidak disebut: semua akun
+ * Akun yang dipakai jenis dokumen ini, supaya pilihan MAK-nya pendek (keputusan PIP, v124–v125). Yang tidak disebut: semua akun
  * sumber dananya. Hanya menyaring pilihan; akun lain tetap bisa dipakai lewat Tulis manual.
  */
 const AKUN_JENIS: Partial<Record<JenisDokumen, Partial<Record<Dana, string[]>>>> = {
-  Honorarium: { BLU: ["525111"], RM: ["522151", "523111"] },
+  Honorarium: { BLU: ["525111"], RM: ["522151", "521213", "521115"] },
   Gaji: { BLU: ["525111"] },
   Remunerasi: { BLU: ["525111"] },
 };
 export const akunJenis = (j: string | null | undefined, dana: string): string[] | undefined => AKUN_JENIS[j as JenisDokumen]?.[dana as Dana];
+/** Kegunaan akun honor RM menurut PIP; dipakai sebagai judul kelompok di pilihan MAK (yang tidak ada di sini memakai nama di Referensi) */
+export const KEGUNAAN_AKUN: Record<string, string> = {
+  "522151": "Jasa profesi",
+  "521213": "Honor output kegiatan",
+  "521115": "Honor pengelola anggaran",
+};
 /** Gaji & remunerasi hanya untuk pegawai (sama dengan app.periksa_penerima) */
 export const bolehNarasumber = (j: string | null | undefined): boolean => j === "Honorarium" || j === "Perjadin";
 /** Status di daftar nominatif pegawai (sama dengan tabel penerima) */

@@ -13,7 +13,7 @@ import { TombolKolom } from "@/components/IsianDokumen";
 import { useStore } from "@/components/StoreProvider";
 import { Field } from "@/components/ui";
 import { CatatanMakTahun, type MakTahun } from "@/components/usePokTahun";
-import { akunSesuaiDana } from "@/lib/data";
+import { KEGUNAAN_AKUN, akunSesuaiDana } from "@/lib/data";
 import { akunDariMak, rapikanMak, salahMak } from "@/lib/mak";
 
 /** `makAwal`: MAK paket yang sedang diubah; bila belum ada di FA Detail, isian langsung terbuka dalam mode manual */
@@ -73,16 +73,17 @@ export default function IsianMak({
 }) {
   const { namaAkun } = useStore();
   const { mak, manual, akun, akunBaru, salah, diFa } = isian;
-  const opsi: OpsiCombo[] = useMemo(
-    () =>
-      dana
-        ? info.daftarMak
-            // MAK yang sudah tersimpan tetap terbaca walaupun akunnya di luar pilihan
-            .filter((m) => akunSesuaiDana(m.akun, dana) && (!akunJenis || akunJenis.includes(m.akun) || m.kode === mak))
-            .map((m) => ({ value: m.kode, label: m.kode, mono: true }))
-        : [],
-    [dana, info.daftarMak, akunJenis, mak],
-  );
+  const opsi: OpsiCombo[] = useMemo(() => {
+    if (!dana) return [];
+    // MAK yang sudah tersimpan tetap terbaca walaupun akunnya di luar pilihan
+    const boleh = info.daftarMak.filter((m) => akunSesuaiDana(m.akun, dana) && (!akunJenis || akunJenis.includes(m.akun) || m.kode === mak));
+    if (!akunJenis || akunJenis.length < 2) return boleh.map((m) => ({ value: m.kode, label: m.kode, mono: true }));
+    // akunnya lebih dari satu: dikelompokkan per akun, urut seperti di akunJenis; akun lain paling bawah
+    const urutan = (a: string) => (akunJenis.includes(a) ? akunJenis.indexOf(a) : akunJenis.length);
+    return boleh
+      .sort((a, b) => urutan(a.akun) - urutan(b.akun))
+      .map((m) => ({ value: m.kode, label: m.kode, mono: true, grup: `${m.akun} · ${KEGUNAAN_AKUN[m.akun] ?? namaAkun(m.akun)}` }));
+  }, [dana, info.daftarMak, akunJenis, mak, namaAkun]);
 
   if (!manual)
     return (
@@ -104,7 +105,7 @@ export default function IsianMak({
         {rinci}
         {dana && akunJenis && (
           <small className="isian-catatan">
-            Pilihannya hanya akun {akunJenis.join(" dan ")}. Akun lain lewat Tulis manual.
+            Pilihannya hanya akun {akunJenis.join(", ")}. Akun lain lewat Tulis manual.
           </small>
         )}
         <CatatanMakTahun mak={mak} info={info} />
