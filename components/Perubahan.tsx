@@ -224,9 +224,7 @@ const akibat = (k: Kegiatan, t: TahapAlur): string => {
     case "Pencairan":
       return `Kegiatan ini dikeluarkan dari ${k.pencairan!.nomor}; jumlah dan total rekapnya dihitung ulang.`;
     case "Pajak":
-      return `Validasi pajaknya dicabut. Pajaknya dihitung dan divalidasi lagi setelah kegiatannya diperbaiki.${
-        k.bayarPajak ? ` Kegiatan ini juga dikeluarkan dari ${k.bayarPajak.nomor}, jadi pajaknya harus masuk rekap pembayaran lagi.` : ""
-      }`;
+      return "Validasi pajaknya dicabut. Pajaknya dihitung dan divalidasi lagi setelah kegiatannya diperbaiki.";
     default:
       return `Validasi PPK dan Pejabat Pengadaan dicabut dan ${k.id} ditarik. Paketnya kembali ke Belanja untuk diperbaiki, lalu divalidasi ulang.`;
   }

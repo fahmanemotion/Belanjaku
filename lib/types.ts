@@ -57,8 +57,6 @@ export interface Kegiatan {
   status: StatusBelanja;
   /** terisi setelah pajaknya divalidasi; sejak itu nilainya terkunci */
   pajak?: { oleh: string; pada: string };
-  /** terisi setelah pajaknya dibayar dalam satu rekap pajak */
-  bayarPajak?: { nomor: string; tanggal: string };
   /** terisi selama ada perubahan yang diajukan */
   perubahan?: Perubahan;
   /** terisi setelah masuk rekap pencairan */
@@ -92,24 +90,6 @@ export interface Rekap {
   catatan?: string;
   jumlah: number;
   total: number;
-  dibuatOleh: string;
-  /** waktu lokal ISO tanpa zona */
-  dibuatPada: string;
-}
-
-/** Pajak beberapa kegiatan satu sumber dana yang dibayar sekaligus ke negara (menu Pajak → Rekap Pajak) */
-export interface RekapPajak {
-  /** PJK-2026-0001 */
-  nomor: string;
-  /** tanggal bayar (YYYY-MM-DD) */
-  tanggal: string;
-  dana: SumberDana;
-  /** kode billing atau NTPN; boleh menyusul */
-  referensi?: string;
-  catatan?: string;
-  jumlah: number;
-  ppn: number;
-  pph: number;
   dibuatOleh: string;
   /** waktu lokal ISO tanpa zona */
   dibuatPada: string;

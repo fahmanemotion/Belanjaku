@@ -8,7 +8,7 @@ import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
 import { labelJenisAkun, statusBelanja } from "./data";
 import type { DataPok } from "./mak";
 import type { AturanPajakTahun, PajakBelanja, Pph21Dokumen } from "./pajak";
-import type { Aktivitas, BlokirManual, DataKontrak, ItemPaket, JenisPencairan, Kegiatan, Paket, PengaturanDokumen, Pengguna, Peran, RefPenerima, Referensi, Rekap, RekapPajak, StatusBelanja, SumberDana, TargetPenarikan } from "./types";
+import type { Aktivitas, BlokirManual, DataKontrak, ItemPaket, JenisPencairan, Kegiatan, Paket, PengaturanDokumen, Pengguna, Peran, RefPenerima, Referensi, Rekap, StatusBelanja, SumberDana, TargetPenarikan } from "./types";
 
 /* ---------- Galat ---------- */
 type Galat = Pick<PostgrestError, "message"> & { code?: string };
@@ -70,8 +70,6 @@ interface BarisVPengajuan {
   paket_id: string | null;
   pajak_validasi: Kegiatan["pajak"] | null;
   perubahan: Kegiatan["perubahan"] | null;
-  pajak_nomor: string | null;
-  pajak_tanggal: string | null;
 }
 
 export function keKegiatan(r: BarisVPengajuan): Kegiatan {
@@ -90,7 +88,6 @@ export function keKegiatan(r: BarisVPengajuan): Kegiatan {
     tanggal: r.tanggal,
     status: r.status,
     pajak: r.pajak_validasi ?? undefined,
-    bayarPajak: r.pajak_nomor ? { nomor: r.pajak_nomor, tanggal: r.pajak_tanggal! } : undefined,
     perubahan: r.perubahan ?? undefined,
     dibuatOleh: r.dibuat_oleh,
     pencairan: r.pencairan_nomor ? { nomor: r.pencairan_nomor, tanggal: r.pencairan_tanggal!, jenis: r.pencairan_jenis! } : undefined,
@@ -104,9 +101,6 @@ export const rapikanKegiatan = (k: Kegiatan): Kegiatan => ({ ...k, nilai: Number
 
 /** Rekap hasil RPC (sudah berbentuk Rekap; angka dijamin number) */
 export const rapikanRekap = (r: Rekap): Rekap => ({ ...r, jumlah: Number(r.jumlah), total: Number(r.total) });
-
-/** Rekap pajak hasil RPC (sudah berbentuk RekapPajak; angka dijamin number) */
-export const rapikanRekapPajak = (r: RekapPajak): RekapPajak => ({ ...r, jumlah: Number(r.jumlah), ppn: Number(r.ppn), pph: Number(r.pph) });
 
 interface BarisRekap {
   nomor: string;
@@ -209,28 +203,6 @@ export async function muatRekap(sb: SupabaseClient): Promise<Rekap[]> {
     ),
   ]);
   return [...cair.map((r) => keRekap(r, "pencairan")), ...sah.map((r) => keRekap(r, "pengesahan"))];
-}
-
-/** Rekap pajak yang sudah dibayar, terbaru di atas */
-export async function muatRekapPajak(sb: SupabaseClient): Promise<RekapPajak[]> {
-  type Baris = Omit<BarisRekap, "jenis" | "dari_pengesahan" | "total"> & { ppn: number; pph: number };
-  const baris = await ambilSemua<Baris>((dari, sampai) =>
-    sb.from("rekap_pajak").select("nomor, tanggal, dana, referensi, catatan, jumlah, ppn, pph, dibuat_oleh, created_at").order("nomor", { ascending: false }).range(dari, sampai),
-  );
-  return baris.map((r) =>
-    rapikanRekapPajak({
-      nomor: r.nomor,
-      tanggal: r.tanggal,
-      dana: r.dana,
-      referensi: r.referensi ?? undefined,
-      catatan: r.catatan ?? undefined,
-      jumlah: r.jumlah,
-      ppn: r.ppn,
-      pph: r.pph,
-      dibuatOleh: r.dibuat_oleh,
-      dibuatPada: waktuLokal(r.created_at),
-    }),
-  );
 }
 
 export async function muatPengguna(sb: SupabaseClient): Promise<Pengguna[]> {
