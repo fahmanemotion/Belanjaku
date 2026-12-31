@@ -31,6 +31,7 @@ import {
   muatPok,
   muatReferensi,
   muatRekap,
+  muatRekapPajak,
   muatTarget,
   muatBlokir,
   muatPajak,
@@ -38,6 +39,7 @@ import {
   rapikanKegiatan,
   rapikanPaket,
   rapikanRekap,
+  rapikanRekapPajak,
 } from "@/lib/db";
 import { susunBarisPok, susunDaftarMak, type BarisPok, type DataPok, type InfoMak } from "@/lib/mak";
 import { paguDariRpc, type PaguTarget } from "@/lib/target";
@@ -64,6 +66,7 @@ import type {
   PenerimaDokumen,
   Referensi,
   Rekap,
+  RekapPajak,
   TargetPenarikan,
   BlokirManual,
   TahapAlur,
@@ -78,6 +81,14 @@ export type KegiatanBaru = Omit<Kegiatan, "id" | "status" | "pencairan" | "penge
   akunUraian?: string;
 };
 export type JenisReferensi = keyof Referensi;
+
+/** Isian saat membayar pajak atau melengkapi rekapnya */
+export interface IsianBayarPajak {
+  tanggal: string;
+  /** kode billing / NTPN */
+  referensi: string;
+  catatan: string;
+}
 
 /** Isian saat membuat rekap pencairan / pengesahan */
 export interface IsianRekap {
@@ -198,6 +209,12 @@ interface StoreValue {
   simpanPajak: (id: string, isi: IsianPajak | null) => Promise<boolean>;
   /** validasi pajak beberapa kegiatan sekaligus; potongannya dikunci dan kegiatannya maju ke Pencairan. Hasil = banyaknya, 0 = gagal */
   validasiPajak: (isi: PajakDivalidasi[]) => Promise<number>;
+  /** rekap pajak yang sudah dibayar, terbaru di atas */
+  rekapPajak: RekapPajak[];
+  /** membayar pajak beberapa kegiatan dalam satu rekap; `total` = jumlah pajak yang terlihat, diperiksa ulang database. null bila gagal */
+  buatRekapPajak: (ids: string[], total: number, isian: IsianBayarPajak) => Promise<RekapPajak | null>;
+  /** melengkapi tanggal bayar, kode billing / NTPN & catatan; false bila gagal */
+  ubahRekapPajak: (nomor: string, isian: IsianBayarPajak) => Promise<boolean>;
 
   /* Sesi & hak akses */
   /** pemeriksaan sesi awal selesai (mencegah halaman login berkedip) */
@@ -375,6 +392,7 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
   const [dataPokFa, setDataPokFa] = useState<DataPok | null>(null);
   const [blokir, setBlokir] = useState<BlokirManual[]>([]);
   const [pajakBelanja, setPajakBelanja] = useState<PajakBelanja[]>([]);
+  const [rekapPajak, setRekapPajak] = useState<RekapPajak[]>([]);
   const [aturanPajak, setAturanPajak] = useState<AturanPajakTahun[]>([]);
   const [pph21Honor, setPph21Honor] = useState<Pph21Dokumen[]>([]);
   const [pengaturanDokumen, setPengaturanDokumen] = useState<PengaturanDokumen[]>([]);
@@ -457,6 +475,7 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
     setDataPokFa(null);
     setBlokir([]);
     setPajakBelanja([]);
+    setRekapPajak([]);
     setAturanPajak([]);
     setPph21Honor([]);
     setPengaturanDokumen([]);
@@ -497,6 +516,7 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
         setAturanPajak(p.aturan);
         setPph21Honor(p.pph21);
       },
+      rekapPajak: async () => setRekapPajak(await muatRekapPajak(sb())),
       pengaturan: async () => setPengaturanDokumen(await muatPengaturanDokumen(sb())),
     };
   }, [toast]);
@@ -650,6 +670,10 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
       .on("postgres_changes", { event: "*", schema: "public", table: "blokir_manual" }, () => jadwal("blokir"))
       .on("postgres_changes", { event: "*", schema: "public", table: "pajak_belanja" }, () => jadwal("pajak"))
       .on("postgres_changes", { event: "*", schema: "public", table: "aturan_pajak" }, () => jadwal("pajak"))
+      .on("postgres_changes", { event: "*", schema: "public", table: "rekap_pajak" }, () => {
+        jadwal("kegiatan");
+        jadwal("rekapPajak");
+      })
       .on("postgres_changes", { event: "*", schema: "public", table: "pengaturan_dokumen" }, () => jadwal("pengaturan"))
       .subscribe();
     let terakhir = Date.now();
@@ -953,6 +977,37 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
     return r.pengajuan.length;
   };
 
+  const pasangRekapPajak = (r: RekapPajak) => setRekapPajak((prev) => [r, ...prev.filter((x) => x.nomor !== r.nomor)].sort((a, b) => b.nomor.localeCompare(a.nomor)));
+  const buatRekapPajak: StoreValue["buatRekapPajak"] = async (ids, total, isian) => {
+    if (!wajib("pajak.kelola", "membayar pajak belanja")) return null;
+    const r = await rpc<{ rekap: RekapPajak; pengajuan: Kegiatan[]; aktivitas: Aktivitas[] }>("buat_rekap_pajak", {
+      p_ids: ids,
+      p_total: total,
+      p_tanggal: isian.tanggal,
+      p_referensi: isian.referensi.trim() || null,
+      p_catatan: isian.catatan.trim() || null,
+    });
+    if (!r) return null;
+    const baru = rapikanRekapPajak(r.rekap);
+    pasangRekapPajak(baru);
+    r.pengajuan.forEach((k) => pasangKegiatan(rapikanKegiatan(k)));
+    tambahLog(r.aktivitas);
+    return baru;
+  };
+  const ubahRekapPajak: StoreValue["ubahRekapPajak"] = async (nomor, isian) => {
+    if (!wajib("pajak.kelola", "mengubah rekap pajak")) return false;
+    const r = await rpc<{ rekap: RekapPajak; aktivitas: Aktivitas[] }>("ubah_rekap_pajak", {
+      p_nomor: nomor,
+      p_tanggal: isian.tanggal,
+      p_referensi: isian.referensi.trim() || null,
+      p_catatan: isian.catatan.trim() || null,
+    });
+    if (!r) return false;
+    pasangRekapPajak(rapikanRekapPajak(r.rekap));
+    tambahLog(r.aktivitas);
+    return true;
+  };
+
   /* ---------- Pengajuan perubahan ---------- */
   const ajukanPerubahan: StoreValue["ajukanPerubahan"] = async (id, alasan) => {
     const r = await rpc<{ pengajuan: Kegiatan; aktivitas: Aktivitas[] }>("ajukan_perubahan", { p_id: id, p_alasan: alasan.trim() });
@@ -970,16 +1025,21 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
       pengajuanDihapus?: string;
       paket?: Paket;
       /** rekap yang isinya berkurang; `rekap` kosong = rekapnya ikut hilang karena tidak berisi lagi */
-      rekap: { jenis: JenisRekap; nomor: string; rekap: Rekap | null }[];
+      rekap: ({ jenis: JenisRekap; nomor: string; rekap: Rekap | null } | { jenis: "pajak"; nomor: string; rekap: RekapPajak | null })[];
       aktivitas: Aktivitas[];
     }>("buka_perubahan", { p_id: id, p_tahap: tahap });
     if (!r) return null;
     setRekap((prev) =>
       prev.flatMap((x) => {
         const baru = r.rekap.find((y) => y.jenis === x.jenisRekap && y.nomor === x.nomor);
-        return !baru ? [x] : baru.rekap ? [rapikanRekap(baru.rekap)] : [];
+        return !baru ? [x] : baru.rekap ? [rapikanRekap(baru.rekap as Rekap)] : [];
       }),
     );
+    for (const x of r.rekap)
+      if (x.jenis === "pajak") {
+        if (x.rekap) pasangRekapPajak(rapikanRekapPajak(x.rekap));
+        else setRekapPajak((prev) => prev.filter((y) => y.nomor !== x.nomor));
+      }
     if (r.pengajuanDihapus) setKegiatan((prev) => prev.filter((x) => x.id !== r.pengajuanDihapus));
     if (r.paket) pasangPaket(rapikanPaket(r.paket));
     const k = r.pengajuan && rapikanKegiatan(r.pengajuan);
@@ -1391,6 +1451,9 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
     pph21Honor,
     simpanPajak,
     validasiPajak,
+    rekapPajak,
+    buatRekapPajak,
+    ubahRekapPajak,
     daftarMak,
     barisPok,
     cariMak,

@@ -42,7 +42,7 @@ perjadin & invoice ───────────────────┘ 
 | Tahap | Yang terjadi | Dikerjakan |
 | --- | --- | --- |
 | **Belanja** | Semua kegiatan masuk dari sini, dua tabel: *Pengadaan* (Kwitansi & SPK, divalidasi Pejabat Pengadaan dan PPK) dan *Honor, Gaji, Perjadin & Invoice*. Bendahara & Operator Pencairan hanya melihat tabel kedua, tanpa pilihan tab | Operator Pengadaan, PPK, Pejabat Pengadaan; bendahara & Operator Pencairan |
-| **Pajak** | *Daftar Kegiatan* (bruto) dihitung lalu **divalidasi**; potongannya dikunci, lalu langsung masuk *Riwayat Pajak* dan Pencairan. *Rekap Pajak* = catatan bendahara untuk membayar pajak | Operator Pajak |
+| **Pajak** | *Daftar Kegiatan* (bruto) dihitung lalu **divalidasi**; potongannya dikunci, lalu langsung masuk *Riwayat Pajak* dan Pencairan. *Rekap Pajak* = catatan bendahara, pajak yang sudah & belum dibayar | Operator Pajak |
 | **Pencairan** | Hanya yang pajaknya sudah divalidasi, dibayarkan sebesar **netto**. **RM dicairkan otomatis** begitu pajaknya divalidasi | Operator Pencairan, bendahara |
 | **Pengesahan** | Yang sudah dicairkan, menurut sisa anggaran per MAK | Operator Pengesahan, bendahara |
 
@@ -95,8 +95,9 @@ kegiatannya lalu berjalan lagi dari tahap yang sudah terbuka. Fungsi database: `
 
 - **Pajak** (sejak v102; `lib/pajak.ts`, `components/modules/Pajak.tsx`) — tabel RM dan BLU terpisah, **Perjadin tidak masuk**. Ada tiga tabel:
   **Daftar Kegiatan** (semua kegiatan yang belum dicairkan, nilai bruto; dicentang lalu **Validasi**, pindah ke Pencairan), **Riwayat Pajak** (semua yang
-  sudah divalidasi, dengan bruto, pajak, netto & posisinya), dan **Rekap Pajak** (catatan bendahara untuk membayar pajak: hanya yang dipotong, tanpa bruto & netto;
-  mencentang hanya menjumlahkan pajaknya per jenis, tidak disimpan). Sejak v128 tidak ada langkah bayar (`components/RekapPajak.tsx`). Kegiatan yang bertanda **Belum diisi** tidak bisa divalidasi.
+  sudah divalidasi, dengan bruto, pajak, netto & posisinya), dan **Rekap Pajak** (catatan bendahara, pajak yang sudah & belum dibayar: hanya
+  yang dipotong, tanpa bruto & netto; dicentang lalu **Bayar Pajak** menjadi satu rekap `PJK-2026-0001`, No. billing / NTPN boleh menyusul; saringan status bayar,
+  bulan validasi, jenis dokumen & jenis pajak). Bayar hanya penanda (v129), tidak menahan Pencairan (`components/RekapPajak.tsx`). Kegiatan yang bertanda **Belum diisi** tidak bisa divalidasi.
   Kolom **Pajak** memuat PPN dan PPh, **Total Netto** = nilai − pajak. Potongan tiap kegiatan:
   - **Dicatat Operator Pajak** (sejak v118; Administrator & kedua bendahara juga bisa) lewat ikon pensil: jendela **Atur pajak kegiatan** terbuka
     sudah terisi PPN, jenis PPh, dan tarif menurut aturan di bawah; tinggal diperiksa, diubah bila perlu (persen, pilihan tarif resmi, atau rupiah),
@@ -540,7 +541,6 @@ barunya di-push:
   aturannya sama dengan Kwitansi & SPK). Data yang sudah ada tidak berubah. **Jalankan sebelum menerbitkan v124.** Aman dijalankan ulang.
 - `20261231150000_rekap_pajak.sql` (v126): tabel `rekap_pajak` & kolom `pengajuan.pajak_nomor`, RPC `buat_rekap_pajak` & `ubah_rekap_pajak` (izin
   `pajak.kelola`), `app.potongan_pajak` (rumus yang sama dengan `lib/pajak.ts`), dan `buka_perubahan` mengeluarkan kegiatannya dari rekap pajak.
-  Sejak v128 tidak dipakai aplikasi lagi (langkah bayar dihapus); dibiarkan terpasang supaya data yang sempat dibuat tidak hilang.
 - `20261230260000_jenis_pekerjaan_spk.sql` (v104): `simpan_nota_dinas_kontrak` menerima `jnsPkr` (BRG / KONST). Jalankan sebelum menerbitkan versinya.
   Aman dijalankan ulang; paket yang sudah ada tidak berubah.
 

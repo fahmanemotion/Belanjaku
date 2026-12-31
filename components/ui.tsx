@@ -674,8 +674,8 @@ export function PilihCombo<T extends string>({
   label: string;
   value: T;
   onChange: (v: T) => void;
-  /** `info` = keterangan kecil di kanan pilihan saat daftarnya dibuka */
-  opsi: { value: T; label: string; info?: string }[];
+  /** `info` = keterangan kecil di kanan pilihan saat daftarnya dibuka; `grup` = judul kelompok pilihan */
+  opsi: { value: T; label: string; info?: string; grup?: string }[];
   kelas?: string;
   ikon?: ReactNode;
   title?: string;
@@ -700,7 +700,7 @@ export function Saring<T extends string>({
   label: string;
   value: T;
   onChange: (v: T) => void;
-  opsi: { value: T; label: string; info?: string }[];
+  opsi: { value: T; label: string; info?: string; grup?: string }[];
 }) {
   return <PilihCombo label={label} value={value} onChange={onChange} opsi={opsi} kelas={`saring ${value !== "Semua" ? "aktif" : ""}`} />;
 }

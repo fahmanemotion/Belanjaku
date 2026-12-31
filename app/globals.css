@@ -2457,6 +2457,9 @@ button.doc-chip:hover { background: color-mix(in srgb, var(--accent) 10%, var(--
 .tabel-pajak .akun-ur { max-width: 100px; }
 .tabel-pajak th.r { white-space: nowrap; }
 .rincian-pajak { display: inline-flex; flex-direction: column; align-items: flex-end; gap: 3px; }
+.status-bayar { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 3px; }
+.status-bayar small { font-size: 11px; color: var(--muted); }
+.status-bayar small .mono { font-size: inherit; }
 .rincian-pajak small { font-size: 11px; color: var(--muted); white-space: nowrap; }
 .rincian-pajak .pajak-catatan { max-width: 190px; white-space: normal; text-align: right; line-height: 1.35; }
 .rincian-pajak .teks-peringatan { color: var(--warn); max-width: 190px; white-space: normal; text-align: right; }

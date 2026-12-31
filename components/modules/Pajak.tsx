@@ -5,7 +5,7 @@
  *  - Daftar Kegiatan: semua kegiatan yang masuk dari Belanja beserta nilai brutonya. Operator Pajak memeriksa hitungannya (ikon pensil:
  *    jendela Atur pajak kegiatan, sudah terisi menurut aturan), mencentang, lalu Validasi. Sejak itu nilai & pajaknya terkunci dan
  *    kegiatannya maju ke Pencairan (RM dicairkan otomatis, jadi langsung ke Pengesahan).
- *  - Riwayat Pajak: semua yang sudah divalidasi. Rekap Pajak: catatan bendahara untuk membayar pajak (components/RekapPajak.tsx).
+ *  - Riwayat Pajak: semua yang sudah divalidasi. Rekap Pajak: catatan bendahara, pajak yang sudah & belum dibayar (components/RekapPajak.tsx).
  * Hitungan & dasar hukumnya ada di lib/pajak.ts. Mengatur dan memvalidasi hanya untuk izin pajak.kelola; peran lain melihat.
  */
 import { useMemo, useState } from "react";
@@ -62,11 +62,12 @@ export default function Pajak() {
   const didana = (xs: Baris[], d: Dana) => xs.filter((b) => b.k.dana === d);
   const tunggu = didana(menunggu, dana);
   const riwayat = didana(divalidasi, dana);
-  /** yang dipotong pajaknya saja: catatan bendahara untuk membayar pajak */
+  /** yang dipotong pajaknya saja: catatan bendahara, sudah dan belum dibayar */
   const rekap = riwayat.filter((b) => b.h.pajak > 0);
+  const belumBayar = rekap.filter((b) => !b.k.bayarPajak);
   const perPph = JENIS_PPH.map((j) => ({ j, n: jumlahBaris(rekap.filter((b) => b.h.pphJenis === j), (b) => b.h.pph) })).filter((x) => x.n > 0);
 
-  const cari = (q: string) => (k: Kegiatan) => !q || [k.id, k.uraian, k.noDokumen, k.penyedia, k.mak, namaUnit(k.unit), k.pencairan?.nomor ?? ""].join(" ").toLowerCase().includes(q);
+  const cari = (q: string) => (k: Kegiatan) => !q || [k.id, k.uraian, k.noDokumen, k.penyedia, k.mak, namaUnit(k.unit), k.pencairan?.nomor ?? "", k.bayarPajak?.nomor ?? ""].join(" ").toLowerCase().includes(q);
   const infoDana = (d: Dana) => {
     const xs = didana(menunggu, d);
     return `${xs.length} menunggu validasi · ${rupiahSingkat(bruto(xs))}`;
@@ -104,7 +105,9 @@ export default function Pajak() {
         <div className="stat">
           <div className="lbl">Total pajak</div>
           <div className="big num">{rupiahSingkat(pajakBaris(rekap))}</div>
-          <div className="note">{rekap.length} kegiatan yang sudah divalidasi</div>
+          <div className="note">
+            Sudah dibayar {rupiahSingkat(pajakBaris(rekap) - pajakBaris(belumBayar))} · belum {rupiahSingkat(pajakBaris(belumBayar))}
+          </div>
         </div>
       </div>
 
@@ -116,7 +119,7 @@ export default function Pajak() {
           [
             { id: "daftar", ikon: "percent", judul: `Daftar Kegiatan ${dana}`, ket: `${tunggu.length} menunggu validasi · bruto ${rupiahSingkat(bruto(tunggu))}`, n: tunggu.length },
             { id: "riwayat", ikon: "history", judul: `Riwayat Pajak ${dana}`, ket: `${riwayat.length} sudah divalidasi · bruto ${rupiahSingkat(bruto(riwayat))}`, n: 0 },
-            { id: "rekap", ikon: "wallet", judul: `Rekap Pajak ${dana}`, ket: `${rekap.length} kegiatan · pajak ${rupiahSingkat(pajakBaris(rekap))}`, n: 0 },
+            { id: "rekap", ikon: "wallet", judul: `Rekap Pajak ${dana}`, ket: `${belumBayar.length} belum dibayar · ${rupiahSingkat(pajakBaris(belumBayar))}`, n: belumBayar.length },
           ] as const
         ).map((t) => (
           <button
@@ -140,7 +143,7 @@ export default function Pajak() {
           ? `Kegiatan yang divalidasi langsung masuk Riwayat Pajak dan ${dana === "RM" ? "Pengesahan (RM dicairkan otomatis)" : "Daftar Pencairan"}.`
           : tampilan === "riwayat"
             ? "Semua kegiatan yang pajaknya sudah divalidasi, termasuk yang tidak dipotong."
-            : "Catatan bendahara untuk membayar pajak, tidak menahan Pencairan. Centang kegiatan untuk menjumlahkan pajaknya; centang tidak disimpan."}
+            : "Catatan bendahara: pajak mana yang sudah dan belum dibayar. Tidak menahan Pencairan."}
       </p>
 
       {tampilan === "daftar" ? (
