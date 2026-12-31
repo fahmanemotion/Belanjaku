@@ -42,7 +42,7 @@ import {
 import { susunBarisPok, susunDaftarMak, type BarisPok, type DataPok, type InfoMak } from "@/lib/mak";
 import { paguDariRpc, type PaguTarget } from "@/lib/target";
 import { terapkanBlokir } from "@/lib/blokir";
-import type { AturanPajak, AturanPajakTahun, IsianPajak, PajakBelanja } from "@/lib/pajak";
+import type { AturanPajak, AturanPajakTahun, IsianPajak, PajakBelanja, Pph21Dokumen } from "@/lib/pajak";
 import { nomorLangsung, nomorPaket, type NomorDipakai } from "@/lib/pengadaan";
 import { nomorMenunggu, type BarisBelanja, type IsianBaris } from "@/lib/satuBaris";
 import { wajibGantiSandi as perluGantiSandi, type StatusSandi } from "@/lib/sandi";
@@ -187,6 +187,8 @@ interface StoreValue {
   /** potongan pajak yang ditulis khusus per kegiatan; kegiatan tanpa baris di sini mengikuti aturan (lib/pajak.ts) */
   pajakBelanja: PajakBelanja[];
   aturanPajak: AturanPajakTahun[];
+  /** PPh 21 tiap dokumen Honorarium per golongan penerimanya, dihitung database */
+  pph21Honor: Pph21Dokumen[];
   /** tulis potongan pajak satu kegiatan; null = kembali mengikuti aturan (izin pajak.kelola). false bila gagal */
   simpanPajak: (id: string, isi: IsianPajak | null) => Promise<boolean>;
   /** simpan aturan pajak satu tahun anggaran (izin pajak.kelola); null bila gagal */
@@ -366,6 +368,7 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
   const [blokir, setBlokir] = useState<BlokirManual[]>([]);
   const [pajakBelanja, setPajakBelanja] = useState<PajakBelanja[]>([]);
   const [aturanPajak, setAturanPajak] = useState<AturanPajakTahun[]>([]);
+  const [pph21Honor, setPph21Honor] = useState<Pph21Dokumen[]>([]);
   const [pengaturanDokumen, setPengaturanDokumen] = useState<PengaturanDokumen[]>([]);
   const [profil, setProfil] = useState<Pengguna | null>(null);
   const [izinSaya, setIzinSaya] = useState<Set<string>>(new Set());
@@ -447,6 +450,7 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
     setBlokir([]);
     setPajakBelanja([]);
     setAturanPajak([]);
+    setPph21Honor([]);
     setPengaturanDokumen([]);
     // pengguna berikutnya di tab ini mulai dari tahun berjalan
     setTahunAktif(tahunBerjalan());
@@ -483,6 +487,7 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
         const p = await muatPajak(sb());
         setPajakBelanja(p.belanja);
         setAturanPajak(p.aturan);
+        setPph21Honor(p.pph21);
       },
       pengaturan: async () => setPengaturanDokumen(await muatPengaturanDokumen(sb())),
     };
@@ -605,7 +610,10 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
     };
     const kanal = sb
       .channel("belanjaku-data")
-      .on("postgres_changes", { event: "*", schema: "public", table: "pengajuan" }, () => jadwal("kegiatan"))
+      .on("postgres_changes", { event: "*", schema: "public", table: "pengajuan" }, (p) => {
+        jadwal("kegiatan");
+        if ((p.new as { jenis_dokumen?: string }).jenis_dokumen === "Honorarium") jadwal("pajak");
+      })
       .on("postgres_changes", { event: "*", schema: "public", table: "rekap_pencairan" }, () => {
         jadwal("kegiatan");
         jadwal("rekap");
@@ -618,7 +626,10 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
       .on("postgres_changes", { event: "*", schema: "public", table: "pengguna" }, () => jadwal("pengguna"))
       .on("postgres_changes", { event: "*", schema: "public", table: "unit_kerja" }, () => jadwal("referensi"))
       .on("postgres_changes", { event: "*", schema: "public", table: "penyedia" }, () => jadwal("referensi"))
-      .on("postgres_changes", { event: "*", schema: "public", table: "penerima" }, () => jadwal("referensi"))
+      .on("postgres_changes", { event: "*", schema: "public", table: "penerima" }, () => {
+        jadwal("referensi");
+        jadwal("pajak"); // golongan penerima menentukan PPh 21 honornya
+      })
       .on("postgres_changes", { event: "*", schema: "public", table: "akun" }, () => jadwal("referensi"))
       .on("postgres_changes", { event: "*", schema: "public", table: "sumber_dana" }, () => jadwal("referensi"))
       .on("postgres_changes", { event: "*", schema: "public", table: "pok_unggahan" }, () => {
@@ -778,6 +789,7 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
     const k = rapikanKegiatan(r.pengajuan);
     pasangKegiatan(k);
     tambahLog(r.aktivitas);
+    if (k.jenisDokumen === "Honorarium") segarkan.pajak().catch(() => {});
     return k;
   };
 
@@ -803,6 +815,7 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
     if (!r) return null;
     pasangKegiatan(rapikanKegiatan(r.pengajuan));
     tambahLog(r.aktivitas);
+    if (r.pengajuan.jenisDokumen === "Honorarium") segarkan.pajak().catch(() => {});
     return { berubah: r.berubah };
   };
 
@@ -1199,6 +1212,7 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
     tambahLog(r.aktivitas);
     await segarkan.referensi().catch((e) => toast(pesanGalat(e)));
     if ((jenis === "penyedia" || adalahOrang(jenis)) && kode) segarkan.kegiatan().catch(() => {});
+    if (adalahOrang(jenis) && kode) segarkan.pajak().catch(() => {});
     return true;
   };
 
@@ -1339,6 +1353,7 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
     hapusBlokir,
     pajakBelanja,
     aturanPajak,
+    pph21Honor,
     simpanPajak,
     simpanAturanPajak,
     daftarMak,

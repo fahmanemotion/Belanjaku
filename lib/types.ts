@@ -213,6 +213,7 @@ export interface RefPenerima {
   nip: string;
   /** khusus pegawai: PNS, PPPK, Pegawai BLU, Lainnya; boleh kosong */
   status: string;
+  /** pegawai: pangkat/golongan; narasumber: salah satu GOLONGAN_NARASUMBER. Penentu PPh 21 honornya */
   golongan: string;
   jabatan: string;
   /** khusus narasumber: instansi asal */

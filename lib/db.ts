@@ -7,7 +7,7 @@ import type { BarisBelanja } from "@/lib/satuBaris";
 import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
 import { labelJenisAkun, statusBelanja } from "./data";
 import type { DataPok } from "./mak";
-import type { AturanPajakTahun, PajakBelanja } from "./pajak";
+import type { AturanPajakTahun, PajakBelanja, Pph21Dokumen } from "./pajak";
 import type { Aktivitas, BlokirManual, DataKontrak, ItemPaket, JenisPencairan, Kegiatan, Paket, PengaturanDokumen, Pengguna, Peran, RefPenerima, Referensi, Rekap, StatusBelanja, SumberDana, TargetPenarikan } from "./types";
 
 /* ---------- Galat ---------- */
@@ -271,16 +271,18 @@ export async function muatBlokir(sb: SupabaseClient): Promise<BlokirManual[]> {
   }));
 }
 
-/** Potongan pajak yang ditulis per kegiatan + aturan pajak tiap tahun */
-export async function muatPajak(sb: SupabaseClient): Promise<{ belanja: PajakBelanja[]; aturan: AturanPajakTahun[] }> {
+/** Potongan pajak yang ditulis per kegiatan, aturan pajak tiap tahun, dan hitungan PPh 21 tiap dokumen Honorarium */
+export async function muatPajak(sb: SupabaseClient): Promise<{ belanja: PajakBelanja[]; aturan: AturanPajakTahun[]; pph21: Pph21Dokumen[] }> {
   type Baris = { pengajuan_id: string; ppn_persen: number; pph_jenis: string; pph_persen: number | null; pph_nilai: number | null; nilai_dasar: number };
-  const [belanja, aturan] = await Promise.all([
+  const [belanja, aturan, pph21] = await Promise.all([
     ambilSemua<Baris>((dari, sampai) =>
       sb.from("pajak_belanja").select("pengajuan_id, ppn_persen, pph_jenis, pph_persen, pph_nilai, nilai_dasar").order("pengajuan_id").range(dari, sampai),
     ),
     sb.from("aturan_pajak").select("tahun, isi").order("tahun"),
+    sb.rpc("pph21_honorarium"),
   ]);
   if (aturan.error) throw aturan.error;
+  if (pph21.error) throw pph21.error;
   return {
     belanja: belanja.map((b) => ({
       id: b.pengajuan_id,
@@ -291,6 +293,7 @@ export async function muatPajak(sb: SupabaseClient): Promise<{ belanja: PajakBel
       nilaiDasar: Number(b.nilai_dasar),
     })),
     aturan: (aturan.data ?? []) as AturanPajakTahun[],
+    pph21: (pph21.data ?? []) as Pph21Dokumen[],
   };
 }
 

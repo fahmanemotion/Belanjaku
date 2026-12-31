@@ -77,10 +77,25 @@ perjadin & invoice ───────────────────┘ 
 - **Pajak** (sejak v102; `lib/pajak.ts`, `components/modules/Pajak.tsx`) — rekap pajak semua belanja yang **sudah dicairkan** (Dicairkan maupun Disahkan;
   RM dicairkan otomatis), tabel RM dan BLU terpisah. **Perjadin tidak masuk.** Kolom **Pajak** memuat PPN dan PPh, **Total Netto** = nilai − pajak;
   saringan jenis dokumen dan cara potong, kartu serta total di kaki tabel mengikuti saringan. Potongan tiap kegiatan:
-  - **Aturan** — tarif dan batas nilai tiap kelompok belanja (barang & modal, jasa & pemeliharaan, konstruksi, honorarium, gaji, remunerasi, invoice) dari
-    tombol **Aturan pajak**, per tahun anggaran; tahun yang belum diatur memakai aturan tahun sebelumnya. Kwitansi & Kontrak dikelompokkan menurut akunnya.
-  - **Manual** — ikon pensil di barisnya: PPN dan PPh dalam persen (PPh juga bisa dalam rupiah); mengalahkan aturan dan bisa dikembalikan ke aturan.
-  - Honorarium, gaji, dan remunerasi bawaannya ditulis manual; selama kosong bertanda **Belum diisi** dan dihitung Rp0.
+  - **Aturan** — tarif dan batas nilai tiap kelompok belanja dari tombol **Aturan pajak**, per tahun anggaran; tahun yang belum diatur memakai aturan
+    tahun sebelumnya. Bawaannya (sejak v117) mengikuti pajak yang dipungut PIP Makassar; dasar hukumnya juga ditampilkan di jendela itu:
+
+    | Pajak | Untuk | Tarif | Dasar hukum |
+    | --- | --- | --- | --- |
+    | PPh 21 | honor narasumber (dokumen Honorarium) | PNS golongan I–II 0%, III 5%, IV 15% (final); bukan PNS tarif Pasal 17 × 50% honor = 2,5% sampai honor Rp120 juta | PP 80/2010 Pasal 4; PMK 168/2023 Pasal 12 & 16 |
+    | PPh 22 | pengadaan barang | 1,5% bila di atas Rp2 juta | PMK 51/2025 Pasal 3 |
+    | PPh 23 | pemeliharaan & jasa | 2% | PMK 141/PMK.03/2015 Pasal 1 |
+    | PPh Final | pekerjaan konstruksi | 1,75% kualifikasi kecil, 2,65% menengah/besar/spesialis, 4% tanpa sertifikat | PP 51/2008 yang diubah PP 9/2022, Pasal 3 |
+    | PPN | barang & jasa ber-PPN | 11% (12% × 11/12) bila di atas Rp2 juta | PMK 59/PMK.03/2022 Pasal 18; PMK 131/2024 |
+
+    Kwitansi & Kontrak dikelompokkan menurut akunnya. **Konstruksi** = SPK ber-JNS PKR **KONST** atau akun gedung, jalan & jaringan; akun pemeliharaan
+    menjadi konstruksi bila penyedianya KONST di Referensi (dikecualikan dari PPh 23). Tarif konstruksi selain 1,75% dipilih di kegiatannya.
+  - **Honorarium** dihitung database per penerima (`pph21_honorarium`, tanpa nama atau jumlah per orang) menurut golongannya di Referensi: pegawai PNS
+    dari kolom Golongan, narasumber dari pilihan **Golongan (untuk PPh 21)**. Bertanda **Belum diisi** bila golongannya kosong, ada pegawai bukan PNS
+    (PPPK, pegawai BLU, lainnya; PPh 21-nya digabung dengan gaji memakai tarif efektif bulanan), atau jumlah per orang belum dirinci padahal golongannya berbeda.
+  - **Manual** — ikon pensil di barisnya: PPN dan PPh dalam persen (PPh juga bisa dalam rupiah), dengan pilihan tarif resmi tiap jenis PPh; mengalahkan
+    aturan dan bisa dikembalikan ke aturan.
+  - Gaji dan remunerasi bawaannya ditulis manual; selama kosong bertanda **Belum diisi** dan dihitung Rp0.
   Dasar pengenaan = nilai sebelum PPN; dokumen yang paketnya tanpa PPN tidak dipotong PPN. Diatur Administrator, kedua bendahara, dan Operator
   Pencairan (izin `pajak.kelola`); peran lain yang punya menu Pencairan hanya melihat. Tabel `pajak_belanja` & `aturan_pajak`.
 - Bendahara Pengeluaran, Bendahara Pengeluaran Pembantu, dan Administrator boleh mencairkan maupun mengesahkan. Operator Pencairan dan Operator Pengesahan masing-masing **hanya satu akun aktif**.
@@ -485,6 +500,8 @@ barunya di-push:
   tahap sesudahnya. Jalankan sebelum menerbitkan versinya. Aman dijalankan ulang; paket yang sudah ada tidak berubah.
 - `20261230280000_batas_kontrak_jns_pkr.sql` (v114): dokumen pembayaran SPK tidak boleh melewati hari terakhir kontrak (`app.wajib_dalam_kontrak`) kecuali serah terimanya terlambat (`app.hari_terlambat`), dan kolom
   `penyedia.jns_pkr` beserta penyimpanannya. Paket yang sudah ada tidak diubah. Jalankan sebelum menerbitkan versinya.
+- `20261231100000_aturan_pajak_pip.sql` (v117): `pph21_honorarium` (baru; PPh 21 honorarium menurut golongan penerima) dan penyesuaian `simpan_aturan_pajak`.
+  Tidak ada tabel atau data yang berubah. Jalankan sebelum menerbitkan versinya. Aman dijalankan ulang.
 - `20261230260000_jenis_pekerjaan_spk.sql` (v104): `simpan_nota_dinas_kontrak` menerima `jnsPkr` (BRG / KONST). Jalankan sebelum menerbitkan versinya.
   Aman dijalankan ulang; paket yang sudah ada tidak berubah.
 

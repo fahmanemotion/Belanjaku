@@ -6,7 +6,7 @@ import Icon from "@/components/Icon";
 import { useStore, type JenisReferensi } from "@/components/StoreProvider";
 import Combobox, { type OpsiCombo } from "@/components/Combobox";
 import { Badge, EmptyRow, Field, Modal, PageHead, Paginasi, SearchBox, Status, Tabs, useHalaman, type Tone } from "@/components/ui";
-import { STATUS_PEGAWAI, labelJenisAkun } from "@/lib/data";
+import { GOLONGAN_NARASUMBER, STATUS_PEGAWAI, labelJenisAkun } from "@/lib/data";
 import { tanggal } from "@/lib/format";
 import { OPSI_JNS_PKR } from "@/lib/pengadaan";
 import {
@@ -42,7 +42,7 @@ const KOLOM: Record<Jenis, string[]> = {
   unit: ["Kode", "Unit Kerja", "Penanggung Jawab"],
   penyedia: ["Nama Penyedia", "Pimpinan", "Bidang", "JNS PKR", "Kota", "Status"],
   pegawai: ["Nama Pegawai", "Status Pegawai", "Golongan", "Jabatan", "Rekening", "Status"],
-  narasumber: ["Nama Narasumber", "Instansi", "Jabatan", "Rekening", "Status"],
+  narasumber: ["Nama Narasumber", "Golongan", "Instansi", "Jabatan", "Rekening", "Status"],
   dana: ["Kode", "Sumber Dana", "Warna"],
 };
 
@@ -166,7 +166,10 @@ export default function Referensi() {
             <td data-label="Golongan">{r.golongan || "-"}</td>
           </>
         ) : (
-          <td data-label="Instansi">{r.instansi || "-"}</td>
+          <>
+            <td data-label="Golongan">{r.golongan || <span className="teks-peringatan">Belum diisi</span>}</td>
+            <td data-label="Instansi">{r.instansi || "-"}</td>
+          </>
         )}
         <td data-label="Jabatan">{r.jabatan || "-"}</td>
         <td data-label="Rekening">
@@ -542,6 +545,7 @@ const ISIAN: Record<Jenis, { kunci: string; label: string; contoh?: string; kode
   ],
   narasumber: [
     { kunci: "nama", label: "Nama narasumber", contoh: "nama lengkap dan gelar", lebar: true },
+    { kunci: "golongan", label: "Golongan (untuk PPh 21)", pilihan: GOLONGAN_NARASUMBER },
     { kunci: "instansi", label: "Instansi", contoh: "asal narasumber", opsional: true },
     { kunci: "jabatan", label: "Jabatan", contoh: "mis. Praktisi, Dosen", opsional: true },
     { kunci: "npwp", label: "NPWP", opsional: true, lebar: true },
@@ -573,7 +577,7 @@ function FormReferensi({ jenis, awal, onClose }: { jenis: Jenis; awal?: Baris; o
     const v = Object.fromEntries(Object.entries(nilai).map(([k, x]) => [k, x.trim()]));
     const wajib = isian.filter((f) => !f.opsional);
     if (wajib.some((f) => !v[f.kunci])) {
-      toast(`Lengkapi ${wajib.filter((f) => !v[f.kunci]).map((f) => f.label.toLowerCase()).join(", ")}`);
+      toast(`Lengkapi ${wajib.filter((f) => !v[f.kunci]).map((f) => f.label.replace(/^[A-Z](?=[a-z])/, (h) => h.toLowerCase())).join(", ")}`);
       return;
     }
     if (jenis === "akun" && !/^\d{6}$/.test(v.kode)) return toast("Kode akun harus 6 digit angka");
