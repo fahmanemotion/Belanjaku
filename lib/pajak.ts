@@ -33,19 +33,19 @@ export const namaPph = (j: JenisPph | "") => (j === "PPh 4(2)" ? "PPh Final" : j
 /** Kegunaan, pilihan tarif, dan catatan tiap jenis PPh untuk isian manual */
 export const INFO_PPH: Record<JenisPph, { untuk: string; tarif: { persen: number; ket?: string }[]; catatan: string }> = {
   "PPh 21 PNS": {
-    untuk: "honor PNS, TNI, Polri",
+    untuk: "PNS, TNI, Polri",
     tarif: [{ persen: 0, ket: "golongan I & II" }, { persen: 2.5 }, { persen: 5, ket: "golongan III" }, { persen: 15, ket: "golongan IV" }],
     catatan: "Penerimanya berbeda golongan? Tulis jumlah pajaknya dalam rupiah.",
   },
   "PPh 21 Non PNS": {
-    untuk: "honor selain PNS",
-    tarif: [{ persen: 5, ket: "dari seluruh honor" }],
-    catatan: "Dihitung 5% dari seluruh honor.",
+    untuk: "selain PNS",
+    tarif: [{ persen: 5, ket: "dari seluruh nilainya" }],
+    catatan: "Persennya dihitung dari seluruh nilai kegiatan.",
   },
   "PPh 21 Luar Negeri": {
-    untuk: "honor narasumber luar negeri",
-    tarif: [{ persen: 20, ket: "dari seluruh honor" }],
-    catatan: "Dihitung 20% dari seluruh honor (PPh Pasal 26).",
+    untuk: "narasumber luar negeri",
+    tarif: [{ persen: 20, ket: "dari seluruh nilainya" }],
+    catatan: "Persennya dihitung dari seluruh nilai kegiatan (PPh Pasal 26).",
   },
   "PPh 21": {
     untuk: "penerimanya beda kategori",
@@ -66,7 +66,7 @@ export const INFO_PPH: Record<JenisPph, { untuk: string; tarif: { persen: number
       { persen: 2, ket: "pemeliharaan & jasa lain" },
       { persen: 4, ket: "penyedia tanpa NPWP" },
     ],
-    catatan: "Dihitung dari nilai jasanya. Bahan dengan faktur sendiri boleh dikeluarkan (tulis dalam rupiah). Penyedia orang pribadi memakai PPh 21.",
+    catatan: "Dihitung dari nilai jasanya. Bahan dengan faktur sendiri boleh dikeluarkan (tulis dalam rupiah).",
   },
   "PPh 4(2)": {
     untuk: "pekerjaan konstruksi",
@@ -95,6 +95,10 @@ const NAMA_KELOMPOK: Record<KelompokPajak, string> = {
   invoice: "Invoice",
 };
 export const namaKelompok = (k: KelompokPajak) => NAMA_KELOMPOK[k];
+/** Honorarium, Gaji & Remunerasi: hanya PPh 21, tanpa PPN */
+export const kelompokHonor = (k: KelompokPajak) => k === "honorarium" || k === "gaji" || k === "remunerasi";
+/** Jenis PPh yang bisa dipilih: honor dkk. hanya PPh 21, belanja penyedia hanya PPh 22, 23 & Final */
+export const jenisPphKelompok = (k: KelompokPajak): JenisPph[] => JENIS_PPH.filter((j) => j.startsWith("PPh 21") === kelompokHonor(k));
 
 export interface AturanKelompok {
   /** "manual" = selalu ditulis per kegiatan */

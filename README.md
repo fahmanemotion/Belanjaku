@@ -79,7 +79,9 @@ perjadin & invoice ───────────────────┘ 
   saringan jenis dokumen dan cara potong, kartu serta total di kaki tabel mengikuti saringan. Potongan tiap kegiatan:
   - **Dicatat Operator Pajak** (sejak v118; Administrator & kedua bendahara juga bisa) lewat ikon pensil: jendela **Atur pajak kegiatan** terbuka
     sudah terisi PPN, jenis PPh, dan tarif menurut aturan di bawah; tinggal diperiksa, diubah bila perlu (persen, pilihan tarif resmi, atau rupiah),
-    lalu disimpan. PPh 21 punya tiga kategori (sejak v119); dokumen yang penerimanya beda kategori terisi **PPh 21 campuran** dalam rupiah. Yang sudah dicatat bertanda **Manual** dan bisa dikembalikan ke aturan; yang belum bertanda **Aturan** atau **Belum diisi**.
+    lalu disimpan. PPh 21 punya tiga kategori (sejak v119); dokumen yang penerimanya beda kategori terisi **PPh 21 campuran** dalam rupiah.
+    Isi jendelanya mengikuti jenis dokumen (sejak v120): **Honorarium, Gaji & Remunerasi** hanya PPh 21 tanpa PPN; **Kwitansi, Kontrak & Invoice**
+    PPN dan PPh 22, PPh 23, PPh Final, atau Tanpa PPh. Yang sudah dicatat bertanda **Manual** dan bisa dikembalikan ke aturan; yang belum bertanda **Aturan** atau **Belum diisi**.
   - **Aturan** — tarif tiap kelompok belanja (`ATURAN_BAWAAN` di `lib/pajak.ts`), menurut pajak yang dipungut PIP Makassar (sejak v117). Tidak ada
     jendela pengaturannya sejak v118; isi tabel `aturan_pajak` (kosong) tetap dibaca bila suatu saat diperlukan tarif khusus satu tahun anggaran:
 

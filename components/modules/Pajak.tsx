@@ -5,6 +5,7 @@
  *  - Kolom Pajak: PPN + PPh menurut aturan kelompoknya atau yang ditulis manual; Total Netto = nilai − pajak.
  *    Honor narasumber PPh 21, barang PPh 22, pemeliharaan & jasa PPh 23, konstruksi PPh Final.
  *  - Ikon pensil: jendela Atur pajak kegiatan, sudah terisi menurut aturan; Operator Pajak memeriksa, mengubah bila perlu, lalu menyimpan.
+ *    Isinya mengikuti jenis dokumen: Honorarium, Gaji & Remunerasi hanya PPh 21 tanpa PPN; belanja penyedia PPN dan PPh 22, 23, atau Final.
  * Hitungan & dasar hukumnya ada di lib/pajak.ts. Ikonnya hanya untuk izin pajak.kelola; peran lain melihat rekapnya.
  */
 import { useMemo, useState } from "react";
@@ -23,7 +24,9 @@ import {
   JENIS_PPH,
   aturanTahun,
   hitungPajak,
+  jenisPphKelompok,
   kategoriPph21,
+  kelompokHonor,
   labelPph,
   masukRekapPajak,
   namaKelompok,
@@ -35,6 +38,7 @@ import {
   type HasilPajak,
   type IsianPajak,
   type JenisPph,
+  type KelompokPajak,
   type KeteranganPajak,
 } from "@/lib/pajak";
 import type { JenisDokumen, Kegiatan } from "@/lib/types";
@@ -310,10 +314,13 @@ function RincianPajak({ h }: { h: HasilPajak }) {
 const angka = (teks: string) => Number(teks) || 0;
 /** 1.5 → "1.5" untuk InputDesimal; 0 dibiarkan kosong supaya tinggal diketik */
 const isi = (n: number | undefined) => (n ? String(n) : "");
-/** Jenis PPh beserta kegunaannya; "PPh 21" tanpa kategori hanya ditawarkan untuk dokumen yang penerimanya beda kategori */
-const opsiPph = (campuran: boolean) => [
-  { value: "", label: "Tanpa PPh" },
-  ...JENIS_PPH.filter((j) => campuran || j !== "PPh 21").map((j) => ({ value: j, label: j === "PPh 21" ? "PPh 21 campuran" : namaPph(j), keterangan: INFO_PPH[j].untuk })),
+/** Pilihan jenis PPh menurut kelompok belanjanya. "PPh 21" tanpa kategori hanya untuk dokumen yang penerimanya beda kategori;
+    honor dkk. yang tidak dipotong memakai tarif 0%, belanja penyedia memakai Tanpa PPh */
+const opsiPph = (kelompok: KelompokPajak, campuran: boolean) => [
+  ...(kelompokHonor(kelompok) ? [] : [{ value: "", label: "Tanpa PPh" }]),
+  ...jenisPphKelompok(kelompok)
+    .filter((j) => campuran || j !== "PPh 21")
+    .map((j) => ({ value: j, label: j === "PPh 21" ? "PPh 21 campuran" : namaPph(j), keterangan: INFO_PPH[j].untuk })),
 ];
 
 /** Potongan satu kegiatan: selalu terbuka siap ditulis, terisi yang sudah dicatat atau yang sesuai aturannya; bisa dikembalikan ke aturan */
@@ -323,15 +330,17 @@ function FormPajak({ k, h, aturan, ket, onClose }: { k: Kegiatan; h: HasilPajak;
   const [cara, setCara] = useState<"manual" | "aturan">("manual");
   const [ppn, setPpn] = useState(isi(h.ppnPersen));
   const campuran = kategoriPph21(ket.rincian).length > 1 || (h.cara === "manual" && h.pphJenis === "PPh 21");
-  /** null = belum dipilih */
-  const [pph, setPph] = useState<JenisPph | "" | null>(h.pphJenis === "PPh 21" && !campuran ? null : h.pphJenis);
+  const honor = kelompokHonor(h.kelompok);
+  const opsi = opsiPph(h.kelompok, campuran);
+  /** null = belum dipilih, atau yang tercatat bukan untuk jenis dokumen ini */
+  const [pph, setPph] = useState<JenisPph | "" | null>(opsi.some((o) => o.value === h.pphJenis) ? h.pphJenis : null);
   const [tulisRp, setTulisRp] = useState(h.pphPersen === undefined);
   const dalamRp = tulisRp || pph === "PPh 21"; // beda kategori = tidak ada satu persen
   const [persenPph, setPersenPph] = useState(h.cara === "belum" ? (h.pphJenis === "" ? "" : tarifAwal(h.pphJenis)) : h.pphPersen === undefined ? "" : String(h.pphPersen));
   const [nilaiPph, setNilaiPph] = useState(h.pphPersen === undefined ? String(h.pph) : "");
 
   const isian: IsianPajak = {
-    ppnPersen: angka(ppn),
+    ppnPersen: honor ? 0 : angka(ppn),
     pphJenis: pph ?? "",
     ...(!pph ? { pphPersen: 0 } : dalamRp ? { pphNilai: angka(nilaiPph) } : { pphPersen: angka(persenPph) }),
   };
@@ -340,12 +349,12 @@ function FormPajak({ k, h, aturan, ket, onClose }: { k: Kegiatan; h: HasilPajak;
   const salah =
     cara === "aturan"
       ? ""
-      : angka(ppn) > 20
+      : isian.ppnPersen > 20
         ? "PPN paling besar 20%"
         : isian.pphPersen !== undefined && isian.pphPersen > 50
           ? `${namaPph(isian.pphJenis)} paling besar 50%`
           : hasil.pph > hasil.dpp
-            ? "Nilai PPh melebihi nilai kegiatan sebelum PPN"
+            ? `Nilai PPh melebihi nilai kegiatan${honor ? "" : " sebelum PPN"}`
             : "";
   // keterangan aturannya tetap tampil selama belum dicatat, supaya jelas asal isian awalnya
   const asal = cara === "aturan" ? hasil : h;
@@ -380,11 +389,13 @@ function FormPajak({ k, h, aturan, ket, onClose }: { k: Kegiatan; h: HasilPajak;
       </Field>
       {cara === "manual" && (
         <>
-          <Field label="PPN (%)">
-            <InputDesimal aria-label="PPN dalam persen" value={ppn} onChange={setPpn} desimal={2} maks={2} />
-          </Field>
-          <Field label="Jenis PPh">
-            <Combobox label="Jenis PPh" tanpaPapanKetik placeholder="Pilih jenis PPh" value={pph ?? "belum"} onChange={(v) => gantiPph(v as JenisPph | "")} opsi={opsiPph(campuran)} />
+          {!honor && (
+            <Field label="PPN (%)">
+              <InputDesimal aria-label="PPN dalam persen" value={ppn} onChange={setPpn} desimal={2} maks={2} />
+            </Field>
+          )}
+          <Field label="Jenis PPh" full={honor}>
+            <Combobox label="Jenis PPh" tanpaPapanKetik placeholder="Pilih jenis PPh" value={pph ?? "belum"} onChange={(v) => gantiPph(v as JenisPph | "")} opsi={opsi} />
           </Field>
           {pph && !dalamRp && (
             <div className="isian-grup">
@@ -407,7 +418,7 @@ function FormPajak({ k, h, aturan, ket, onClose }: { k: Kegiatan; h: HasilPajak;
                 {pph !== "PPh 21" && (
                   <TombolKolom
                     teks={dalamRp ? "Tulis dalam persen" : "Tulis dalam rupiah"}
-                    ket={dalamRp ? "dihitung dari nilai sebelum PPN" : "untuk potongan yang berbeda tiap orang"}
+                    ket={dalamRp ? `dihitung dari nilai ${honor ? "kegiatan" : "sebelum PPN"}` : "untuk potongan yang berbeda tiap orang"}
                     onClick={() => setTulisRp((v) => !v)}
                   />
                 )}
@@ -427,14 +438,18 @@ function FormPajak({ k, h, aturan, ket, onClose }: { k: Kegiatan; h: HasilPajak;
           <span>Nilai kegiatan</span>
           <b className="num">{rupiah(k.nilai)}</b>
         </div>
-        <div>
-          <span>Nilai sebelum PPN</span>
-          <span className="num">{rupiah(hasil.dpp)}</span>
-        </div>
-        <div>
-          <span>PPN {hasil.ppnPersen > 0 && persen(hasil.ppnPersen)}</span>
-          <span className="num">{rupiah(hasil.ppn)}</span>
-        </div>
+        {!honor && (
+          <>
+            <div>
+              <span>Nilai sebelum PPN</span>
+              <span className="num">{rupiah(hasil.dpp)}</span>
+            </div>
+            <div>
+              <span>PPN {hasil.ppnPersen > 0 && persen(hasil.ppnPersen)}</span>
+              <span className="num">{rupiah(hasil.ppn)}</span>
+            </div>
+          </>
+        )}
         {/* honorarium: hitungan per golongan menurut aturan, asal isian awalnya */}
         {(asal.cara === "manual" ? undefined : ket.rincian)?.map((r) => {
           const p = persenPph21(r);
