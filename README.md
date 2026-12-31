@@ -79,13 +79,15 @@ perjadin & invoice ───────────────────┘ 
   saringan jenis dokumen dan cara potong, kartu serta total di kaki tabel mengikuti saringan. Potongan tiap kegiatan:
   - **Dicatat Operator Pajak** (sejak v118; Administrator & kedua bendahara juga bisa) lewat ikon pensil: jendela **Atur pajak kegiatan** terbuka
     sudah terisi PPN, jenis PPh, dan tarif menurut aturan di bawah; tinggal diperiksa, diubah bila perlu (persen, pilihan tarif resmi, atau rupiah),
-    lalu disimpan. Yang sudah dicatat bertanda **Manual** dan bisa dikembalikan ke aturan; yang belum bertanda **Aturan** atau **Belum diisi**.
+    lalu disimpan. PPh 21 punya tiga kategori (sejak v119); dokumen yang penerimanya beda kategori terisi **PPh 21 campuran** dalam rupiah. Yang sudah dicatat bertanda **Manual** dan bisa dikembalikan ke aturan; yang belum bertanda **Aturan** atau **Belum diisi**.
   - **Aturan** — tarif tiap kelompok belanja (`ATURAN_BAWAAN` di `lib/pajak.ts`), menurut pajak yang dipungut PIP Makassar (sejak v117). Tidak ada
     jendela pengaturannya sejak v118; isi tabel `aturan_pajak` (kosong) tetap dibaca bila suatu saat diperlukan tarif khusus satu tahun anggaran:
 
     | Pajak | Untuk | Tarif | Dasar hukum |
     | --- | --- | --- | --- |
-    | PPh 21 | honor narasumber (dokumen Honorarium) | PNS golongan I–II 0%, III 5%, IV 15% (final); bukan PNS tarif Pasal 17 × 50% honor = 2,5% sampai honor Rp120 juta | PP 80/2010 Pasal 4; PMK 168/2023 Pasal 12 & 16 |
+    | PPh 21 PNS | honor PNS, TNI, Polri | golongan I–II 0%, III 5%, IV 15% (final); 2,5% juga bisa dipilih | PP 80/2010 Pasal 4 |
+    | PPh 21 Non PNS | honor selain PNS | 5% dari honor | ketetapan PIP Makassar (PMK 168/2023 Pasal 12 & 16 menghitung 5% dari 50% honor) |
+    | PPh 21 Luar Negeri | honor narasumber luar negeri | 20% dari honor | UU PPh Pasal 26 |
     | PPh 22 | pengadaan barang | 1,5% bila di atas Rp2 juta | PMK 51/2025 Pasal 3 |
     | PPh 23 | pemeliharaan & jasa | 2% | PMK 141/PMK.03/2015 Pasal 1 |
     | PPh Final | pekerjaan konstruksi | 1,75% kualifikasi kecil, 2,65% menengah/besar/spesialis, 4% tanpa sertifikat | PP 51/2008 yang diubah PP 9/2022, Pasal 3 |
@@ -94,7 +96,7 @@ perjadin & invoice ───────────────────┘ 
     Kwitansi & Kontrak dikelompokkan menurut akunnya. **Konstruksi** = SPK ber-JNS PKR **KONST** atau akun gedung, jalan & jaringan; akun pemeliharaan
     menjadi konstruksi bila penyedianya KONST di Referensi (dikecualikan dari PPh 23). Tarif konstruksi selain 1,75% dipilih di kegiatannya.
   - **Honorarium** dihitung database per penerima (`pph21_honorarium`, tanpa nama atau jumlah per orang) menurut golongannya di Referensi: pegawai PNS
-    dari kolom Golongan, narasumber dari pilihan **Golongan (untuk PPh 21)**. Bertanda **Belum diisi** bila golongannya kosong, ada pegawai bukan PNS
+    dari kolom Golongan, narasumber dari pilihan **Golongan (untuk PPh 21)**. Bertanda **Belum diisi** bila golongannya kosong, ada pegawai non PNS
     (PPPK, pegawai BLU, lainnya; PPh 21-nya digabung dengan gaji memakai tarif efektif bulanan), atau jumlah per orang belum dirinci padahal golongannya berbeda.
   - Gaji dan remunerasi bawaannya ditulis manual; selama kosong bertanda **Belum diisi** dan dihitung Rp0.
   Dasar pengenaan = nilai sebelum PPN; dokumen yang paketnya tanpa PPN tidak dipotong PPN. Izin mencatat: `pajak.kelola`;
@@ -505,6 +507,8 @@ barunya di-push:
   Tidak ada tabel atau data yang berubah. Jalankan sebelum menerbitkan versinya. Aman dijalankan ulang.
 - `20261231110000_peran_operator_pajak.sql` (v118): peran baru **Operator Pajak** (izin `pajak.kelola`), dan izin itu dicabut dari Operator Pencairan.
   Akun dan data tidak berubah. Jalankan sebelum menerbitkan versinya. Aman dijalankan ulang.
+- `20261231120000_kategori_pph21.sql` (v119): `simpan_pajak` & `pajak_belanja` menerima PPh 21 PNS / Non PNS / Luar Negeri; hitungan honorarium
+  narasumber non PNS menjadi 5% dan luar negeri 20%. Data tidak berubah. Jalankan sebelum menerbitkan versinya. Aman dijalankan ulang.
 - `20261230260000_jenis_pekerjaan_spk.sql` (v104): `simpan_nota_dinas_kontrak` menerima `jnsPkr` (BRG / KONST). Jalankan sebelum menerbitkan versinya.
   Aman dijalankan ulang; paket yang sudah ada tidak berubah.
 

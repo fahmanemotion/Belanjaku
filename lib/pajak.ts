@@ -2,7 +2,10 @@
  * Pajak belanja yang sudah dicairkan (menu Pajak). Perjadin tidak masuk.
  *
  * Pajak yang dipungut PIP Makassar (sejak v117) dan dasar hukumnya:
- *  - PPh 21    honor narasumber      menurut golongan penerimanya, dihitung database (pph21_honorarium): PP 80/2010 Pasal 4; PMK 168/2023 Pasal 12 & 16
+ *  - PPh 21    honor narasumber      tiga kategori (sejak v119), honorarium dihitung database per penerima (pph21_honorarium):
+ *                                    PNS golongan I–II 0%, III 5%, IV 15%: PP 80/2010 Pasal 4;
+ *                                    Non PNS 5% dari honor: ketetapan PIP (PMK 168/2023 Pasal 12 & 16 menghitung 5% dari 50% honor);
+ *                                    Luar Negeri 20% dari honor: UU PPh Pasal 26
  *  - PPh 22    pengadaan barang      1,5% di atas Rp2 juta: PMK 51/2025 Pasal 3
  *  - PPh 23    pemeliharaan & jasa   2%: PMK 141/PMK.03/2015 Pasal 1
  *  - PPh Final pekerjaan konstruksi  1,75% (atau 2,65% / 4% menurut sertifikat penyedianya): PP 51/2008 yang diubah PP 9/2022, Pasal 3
@@ -21,22 +24,33 @@ import { desimal, rupiah } from "./format";
 import { PERSEN_PPN } from "./pengadaan";
 import type { JnsPkr, Kegiatan, Paket } from "./types";
 
-export type JenisPph = "PPh 21" | "PPh 22" | "PPh 23" | "PPh 4(2)";
-export const JENIS_PPH: JenisPph[] = ["PPh 21", "PPh 22", "PPh 23", "PPh 4(2)"];
+/** "PPh 21" tanpa kategori = satu dokumen yang penerimanya beda kategori, ditulis dalam rupiah */
+export type JenisPph = "PPh 21 PNS" | "PPh 21 Non PNS" | "PPh 21 Luar Negeri" | "PPh 21" | "PPh 22" | "PPh 23" | "PPh 4(2)";
+export const JENIS_PPH: JenisPph[] = ["PPh 21 PNS", "PPh 21 Non PNS", "PPh 21 Luar Negeri", "PPh 21", "PPh 22", "PPh 23", "PPh 4(2)"];
 /** Sebutan di layar: PPh Pasal 4 ayat (2) dikenal sebagai PPh Final */
 export const namaPph = (j: JenisPph | "") => (j === "PPh 4(2)" ? "PPh Final" : j);
 
-/** Kegunaan, pilihan tarif, dan catatan tiap jenis PPh untuk isian manual; tarif pertama = yang lazim */
-export const INFO_PPH: Record<JenisPph, { untuk: string; tarif: { persen: number; ket: string }[]; catatan: string }> = {
-  "PPh 21": {
-    untuk: "honor narasumber",
-    tarif: [
-      { persen: 2.5, ket: "bukan PNS, honor s.d. Rp120 juta" },
-      { persen: 0, ket: "PNS golongan I & II" },
-      { persen: 5, ket: "PNS golongan III" },
-      { persen: 15, ket: "PNS golongan IV" },
-    ],
+/** Kegunaan, pilihan tarif, dan catatan tiap jenis PPh untuk isian manual */
+export const INFO_PPH: Record<JenisPph, { untuk: string; tarif: { persen: number; ket?: string }[]; catatan: string }> = {
+  "PPh 21 PNS": {
+    untuk: "honor PNS, TNI, Polri",
+    tarif: [{ persen: 0, ket: "golongan I & II" }, { persen: 2.5 }, { persen: 5, ket: "golongan III" }, { persen: 15, ket: "golongan IV" }],
     catatan: "Penerimanya berbeda golongan? Tulis jumlah pajaknya dalam rupiah.",
+  },
+  "PPh 21 Non PNS": {
+    untuk: "honor selain PNS",
+    tarif: [{ persen: 5, ket: "dari seluruh honor" }],
+    catatan: "Dihitung 5% dari seluruh honor.",
+  },
+  "PPh 21 Luar Negeri": {
+    untuk: "honor narasumber luar negeri",
+    tarif: [{ persen: 20, ket: "dari seluruh honor" }],
+    catatan: "Dihitung 20% dari seluruh honor (PPh Pasal 26).",
+  },
+  "PPh 21": {
+    untuk: "penerimanya beda kategori",
+    tarif: [],
+    catatan: "Penerimanya beda kategori, jadi jumlah pajaknya ditulis dalam rupiah.",
   },
   "PPh 22": {
     untuk: "pengadaan barang",
@@ -66,6 +80,9 @@ export const INFO_PPH: Record<JenisPph, { untuk: string; tarif: { persen: number
     catatan: "Tarifnya menurut sertifikat badan usaha atau sertifikat kompetensi penyedianya.",
   },
 };
+
+/** Tarif yang langsung terisi saat jenisnya dipilih; PNS memilih sendiri karena bergantung pada golongannya */
+export const tarifAwal = (j: JenisPph): string => (j === "PPh 21 PNS" || j === "PPh 21" ? "" : String(INFO_PPH[j].tarif[0].persen));
 
 export type KelompokPajak = "barang" | "jasa" | "konstruksi" | "honorarium" | "gaji" | "remunerasi" | "invoice";
 const NAMA_KELOMPOK: Record<KelompokPajak, string> = {
@@ -115,7 +132,7 @@ export function aturanTahun(semua: AturanPajakTahun[], tahun: number): AturanPaj
 }
 
 /** Golongan pajak penerima honor (sama dengan app.golongan_pph21) */
-export type GolonganPph21 = "I/II" | "III" | "IV" | "bukan" | "pegawai" | "belum";
+export type GolonganPph21 = "I/II" | "III" | "IV" | "bukan" | "luar" | "pegawai" | "belum";
 /** Penerima satu dokumen Honorarium per golongan; bruto & pph kosong = belum bisa dihitung */
 export interface RincianPph21 {
   gol: GolonganPph21;
@@ -128,26 +145,32 @@ export interface Pph21Dokumen {
   id: string;
   rincian: RincianPph21[];
 }
-export const GOLONGAN_PPH21: Record<GolonganPph21, { nama: string; persen?: number }> = {
-  "I/II": { nama: "PNS golongan I–II", persen: 0 },
-  III: { nama: "PNS golongan III", persen: 5 },
-  IV: { nama: "PNS golongan IV", persen: 15 },
-  bukan: { nama: "Bukan PNS", persen: 2.5 },
-  pegawai: { nama: "Pegawai bukan PNS" },
+/** Tarifnya sama dengan app.pph21_orang; tanpa persen = tidak bisa dihitung dari honornya saja */
+export const GOLONGAN_PPH21: Record<GolonganPph21, { nama: string; jenis?: JenisPph; persen?: number }> = {
+  "I/II": { nama: "PNS golongan I–II", jenis: "PPh 21 PNS", persen: 0 },
+  III: { nama: "PNS golongan III", jenis: "PPh 21 PNS", persen: 5 },
+  IV: { nama: "PNS golongan IV", jenis: "PPh 21 PNS", persen: 15 },
+  bukan: { nama: "Non PNS", jenis: "PPh 21 Non PNS", persen: 5 },
+  luar: { nama: "Luar negeri", jenis: "PPh 21 Luar Negeri", persen: 20 },
+  pegawai: { nama: "Pegawai non PNS", jenis: "PPh 21 Non PNS" },
   belum: { nama: "Golongan belum diisi" },
 };
-/** Persen satu golongan; undefined = tidak rata (honor bukan PNS di atas Rp120 juta) atau belum bisa dihitung */
-export const persenPph21 = (r: RincianPph21): number | undefined => {
-  const p = GOLONGAN_PPH21[r.gol].persen;
-  return p !== undefined && r.pph !== undefined && r.pph <= ((r.bruto ?? 0) * p) / 100 ? p : undefined;
-};
+/** Persen satu golongan; undefined = belum bisa dihitung */
+export const persenPph21 = (r: RincianPph21): number | undefined => (r.pph === undefined ? undefined : GOLONGAN_PPH21[r.gol].persen);
+/** Kategori PPh 21 yang ada di satu dokumen */
+export const kategoriPph21 = (rincian: RincianPph21[] = []): JenisPph[] => [...new Set(rincian.flatMap((r) => GOLONGAN_PPH21[r.gol].jenis ?? []))];
+/** Satu kategori bila semua penerimanya sama; selain itu "PPh 21" saja */
+function jenisPph21(rincian: RincianPph21[] = []): JenisPph {
+  const xs = kategoriPph21(rincian);
+  return xs.length === 1 && !rincian.some((r) => r.gol === "belum") ? xs[0] : "PPh 21";
+}
 /** Alasan PPh 21 satu dokumen belum bisa dihitung; kosong = sudah terhitung semua */
 function kurangPph21(rincian: RincianPph21[] | undefined): string {
   if (!rincian?.length) return "penerimanya belum dipilih dari daftar pegawai atau narasumber";
   const orang = (g: GolonganPph21) => rincian.find((r) => r.gol === g)?.orang ?? 0;
   return [
     orang("belum") && `golongan ${orang("belum")} penerima belum diisi di Referensi`,
-    orang("pegawai") && `ada ${orang("pegawai")} pegawai bukan PNS (PPh 21 ikut gajinya)`,
+    orang("pegawai") && `ada ${orang("pegawai")} pegawai non PNS (PPh 21 ikut gajinya)`,
     rincian.some((r) => GOLONGAN_PPH21[r.gol].persen !== undefined && r.pph === undefined) && "jumlah honor per orang belum dirinci",
   ]
     .filter(Boolean)
@@ -255,9 +278,9 @@ export function hitungPajak(k: Kegiatan, aturan: AturanPajak, simpan?: IsianPaja
   if (kelompok === "honorarium") {
     const rincian = ket.rincian;
     const kurang = kurangPph21(rincian);
-    if (kurang) return { ...susun({ cara: "belum", dpp, ppnPersen: 0, pphJenis: "PPh 21", pphPersen: 0, catatan: kurang }, dalam), rincian };
+    if (kurang) return { ...susun({ cara: "belum", dpp, ppnPersen: 0, pphJenis: jenisPph21(rincian), pphPersen: 0, catatan: kurang }, dalam), rincian };
     const pph = rincian!.reduce((s, r) => s + r.pph!, 0);
-    return { ...susun({ cara: "aturan", dpp, ppnPersen: 0, pphJenis: "PPh 21", pphPersen: rincian!.length === 1 ? persenPph21(rincian![0]) : undefined }, dalam, pph), rincian };
+    return { ...susun({ cara: "aturan", dpp, ppnPersen: 0, pphJenis: jenisPph21(rincian), pphPersen: rincian!.length === 1 ? persenPph21(rincian![0]) : undefined }, dalam, pph), rincian };
   }
 
   const kenaPpn = dalam > 0 && a.ppn > 0 && dpp > a.ppnBatas;

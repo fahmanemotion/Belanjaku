@@ -139,10 +139,11 @@ export const bolehNarasumber = (j: string | null | undefined): boolean => j === 
 export const STATUS_PEGAWAI = ["PNS", "PPPK", "Pegawai BLU", "Lainnya"];
 /** Golongan narasumber, penentu PPh 21 honornya (dibaca app.golongan_pph21) */
 export const GOLONGAN_NARASUMBER = [
-  { value: "Bukan PNS", label: "Bukan PNS", keterangan: "PPh 21 2,5% · swasta, praktisi, PPPK" },
+  { value: "Non PNS", label: "Non PNS", keterangan: "PPh 21 5% · swasta, praktisi, PPPK" },
   { value: "PNS Golongan I/II", label: "PNS Golongan I/II", keterangan: "PPh 21 0% · juga tamtama & bintara TNI/Polri" },
   { value: "PNS Golongan III", label: "PNS Golongan III", keterangan: "PPh 21 5% · juga perwira pertama TNI/Polri" },
   { value: "PNS Golongan IV", label: "PNS Golongan IV", keterangan: "PPh 21 15% · juga pejabat negara, perwira menengah & tinggi" },
+  { value: "Luar Negeri", label: "Luar Negeri", keterangan: "PPh 21 20% · narasumber yang tinggal di luar negeri" },
 ];
 
 export const infoJenisDokumen = (j: JenisDokumen) => JENIS_DOKUMEN.find((x) => x.value === j) ?? JENIS_DOKUMEN[0];
