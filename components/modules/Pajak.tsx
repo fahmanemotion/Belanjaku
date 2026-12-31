@@ -1,11 +1,12 @@
 "use client";
 
 /**
- * Modul Pajak — antara Belanja dan Pencairan, dua tabel per sumber dana (RM | BLU). Perjadin tidak masuk.
+ * Modul Pajak — antara Belanja dan Pencairan, tiga tabel per sumber dana (RM | BLU). Perjadin tidak masuk.
  *  - Daftar Kegiatan: semua kegiatan yang masuk dari Belanja beserta nilai brutonya. Operator Pajak memeriksa hitungannya (ikon pensil:
  *    jendela Atur pajak kegiatan, sudah terisi menurut aturan), mencentang, lalu Validasi. Sejak itu nilai & pajaknya terkunci dan
  *    kegiatannya maju ke Pencairan (RM dicairkan otomatis, jadi langsung ke Pengesahan).
- *  - Rekap Pajak: kegiatan yang dipotong, dengan total PPN dan tiap jenis PPh sebagai dasar menyetor ke negara.
+ *  - Rekap Pajak: kegiatan yang dipotong dan belum dibayar; dicentang lalu dibayar dalam satu rekap (components/RekapPajak.tsx).
+ *  - Riwayat Pembayaran: rekap pajak yang sudah dibayar.
  * Hitungan & dasar hukumnya ada di lib/pajak.ts. Mengatur dan memvalidasi hanya untuk izin pajak.kelola; peran lain melihat.
  */
 import { useMemo, useState } from "react";
@@ -16,9 +17,10 @@ import { KepalaKegiatan, SelKegiatan, kolomKegiatan } from "@/components/KolomKe
 import { TabelPerubahan, TandaPerubahan, TombolPerubahan } from "@/components/Perubahan";
 import PilihTahun, { DiTahunLain } from "@/components/PilihTahun";
 import { useStore } from "@/components/StoreProvider";
-import { Badge, DiTabelLain, EmptyRow, Field, InputDesimal, InputRupiah, Modal, PageHead, Paginasi, PilihDana, Saring, SearchBox, Status, TONE_BELANJA, useHalaman, type Tone } from "@/components/ui";
+import { DiTabelLain, EmptyRow, Field, InputDesimal, InputRupiah, Modal, PageHead, Paginasi, PilihDana, Saring, SearchBox, useHalaman } from "@/components/ui";
+import { JENIS_BERPAJAK, RekapPajak, RincianPajak, RiwayatPajak, bruto, jumlahBaris, pajakBaris, type Baris, type IsiTabel } from "@/components/RekapPajak";
 import { usePajak } from "@/components/usePajak";
-import { JENIS_DOKUMEN, diTahun, menungguDi, tahunTanggal, type Dana } from "@/lib/data";
+import { diTahun, menungguDi, tahunTanggal, type Dana } from "@/lib/data";
 import { rupiah, rupiahSingkat } from "@/lib/format";
 import {
   GOLONGAN_PPH21,
@@ -42,45 +44,17 @@ import {
   type KelompokPajak,
   type KeteranganPajak,
 } from "@/lib/pajak";
-import { NAMA_POSISI } from "@/lib/pengadaan";
 import type { JenisDokumen, Kegiatan } from "@/lib/types";
 
 type FilterCara = "Semua" | HasilPajak["cara"];
-type Tampilan = "daftar" | "rekap";
-/** Pilihan di Rekap Pajak: setoran per jenis pajak. "potong" = semua yang dipotong, "nihil" = tidak ada yang dipotong */
-type FilterPajak = "potong" | "PPN" | "PPh 21" | "PPh 22" | "PPh 23" | "PPh 4(2)" | "nihil";
-interface Baris {
-  k: Kegiatan;
-  h: HasilPajak;
-}
-
-const CARA: Record<HasilPajak["cara"], { nama: string; tone: Tone }> = {
-  aturan: { nama: "Aturan", tone: "" },
-  manual: { nama: "Manual", tone: "i" },
-  belum: { nama: "Belum diisi", tone: "w" },
-};
-const JENIS_BERPAJAK = JENIS_DOKUMEN.filter((j) => j.value !== "Perjadin");
-const PILIHAN_PAJAK: { value: FilterPajak; label: string }[] = [
-  { value: "potong", label: "Semua yang dipotong" },
-  { value: "PPN", label: "PPN" },
-  { value: "PPh 21", label: "PPh 21" },
-  { value: "PPh 22", label: "PPh 22" },
-  { value: "PPh 23", label: "PPh 23" },
-  { value: "PPh 4(2)", label: "PPh Final" },
-  { value: "nihil", label: "Tidak dipotong" },
-];
-const cocokPajak = (h: HasilPajak, p: FilterPajak) =>
-  // PPh 21 menaungi tiga kategorinya (PNS, Non PNS, Luar Negeri)
-  p === "potong" ? h.pajak > 0 : p === "nihil" ? h.pajak === 0 : p === "PPN" ? h.ppn > 0 : h.pph > 0 && h.pphJenis.startsWith(p);
-
-const jumlah = (xs: Baris[], f: (b: Baris) => number) => xs.reduce((s, b) => s + f(b), 0);
-const bruto = (xs: Baris[]) => jumlah(xs, (b) => b.k.nilai);
-const pajakBaris = (xs: Baris[]) => jumlah(xs, (b) => b.h.pajak);
+type Tampilan = "daftar" | "rekap" | "riwayat";
 
 export default function Pajak() {
-  const { kegiatan, danaAktif: dana, pilihDana, tahunAktif: tahun, namaUnit } = useStore();
+  const { kegiatan, danaAktif: dana, pilihDana, tahunAktif: tahun, namaUnit, rekapPajak } = useStore();
   const { hitung } = usePajak();
   const [tampilan, setTampilan] = useState<Tampilan>("daftar");
+  /** nomor rekap pajak yang sedang dibuka di Riwayat Pembayaran */
+  const [dibuka, setDibuka] = useState<string | null>(null);
   const lain: Dana = dana === "RM" ? "BLU" : "RM";
 
   const semua = useMemo(() => kegiatan.filter((k) => k.jenisDokumen !== "Perjadin" && (k.pajak || menungguDi(k) === "Pajak")), [kegiatan]);
@@ -90,8 +64,13 @@ export default function Pajak() {
   const didana = (xs: Baris[], d: Dana) => xs.filter((b) => b.k.dana === d);
   const tunggu = didana(menunggu, dana);
   const rekap = didana(divalidasi, dana);
-  const potong = rekap.filter((b) => b.h.pajak > 0);
-  const perPph = JENIS_PPH.map((j) => ({ j, n: jumlah(rekap.filter((b) => b.h.pphJenis === j), (b) => b.h.pph) })).filter((x) => x.n > 0);
+  /** sudah divalidasi dan pajaknya belum masuk rekap pembayaran */
+  const belumBayar = (d: Dana) => didana(divalidasi, d).filter((b) => !b.k.bayarPajak);
+  const outstanding = belumBayar(dana).filter((b) => b.h.pajak > 0);
+  const riwayat = (d: Dana) => rekapPajak.filter((r) => r.dana === d && diTahun(r.tanggal, tahun));
+  const dibayar = riwayat(dana);
+  const totalBayar = dibayar.reduce((s, r) => s + r.ppn + r.pph, 0);
+  const perPph = JENIS_PPH.map((j) => ({ j, n: jumlahBaris(rekap.filter((b) => b.h.pphJenis === j), (b) => b.h.pph) })).filter((x) => x.n > 0);
 
   const cari = (q: string) => (k: Kegiatan) => !q || [k.id, k.uraian, k.noDokumen, k.penyedia, k.mak, namaUnit(k.unit), k.pencairan?.nomor ?? ""].join(" ").toLowerCase().includes(q);
   const infoDana = (d: Dana) => {
@@ -120,66 +99,80 @@ export default function Pajak() {
         </div>
         <div className="stat">
           <div className="lbl">PPN dipotong</div>
-          <div className="big num">{rupiahSingkat(jumlah(rekap, (b) => b.h.ppn))}</div>
+          <div className="big num">{rupiahSingkat(jumlahBaris(rekap, (b) => b.h.ppn))}</div>
           <div className="note">{rekap.filter((b) => b.h.ppn > 0).length} kegiatan</div>
         </div>
         <div className="stat">
           <div className="lbl">PPh dipotong</div>
-          <div className="big num">{rupiahSingkat(jumlah(rekap, (b) => b.h.pph))}</div>
+          <div className="big num">{rupiahSingkat(jumlahBaris(rekap, (b) => b.h.pph))}</div>
           <div className="note">{perPph.length ? perPph.map((x) => `${namaPph(x.j)} ${rupiahSingkat(x.n)}`).join(" · ") : "Belum ada potongan"}</div>
         </div>
         <div className="stat">
-          <div className="lbl">Total pajak untuk disetor</div>
-          <div className="big num">{rupiahSingkat(pajakBaris(rekap))}</div>
-          <div className="note">{potong.length} kegiatan yang sudah divalidasi</div>
+          <div className="lbl">Pajak outstanding</div>
+          <div className="big num">{rupiahSingkat(pajakBaris(outstanding))}</div>
+          <div className="note">
+            {outstanding.length} kegiatan belum dibayar · sudah dibayar {rupiahSingkat(totalBayar)}
+          </div>
         </div>
       </div>
 
       <TabelPerubahan tahap={["Pajak"]} />
 
-      {/* Pindah tabel: Daftar Kegiatan (belum divalidasi) ⇄ Rekap Pajak (yang sudah dipotong), sama seperti di Pencairan & Pengesahan */}
-      <div className="tab-tampilan" role="group" aria-label="Tabel pajak">
-        <button type="button" className={tampilan === "daftar" ? "on" : ""} aria-pressed={tampilan === "daftar"} onClick={() => setTampilan("daftar")}>
-          <Icon name="percent" />
-          <span className="tab-teks">
-            <b>Daftar Kegiatan {dana}</b>
-            <small>
-              {tunggu.length} menunggu validasi · bruto {rupiahSingkat(bruto(tunggu))}
-            </small>
-          </span>
-          {tunggu.length > 0 && <span className="count">{tunggu.length}</span>}
-        </button>
-        <button type="button" className={tampilan === "rekap" ? "on" : ""} aria-pressed={tampilan === "rekap"} onClick={() => setTampilan("rekap")}>
-          <Icon name="history" />
-          <span className="tab-teks">
-            <b>Rekap Pajak {dana}</b>
-            <small>
-              {potong.length} kegiatan dipotong · {rupiahSingkat(pajakBaris(rekap))}
-            </small>
-          </span>
-          {potong.length > 0 && <span className="count netral">{potong.length}</span>}
-        </button>
+      {/* Pindah tabel: Daftar Kegiatan (belum divalidasi) → Rekap Pajak (belum dibayar) → Riwayat Pembayaran */}
+      <div className="tab-tampilan tiga" role="group" aria-label="Tabel pajak">
+        {(
+          [
+            { id: "daftar", ikon: "percent", judul: `Daftar Kegiatan ${dana}`, ket: `${tunggu.length} menunggu validasi · bruto ${rupiahSingkat(bruto(tunggu))}`, n: tunggu.length },
+            { id: "rekap", ikon: "wallet", judul: `Rekap Pajak ${dana}`, ket: `${outstanding.length} belum dibayar · ${rupiahSingkat(pajakBaris(outstanding))}`, n: outstanding.length },
+            { id: "riwayat", ikon: "history", judul: `Riwayat Pembayaran ${dana}`, ket: `${dibayar.length} rekap · ${rupiahSingkat(totalBayar)}`, n: 0 },
+          ] as const
+        ).map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            className={tampilan === t.id ? "on" : ""}
+            aria-pressed={tampilan === t.id}
+            onClick={() => {
+              setTampilan(t.id);
+              setDibuka(null);
+            }}
+          >
+            <Icon name={t.ikon} />
+            <span className="tab-teks">
+              <b>{t.judul}</b>
+              <small>{t.ket}</small>
+            </span>
+            {t.n > 0 && <span className="count">{t.n}</span>}
+          </button>
+        ))}
       </div>
       <p className="note tab-catatan">
         {tampilan === "daftar"
           ? `Kegiatan yang divalidasi pindah ke ${dana === "RM" ? "Pengesahan (RM dicairkan otomatis)" : "Daftar Pencairan"}. Yang dipotong pajaknya juga masuk Rekap Pajak.`
-          : "Dasar menyetor pajak ke negara: potongan yang sudah divalidasi dan tidak berubah lagi."}
+          : tampilan === "rekap"
+            ? "Pajak yang sudah divalidasi dan belum dibayar. Yang dibayar pindah ke Riwayat Pembayaran."
+            : "Pajak yang sudah dibayar, satu baris untuk satu rekap."}
       </p>
 
       {tampilan === "daftar" ? (
         <DaftarKegiatan key={`d${dana}${tahun}`} baris={tunggu} barisLain={didana(menunggu, lain)} cocokCari={cari} />
+      ) : tampilan === "rekap" ? (
+        <RekapPajak
+          key={`r${dana}${tahun}`}
+          baris={belumBayar(dana)}
+          barisLain={belumBayar(lain)}
+          cocokCari={cari}
+          onDibayar={(r) => {
+            // rekapnya langsung dibuka supaya hasilnya terlihat
+            setTampilan("riwayat");
+            setDibuka(r.nomor);
+          }}
+        />
       ) : (
-        <RekapPajak key={`r${dana}${tahun}`} baris={rekap} barisLain={didana(divalidasi, lain)} cocokCari={cari} />
+        <RiwayatPajak key={`h${dana}${tahun}`} daftar={dibayar} daftarLain={riwayat(lain)} aktif={dibuka} onAktif={setDibuka} />
       )}
     </>
   );
-}
-
-interface IsiTabel {
-  baris: Baris[];
-  /** tabel sumber dana lain, untuk ajakan pindah saat mencari */
-  barisLain: Baris[];
-  cocokCari: (q: string) => (k: Kegiatan) => boolean;
 }
 
 /* ---------- Daftar Kegiatan: nilai bruto semua kegiatan yang masuk, dihitung lalu divalidasi ---------- */
@@ -457,161 +450,6 @@ function KonfirmasiPajak({ isi, onClose, onSelesai }: { isi: Baris[]; onClose: (
       </div>
       {isi.length > 200 && <p className="peringatan-isian">Paling banyak 200 kegiatan sekali validasi</p>}
     </Modal>
-  );
-}
-
-/* ---------- Rekap Pajak: yang sudah dipotong, dasar menyetor ke negara ---------- */
-function RekapPajak({ baris, barisLain, cocokCari }: IsiTabel) {
-  const { danaAktif: dana, pilihDana, tahunAktif: tahun } = useStore();
-  const [jenis, setJenis] = useState<JenisDokumen | "Semua">("Semua");
-  const [pajak, setPajak] = useState<FilterPajak>("potong");
-  const [cari, setCari] = useState("");
-  const lain: Dana = dana === "RM" ? "BLU" : "RM";
-  const cocok = ({ k, h }: Baris) => (jenis === "Semua" || k.jenisDokumen === jenis) && cocokPajak(h, pajak) && cocokCari(cari.trim().toLowerCase())(k);
-  const tampil = baris.filter(cocok);
-  const hal = useHalaman(tampil);
-  const adaFilter = jenis !== "Semua" || pajak !== "potong" || cari !== "";
-  const saring =
-    <T,>(set: (v: T) => void) =>
-    (v: T) => {
-      set(v);
-      hal.awal();
-    };
-  return (
-    <section className="panel ada-paginasi" ref={hal.ref} aria-label={`Rekap pajak ${dana}`}>
-      <div className="ph">
-        <div>
-          <h3>Rekap Pajak {dana}</h3>
-          <p className="sub">
-            {tampil.length} kegiatan · pajak {rupiah(pajakBaris(tampil))}
-          </p>
-        </div>
-        <div className="tbar filter-kegiatan">
-          <Saring<FilterPajak>
-            label="Jenis pajak"
-            value={pajak}
-            onChange={saring(setPajak)}
-            opsi={PILIHAN_PAJAK.map((o) => ({ value: o.value, label: `${o.label} · ${baris.filter((b) => cocokPajak(b.h, o.value)).length}` }))}
-          />
-          <Saring<JenisDokumen | "Semua">
-            label="Jenis dokumen"
-            value={jenis}
-            onChange={saring(setJenis)}
-            opsi={[
-              { value: "Semua", label: "Semua jenis dokumen" },
-              ...JENIS_BERPAJAK.map((j) => ({ value: j.value, label: `${j.value} · ${baris.filter((b) => b.k.jenisDokumen === j.value).length}` })),
-            ]}
-          />
-          <SearchBox id="rekap-pajak-cari" value={cari} onChange={saring(setCari)} placeholder="Cari uraian, nomor, penyedia" />
-          {adaFilter && (
-            <button
-              type="button"
-              className="btn soft sm"
-              onClick={() => {
-                setJenis("Semua");
-                setPajak("potong");
-                setCari("");
-                hal.awal();
-              }}
-            >
-              <Icon name="close" />
-              Reset
-            </button>
-          )}
-        </div>
-      </div>
-      <DiTabelLain jumlah={adaFilter ? barisLain.filter(cocok).length : 0} dana={lain} satuan="kegiatan" onBuka={() => pilihDana(lain)} />
-      <div className="tw stack">
-        <table className="tabel-kegiatan tabel-pajak">
-          <thead>
-            <tr>
-              <KepalaKegiatan tanpaDana nilai="Nilai Bruto" />
-              <th className="r">PPN</th>
-              <th className="r">PPh</th>
-              <th className="r">Total Pajak</th>
-              <th className="th-aksi">Aksi</th>
-            </tr>
-          </thead>
-          <tbody>
-            {tampil.length === 0 ? (
-              <EmptyRow cols={kolomKegiatan(true) + 4}>
-                {baris.length ? `Tidak ada pajak ${dana} yang cocok dengan filter.` : `Belum ada pajak ${dana} TA ${tahun}. Kegiatan masuk ke sini setelah pajaknya divalidasi di Daftar Kegiatan.`}
-              </EmptyRow>
-            ) : (
-              hal.tampil.map(({ k, h }) => (
-                <tr key={k.id}>
-                  <SelKegiatan k={k} tanpaDana />
-                  <td className="r num" data-label="PPN">
-                    <SelPotongan nilai={h.ppn} ket={h.ppn > 0 ? persen(h.ppnPersen) : ""} />
-                  </td>
-                  <td className="r num" data-label="PPh">
-                    <SelPotongan nilai={h.pph} ket={h.pph > 0 ? labelPph(h) : ""} />
-                  </td>
-                  <td className="r num" data-label="Total Pajak">
-                    <span className="rincian-pajak">
-                      <b>{rupiah(h.pajak)}</b>
-                      <Status tone={TONE_BELANJA[k.status]}>{NAMA_POSISI[k.status]}</Status>
-                      <TandaPerubahan k={k} />
-                    </span>
-                  </td>
-                  <td className="full sel-aksi">
-                    <div className="aksi-baris">
-                      <div className="ikon-aksi">
-                        <TombolPerubahan k={k} />
-                      </div>
-                    </div>
-                  </td>
-                </tr>
-              ))
-            )}
-          </tbody>
-          {tampil.length > 0 && (
-            <tfoot>
-              <tr>
-                <td colSpan={kolomKegiatan(true) - 1}>Total {tampil.length} kegiatan</td>
-                <td className="r num">{rupiah(bruto(tampil))}</td>
-                <td className="r num">{rupiah(jumlah(tampil, (b) => b.h.ppn))}</td>
-                <td className="r num">{rupiah(jumlah(tampil, (b) => b.h.pph))}</td>
-                <td className="r num">{rupiah(pajakBaris(tampil))}</td>
-                <td />
-              </tr>
-            </tfoot>
-          )}
-        </table>
-      </div>
-      <Paginasi halaman={hal.halaman} jumlahHalaman={hal.jumlahHalaman} total={tampil.length} ukuran={hal.ukuran} satuan="kegiatan" onPindah={hal.pindah} />
-    </section>
-  );
-}
-
-const SelPotongan = ({ nilai, ket }: { nilai: number; ket: string }) => (
-  <span className="rincian-pajak">
-    {nilai > 0 ? rupiah(nilai) : "—"}
-    {ket && <small>{ket}</small>}
-  </span>
-);
-
-/** Jumlah pajak satu kegiatan beserta rincian PPN & PPh-nya */
-function RincianPajak({ h }: { h: HasilPajak }) {
-  return (
-    <span className="rincian-pajak">
-      <b>{rupiah(h.pajak)}</b>
-      {h.ppnPersen > 0 && (
-        <small>
-          PPN {persen(h.ppnPersen)} · {rupiah(h.ppn)}
-        </small>
-      )}
-      {h.pphJenis !== "" && h.cara !== "belum" && (
-        <small>
-          {labelPph(h)} · {rupiah(h.pph)}
-        </small>
-      )}
-      <span title={h.catatan}>
-        <Badge tone={CARA[h.cara].tone}>{CARA[h.cara].nama}</Badge>
-      </span>
-      {h.catatan && <small className="pajak-catatan">{h.catatan}</small>}
-      {h.periksa && <small className="teks-peringatan">Nilai kegiatan berubah, periksa lagi PPh-nya</small>}
-    </span>
   );
 }
 

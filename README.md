@@ -42,7 +42,7 @@ perjadin & invoice ───────────────────┘ 
 | Tahap | Yang terjadi | Dikerjakan |
 | --- | --- | --- |
 | **Belanja** | Semua kegiatan masuk dari sini, dua tabel: *Pengadaan* (Kwitansi & SPK, divalidasi Pejabat Pengadaan dan PPK) dan *Honor, Gaji, Perjadin & Invoice*. Bendahara & Operator Pencairan hanya melihat tabel kedua, tanpa pilihan tab | Operator Pengadaan, PPK, Pejabat Pengadaan; bendahara & Operator Pencairan |
-| **Pajak** | *Daftar Kegiatan* (bruto) dihitung lalu **divalidasi**; potongannya dikunci dan masuk *Rekap Pajak* (dasar setoran ke negara) | Operator Pajak |
+| **Pajak** | *Daftar Kegiatan* (bruto) dihitung lalu **divalidasi**; potongannya dikunci dan masuk *Rekap Pajak*, dicentang lalu **dibayar** dalam satu rekap (*Riwayat Pembayaran*) | Operator Pajak |
 | **Pencairan** | Hanya yang pajaknya sudah divalidasi, dibayarkan sebesar **netto**. **RM dicairkan otomatis** begitu pajaknya divalidasi | Operator Pencairan, bendahara |
 | **Pengesahan** | Yang sudah dicairkan, menurut sisa anggaran per MAK | Operator Pengesahan, bendahara |
 
@@ -93,9 +93,11 @@ kegiatannya lalu berjalan lagi dari tahap yang sudah terbuka. Fungsi database: `
    sebelum tanggal pencairan. **Di sinilah sisa anggaran berlaku**: form Sahkan menampilkan *Sisa anggaran per MAK* dan
    tombol Sahkan terkunci bila total kegiatan terpilih pada suatu MAK melebihi sisanya (lihat *Sisa anggaran saat pengesahan*).
 
-- **Pajak** (sejak v102; `lib/pajak.ts`, `components/modules/Pajak.tsx`) — tabel RM dan BLU terpisah, **Perjadin tidak masuk**. Sejak v122 ada dua tabel:
-  **Daftar Kegiatan** (semua kegiatan yang belum dicairkan, nilai bruto; dicentang lalu **Validasi**, pindah ke Pencairan) dan **Rekap Pajak** (kegiatan yang
-  sudah divalidasi dan dipotong, kolom PPN & PPh terpisah, saringan jenis pajak). Kegiatan yang bertanda **Belum diisi** tidak bisa divalidasi.
+- **Pajak** (sejak v102; `lib/pajak.ts`, `components/modules/Pajak.tsx`) — tabel RM dan BLU terpisah, **Perjadin tidak masuk**. Sejak v126 ada tiga tabel:
+  **Daftar Kegiatan** (semua kegiatan yang belum dicairkan, nilai bruto; dicentang lalu **Validasi**, pindah ke Pencairan), **Rekap Pajak** (sudah
+  divalidasi, dipotong, dan belum dibayar; kolomnya sama dengan Daftar Kegiatan, dicentang lalu **Bayar Pajak**), dan **Riwayat Pembayaran** (rekap `PJK-2026-0001`
+  per sumber dana; tanggal bayar, No. billing / NTPN, dan catatannya bisa dilengkapi kemudian). Membayar pajak tidak menahan Pencairan maupun Pengesahan; kegiatan
+  keluar dari rekapnya hanya bila tahap Pajak dibuka lewat pengajuan perubahan (`components/RekapPajak.tsx`). Kegiatan yang bertanda **Belum diisi** tidak bisa divalidasi.
   Kolom **Pajak** memuat PPN dan PPh, **Total Netto** = nilai − pajak. Potongan tiap kegiatan:
   - **Dicatat Operator Pajak** (sejak v118; Administrator & kedua bendahara juga bisa) lewat ikon pensil: jendela **Atur pajak kegiatan** terbuka
     sudah terisi PPN, jenis PPh, dan tarif menurut aturan di bawah; tinggal diperiksa, diubah bila perlu (persen, pilihan tarif resmi, atau rupiah),
@@ -537,6 +539,8 @@ barunya di-push:
   `batal_rekap_pengesahan`, dan `ganti_mak_pengajuan` dihapus karena digantikan pengajuan perubahan. Data yang sudah ada tidak berubah. **Jalankan sebelum menerbitkan v122.** Aman dijalankan ulang.
 - `20261231140000_mak_manual_langsung.sql` (v124): `buat_pengajuan` & `ubah_pengajuan` menerima MAK yang ditulis manual (`app.periksa_mak_langsung`,
   aturannya sama dengan Kwitansi & SPK). Data yang sudah ada tidak berubah. **Jalankan sebelum menerbitkan v124.** Aman dijalankan ulang.
+- `20261231150000_rekap_pajak.sql` (v126): tabel `rekap_pajak` & kolom `pengajuan.pajak_nomor`, RPC `buat_rekap_pajak` & `ubah_rekap_pajak` (izin
+  `pajak.kelola`), `app.potongan_pajak` (rumus yang sama dengan `lib/pajak.ts`), dan `buka_perubahan` mengeluarkan kegiatannya dari rekap pajak.
 - `20261230260000_jenis_pekerjaan_spk.sql` (v104): `simpan_nota_dinas_kontrak` menerima `jnsPkr` (BRG / KONST). Jalankan sebelum menerbitkan versinya.
   Aman dijalankan ulang; paket yang sudah ada tidak berubah.
 
@@ -604,7 +608,7 @@ Font (Bricolage Grotesque, Onest, JetBrains Mono) dimuat dari Google Fonts; tanp
 | Operator Pengadaan | boleh banyak | Dashboard, Kwitansi, Kontrak, Belanja, Aktivitas, Referensi | Kerjakan **semua dokumen Kwitansi & Kontrak**, RM maupun BLU menurut tabel yang dibuka, untuk **unit kerja mana pun**; perbaiki yang dikembalikan; tidak bisa memvalidasi; melihat aktivitas semua dokumen belanja & pengadaan |
 | Operator Pencairan | **1 akun aktif** | Semua kecuali Pengguna | Membantu bendahara. Catat honorarium, gaji, remunerasi, perjadin & invoice di menu **Belanja**; **Pencairan**: centang kegiatan → Cairkan, buka tahap Pencairan bila ada pengajuan perubahan; kelola **Referensi → Nominatif Pegawai & Narasumber** |
 | Operator Pengesahan | **1 akun aktif** | Semua kecuali Pengguna | Membantu bendahara. **Pengesahan**: centang kegiatan yang sudah dicairkan → Sahkan; buka tahap Pengesahan bila ada pengajuan perubahan |
-| Operator Pajak | boleh banyak | Semua kecuali Pengguna | **Pajak**: hitung dan **validasi** potongan PPN & PPh tiap kegiatan sebelum dicairkan, buka tahap Pajak bila ada pengajuan perubahan (honor narasumber PPh 21, barang PPh 22, pemeliharaan & jasa PPh 23, konstruksi PPh Final); selebihnya memantau |
+| Operator Pajak | boleh banyak | Semua kecuali Pengguna | **Pajak**: hitung dan **validasi** potongan PPN & PPh tiap kegiatan sebelum dicairkan, **bayar** pajak beberapa kegiatan dalam satu rekap, buka tahap Pajak bila ada pengajuan perubahan (honor narasumber PPh 21, barang PPh 22, pemeliharaan & jasa PPh 23, konstruksi PPh Final); selebihnya memantau |
 | Manajemen | boleh banyak | Semua kecuali Pengguna | Memantau & mencetak (hanya melihat); dipakai juga untuk KPA & PPSPM bila ingin ikut memantau |
 | Administrator | boleh banyak (minimal 1) | Semua modul | Kelola pengguna & referensi, semua tahap pengadaan, catat dokumen belanja, pencairan **dan** pengesahan, **upload FA Detail**, **isi target penarikan dana** |
 
