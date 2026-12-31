@@ -21,7 +21,8 @@
  *   Operator Pencairan  : (membantu bendahara) mencentang belanja di Daftar Pencairan → Cairkan    (→ Dicairkan)       — satu akun aktif
  *                         Bendahara & Operator Pencairan tidak dibatasi sumber dana.
  *                         Ketiganya juga mencatat honorarium, gaji, remunerasi, perjadin & invoice (listrik, air, internet) di menu Belanja
- *                         (tanpa pengadaan) dan mengelola daftar Pegawai & Narasumber di Referensi
+ *                         (tanpa pengadaan) dan mengelola daftar Pegawai & Narasumber di Referensi. Di menu Belanja ketiganya langsung melihat
+ *                         tabel itu, tanpa tab Pengadaan
  *   Operator Pengesahan : (membantu bendahara) mencentang belanja yang sudah dicairkan → Sahkan    (→ Disahkan)        — satu akun aktif
  *   Operator Pajak      : menghitung & memvalidasi pajak semua kegiatan dari Belanja (tanpa Perjadin) sebelum dicairkan (→ Belum dicairkan)
  *                         — boleh banyak akun. Administrator & kedua bendahara juga bisa; peran lain hanya melihat

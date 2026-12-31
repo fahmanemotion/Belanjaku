@@ -80,8 +80,10 @@ export default function Belanja() {
   const [saya, setSaya] = useState<"Semua" | "Saya">("Semua");
   const [cari, setCari] = useState("");
   const bisaLangsung = boleh("belanja.langsung");
-  /** bendahara & Operator Pencairan langsung melihat tabel yang mereka isi */
-  const [tabel, setTabel] = useState<Tabel>(bisaLangsung && !hakKw.bisaPpk && !hakKw.bisaPp ? "langsung" : "pengadaan");
+  /** kedua bendahara & Operator Pencairan tidak mengerjakan pengadaan: tanpa tab, langsung ke tabel yang mereka catat */
+  const hanyaLangsung = bisaLangsung && !hakKw.bisaPpk && !hakKw.bisaPp;
+  const [tabDipilih, setTabel] = useState<Tabel>("pengadaan");
+  const tabel: Tabel = hanyaLangsung ? "langsung" : tabDipilih;
   const [catat, setCatat] = useState(false);
   /** baris isian: `ke` bertambah supaya barisnya kosong lagi setelah disimpan */
   const [isian, setIsian] = useState<{ ke: number; unit: string; baris?: BarisBelanja; lanjut?: { id: string; bawaan?: KetikanDokumen } }>({ ke: 0, unit: "" });
@@ -223,7 +225,7 @@ export default function Belanja() {
   const langsung = kegiatan.filter((k) => !k.paketId && diTahun(k.tanggal, tahun));
   const nilaiLangsung = (xs: Kegiatan[]) => xs.reduce((s, k) => s + k.nilai, 0);
   const infoDana = (d: Dana) => {
-    const xs = paket.filter((p) => p.dana === d);
+    const xs = hanyaLangsung ? [] : paket.filter((p) => p.dana === d);
     const ys = langsung.filter((k) => k.dana === d);
     return `${xs.length + ys.length} kegiatan · ${rupiahSingkat(nilai(xs) + nilaiLangsung(ys))}`;
   };
@@ -243,8 +245,8 @@ export default function Belanja() {
         subtitle={
           bisaBaris
             ? "Isi satu baris untuk satu kegiatan dan upload HPS-nya (boleh menyusul). Kwitansi terbit sekaligus, SPK disimpan dalam tiga tahap."
-            : bisaLangsung
-              ? "Pintu masuk semua kegiatan. Honorarium, gaji, remunerasi, perjadin & invoice dicatat di sini, lalu masuk menu Pajak."
+            : hanyaLangsung
+              ? "Catat honorarium, gaji, remunerasi, perjadin & invoice di sini, lalu masuk menu Pajak."
               : "Pintu masuk semua kegiatan beserta posisinya: Kwitansi & SPK, serta honorarium, gaji, remunerasi, perjadin & invoice."
         }
         actions={
@@ -314,24 +316,26 @@ export default function Belanja() {
 
       <TabelPerubahan tahap={["Validasi", "Belanja"]} />
 
-      <div className="tab-tampilan" role="group" aria-label="Tabel belanja">
-        <button type="button" className={tabel === "pengadaan" ? "on" : ""} aria-pressed={tabel === "pengadaan"} onClick={() => setTabel("pengadaan")}>
-          <Icon name="cart" />
-          <span className="tab-teks">
-            <b>Pengadaan {dana}</b>
-            <small>Kwitansi &amp; SPK · {rupiahSingkat(nilai(paketDana))}</small>
-          </span>
-          {paketDana.length > 0 && <span className={tabel === "pengadaan" ? "count" : "count netral"}>{paketDana.length}</span>}
-        </button>
-        <button type="button" className={tabel === "langsung" ? "on" : ""} aria-pressed={tabel === "langsung"} onClick={() => setTabel("langsung")}>
-          <Icon name="wallet" />
-          <span className="tab-teks">
-            <b>Honor, Gaji, Perjadin &amp; Invoice {dana}</b>
-            <small>Tanpa pengadaan · {rupiahSingkat(nilaiLangsung(langsungDana))}</small>
-          </span>
-          {langsungDana.length > 0 && <span className={tabel === "langsung" ? "count" : "count netral"}>{langsungDana.length}</span>}
-        </button>
-      </div>
+      {!hanyaLangsung && (
+        <div className="tab-tampilan" role="group" aria-label="Tabel belanja">
+          <button type="button" className={tabel === "pengadaan" ? "on" : ""} aria-pressed={tabel === "pengadaan"} onClick={() => setTabel("pengadaan")}>
+            <Icon name="cart" />
+            <span className="tab-teks">
+              <b>Pengadaan {dana}</b>
+              <small>Kwitansi &amp; SPK · {rupiahSingkat(nilai(paketDana))}</small>
+            </span>
+            {paketDana.length > 0 && <span className={tabel === "pengadaan" ? "count" : "count netral"}>{paketDana.length}</span>}
+          </button>
+          <button type="button" className={tabel === "langsung" ? "on" : ""} aria-pressed={tabel === "langsung"} onClick={() => setTabel("langsung")}>
+            <Icon name="wallet" />
+            <span className="tab-teks">
+              <b>Honor, Gaji, Perjadin &amp; Invoice {dana}</b>
+              <small>Tanpa pengadaan · {rupiahSingkat(nilaiLangsung(langsungDana))}</small>
+            </span>
+            {langsungDana.length > 0 && <span className={tabel === "langsung" ? "count" : "count netral"}>{langsungDana.length}</span>}
+          </button>
+        </div>
+      )}
       <p className="note tab-catatan">
         {tabel === "pengadaan"
           ? "Setelah divalidasi Pejabat Pengadaan dan PPK, kegiatannya masuk menu Pajak, lalu Pencairan dan Pengesahan."

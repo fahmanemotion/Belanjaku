@@ -41,7 +41,7 @@ perjadin & invoice ───────────────────┘ 
 
 | Tahap | Yang terjadi | Dikerjakan |
 | --- | --- | --- |
-| **Belanja** | Semua kegiatan masuk dari sini, dua tabel: *Pengadaan* (Kwitansi & SPK, divalidasi Pejabat Pengadaan dan PPK) dan *Honor, Gaji, Perjadin & Invoice* | Operator Pengadaan, PPK, Pejabat Pengadaan; bendahara & Operator Pencairan |
+| **Belanja** | Semua kegiatan masuk dari sini, dua tabel: *Pengadaan* (Kwitansi & SPK, divalidasi Pejabat Pengadaan dan PPK) dan *Honor, Gaji, Perjadin & Invoice*. Bendahara & Operator Pencairan hanya melihat tabel kedua, tanpa pilihan tab | Operator Pengadaan, PPK, Pejabat Pengadaan; bendahara & Operator Pencairan |
 | **Pajak** | *Daftar Kegiatan* (bruto) dihitung lalu **divalidasi**; potongannya dikunci dan masuk *Rekap Pajak* (dasar setoran ke negara) | Operator Pajak |
 | **Pencairan** | Hanya yang pajaknya sudah divalidasi, dibayarkan sebesar **netto**. **RM dicairkan otomatis** begitu pajaknya divalidasi | Operator Pencairan, bendahara |
 | **Pengesahan** | Yang sudah dicairkan, menurut sisa anggaran per MAK | Operator Pengesahan, bendahara |
