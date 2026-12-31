@@ -11,8 +11,9 @@ import { useStore } from "@/components/StoreProvider";
 import { TabelBeli, TabelHps, barisKosong, barisTerisi, itemDariBaris, pesanBarang, salahBarang, type BarisBarang } from "@/components/TabelBarang";
 import { Modal } from "@/components/ui";
 import { TERIMA_HPS } from "@/lib/bacaHps";
+import type { Dana } from "@/lib/data";
 import { rupiah } from "@/lib/format";
-import { banyakBarang } from "@/lib/pengadaan";
+import { banyakBarang, lebihBatasSpk } from "@/lib/pengadaan";
 import { periksaHarga, perluSpk, totalBaris, type HargaBaris } from "@/lib/satuBaris";
 import type { Paket } from "@/lib/types";
 
@@ -68,6 +69,7 @@ export function TombolHps({ onPilih, label = "Upload HPS", nama, kelas = "soft" 
 export default function JendelaHps({
   judul,
   alur,
+  dana,
   pagu = "",
   awal,
   berkas,
@@ -78,6 +80,7 @@ export default function JendelaHps({
   /** nama kegiatan */
   judul: string;
   alur: Paket["alur"];
+  dana: Dana;
   /** pagu SPK (digit); kosong = sama dengan total HPS */
   pagu?: string;
   awal?: IsiHps | null;
@@ -94,6 +97,7 @@ export default function JendelaHps({
   const spk = alur === "Kontrak";
   const harga = hargaDariHps(isi);
   const n = harga && totalBaris(alur, harga);
+  const lebihSpk = n ? lebihBatasSpk(dana, n.hps) : null;
   const terisi = isi.barang.filter(barisTerisi);
   const peta = (h: string[]): PetaHarga => Object.fromEntries(terisi.map((b, i) => [b.kunci, h[i]]));
   /** harga yang tampil di tabel: teks yang sedang diketik (mis. "12."), atau harga acuannya */
@@ -105,8 +109,8 @@ export default function JendelaHps({
       setCoba((c) => c + 1);
       return toast(salah ?? "Periksa lagi tabel HPS");
     }
-    // Kwitansi di atas Rp50 juta diteruskan: pemanggilnya yang memindahkan barisnya ke SPK atau menolaknya
-    const lain = perluSpk(alur, harga) ? null : periksaHarga({ alur, pagu }, harga);
+    // Kwitansi di atas Rp50 juta diteruskan: pemanggilnya yang memindahkan barisnya ke SPK atau menolaknya. Di atas batas SPK selalu ditolak
+    const lain = lebihSpk ?? (perluSpk(alur, harga) ? null : periksaHarga({ alur, dana, pagu }, harga));
     if (lain) return toast(lain);
     await onSimpan(isi, harga);
   };
@@ -122,10 +126,10 @@ export default function JendelaHps({
       onClose={onClose}
     >
       <TabelHps nilai={isi.barang} onChange={(barang) => ubah({ barang })} ppn={isi.ppn} onPpn={(ppn) => ubah({ ppn })} coba={coba} onInfo={toast} berkasAwal={berkas} />
-      {harga && n && perluSpk(alur, harga) && (
+      {harga && n && (lebihSpk || perluSpk(alur, harga)) && (
         <p className="full unggah-galat" role="status">
           <Icon name="info" />
-          <span>Total HPS {rupiah(n.hps)} di atas Rp50 juta, jadi kegiatan ini memakai SPK, bukan Kwitansi.</span>
+          <span>{lebihSpk ?? `Total HPS ${rupiah(n.hps)} di atas Rp50 juta, jadi kegiatan ini memakai SPK, bukan Kwitansi.`}</span>
         </p>
       )}
       <label className="full cek-baris">

@@ -23,7 +23,7 @@ import type { Dana } from "@/lib/data";
 import { akunSesuaiDana } from "@/lib/data";
 import { rupiah, tanggal as tglIndo } from "@/lib/format";
 import { akunDariMak, salahMak } from "@/lib/mak";
-import { ADA_BAWAAN, BATAS_KWITANSI, bulanTanggal, hitungTotal, kurangPenyedia, lebihBatasKwitansi, nomorDokumen, nomorGanda, polaNomor, salahPenyedia, selisihHari, tambahHari, tanggalEvaluasi, tanggalSelesai, tengahNomor, type JenisNomor, type NomorDipakai } from "@/lib/pengadaan";
+import { ADA_BAWAAN, BATAS_KWITANSI, bulanTanggal, hitungTotal, kurangPenyedia, lebihBatasKwitansi, lebihBatasSpk, nomorDokumen, nomorGanda, polaNomor, salahPenyedia, selisihHari, tambahHari, tanggalEvaluasi, tanggalSelesai, tengahNomor, type JenisNomor, type NomorDipakai } from "@/lib/pengadaan";
 import type { DataPenyedia, ItemPaket, JnsPkr, Paket, PengaturanDokumen } from "@/lib/types";
 
 /** Isi satu baris; bentuk ini juga yang disimpan bila HPS-nya menyusul */
@@ -444,10 +444,10 @@ export function totalBaris(alur: Paket["alur"], h: HargaBaris) {
 }
 
 /** HPS & harga terhadap batas yang berlaku; null = siap */
-export function periksaHarga(x: Pick<IsianBaris, "alur" | "pagu">, h: HargaBaris): string | null {
+export function periksaHarga(x: Pick<IsianBaris, "alur" | "dana" | "pagu">, h: HargaBaris): string | null {
   const spk = x.alur === "Kontrak";
   const n = totalBaris(x.alur, h);
-  const lebih = spk ? null : lebihBatasKwitansi(n.hps);
+  const lebih = spk ? lebihBatasSpk(x.dana, n.hps) : lebihBatasKwitansi(n.hps);
   if (lebih) return lebih;
   const pagu = Number(x.pagu) || 0;
   if (spk && pagu > 0 && n.hps > pagu) return `Total HPS ${rupiah(n.hps)} melebihi pagu anggaran ${rupiah(pagu)}`;

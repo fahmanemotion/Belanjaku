@@ -54,7 +54,7 @@ import {
   NAMA_POSISI,
   ADA_BAWAAN,
   BATAS_KWITANSI,
-  BATAS_SPK,
+  lebihBatasSpk,
   JNS_PKR,
   KELENGKAPAN_PENAWARAN,
   OPSI_JNS_PKR,
@@ -1049,6 +1049,8 @@ function FormNdKontrak({ awal, danaAwal, onClose, onSaved }: { awal?: Paket; dan
       setCoba((c) => c + 1);
       return toast(salahTabel);
     }
+    const lebih = lebihBatasSpk(dana, hps);
+    if (lebih) return toast(lebih);
     if (hps > nPagu) return toast(`Total HPS ${rupiah(hps)} melebihi pagu anggaran ${rupiah(nPagu)}`);
     const r = await simpanNdKontrak(awal?.id ?? null, {
       pekerjaan: pekerjaan.trim(),
@@ -1150,8 +1152,11 @@ function FormNdKontrak({ awal, danaAwal, onClose, onSaved }: { awal?: Paket; dan
           Total HPS {rupiah(hps)} tidak lebih dari Rp50 juta: cukup dibuat sebagai Kwitansi (bukti kuitansi).
         </p>
       )}
-      {hps > BATAS_SPK && (
-        <p className="full peringatan-isian">Total HPS {rupiah(hps)} di atas Rp200 juta: bentuk kontraknya surat perjanjian, bukan SPK. Pastikan sesuai ketentuan.</p>
+      {lebihBatasSpk(dana, hps) && (
+        <p className="full unggah-galat" role="status">
+          <Icon name="info" />
+          <span>{lebihBatasSpk(dana, hps)}</span>
+        </p>
       )}
       {infoMak && hps > infoMak.sisa && <p className="full peringatan-isian">Total HPS melebihi sisa anggaran MAK di FA Detail ({rupiah(infoMak.sisa)}).</p>}
     </Modal>

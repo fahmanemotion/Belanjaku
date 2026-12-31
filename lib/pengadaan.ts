@@ -3,7 +3,7 @@
  * Perhitungan jumlah dan PPN di sini SAMA dengan fungsi database
  * (app.jumlah_item, app.total_ppn di supabase/migrations/20261020090000_pengadaan_kwitansi.sql).
  */
-import { statusBelanja } from "./data";
+import { statusBelanja, type Dana } from "./data";
 import { npwpLengkap, rapikanNpwp, rupiah, terbilang } from "./format";
 import type { AlurPaket, BagianValidasi, DataPejabat, DataPenyedia, ItemPaket, JnsPkr, Kegiatan, Paket, Pengguna, Rekap, RefPenyedia, StatusBelanja, TahapKontrak, TahapPaket } from "./types";
 
@@ -150,8 +150,16 @@ export const BATAS_KWITANSI = 50_000_000;
 /** Pesan penolakan bila total HPS (termasuk PPN) melewati batas itu; aturan yang sama ada di database (simpan_nota_dinas) */
 export const lebihBatasKwitansi = (total: number): string | null =>
   total > BATAS_KWITANSI ? `Total HPS ${rupiah(total)} di atas Rp50 juta. Kwitansi paling banyak Rp50 juta; buat paket ini sebagai SPK.` : null;
-/** Batas nilai SPK untuk barang/jasa lainnya; di atasnya memakai surat perjanjian */
-export const BATAS_SPK = 200_000_000;
+/** Batas total HPS (termasuk PPN) untuk SPK per sumber dana, keputusan PIP Makassar (v133) */
+export const BATAS_SPK: Record<Dana, number> = { RM: 200_000_000, BLU: 500_000_000 };
+const adalahDana = (d: string): d is Dana => d in BATAS_SPK;
+/** "Rp500 juta" */
+export const sebutBatasSpk = (dana: Dana) => `Rp${BATAS_SPK[dana] / 1_000_000} juta`;
+/** Pesan penolakan bila total HPS melewati batas SPK; aturan yang sama ada di database (simpan_nota_dinas_kontrak) */
+export const lebihBatasSpk = (dana: string, total: number): string | null =>
+  adalahDana(dana) && total > BATAS_SPK[dana]
+    ? `Total HPS ${rupiah(total)} di atas ${sebutBatasSpk(dana)}. SPK ${dana} paling banyak ${sebutBatasSpk(dana)}, jadi tidak bisa disimpan sebagai SPK.`
+    : null;
 
 /** 2026-10-13 + 7 → 2026-10-20 */
 export function tambahHari(iso: string, n: number): string {

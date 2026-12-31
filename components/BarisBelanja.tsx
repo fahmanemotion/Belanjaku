@@ -29,7 +29,7 @@ import { CatatanMakTahun, useMakTahun } from "@/components/usePokTahun";
 import { PERAN_PPK, akunSesuaiDana, peranPp, type Dana } from "@/lib/data";
 import { rupiah, rupiahSingkat, tanggal as tglIndo, tanggalBaru } from "@/lib/format";
 import { akunDariMak } from "@/lib/mak";
-import { BATAS_KWITANSI, BATAS_SPK, OPSI_JNS_PKR, bentukNomor, dataPenyedia, kurangPenyedia, nomorGanda, nomorOtomatis, tambahHari } from "@/lib/pengadaan";
+import { BATAS_KWITANSI, OPSI_JNS_PKR, bentukNomor, dataPenyedia, kurangPenyedia, lebihBatasSpk, nomorGanda, nomorOtomatis, sebutBatasSpk, tambahHari } from "@/lib/pengadaan";
 import {
   dokumenBaris,
   idPenyediaBaris,
@@ -289,7 +289,7 @@ export default function BarisIsian({
   const pesanDi = Object.fromEntries(ganda.map((g) => [g.jenis, g.singkat]));
   const peringatan = [
     spk && total && total.hps <= BATAS_KWITANSI && `Total HPS ${rupiah(total.hps)} tidak lebih dari Rp50 juta: cukup memakai Kwitansi.`,
-    spk && total && total.hps > BATAS_SPK && `Total HPS ${rupiah(total.hps)} di atas Rp200 juta: bentuk kontraknya surat perjanjian, bukan SPK. Pastikan sesuai ketentuan.`,
+    spk && total && lebihBatasSpk(dana, total.hps),
     mak.diFa && total && total.hps > mak.diFa.sisa && `Total HPS melebihi sisa anggaran MAK (${rupiah(mak.diFa.sisa)}).`,
     dokumen.map((d) => manual.includes(d.kunci) && typeof d.pola === "function" && bentukNomor(nomor[d.kunci].ketik, tanggalDokumen(x, d.kunci))).find(Boolean),
     !spk && Number(x.batas) > 0 && tanggalDokumen(x, "nota") > tambahHari(tanggalDokumen(x, "sp"), Number(x.batas)) && `Tanggal nota melewati batas Surat Pesanan (${tglIndo(tambahHari(tanggalDokumen(x, "sp"), Number(x.batas)))}).`,
@@ -350,7 +350,7 @@ export default function BarisIsian({
               onChange={(alur) => alur !== k.alur && gantiAlur(alur as Alur)}
               opsi={[
                 { value: "Kwitansi", label: "Kwitansi", keterangan: "sampai Rp50 juta" },
-                { value: "Kontrak", label: "SPK", keterangan: "di atas Rp50 juta" },
+                { value: "Kontrak", label: "SPK", keterangan: `di atas Rp50 juta sampai ${sebutBatasSpk(dana)}` },
               ]}
               tanpaPapanKetik
             />
@@ -549,6 +549,7 @@ export default function BarisIsian({
         <JendelaHps
           judul={k.pekerjaan}
           alur={k.alur}
+          dana={dana}
           pagu={k.pagu}
           awal={hps}
           berkas={jendela.berkas}
@@ -659,7 +660,7 @@ export function MenungguHps({
         ))}
       </ul>
       {buka && (
-        <JendelaHps judul={buka.b.pekerjaan} alur={buka.b.alur} pagu={buka.b.isian.pagu} berkas={buka.berkas} label="Simpan & Terbitkan" onSimpan={simpan} onClose={() => setBuka(null)} />
+        <JendelaHps judul={buka.b.pekerjaan} alur={buka.b.alur} dana={buka.b.dana} pagu={buka.b.isian.pagu} berkas={buka.berkas} label="Simpan & Terbitkan" onSimpan={simpan} onClose={() => setBuka(null)} />
       )}
     </section>
   );

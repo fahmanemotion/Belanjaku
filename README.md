@@ -380,12 +380,12 @@ saringan Excel. Catatan yang masih menunggu HPS belum menjadi paket, jadi tidak 
 ### Peringatan isian (tidak memblokir)
 
 - **Kwitansi**: HPS melebihi sisa anggaran MAK; nota pembelian melewati batas Surat Pesanan; kwitansi bertanggal sebelum BAP/BAST.
-- **Kontrak**: HPS di bawah Rp50 juta (cukup alur Kwitansi) atau di atas Rp200 juta (surat perjanjian); dokumen pembayaran melewati hari terakhir kontrak (ditolak, kecuali pilihan *Terlambat* menyala).
+- **Kontrak**: HPS di bawah Rp50 juta (cukup alur Kwitansi); dokumen pembayaran melewati hari terakhir kontrak (ditolak, kecuali pilihan *Terlambat* menyala).
 - **Pencairan** (honorarium, gaji, remunerasi, perjadin & invoice): nomor dokumen yang sudah dipakai dokumen lain, FA Detail tahun dokumen belum diunggah.
 - **Nomor kembar** juga diperingatkan pada nomor Kwitansi (menu Kwitansi) dan nomor SPK (Kontrak).
 
 **Ditolak** (di form dan di database): Kwitansi dengan total HPS di atas **Rp50 juta** termasuk PPN (Perpres 16/2018 jo. 12/2021 Pasal 28) —
-buat sebagai SPK; HPS SPK di atas pagu; pembelian/penawaran di atas HPS; negosiasi di atas penawaran.
+buat sebagai SPK; SPK dengan total HPS di atas **Rp500 juta (BLU)** atau **Rp200 juta (RM)** termasuk PPN (sejak v133, `BATAS_SPK` di `lib/pengadaan.ts`); HPS SPK di atas pagu; pembelian/penawaran di atas HPS; negosiasi di atas penawaran.
 
 ### Sisa anggaran saat pengesahan
 
@@ -555,6 +555,8 @@ barunya di-push:
   RPC `tandai_dokumen_setor` & `validasi_dokumen`, dan tahap Validasi Dokumen di alur maju maupun mundur. Yang pajaknya sudah divalidasi tetap di tempatnya.
   **Jalankan sebelum menerbitkan v130.** Aman dijalankan ulang.
 - `20261231170000_bendahara_validasi_dokumen.sql` (v130): izin `dokumen.validasi` juga untuk kedua bendahara.
+- `20261231180000_batal_bayar_pajak.sql` (v132): RPC `batal_bayar_pajak`, mengeluarkan satu kegiatan dari rekap pajaknya.
+- `20261231190000_batas_hps_spk.sql` (v133): **HPS SPK di atas Rp500 juta (BLU) / Rp200 juta (RM) ditolak**. Data tidak berubah. Aman dijalankan ulang.
 - `20261230260000_jenis_pekerjaan_spk.sql` (v104): `simpan_nota_dinas_kontrak` menerima `jnsPkr` (BRG / KONST). Jalankan sebelum menerbitkan versinya.
   Aman dijalankan ulang; paket yang sudah ada tidak berubah.
 
