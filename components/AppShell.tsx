@@ -140,9 +140,6 @@ export default function AppShell({ children }: { children: ReactNode }) {
           <button type="button" className="ibtn" data-tip="Bantuan" aria-label="Bantuan">
             <Icon name="help" />
           </button>
-          <button type="button" className="ibtn" data-tip="Keluar" aria-label="Keluar" onClick={keluarAplikasi}>
-            <Icon name="logout" />
-          </button>
         </div>
       </aside>
 
