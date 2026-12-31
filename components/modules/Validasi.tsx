@@ -454,7 +454,7 @@ function DataDicocokkan({ k }: { k: Kegiatan }) {
           ["No. dokumen", k.noDokumen],
           ["Tanggal dokumen", tanggal(k.tanggal)],
           [memakaiPenerima(k.jenisDokumen) ? "Penerima" : "Penyedia", k.penyedia],
-          ["Unit kerja", namaUnit(k.unit)],
+          ...(k.unit ? [["Unit kerja", namaUnit(k.unit)]] : []),
           ["MAK", k.mak],
         ].map(([nama, isi]) => (
           <div key={nama}>

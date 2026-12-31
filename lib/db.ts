@@ -57,7 +57,8 @@ interface BarisVPengajuan {
   dana: Kegiatan["dana"];
   mak: string;
   akun: string;
-  unit: string;
+  /** kosong untuk Honor Narsum & Invoice */
+  unit: string | null;
   nilai: number;
   tanggal: string;
   status: StatusBelanja;
@@ -87,7 +88,7 @@ export function keKegiatan(r: BarisVPengajuan): Kegiatan {
     dana: r.dana,
     mak: r.mak,
     akun: r.akun,
-    unit: r.unit,
+    unit: r.unit ?? "",
     nilai: Number(r.nilai),
     tanggal: r.tanggal,
     status: r.status,
@@ -306,7 +307,7 @@ export async function muatBlokir(sb: SupabaseClient): Promise<BlokirManual[]> {
   }));
 }
 
-/** Potongan pajak yang ditulis per kegiatan, aturan pajak tiap tahun, dan hitungan PPh 21 tiap dokumen Honorarium */
+/** Potongan pajak yang ditulis per kegiatan, aturan pajak tiap tahun, dan hitungan PPh 21 tiap dokumen Honorarium & Honor Narsum */
 export async function muatPajak(sb: SupabaseClient): Promise<{ belanja: PajakBelanja[]; aturan: AturanPajakTahun[]; pph21: Pph21Dokumen[] }> {
   type Baris = { pengajuan_id: string; ppn_persen: number; pph_jenis: string; pph_persen: number | null; pph_nilai: number | null; nilai_dasar: number; dari_aturan: boolean };
   const [belanja, aturan, pph21] = await Promise.all([

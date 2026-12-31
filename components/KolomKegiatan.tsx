@@ -66,7 +66,7 @@ export function SelKegiatan({ k, tanpaDana = false, tanpaNilai = false, makBelum
               ))}
             </span>
             {makBelumAda && <TandaMakBelumAda />}
-            <small>{namaUnit(k.unit)}</small>
+            {k.unit && <small>{namaUnit(k.unit)}</small>}
           </div>
         </div>
       </td>

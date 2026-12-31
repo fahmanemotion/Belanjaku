@@ -122,7 +122,7 @@ export default function CetakKegiatan({ k, onClose }: { k: Kegiatan; onClose: ()
           <table className="rincian">
             <tbody>
               <tr><th>Uraian kegiatan</th><td>{k.uraian}</td></tr>
-              <tr><th>Unit kerja</th><td>{namaUnit(k.unit)}</td></tr>
+              {k.unit && <tr><th>Unit kerja</th><td>{namaUnit(k.unit)}</td></tr>}
               <tr><th>Dokumen</th><td>{k.jenisDokumen} · <span className="mono">{k.noDokumen}</span></td></tr>
               <tr><th>Tanggal dokumen</th><td>{tanggalPanjang(k.tanggal, false)}</td></tr>
               <tr><th>{kePenerima ? "Penerima" : "Penyedia"}</th><td>{k.penyedia}</td></tr>

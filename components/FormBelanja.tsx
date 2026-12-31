@@ -2,9 +2,9 @@
 
 /**
  * Formulir catat / ubah dokumen belanja dan konfirmasi hapusnya (menu Belanja).
- *   `langsung`      : honorarium, gaji, remunerasi, perjadin & invoice, tanpa paket pengadaan (izin belanja.langsung);
+ *   `langsung`      : honorarium, honor narsum, gaji, remunerasi, perjadin & invoice, tanpa paket pengadaan (izin belanja.langsung);
  *                     penerimanya per nama dari Referensi → Nominatif Pegawai & Narasumber (components/IsianPenerima.tsx),
- *                     khusus invoice dari Referensi → Penyedia
+ *                     khusus invoice dari Referensi → Penyedia. Honor Narsum & Invoice tidak memakai unit kerja (v135)
  *   tanpa `langsung`: hanya untuk mengubah Kwitansi/Kontrak lama yang dicatat sebelum v83 tanpa paket; yang baru selalu lewat
  *                     tahap Kwitansi / SPK di menu Belanja
  */
@@ -15,7 +15,7 @@ import IsianPenerima, { hitungPenerima, type PilihanPenerima } from "@/component
 import { useStore, type KegiatanBaru } from "@/components/StoreProvider";
 import { useMakTahun } from "@/components/usePokTahun";
 import { Field, InputRupiah, Modal } from "@/components/ui";
-import { JENIS_DOKUMEN, adalahLangsung, akunJenis, akunSesuaiDana, infoJenisDokumen, memakaiPenerima, tahunTanggal, type Dana } from "@/lib/data";
+import { JENIS_DOKUMEN, adalahLangsung, akunJenis, akunSesuaiDana, infoJenisDokumen, memakaiPenerima, memakaiUnit, tahunTanggal, type Dana } from "@/lib/data";
 import { rupiah, tanggalBaru, terbilang } from "@/lib/format";
 import { akunDariMak } from "@/lib/mak";
 import { PesanGanda } from "@/components/IsianDokumen";
@@ -100,7 +100,10 @@ export default function FormBelanja({
   }, []);
   const daftarPenerima = useMemo(() => hitungPenerima(penerima, jenisDokumen, referensi), [penerima, jenisDokumen, referensi]);
   const [unit, setUnit] = useState(awal?.unit ?? "");
+  const denganUnit = memakaiUnit(jenisDokumen);
   const [dana, setDana] = useState<SumberDana | "">(awal?.dana ?? danaAwal ?? "");
+  /** dokumen baru: sumber dananya selalu mengikuti tabel yang sedang dibuka, supaya tidak salah pilih (v135) */
+  const danaTetap = !awal && !!danaAwal;
   const [nilai, setNilai] = useState(awal ? String(awal.nilai) : "");
   const [tgl, setTgl] = useState(awal?.tanggal ?? tanggalBaru(tahunAktif));
   const [catatan, setCatatan] = useState("");
@@ -145,7 +148,7 @@ export default function FormBelanja({
       !jenisDokumen && "jenis dokumen",
       !noDokumen.trim() && "nomor dokumen",
       kePenerima ? orang.length === 0 && "penerima" : !penyedia && "penyedia",
-      !unit && "unit kerja",
+      denganUnit && !unit && "unit kerja",
       !dana && "sumber dana",
       ...isianMak.kurang,
       !(n > 0) && "nilai",
@@ -163,7 +166,7 @@ export default function FormBelanja({
     if (ganda) return toast(ganda);
     const data: KegiatanBaru = {
       uraian: uraian.trim(),
-      unit,
+      unit: denganUnit ? unit : "",
       dana: dana as SumberDana,
       ...isianMak.kirim,
       akun: akunDariMak(mak),
@@ -216,7 +219,9 @@ export default function FormBelanja({
                 ? "mis. Perjalanan dinas konsultasi anggaran ke Jakarta, 2 orang"
                 : jenisDokumen === "Invoice"
                   ? "mis. Tagihan listrik kampus bulan Januari"
-                  : "mis. Honorarium mengajar dosen bulan Januari"
+                  : jenisDokumen === "Honor Narsum"
+                    ? "mis. Honor narasumber kuliah umum keselamatan pelayaran"
+                    : "mis. Honorarium mengajar dosen bulan Januari"
           } />
       </Field>
       <Field label="Jenis dokumen">
@@ -260,11 +265,20 @@ export default function FormBelanja({
           {jenisDokumen === "Invoice" && <small className="isian-catatan">Penyedia listrik, air, atau internet yang belum ada ditambahkan Administrator di Referensi → Penyedia.</small>}
         </Field>
       )}
-      <Field label="Unit kerja">
-        <Combobox value={unit} onChange={setUnit} opsi={opsiUnit} placeholder="Pilih unit kerja" teksCari="Cari unit kerja…" />
-      </Field>
-      <Field label="Sumber dana">
-        <Combobox value={dana} onChange={gantiDana} opsi={opsiDana} placeholder="Pilih RM atau BLU" />
+      {denganUnit && (
+        <Field label="Unit kerja">
+          <Combobox value={unit} onChange={setUnit} opsi={opsiUnit} placeholder="Pilih unit kerja" teksCari="Cari unit kerja…" />
+        </Field>
+      )}
+      <Field label="Sumber dana" full={!denganUnit}>
+        {danaTetap ? (
+          <>
+            <input className="isian-tetap tegas" value={dana} readOnly tabIndex={-1} title={`Mengikuti tabel ${dana} yang sedang dibuka`} />
+            <small className="isian-catatan">Mengikuti tabel {dana} yang sedang dibuka.</small>
+          </>
+        ) : (
+          <Combobox value={dana} onChange={gantiDana} opsi={opsiDana} placeholder="Pilih RM atau BLU" />
+        )}
       </Field>
       <IsianMak isian={isianMak} dana={dana} info={makTahun} akun={akunJenis(jenisDokumen, dana)} />
       <Field label="Nilai (Rp)">

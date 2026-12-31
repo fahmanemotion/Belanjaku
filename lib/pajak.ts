@@ -130,7 +130,7 @@ export function aturanTahun(semua: AturanPajakTahun[], tahun: number): AturanPaj
 
 /** Golongan pajak penerima honor (sama dengan app.golongan_pph21) */
 export type GolonganPph21 = "I/II" | "III" | "IV" | "bukan" | "luar" | "pegawai" | "belum";
-/** Penerima satu dokumen Honorarium per golongan; bruto & pph kosong = belum bisa dihitung */
+/** Penerima satu dokumen Honorarium / Honor Narsum per golongan; bruto & pph kosong = belum bisa dihitung */
 export interface RincianPph21 {
   gol: GolonganPph21;
   orang: number;
@@ -197,7 +197,7 @@ export interface KeteranganPajak {
   paket?: Paket;
   /** JNS PKR penyedianya di Referensi */
   jnsPenyedia?: JnsPkr | "";
-  /** Honorarium: penerima per golongan */
+  /** Honorarium & Honor Narsum: penerima per golongan */
   rincian?: RincianPph21[];
 }
 
@@ -209,6 +209,7 @@ export interface KeteranganPajak {
 export function kelompokPajak(k: Pick<Kegiatan, "jenisDokumen" | "akun">, { paket, jnsPenyedia }: KeteranganPajak = {}): KelompokPajak {
   switch (k.jenisDokumen) {
     case "Honorarium":
+    case "Honor Narsum":
       return "honorarium";
     case "Gaji":
       return "gaji";
@@ -251,7 +252,7 @@ export interface HasilPajak {
   catatan?: string;
   /** nilai kegiatan berubah setelah PPh-nya ditulis dalam rupiah */
   periksa: boolean;
-  /** Honorarium yang mengikuti aturan: hitungan per golongan penerimanya */
+  /** Honorarium & Honor Narsum yang mengikuti aturan: hitungan per golongan penerimanya */
   rincian?: RincianPph21[];
 }
 

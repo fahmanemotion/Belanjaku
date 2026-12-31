@@ -269,7 +269,7 @@ export default function Referensi() {
                 <span>
                   {tab === "penyedia"
                     ? "Dipakai di Kwitansi, SPK, dan Invoice (mis. penyedia listrik, air, dan internet)."
-                    : `${tab === "pegawai" ? "Dipilih saat mencatat honorarium, gaji, remunerasi, dan perjadin" : "Dipilih saat mencatat honorarium dan perjadin"} di menu Belanja. Berisi data pribadi: hanya terlihat oleh Administrator, bendahara, dan Operator Pencairan.`}
+                    : `${tab === "pegawai" ? "Dipilih saat mencatat honorarium, gaji, remunerasi, dan perjadin" : "Dipilih saat mencatat honor narsum dan perjadin"} di menu Belanja. Berisi data pribadi: hanya terlihat oleh Administrator, bendahara, dan Operator Pencairan.`}
                 </span>
               </p>
             )}

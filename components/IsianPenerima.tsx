@@ -6,14 +6,15 @@
  *   semua jumlah diisi  → nilai dokumen = jumlahnya
  *   semua dikosongkan   → nilai dokumen ditulis sendiri, rinciannya tetap di lampiran
  *   sebagian saja       → belum bisa disimpan
- * Gaji & remunerasi hanya untuk pegawai. Database memeriksa hal yang sama (app.periksa_penerima).
+ * Honorarium, gaji & remunerasi hanya untuk pegawai, Honor Narsum hanya untuk narasumber, perjadin boleh keduanya (v135).
+ * Database memeriksa hal yang sama (app.periksa_penerima).
  */
 import { useMemo } from "react";
 import Combobox, { type OpsiCombo } from "@/components/Combobox";
 import Icon from "@/components/Icon";
 import { useStore } from "@/components/StoreProvider";
 import { InputRupiah, Paginasi, useHalaman } from "@/components/ui";
-import { STATUS_PEGAWAI, bolehNarasumber } from "@/lib/data";
+import { STATUS_PEGAWAI, bolehNarasumber, bolehPegawai } from "@/lib/data";
 import { rupiah } from "@/lib/format";
 import type { RefPenerima, Referensi } from "@/lib/types";
 
@@ -22,7 +23,7 @@ export type PilihanPenerima = Record<string, string>;
 
 /** Penerima yang berlaku untuk jenis dokumen itu, urut pegawai lalu narasumber menurut nama, beserta hitungan jumlahnya */
 export function hitungPenerima(pilihan: PilihanPenerima, jenis: string, ref: Referensi) {
-  const orang = [...ref.pegawai, ...(bolehNarasumber(jenis) ? ref.narasumber : [])].filter((o) => o.id in pilihan);
+  const orang = [...(bolehPegawai(jenis) ? ref.pegawai : []), ...(bolehNarasumber(jenis) ? ref.narasumber : [])].filter((o) => o.id in pilihan);
   // satu orang: jumlahnya sama dengan nilai dokumen, jadi tidak perlu dirinci
   const terisi = orang.length > 1 ? orang.filter((o) => pilihan[o.id]).length : 0;
   return { orang, terisi, dirinci: terisi > 0, total: terisi ? orang.reduce((s, o) => s + Number(pilihan[o.id] || 0), 0) : 0 };
@@ -33,10 +34,13 @@ const ketOrang = (o: RefPenerima) => [o.nip && `NIP ${o.nip}`, o.golongan, o.jab
 
 export default function IsianPenerima({ jenis, pilihan, awal, onChange }: { jenis: string; pilihan: PilihanPenerima; /** penerima yang sudah tersimpan di dokumen ini (boleh tetap dipakai walau sudah tidak aktif) */ awal: PilihanPenerima; onChange: (p: PilihanPenerima) => void }) {
   const { referensi } = useStore();
+  const denganPegawai = bolehPegawai(jenis);
   const denganNarasumber = bolehNarasumber(jenis);
   const { orang, terisi, dirinci, total } = useMemo(() => hitungPenerima(pilihan, jenis, referensi), [pilihan, jenis, referensi]);
   const hal = useHalaman(orang);
-  const ditinggal = denganNarasumber ? 0 : referensi.narasumber.filter((o) => o.id in pilihan).length;
+  /** pilihan dari daftar yang tidak dipakai jenis dokumen ini (jenisnya diganti setelah memilih) */
+  const pegawaiDitinggal = denganPegawai ? 0 : referensi.pegawai.filter((o) => o.id in pilihan).length;
+  const narsumDitinggal = denganNarasumber ? 0 : referensi.narasumber.filter((o) => o.id in pilihan).length;
 
   const bisaDipilih = (o: RefPenerima) => o.aktif || o.id in awal;
   const opsi = (daftar: RefPenerima[]): OpsiCombo[] => {
@@ -70,22 +74,24 @@ export default function IsianPenerima({ jenis, pilihan, awal, onChange }: { jeni
 
   return (
     <div className="full isian-penerima">
-      <div className={denganNarasumber ? "penerima-pilih dua" : "penerima-pilih"}>
-        <div className="penerima-kolom">
-          <span className="kepala-isian">
-            <b>Pegawai</b>
-          </span>
-          <Combobox
-            label="Pegawai"
-            value={ringkas(referensi.pegawai, "pegawai")}
-            dipilih={Object.keys(pilihan)}
-            onChange={balik}
-            opsi={opsi(referensi.pegawai)}
-            placeholder={referensi.pegawai.length ? "Pilih pegawai" : "Daftar pegawai masih kosong"}
-            teksCari="Cari nama pegawai…"
-            disabled={referensi.pegawai.length === 0}
-          />
-        </div>
+      <div className={denganPegawai && denganNarasumber ? "penerima-pilih dua" : "penerima-pilih"}>
+        {denganPegawai && (
+          <div className="penerima-kolom">
+            <span className="kepala-isian">
+              <b>Pegawai</b>
+            </span>
+            <Combobox
+              label="Pegawai"
+              value={ringkas(referensi.pegawai, "pegawai")}
+              dipilih={Object.keys(pilihan)}
+              onChange={balik}
+              opsi={opsi(referensi.pegawai)}
+              placeholder={referensi.pegawai.length ? "Pilih pegawai" : "Daftar pegawai masih kosong"}
+              teksCari="Cari nama pegawai…"
+              disabled={referensi.pegawai.length === 0}
+            />
+          </div>
+        )}
         {denganNarasumber && (
           <div className="penerima-kolom">
             <span className="kepala-isian">
@@ -104,7 +110,7 @@ export default function IsianPenerima({ jenis, pilihan, awal, onChange }: { jeni
           </div>
         )}
       </div>
-      {pegawaiAktif.length > 1 && (
+      {denganPegawai && pegawaiAktif.length > 1 && (
         <div className="penerima-cepat">
           <span>Pilih sekaligus:</span>
           {sekaligus.map((g) => (
@@ -114,14 +120,19 @@ export default function IsianPenerima({ jenis, pilihan, awal, onChange }: { jeni
           ))}
         </div>
       )}
-      {(referensi.pegawai.length === 0 || (denganNarasumber && referensi.narasumber.length === 0)) && (
+      {denganPegawai && referensi.pegawai.length === 0 && (
         <small className="isian-catatan">
-          Isi daftarnya dulu di menu Referensi: tab <b>Nominatif Pegawai</b> (Tambah atau Upload Excel) dan tab <b>Narasumber</b> (Tambah).
+          Isi daftar pegawainya dulu di menu Referensi, tab <b>Nominatif Pegawai</b> (Tambah atau Upload Excel).
         </small>
       )}
-      {ditinggal > 0 && (
+      {denganNarasumber && referensi.narasumber.length === 0 && (
+        <small className="isian-catatan">
+          Isi daftar narasumbernya dulu di menu Referensi, tab <b>Narasumber</b> (Tambah).
+        </small>
+      )}
+      {(narsumDitinggal > 0 || pegawaiDitinggal > 0) && (
         <small className="isian-catatan teks-peringatan">
-          {ditinggal} narasumber yang tadi dipilih tidak ikut: {jenis.toLowerCase()} hanya untuk pegawai.
+          {narsumDitinggal || pegawaiDitinggal} {narsumDitinggal ? "narasumber" : "pegawai"} yang tadi dipilih tidak ikut: {jenis} hanya untuk {narsumDitinggal ? "pegawai" : "narasumber"}.
         </small>
       )}
 

@@ -16,7 +16,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import KeluarOtomatis from "./KeluarOtomatis";
 import { bolehModul, type Izin, type Modul } from "@/lib/akses";
-import { adalahLangsung, danaPeran, tahunBerjalan, type Dana } from "@/lib/data";
+import { adalahHonor, adalahLangsung, danaPeran, tahunBerjalan, type Dana } from "@/lib/data";
 import {
   kePengaturan,
   kePengguna,
@@ -204,7 +204,7 @@ interface StoreValue {
   /** potongan pajak yang ditulis khusus per kegiatan; kegiatan tanpa baris di sini mengikuti aturan (lib/pajak.ts) */
   pajakBelanja: PajakBelanja[];
   aturanPajak: AturanPajakTahun[];
-  /** PPh 21 tiap dokumen Honorarium per golongan penerimanya, dihitung database */
+  /** PPh 21 tiap dokumen Honorarium & Honor Narsum per golongan penerimanya, dihitung database */
   pph21Honor: Pph21Dokumen[];
   /** tandai dokumen asli sudah disetor ke keuangan; tanggal null = tandanya dibatalkan (izin dokumen.validasi). false bila gagal */
   tandaiSetor: (ids: string[], setor: { tanggal: string; penyetor: string } | null) => Promise<boolean>;
@@ -661,7 +661,7 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
       .channel("belanjaku-data")
       .on("postgres_changes", { event: "*", schema: "public", table: "pengajuan" }, (p) => {
         jadwal("kegiatan");
-        if ((p.new as { jenis_dokumen?: string }).jenis_dokumen === "Honorarium") jadwal("pajak");
+        if (adalahHonor((p.new as { jenis_dokumen?: string }).jenis_dokumen)) jadwal("pajak");
       })
       .on("postgres_changes", { event: "*", schema: "public", table: "rekap_pencairan" }, () => {
         jadwal("kegiatan");
@@ -850,7 +850,7 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
     const k = rapikanKegiatan(r.pengajuan);
     pasangKegiatan(k);
     tambahLog(r.aktivitas);
-    if (k.jenisDokumen === "Honorarium") segarkan.pajak().catch(() => {});
+    if (adalahHonor(k.jenisDokumen)) segarkan.pajak().catch(() => {});
     await segarkanAkun(data);
     return k;
   };
@@ -879,7 +879,7 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
     if (!r) return null;
     pasangKegiatan(rapikanKegiatan(r.pengajuan));
     tambahLog(r.aktivitas);
-    if (r.pengajuan.jenisDokumen === "Honorarium") segarkan.pajak().catch(() => {});
+    if (adalahHonor(r.pengajuan.jenisDokumen)) segarkan.pajak().catch(() => {});
     await segarkanAkun(data);
     return { berubah: r.berubah };
   };

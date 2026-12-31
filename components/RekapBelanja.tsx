@@ -404,7 +404,7 @@ function DaftarRekap({
   // Pilihan unit hanya unit yang punya kegiatan di tabel ini
   const opsiUnit = useMemo(
     () =>
-      [...new Set(menunggu.map((k) => k.unit))]
+      [...new Set(menunggu.map((k) => k.unit).filter(Boolean))]
         .map((u) => ({ value: u, label: namaUnit(u) }))
         .sort((a, b) => a.label.localeCompare(b.label, "id")),
     [menunggu, namaUnit],
@@ -1180,7 +1180,7 @@ function RincianKegiatan({
                             <td>
                               <Badge tone={infoJenisDokumen(k.jenisDokumen).tone}>{k.jenisDokumen}</Badge>
                             </td>
-                            <td>{namaUnit(k.unit)}</td>
+                            <td>{namaUnit(k.unit) || "—"}</td>
                             <td>
                               <span className="mono">{k.mak || k.akun}</span>
                               <small className="sub-ref">{namaAkun(k.akun)}</small>

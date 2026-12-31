@@ -29,7 +29,7 @@ export interface Perubahan {
   langkah: { tahap: TahapAlur; oleh: string; pada: string }[];
 }
 
-export type JenisDokumen = "Kwitansi" | "Kontrak" | "Honorarium" | "Gaji" | "Remunerasi" | "Perjadin" | "Invoice";
+export type JenisDokumen = "Kwitansi" | "Kontrak" | "Honorarium" | "Honor Narsum" | "Gaji" | "Remunerasi" | "Perjadin" | "Invoice";
 
 /** Mekanisme pembayaran pada rekap pencairan */
 export type JenisPencairan = "LS" | "GU" | "TUP";
@@ -53,6 +53,7 @@ export interface Kegiatan {
   mak: string;
   /** akun = segmen terakhir MAK (disimpan agar tabel & filter tetap cepat) */
   akun: string;
+  /** "" untuk Honor Narsum & Invoice */
   unit: string;
   nilai: number;
   /** tanggal dokumen (YYYY-MM-DD) */
@@ -295,7 +296,7 @@ export interface Referensi {
   penyedia: RefPenyedia[];
   /** daftar nominatif pegawai: honorarium, gaji, remunerasi & perjadin */
   pegawai: RefPenerima[];
-  /** narasumber: honorarium & perjadin */
+  /** narasumber: honor narsum & perjadin */
   narasumber: RefPenerima[];
   dana: RefDana[];
 }

@@ -85,7 +85,9 @@ kegiatannya lalu berjalan lagi dari tahap yang sudah terbuka. Fungsi database: `
    `components/TahapSpk.tsx`, `components/JendelaHps.tsx`. Kwitansi/SPK **tidak bisa dicatat langsung** tanpa paket.
    **Honorarium, gaji, remunerasi, perjadin & invoice (tagihan listrik, air, internet) tidak lewat pengadaan**: Bendahara Pengeluaran, Bendahara Pengeluaran Pembantu, dan Operator
    Pencairan mencatatnya dari menu **Belanja → Catat Honor, Gaji, Perjadin & Invoice** (sejak v122; `components/TabelLangsung.tsx`). Penerima honor dkk. dipilih per nama dari **Referensi → Nominatif Pegawai** dan
-   **Narasumber** (`components/IsianPenerima.tsx`; gaji & remunerasi hanya pegawai; ada tombol pilih sekaligus semua pegawai atau per status). Jumlah
+   **Narasumber** (`components/IsianPenerima.tsx`; ada tombol pilih sekaligus semua pegawai atau per status). Sejak v135 **Honorarium** hanya
+   menampilkan pegawai dan **Honor Narsum** hanya narasumber; gaji & remunerasi hanya pegawai, perjadin boleh keduanya. **Unit kerja** tidak diisi untuk
+   Honor Narsum & Invoice, dan **sumber dana** catatan baru selalu mengikuti tabel (RM / BLU) yang sedang dibuka. Jumlah
    bruto per orang boleh dirinci semuanya (nilai dokumen terjumlah sendiri) atau dikosongkan semuanya (nilai ditulis sendiri). Invoice memakai
    **Referensi → Penyedia** (nilai total tagihan).
    Pencatatnya bisa mengubah / menghapus dari tabel itu sampai pajaknya divalidasi (Perjadin: sampai dicairkan atau disahkan), dan semua peran bisa mencetak
@@ -112,7 +114,7 @@ kegiatannya lalu berjalan lagi dari tahap yang sudah terbuka. Fungsi database: `
   - **Dicatat Operator Pajak** (sejak v118; Administrator & kedua bendahara juga bisa) lewat ikon pensil: jendela **Atur pajak kegiatan** terbuka
     sudah terisi PPN, jenis PPh, dan tarif menurut aturan di bawah; tinggal diperiksa, diubah bila perlu (persen, pilihan tarif resmi, atau rupiah),
     lalu disimpan. PPh 21 punya tiga kategori (sejak v119); dokumen yang penerimanya beda kategori terisi **PPh 21 campuran** dalam rupiah.
-    Isi jendelanya mengikuti jenis dokumen (sejak v120): **Honorarium, Gaji & Remunerasi** hanya PPh 21 tanpa PPN; **Kwitansi, Kontrak & Invoice**
+    Isi jendelanya mengikuti jenis dokumen (sejak v120): **Honorarium, Honor Narsum, Gaji & Remunerasi** hanya PPh 21 tanpa PPN; **Kwitansi, Kontrak & Invoice**
     PPN dan PPh 22, PPh 23, PPh Final, atau Tanpa PPh. Yang sudah dicatat bertanda **Manual** dan bisa dikembalikan ke aturan; yang belum bertanda **Aturan** atau **Belum diisi**.
   - **Aturan** — tarif tiap kelompok belanja (`ATURAN_BAWAAN` di `lib/pajak.ts`), menurut pajak yang dipungut PIP Makassar (sejak v117). Tidak ada
     jendela pengaturannya sejak v118; isi tabel `aturan_pajak` (kosong) tetap dibaca bila suatu saat diperlukan tarif khusus satu tahun anggaran:
@@ -129,7 +131,7 @@ kegiatannya lalu berjalan lagi dari tahap yang sudah terbuka. Fungsi database: `
 
     Kwitansi & Kontrak dikelompokkan menurut akunnya. **Konstruksi** = SPK ber-JNS PKR **KONST** atau akun gedung, jalan & jaringan; akun pemeliharaan
     menjadi konstruksi bila penyedianya KONST di Referensi (dikecualikan dari PPh 23). Tarif konstruksi selain 1,75% dipilih di kegiatannya.
-  - **Honorarium** dihitung database per penerima (`pph21_honorarium`, tanpa nama atau jumlah per orang) menurut golongannya di Referensi: pegawai PNS
+  - **Honorarium & Honor Narsum** dihitung database per penerima (`pph21_honorarium`, tanpa nama atau jumlah per orang) menurut golongannya di Referensi: pegawai PNS
     dari kolom Golongan, narasumber dari pilihan **Golongan (untuk PPh 21)**. Bertanda **Belum diisi** bila golongannya kosong, ada pegawai non PNS
     (PPPK, pegawai BLU, lainnya; PPh 21-nya digabung dengan gaji memakai tarif efektif bulanan), atau jumlah per orang belum dirinci padahal golongannya berbeda.
   - Gaji dan remunerasi bawaannya ditulis manual; selama kosong bertanda **Belum diisi** dan dihitung Rp0.
@@ -430,7 +432,7 @@ buat sebagai SPK; SPK dengan total HPS di atas **Rp500 juta (BLU)** atau **Rp200
 - **Pengesahan menolaknya** sampai Perencanaan mengunggah revisi FA Detail yang memuat MAK itu; setelah itu tandanya hilang dan dokumennya bisa
   disahkan selama sisa anggarannya cukup. Bila kode di revisi berbeda, MAK-nya diperbaiki lewat **pengajuan perubahan** (lihat *Alur satu pintu*).
 - Menu **Perencanaan** menampilkan daftar **MAK menunggu revisi FA Detail** beserta dokumen dan nilainya.
-- Pilihan MAK dari FA Detail dipersempit menurut jenis dokumennya (`akunJenis` di `lib/data.ts`, sejak v124): **Honorarium** BLU 525111, RM 522151
+- Pilihan MAK dari FA Detail dipersempit menurut jenis dokumennya (`akunJenis` di `lib/data.ts`, sejak v124): **Honorarium & Honor Narsum** BLU 525111, RM 522151
   (jasa profesi), 521213 (honor output kegiatan) & 521115 (honor pengelola anggaran), dikelompokkan per akun (v125); **Gaji & Remunerasi** BLU 525111. Yang lain menampilkan semua akun sumber dananya. Ini hanya menyaring pilihan; akun lain lewat **Tulis manual**.
 
 ## Cara kerja singkat
@@ -558,6 +560,8 @@ barunya di-push:
 - `20261231180000_batal_bayar_pajak.sql` (v132): RPC `batal_bayar_pajak`, mengeluarkan satu kegiatan dari rekap pajaknya.
 - `20261231190000_batas_hps_spk.sql` (v133): **HPS SPK di atas Rp500 juta (BLU) / Rp200 juta (RM) ditolak**. Data tidak berubah. Aman dijalankan ulang.
 - `20261231200000_pesan_masuk_jelas.sql` (v134): RPC `periksa_email_masuk`, satu-satunya fungsi yang boleh dipanggil sebelum masuk. Data tidak berubah. Aman dijalankan ulang.
+- `20261231210000_honor_narsum.sql` (v135): jenis dokumen **Honor Narsum** (hanya narasumber; Honorarium hanya pegawai) dan `pengajuan.unit` boleh kosong
+  untuk Honor Narsum & Invoice. Data yang sudah ada tidak diubah. Aman dijalankan ulang; jalankan sebelum menerbitkan versinya.
 - `20261230260000_jenis_pekerjaan_spk.sql` (v104): `simpan_nota_dinas_kontrak` menerima `jnsPkr` (BRG / KONST). Jalankan sebelum menerbitkan versinya.
   Aman dijalankan ulang; paket yang sudah ada tidak berubah.
 

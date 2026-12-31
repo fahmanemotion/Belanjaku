@@ -119,7 +119,8 @@ export const JENIS_DOKUMEN: {
 }[] = [
   { value: "Kwitansi", info: "belanja langsung", tone: "w", ikon: "receipt", contohNo: "0420/KWT/BLU/X/2026" },
   { value: "Kontrak", info: "SPK / kontrak", tone: "i", ikon: "contract", contohNo: "014/KTR/PPK-BLU/X/2026" },
-  { value: "Honorarium", info: "honor mengajar, narasumber, panitia", tone: "g", ikon: "cap", contohNo: "0115/HON/RM/X/2026" },
+  { value: "Honorarium", info: "honor pegawai: mengajar, panitia, pengelola anggaran", tone: "g", ikon: "cap", contohNo: "0115/HON/RM/X/2026" },
+  { value: "Honor Narsum", info: "honor narasumber", tone: "g", ikon: "cap", contohNo: "0116/HNS/BLU/X/2026" },
   { value: "Gaji", info: "gaji, tunjangan, uang makan, lembur", tone: "", ikon: "wallet", contohNo: "0232/GJ/RM/X/2026" },
   { value: "Remunerasi", info: "remunerasi pegawai BLU", tone: "", ikon: "wallet", contohNo: "0233/REM/BLU/X/2026" },
   { value: "Perjadin", info: "perjalanan dinas (SPD)", tone: "p", ikon: "plane", contohNo: "0416/SPD/BLU/X/2026" },
@@ -128,7 +129,7 @@ export const JENIS_DOKUMEN: {
 
 /** Dicatat langsung oleh bendahara / Operator Pencairan di menu Belanja, tanpa paket pengadaan (izin belanja.langsung).
     Database memeriksa daftar yang sama di app.wajib_catat. */
-export const JENIS_LANGSUNG: JenisDokumen[] = ["Honorarium", "Gaji", "Remunerasi", "Perjadin", "Invoice"];
+export const JENIS_LANGSUNG: JenisDokumen[] = ["Honorarium", "Honor Narsum", "Gaji", "Remunerasi", "Perjadin", "Invoice"];
 export const adalahLangsung = (j: string | null | undefined): boolean => (JENIS_LANGSUNG as string[]).includes(j ?? "");
 
 /** Jenis langsung yang dibayarkan kepada orang (Referensi → Nominatif Pegawai & Narasumber); Invoice memakai Referensi → Penyedia */
@@ -139,6 +140,7 @@ export const memakaiPenerima = (j: string | null | undefined): boolean => adalah
  */
 const AKUN_JENIS: Partial<Record<JenisDokumen, Partial<Record<Dana, string[]>>>> = {
   Honorarium: { BLU: ["525111"], RM: ["522151", "521213", "521115"] },
+  "Honor Narsum": { BLU: ["525111"], RM: ["522151", "521213", "521115"] },
   Gaji: { BLU: ["525111"] },
   Remunerasi: { BLU: ["525111"] },
 };
@@ -149,8 +151,13 @@ export const KEGUNAAN_AKUN: Record<string, string> = {
   "521213": "Honor output kegiatan",
   "521115": "Honor pengelola anggaran",
 };
-/** Gaji & remunerasi hanya untuk pegawai (sama dengan app.periksa_penerima) */
-export const bolehNarasumber = (j: string | null | undefined): boolean => j === "Honorarium" || j === "Perjadin";
+/** Daftar penerimanya (v135, sama dengan app.periksa_penerima): Honor Narsum hanya narasumber, Perjadin keduanya, yang lain hanya pegawai */
+export const bolehNarasumber = (j: string | null | undefined): boolean => j === "Honor Narsum" || j === "Perjadin";
+export const bolehPegawai = (j: string | null | undefined): boolean => j !== "Honor Narsum";
+/** Honor yang PPh 21-nya dihitung database menurut golongan tiap penerima (public.pph21_honorarium) */
+export const adalahHonor = (j: string | null | undefined): boolean => j === "Honorarium" || j === "Honor Narsum";
+/** Dicatat per unit kerja; Honor Narsum & Invoice tidak (sama dengan app.memakai_unit) */
+export const memakaiUnit = (j: string | null | undefined): boolean => j !== "Honor Narsum" && j !== "Invoice";
 /** Status di daftar nominatif pegawai (sama dengan tabel penerima) */
 export const STATUS_PEGAWAI = ["PNS", "PPPK", "Pegawai BLU", "Lainnya"];
 /** Golongan narasumber, penentu PPh 21 honornya (dibaca app.golongan_pph21) */

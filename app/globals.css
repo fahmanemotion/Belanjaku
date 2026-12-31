@@ -1418,6 +1418,8 @@ button.doc-chip:hover { background: color-mix(in srgb, var(--accent) 10%, var(--
 .intip-rinci svg { width: 16px; height: 16px; }
 .intip-rinci:hover { text-decoration: underline; }
 .form input.isian-tetap { color: var(--muted); cursor: default; }
+/* nilai otomatis yang harus jelas terbaca, mis. sumber dana yang mengikuti tabelnya */
+.form input.isian-tetap.tegas { color: var(--ink); font-weight: 600; }
 /* Modal tabel rincian kegiatan (Intip rincian) */
 .modal.rincian-modal { width: min(1180px, 100%); }
 .rincian-atas { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 12px; }
