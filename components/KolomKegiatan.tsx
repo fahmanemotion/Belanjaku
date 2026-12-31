@@ -9,6 +9,7 @@
  * Kode MAK (Mata Anggaran Kegiatan) tampil di bawah uraian kegiatan.
  * Tabel yang sudah dipisah per sumber dana (Belanja, Pencairan, Pengesahan) memakai `tanpaDana`:
  * kolom Sumber Dana tidak ditampilkan karena isinya sama untuk seluruh baris.
+ * Rekap Pajak memakai `tanpaNilai`: yang ditampilkan di sana hanya jumlah pajaknya.
  */
 import { Fragment } from "react";
 import { TandaMakBelumAda } from "@/components/TandaMak";
@@ -23,7 +24,7 @@ export const JUMLAH_KOLOM_KEGIATAN = 7;
 /** Jumlah kolom kegiatan; tanpa kolom Sumber Dana pada tabel per sumber dana */
 export const kolomKegiatan = (tanpaDana = false) => JUMLAH_KOLOM_KEGIATAN - (tanpaDana ? 1 : 0);
 
-export function KepalaKegiatan({ tanpaDana = false, nilai = "Nilai" }: { tanpaDana?: boolean; /** mis. "Nilai Bruto" bila ada kolom pajak & netto */ nilai?: string }) {
+export function KepalaKegiatan({ tanpaDana = false, tanpaNilai = false, nilai = "Nilai" }: { tanpaDana?: boolean; tanpaNilai?: boolean; /** mis. "Nilai Bruto" bila ada kolom pajak & netto */ nilai?: string }) {
   return (
     <>
       <th>Uraian Kegiatan</th>
@@ -32,12 +33,12 @@ export function KepalaKegiatan({ tanpaDana = false, nilai = "Nilai" }: { tanpaDa
       <th>Penyedia / Penerima</th>
       {!tanpaDana && <th>Sumber Dana</th>}
       <th>Akun</th>
-      <th className="r">{nilai}</th>
+      {!tanpaNilai && <th className="r">{nilai}</th>}
     </>
   );
 }
 
-export function SelKegiatan({ k, tanpaDana = false, makBelumAda = false }: { k: Kegiatan; tanpaDana?: boolean; /** MAK belum ada di FA Detail → diberi tanda */ makBelumAda?: boolean }) {
+export function SelKegiatan({ k, tanpaDana = false, tanpaNilai = false, makBelumAda = false }: { k: Kegiatan; tanpaDana?: boolean; tanpaNilai?: boolean; /** MAK belum ada di FA Detail → diberi tanda */ makBelumAda?: boolean }) {
   const { namaUnit, namaAkun, cariMak } = useStore();
   const dok = infoJenisDokumen(k.jenisDokumen);
   const mak = cariMak(k.mak);
@@ -83,9 +84,11 @@ export function SelKegiatan({ k, tanpaDana = false, makBelumAda = false }: { k: 
         <span className="mono">{k.akun}</span>
         <div className="note akun-ur">{namaAkun(k.akun)}</div>
       </td>
-      <td className="r num" data-label="Nilai">
-        <b>{rupiah(k.nilai)}</b>
-      </td>
+      {!tanpaNilai && (
+        <td className="r num" data-label="Nilai">
+          <b>{rupiah(k.nilai)}</b>
+        </td>
+      )}
     </>
   );
 }

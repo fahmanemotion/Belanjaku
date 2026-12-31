@@ -95,7 +95,7 @@ kegiatannya lalu berjalan lagi dari tahap yang sudah terbuka. Fungsi database: `
 
 - **Pajak** (sejak v102; `lib/pajak.ts`, `components/modules/Pajak.tsx`) — tabel RM dan BLU terpisah, **Perjadin tidak masuk**. Sejak v126 ada tiga tabel:
   **Daftar Kegiatan** (semua kegiatan yang belum dicairkan, nilai bruto; dicentang lalu **Validasi**, pindah ke Pencairan), **Rekap Pajak** (sudah
-  divalidasi, dipotong, dan belum dibayar; kolomnya sama dengan Daftar Kegiatan, dicentang lalu **Bayar Pajak**), dan **Riwayat Pembayaran** (rekap `PJK-2026-0001`
+  divalidasi, dipotong, dan belum dibayar; kolomnya sama dengan Daftar Kegiatan tanpa nilai bruto & netto, dicentang lalu **Bayar Pajak**), dan **Riwayat Pembayaran** (rekap `PJK-2026-0001`
   per sumber dana; tanggal bayar, No. billing / NTPN, dan catatannya bisa dilengkapi kemudian). Membayar pajak tidak menahan Pencairan maupun Pengesahan; kegiatan
   keluar dari rekapnya hanya bila tahap Pajak dibuka lewat pengajuan perubahan (`components/RekapPajak.tsx`). Kegiatan yang bertanda **Belum diisi** tidak bisa divalidasi.
   Kolom **Pajak** memuat PPN dan PPh, **Total Netto** = nilai − pajak. Potongan tiap kegiatan:

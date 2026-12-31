@@ -2,7 +2,7 @@
 
 /**
  * Menu Pajak setelah divalidasi, dua tabel per sumber dana:
- *  - Rekap Pajak: kegiatan yang dipotong pajaknya dan belum dibayar, kolomnya sama dengan Daftar Kegiatan. Operator Pajak mencentang yang akan
+ *  - Rekap Pajak: kegiatan yang dipotong pajaknya dan belum dibayar; kolomnya sama dengan Daftar Kegiatan tanpa nilai bruto & netto. Operator Pajak mencentang yang akan
  *    dibayar (ceklist bar), lalu "Bayar Pajak" membentuk satu rekap (PJK-…).
  *  - Riwayat Pembayaran: rekap yang sudah dibayar beserta daftar kegiatannya. Kode billing / NTPN boleh menyusul.
  * Membayar pajak tidak menahan Pencairan maupun Pengesahan. Isi rekap hanya berkurang lewat pengajuan perubahan (tahap Pajak dibuka).
@@ -15,11 +15,11 @@ import { KepalaKegiatan, SelKegiatan, kolomKegiatan } from "@/components/KolomKe
 import { TandaPerubahan, TombolPerubahan } from "@/components/Perubahan";
 import { useStore } from "@/components/StoreProvider";
 import { usePajak } from "@/components/usePajak";
-import { Badge, BadgeDana, DiTabelLain, EmptyRow, Field, Modal, Paginasi, Saring, SearchBox, Status, TONE_BELANJA, useHalaman, type Tone } from "@/components/ui";
+import { Badge, BadgeDana, DiTabelLain, EmptyRow, Field, Modal, Paginasi, Saring, SearchBox, Status, useHalaman, type Tone } from "@/components/ui";
 import { JENIS_DOKUMEN, NAMA_DANA, type Dana } from "@/lib/data";
 import { hariIni, rupiah, tanggal, tanggalJam } from "@/lib/format";
 import { JENIS_PPH, labelPph, namaPph, persen, type HasilPajak } from "@/lib/pajak";
-import { NAMA_POSISI, referensiGanda } from "@/lib/pengadaan";
+import { referensiGanda } from "@/lib/pengadaan";
 import type { JenisDokumen, Kegiatan, RekapPajak as Rekap } from "@/lib/types";
 
 /** Satu kegiatan beserta hitungan pajaknya */
@@ -81,16 +81,14 @@ export function RincianPajak({ h, tetap = false }: { h: HasilPajak; tetap?: bool
   );
 }
 
-/** Pajak, netto & posisi kegiatannya: kolom di kanan Nilai Bruto pada Rekap Pajak dan rincian rekapnya */
+/** Kolom kegiatan Rekap Pajak & rincian rekapnya: tanpa Sumber Dana dan tanpa nilai bruto / netto, cukup pajaknya (keputusan user, v127) */
+const KOLOM = kolomKegiatan(true) - 1;
+/** Jumlah pajak dan aksi, di kanan kolom Akun */
 const SelPajak = ({ k, h }: Baris) => (
   <>
     <td className="r num" data-label="Pajak">
-      <RincianPajak h={h} tetap />
-    </td>
-    <td className="r num" data-label="Total Netto">
       <span className="rincian-pajak">
-        <b>{rupiah(h.netto)}</b>
-        <Status tone={TONE_BELANJA[k.status]}>{NAMA_POSISI[k.status]}</Status>
+        <RincianPajak h={h} tetap />
         <TandaPerubahan k={k} />
       </span>
     </td>
@@ -105,19 +103,16 @@ const SelPajak = ({ k, h }: Baris) => (
 );
 const KepalaPajak = () => (
   <>
-    <KepalaKegiatan tanpaDana nilai="Nilai Bruto" />
+    <KepalaKegiatan tanpaDana tanpaNilai />
     <th className="r">Pajak</th>
-    <th className="r">Total Netto</th>
     <th className="th-aksi">Aksi</th>
   </>
 );
 const KakiPajak = ({ isi, kolomDepan }: { isi: Baris[]; kolomDepan: number }) => (
   <tfoot>
     <tr>
-      <td colSpan={kolomKegiatan(true) - 1 + kolomDepan}>Total {isi.length} kegiatan</td>
-      <td className="r num">{rupiah(bruto(isi))}</td>
+      <td colSpan={KOLOM + kolomDepan}>Total {isi.length} kegiatan</td>
       <td className="r num">{rupiah(pajakBaris(isi))}</td>
-      <td className="r num">{rupiah(bruto(isi) - pajakBaris(isi))}</td>
       <td />
     </tr>
   </tfoot>
@@ -240,7 +235,7 @@ export function RekapPajak({ baris, barisLain, cocokCari, onDibayar }: IsiTabel 
           </thead>
           <tbody>
             {tampil.length === 0 ? (
-              <EmptyRow cols={kolomKegiatan(true) + 3 + (bisa ? 1 : 0)}>
+              <EmptyRow cols={KOLOM + 2 + (bisa ? 1 : 0)}>
                 {adaFilter
                   ? `Tidak ada pajak ${dana} yang cocok dengan filter.`
                   : `Tidak ada pajak ${dana} TA ${tahun} yang belum dibayar. Kegiatan masuk ke sini setelah pajaknya divalidasi di Daftar Kegiatan.`}
@@ -260,7 +255,7 @@ export function RekapPajak({ baris, barisLain, cocokCari, onDibayar }: IsiTabel 
                       />
                     </td>
                   )}
-                  <SelKegiatan k={b.k} tanpaDana />
+                  <SelKegiatan k={b.k} tanpaDana tanpaNilai />
                   <SelPajak {...b} />
                 </tr>
               ))
@@ -602,11 +597,11 @@ function DetailRekapPajak({ r, isi, onKembali }: { r: Rekap; isi: Baris[]; onKem
             </thead>
             <tbody>
               {isi.length === 0 ? (
-                <EmptyRow cols={kolomKegiatan(true) + 3}>Rincian kegiatan rekap ini tidak ditemukan.</EmptyRow>
+                <EmptyRow cols={KOLOM + 2}>Rincian kegiatan rekap ini tidak ditemukan.</EmptyRow>
               ) : (
                 hal.tampil.map((b) => (
                   <tr key={b.k.id}>
-                    <SelKegiatan k={b.k} tanpaDana />
+                    <SelKegiatan k={b.k} tanpaDana tanpaNilai />
                     <SelPajak {...b} />
                   </tr>
                 ))
