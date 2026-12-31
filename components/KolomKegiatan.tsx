@@ -11,7 +11,7 @@
  * kolom Sumber Dana tidak ditampilkan karena isinya sama untuk seluruh baris.
  * Rekap Pajak memakai `tanpaNilai`: yang ditampilkan di sana hanya jumlah pajaknya.
  */
-import { Fragment } from "react";
+import { Fragment, type ReactNode } from "react";
 import { TandaMakBelumAda } from "@/components/TandaMak";
 import Icon from "./Icon";
 import { useStore } from "./StoreProvider";
@@ -38,7 +38,7 @@ export function KepalaKegiatan({ tanpaDana = false, tanpaNilai = false, nilai = 
   );
 }
 
-export function SelKegiatan({ k, tanpaDana = false, tanpaNilai = false, makBelumAda = false }: { k: Kegiatan; tanpaDana?: boolean; tanpaNilai?: boolean; /** MAK belum ada di FA Detail → diberi tanda */ makBelumAda?: boolean }) {
+export function SelKegiatan({ k, tanpaDana = false, tanpaNilai = false, makBelumAda = false, tanda }: { k: Kegiatan; tanpaDana?: boolean; tanpaNilai?: boolean; /** MAK belum ada di FA Detail → diberi tanda */ makBelumAda?: boolean; /** tanda lain di bawah MAK, mis. pagu kurang */ tanda?: ReactNode }) {
   const { namaUnit, namaAkun, cariMak } = useStore();
   const dok = infoJenisDokumen(k.jenisDokumen);
   const mak = cariMak(k.mak);
@@ -66,6 +66,7 @@ export function SelKegiatan({ k, tanpaDana = false, tanpaNilai = false, makBelum
               ))}
             </span>
             {makBelumAda && <TandaMakBelumAda />}
+            {tanda}
             {k.unit && <small>{namaUnit(k.unit)}</small>}
           </div>
         </div>

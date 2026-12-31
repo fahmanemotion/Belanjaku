@@ -54,7 +54,7 @@ export default function OutstandingRevisiMak({ tahun, daftar, pok, terkunci }: {
               <>
                 {daftar.length} kegiatan pada {perMak.size} MAK · total <b className="num">{rupiah(nilaiSemua(daftar))}</b>
                 <br />
-                Baru bisa disahkan setelah revisi FA Detail diunggah.
+                Hilang otomatis setelah FA Detail memuat MAK-nya. Kecukupan pagu diperiksa di Pengesahan.
               </>
             ) : (
               "Kegiatan yang MAK-nya belum ada di Kertas Kerja POK (FA Detail)."

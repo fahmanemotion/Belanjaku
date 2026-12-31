@@ -19,6 +19,7 @@
  * Sisa anggaran MAK di FA Detail tidak membatasi saat belanja dicatat; batasnya berlaku saat "Sahkan":
  * total kegiatan per MAK ≤ sisa FA Detail tahun dokumen − kegiatan yang sudah disahkan tetapi belum termasuk realisasinya
  * (form Sahkan menampilkan rinciannya lewat RPC cek_anggaran_pengesahan, database memeriksa ulang).
+ * Sejak v139 kegiatan yang pagunya kurang sudah ditandai di Daftar Pengesahan, sebelum dicentang (usePaguKurang; RPC yang sama).
  *
  * Setiap "Cairkan"/"Sahkan" membentuk rekap bernomor (CAIR-… / SAH-…). Satu rekap berisi satu
  * sumber dana. Tabel dipisah per sumber dana (tombol RM | BLU): Daftar dan Riwayat hanya berisi kegiatan /
@@ -33,6 +34,7 @@ import { KepalaKegiatan, SelKegiatan, kolomKegiatan } from "@/components/KolomKe
 import { TabelPerubahan, TandaPerubahan, TombolPerubahan } from "@/components/Perubahan";
 import PilihTahun, { DiTahunLain } from "@/components/PilihTahun";
 import { useStore } from "@/components/StoreProvider";
+import { TandaPaguKurang } from "@/components/TandaMak";
 import { usePajak } from "@/components/usePajak";
 import { useMakBelumAda } from "@/components/usePokTahun";
 import TombolUnduhRekap from "@/components/UnduhRekap";
@@ -363,6 +365,28 @@ export default function RekapBelanja({ jenis }: { jenis: JenisRekap }) {
   );
 }
 
+/**
+ * MAK di Daftar Pengesahan yang sisa anggarannya tidak cukup untuk semua kegiatannya yang menunggu (kunci = kode MAK).
+ * Dihitung database lewat RPC yang sama dengan form Sahkan, jadi hanya untuk yang berhak mengesahkan; diperiksa ulang setiap daftar,
+ * FA Detail, blokir, atau rekap berubah. Gagal memeriksa = tanpa tanda (form Sahkan tetap memeriksanya).
+ */
+function usePaguKurang(menunggu: Kegiatan[], aktif: boolean): Map<string, AnggaranMak> {
+  const { cekAnggaran, dataPokFa, versiPok, blokir, rekap } = useStore();
+  const [kurang, setKurang] = useState<Map<string, AnggaranMak>>(() => new Map());
+  const kunci = aktif ? menunggu.filter((k) => !k.perubahan).map((k) => `${k.id}|${k.mak}|${k.nilai}`).join(",") : "";
+  useEffect(() => {
+    let batal = false;
+    const ids = kunci ? kunci.split(",").map((x) => x.split("|")[0]) : [];
+    void (ids.length ? cekAnggaran(ids) : Promise.resolve({ ok: true as const, data: [] as AnggaranMak[] })).then((h) => {
+      if (!batal) setKurang(new Map(h.ok ? h.data.filter((a) => a.ada && !cukup(a)).map((a) => [a.mak, a]) : []));
+    });
+    return () => {
+      batal = true;
+    };
+  }, [kunci, cekAnggaran, dataPokFa, versiPok, blokir, rekap]);
+  return kurang;
+}
+
 /* =========================================================
    Daftar kegiatan yang menunggu (ceklist)
    ========================================================= */
@@ -453,6 +477,8 @@ function DaftarRekap({
   const total = totalNilai(baris);
   const bisaDipilih = baris.filter((k) => !k.perubahan);
   const jmlBelumAda = menunggu.filter((k) => makBelumAda(k.mak)).length;
+  const paguKurang = usePaguKurang(menunggu, !cair && bisa);
+  const jmlKurang = menunggu.filter((k) => !k.perubahan && paguKurang.has(k.mak)).length;
   const kolom = kolomKegiatan(true) + (cair ? 3 : 1) + (bisa ? 1 : 0);
   const pajakBaris = jumlah(baris.map(potongan));
   const labelKolom = cair ? "Tgl. Dokumen" : "Pencairan";
@@ -508,6 +534,15 @@ function DaftarRekap({
           </span>
         </p>
       )}
+      {jmlKurang > 0 && (
+        <p className="grafik-kosong">
+          <Icon name="info" />
+          <span>
+            {jml(jmlKurang)} kegiatan bertanda <b>Pagu kurang</b>: MAK-nya sudah ada, tetapi sisa anggarannya tidak cukup. Minta Perencanaan menambah pagunya lewat
+            revisi FA Detail.
+          </span>
+        </p>
+      )}
 
       <div className="tw stack">
         <table className={`tabel-kegiatan ${cair ? "tabel-netto" : ""} ${bisa ? "tabel-pilih" : ""}`}>
@@ -545,6 +580,7 @@ function DaftarRekap({
               hal.tampil.map((k) => {
                 const bebas = bisa && !k.perubahan;
                 const cek = bebas && pilih.has(k.id);
+                const kurang = k.perubahan ? undefined : paguKurang.get(k.mak);
                 return (
                   <tr key={k.id} className={bebas ? `bisa ${cek ? "dipilih" : ""}` : undefined} onClick={bebas ? () => toggle(k.id) : undefined}>
                     {bisa && (
@@ -560,7 +596,7 @@ function DaftarRekap({
                         />
                       </td>
                     )}
-                    <SelKegiatan k={k} tanpaDana makBelumAda={makBelumAda(k.mak)} />
+                    <SelKegiatan k={k} tanpaDana makBelumAda={makBelumAda(k.mak)} tanda={kurang && <TandaPaguKurang nilai={k.nilai} a={kurang} />} />
                     {cair && <SelNetto k={k} pajak={potongan(k)} />}
                     <td data-label={labelKolom}>
                       {cair ? (
