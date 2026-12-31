@@ -117,7 +117,7 @@ export function FormAjukan({ k, tidakSesuai = false, onClose }: { k: Kegiatan; /
 type Tindakan = { k: Kegiatan; jenis: "buka" | "tutup" | "ubah" | "hapus" };
 
 /** Pengajuan yang sedang berada di salah satu `tahap`; tidak tampil bila kosong */
-export function TabelPerubahan({ tahap }: { tahap: TahapAlur[] }) {
+export function TabelPerubahan({ tahap, pantau = false }: { tahap: TahapAlur[]; /** hanya dilihat, tanpa tombol (hanyaPantau di lib/akses.ts) */ pantau?: boolean }) {
   const { kegiatan, tahunAktif: tahun, infoPengguna, izinUbah } = useStore();
   const hak = useHakPerubahan();
   const [aksi, setAksi] = useState<Tindakan | null>(null);
@@ -149,8 +149,8 @@ export function TabelPerubahan({ tahap }: { tahap: TahapAlur[] }) {
           <tbody>
             {hal.tampil.map((k) => {
               const t = tahapTerakhir(k);
-              const tutup = hak.tutup(k);
-              const ubah = k.perubahan!.status === "Diperbaiki" && izinUbah(k).boleh;
+              const tutup = pantau ? null : hak.tutup(k);
+              const ubah = !pantau && k.perubahan!.status === "Diperbaiki" && izinUbah(k).boleh;
               return (
                 <tr key={k.id}>
                   <td className="main">
@@ -181,7 +181,7 @@ export function TabelPerubahan({ tahap }: { tahap: TahapAlur[] }) {
                   </td>
                   <td className="full sel-aksi">
                     <div className="aksi-baris">
-                      {hak.buka(k) && (
+                      {!pantau && hak.buka(k) && (
                         <button type="button" className="btn acc sm" aria-label={`Buka tahap ${sebutTahap(t)} ${k.id}`} onClick={() => setAksi({ k, jenis: "buka" })}>
                           Buka tahap {sebutTahap(t)}
                         </button>

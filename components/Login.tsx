@@ -13,35 +13,61 @@ import { tahunBerjalan } from "@/lib/data";
 import { MENIT_DIAM } from "@/lib/sesiDiam";
 import { useStore } from "./StoreProvider";
 
+type Isian = "email" | "sandi";
+type Galat = { pesan: string; isian?: Isian };
+
+/** Kesalahan yang sudah terlihat tanpa bertanya ke server */
+function periksaIsian(email: string, sandi: string): Galat | null {
+  const e = email.trim();
+  if (!e && !sandi) return { pesan: "Isi email dan kata sandi terlebih dahulu", isian: "email" };
+  if (!e) return { pesan: "Isi email terlebih dahulu", isian: "email" };
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)) return { pesan: "Penulisan email belum benar. Contoh: nama@pipmakassar.ac.id", isian: "email" };
+  if (!sandi) return { pesan: "Isi kata sandi terlebih dahulu", isian: "sandi" };
+  return null;
+}
+
 export default function Login() {
   const { masuk, keluarOtomatis, toast } = useStore();
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [sandi, setSandi] = useState("");
   const [lihat, setLihat] = useState(false);
-  const [galat, setGalat] = useState<string | null>(null);
+  const [galat, setGalat] = useState<Galat | null>(null);
   const [sedang, setSedang] = useState(false);
   const emailRef = useRef<HTMLInputElement>(null);
+  const sandiRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => emailRef.current?.focus(), []);
+
+  /** Tampilkan pesannya di bawah kolom yang keliru dan pindahkan kursor ke sana */
+  const tolak = (g: Galat) => {
+    setGalat(g);
+    const x = g.isian === "email" ? emailRef.current : g.isian === "sandi" ? sandiRef.current : null;
+    x?.focus();
+    x?.select();
+  };
 
   const kirim = async (e: FormEvent) => {
     e.preventDefault();
     if (sedang) return;
-    if (!email.trim() || !sandi) {
-      setGalat("Isi email dan kata sandi terlebih dahulu");
-      return;
-    }
+    const salah = periksaIsian(email, sandi);
+    if (salah) return tolak(salah);
     setSedang(true);
     const hasil = await masuk(email, sandi);
     setSedang(false);
-    if (!hasil.ok) {
-      setGalat(hasil.pesan);
-      return;
-    }
+    if (!hasil.ok) return tolak(hasil);
     toast(`Selamat datang, ${hasil.nama}`);
     router.replace("/dashboard");
   };
+
+  const pesanGalat = (isian?: Isian) =>
+    galat && galat.isian === isian ? (
+      <p className="login-galat" role="alert" id="login-galat">
+        <Icon name="info" />
+        {galat.pesan}
+      </p>
+    ) : null;
+  const tanda = (isian: Isian) => (galat?.isian === isian ? ({ "aria-invalid": true, "aria-describedby": "login-galat" } as const) : {});
 
   return (
     <div className="login">
@@ -95,13 +121,16 @@ export default function Login() {
                   setGalat(null);
                 }}
                 placeholder="nama@pipmakassar.ac.id"
+                {...tanda("email")}
               />
             </label>
+            {pesanGalat("email")}
 
             <label className="login-field">
               <span>Kata sandi</span>
               <span className="login-sandi">
                 <input
+                  ref={sandiRef}
                   type={lihat ? "text" : "password"}
                   autoComplete="current-password"
                   value={sandi}
@@ -110,6 +139,7 @@ export default function Login() {
                     setGalat(null);
                   }}
                   placeholder="Kata sandi"
+                  {...tanda("sandi")}
                 />
                 <button type="button" onClick={() => setLihat((v) => !v)} aria-label={lihat ? "Sembunyikan kata sandi" : "Tampilkan kata sandi"} title={lihat ? "Sembunyikan" : "Tampilkan"}>
                   <Icon name={lihat ? "eyeOff" : "eye"} />
@@ -117,12 +147,8 @@ export default function Login() {
               </span>
             </label>
 
-            {galat && (
-              <p className="login-galat" role="alert">
-                <Icon name="info" />
-                {galat}
-              </p>
-            )}
+            {pesanGalat("sandi")}
+            {pesanGalat()}
 
             <button type="submit" className="btn acc login-btn" disabled={sedang} aria-busy={sedang}>
               {sedang ? "Memeriksa…" : "Masuk"}

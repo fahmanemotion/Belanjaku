@@ -41,7 +41,7 @@ perjadin & invoice ───────────────────┘ 
 
 | Tahap | Yang terjadi | Dikerjakan |
 | --- | --- | --- |
-| **Belanja** | Semua kegiatan masuk dari sini, dua tabel: *Pengadaan* (Kwitansi & SPK, divalidasi Pejabat Pengadaan dan PPK) dan *Honor, Gaji, Perjadin & Invoice*. Bendahara & Operator Pencairan hanya melihat tabel kedua, tanpa pilihan tab | Operator Pengadaan, PPK, Pejabat Pengadaan; bendahara & Operator Pencairan |
+| **Belanja** | Semua kegiatan masuk dari sini, dua tabel: *Pengadaan* (Kwitansi & SPK, divalidasi Pejabat Pengadaan dan PPK) dan *Honor, Gaji, Perjadin & Invoice*. Operator Pengadaan langsung melihat tabel pertama (sejak v134), bendahara & Operator Pencairan langsung melihat tabel kedua, tanpa pilihan tab | Operator Pengadaan, PPK, Pejabat Pengadaan; bendahara & Operator Pencairan |
 | **Validasi** | *Daftar Dokumen*: dokumen asli dicek **sudah disetor ke keuangan** dan **isinya sesuai** dengan data di aplikasi. Yang sesuai masuk Pajak, yang tidak sesuai dikembalikan dengan alasannya | Validator Dokumen, bendahara |
 | **Pajak** | *Daftar Belanja* (bruto) dihitung lalu **divalidasi**; potongannya dikunci, lalu langsung masuk *Blj Sdh Hitung Pajak* dan Pencairan. *Rekap Pajak* & *Riwayat Rekap Pajak* = catatan bendahara, pajak yang belum & sudah dibayar | Operator Pajak |
 | **Pencairan** | Hanya yang pajaknya sudah divalidasi, dibayarkan sebesar **netto**. **RM dicairkan otomatis** begitu pajaknya divalidasi | Operator Pencairan, bendahara |
@@ -557,6 +557,7 @@ barunya di-push:
 - `20261231170000_bendahara_validasi_dokumen.sql` (v130): izin `dokumen.validasi` juga untuk kedua bendahara.
 - `20261231180000_batal_bayar_pajak.sql` (v132): RPC `batal_bayar_pajak`, mengeluarkan satu kegiatan dari rekap pajaknya.
 - `20261231190000_batas_hps_spk.sql` (v133): **HPS SPK di atas Rp500 juta (BLU) / Rp200 juta (RM) ditolak**. Data tidak berubah. Aman dijalankan ulang.
+- `20261231200000_pesan_masuk_jelas.sql` (v134): RPC `periksa_email_masuk`, satu-satunya fungsi yang boleh dipanggil sebelum masuk. Data tidak berubah. Aman dijalankan ulang.
 - `20261230260000_jenis_pekerjaan_spk.sql` (v104): `simpan_nota_dinas_kontrak` menerima `jnsPkr` (BRG / KONST). Jalankan sebelum menerbitkan versinya.
   Aman dijalankan ulang; paket yang sudah ada tidak berubah.
 
@@ -621,7 +622,7 @@ Font (Bricolage Grotesque, Onest, JetBrains Mono) dimuat dari Google Fonts; tanp
 | Bendahara Pengeluaran | boleh banyak | Semua kecuali Pengguna | **Belanja, Validasi, Pajak, Pencairan dan Pengesahan**: catat honorarium, gaji, remunerasi, perjadin & invoice di menu Belanja; validasi dokumen asli dan pajak, cairkan, sahkan; buka tahapnya bila ada pengajuan perubahan; kelola **Referensi → Nominatif Pegawai & Narasumber** |
 | Bendahara Pengeluaran Pembantu | boleh banyak | Semua kecuali Pengguna | Sama dengan Bendahara Pengeluaran |
 | Perencanaan | boleh banyak | Dashboard, Perencanaan, Belanja, Validasi, Pajak, Aktivitas, Pencairan, Pengesahan, Referensi | **Isi target penarikan dana** per jenis belanja per bulan (Halaman III DIPA) di menu Perencanaan; **upload FA Detail**; selebihnya memantau |
-| Operator Pengadaan | boleh banyak | Dashboard, Kwitansi, Kontrak, Belanja, Aktivitas, Referensi | Kerjakan **semua dokumen Kwitansi & Kontrak**, RM maupun BLU menurut tabel yang dibuka, untuk **unit kerja mana pun**; perbaiki yang dikembalikan; tidak bisa memvalidasi; melihat aktivitas semua dokumen belanja & pengadaan |
+| Operator Pengadaan | boleh banyak | Dashboard, Kwitansi, Kontrak, Belanja, Aktivitas, Pencairan, Pengesahan, Referensi | Kerjakan **semua dokumen Kwitansi & Kontrak**, RM maupun BLU menurut tabel yang dibuka, untuk **unit kerja mana pun**; perbaiki yang dikembalikan; tidak bisa memvalidasi; melihat aktivitas semua dokumen belanja & pengadaan; menu **Pencairan & Pengesahan hanya untuk memantau** (sejak v134, `hanyaPantau` di `lib/akses.ts`) |
 | Operator Pencairan | **1 akun aktif** | Semua kecuali Pengguna | Membantu bendahara. Catat honorarium, gaji, remunerasi, perjadin & invoice di menu **Belanja**; **Pencairan**: centang kegiatan → Cairkan, buka tahap Pencairan bila ada pengajuan perubahan; kelola **Referensi → Nominatif Pegawai & Narasumber** |
 | Operator Pengesahan | **1 akun aktif** | Semua kecuali Pengguna | Membantu bendahara. **Pengesahan**: centang kegiatan yang sudah dicairkan → Sahkan; buka tahap Pengesahan bila ada pengajuan perubahan |
 | Validator Dokumen | boleh banyak | Semua kecuali Pengguna | **Validasi**: tandai dokumen asli yang sudah disetor ke keuangan, cocokkan dengan data di aplikasi, lalu **validasi** atau kembalikan; buka tahap Validasi Dokumen bila ada pengajuan perubahan |
@@ -637,6 +638,9 @@ Font (Bricolage Grotesque, Onest, JetBrains Mono) dimuat dari Google Fonts; tanp
   dan dipakai RLS serta fungsi RPC. Bila pembagian tugas berubah, ubah **keduanya**.
 - **Daftar pengguna** (sejak v95) berupa tabel: Pengguna, Peran, NIP & Pangkat, Kata Sandi, Status, Aksi; disaring lewat combobox peran (dengan jumlah
   akunnya) dan status, serta pencarian nama, email, atau NIP. Tugas peran tampil di atas tabel saat satu peran dipilih.
+- **Pesan salah di halaman masuk** (sejak v134) tampil di bawah kolom yang keliru: *Email ini tidak terdaftar* atau *Kata sandi salah*. Supabase Auth
+  tidak membedakan keduanya, jadi setelah ditolak halaman masuk bertanya lewat RPC `periksa_email_masuk` (hanya ya/tidak, paling banyak 20 kali per
+  15 menit dan 100 kali per 24 jam untuk seluruh aplikasi). Lewat dari itu pesannya kembali *Email atau kata sandi salah*.
 - Kata sandi pengguna dikelola Administrator di modul **Pengguna**:
   - **Ubah** (ikon gembok): ketik kata sandi baru atau pakai yang acak (mis. `Lq7T-JPkh-B7Ps`). Bila dicentang
     *Wajib membuat kata sandi baru saat masuk berikutnya*, pengguna harus membuat kata sandi baru sebelum bisa

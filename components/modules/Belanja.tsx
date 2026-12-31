@@ -44,7 +44,7 @@ import {
   useHalaman,
   type Tone,
 } from "@/components/ui";
-import { adalahPp, adalahPpk, cairOtomatis, diTahun, menungguDi, sebutSetor, type Dana } from "@/lib/data";
+import { adalahOperator, adalahPp, adalahPpk, cairOtomatis, diTahun, menungguDi, sebutSetor, type Dana } from "@/lib/data";
 import { rupiah, rupiahSingkat, tanggal } from "@/lib/format";
 import { NAMA_POSISI, TAHAP, TAHAP_KONTRAK, dataPejabat, dokumenTahap, kurangPejabat, nilaiPaket, posisiPaket, type Posisi } from "@/lib/pengadaan";
 import { kelompokSpk, sampaiTahap, type BarisBelanja, type KetikanDokumen } from "@/lib/satuBaris";
@@ -82,8 +82,10 @@ export default function Belanja() {
   const bisaLangsung = boleh("belanja.langsung");
   /** kedua bendahara & Operator Pencairan tidak mengerjakan pengadaan: tanpa tab, langsung ke tabel yang mereka catat */
   const hanyaLangsung = bisaLangsung && !hakKw.bisaPpk && !hakKw.bisaPp;
+  /** Operator Pengadaan tidak mencatat honor dkk.: tanpa tab, langsung ke tabel Pengadaan */
+  const hanyaPengadaan = adalahOperator(penggunaAktif.peran);
   const [tabDipilih, setTabel] = useState<Tabel>("pengadaan");
-  const tabel: Tabel = hanyaLangsung ? "langsung" : tabDipilih;
+  const tabel: Tabel = hanyaLangsung ? "langsung" : hanyaPengadaan ? "pengadaan" : tabDipilih;
   const [catat, setCatat] = useState(false);
   /** baris isian: `ke` bertambah supaya barisnya kosong lagi setelah disimpan */
   const [isian, setIsian] = useState<{ ke: number; unit: string; baris?: BarisBelanja; lanjut?: { id: string; bawaan?: KetikanDokumen } }>({ ke: 0, unit: "" });
@@ -226,7 +228,7 @@ export default function Belanja() {
   const nilaiLangsung = (xs: Kegiatan[]) => xs.reduce((s, k) => s + k.nilai, 0);
   const infoDana = (d: Dana) => {
     const xs = hanyaLangsung ? [] : paket.filter((p) => p.dana === d);
-    const ys = langsung.filter((k) => k.dana === d);
+    const ys = hanyaPengadaan ? [] : langsung.filter((k) => k.dana === d);
     return `${xs.length + ys.length} kegiatan · ${rupiahSingkat(nilai(xs) + nilaiLangsung(ys))}`;
   };
   const langsungDana = langsung.filter((k) => k.dana === dana);
@@ -316,7 +318,7 @@ export default function Belanja() {
 
       <TabelPerubahan tahap={["Validasi", "Belanja"]} />
 
-      {!hanyaLangsung && (
+      {!hanyaLangsung && !hanyaPengadaan && (
         <div className="tab-tampilan" role="group" aria-label="Tabel belanja">
           <button type="button" className={tabel === "pengadaan" ? "on" : ""} aria-pressed={tabel === "pengadaan"} onClick={() => setTabel("pengadaan")}>
             <Icon name="cart" />

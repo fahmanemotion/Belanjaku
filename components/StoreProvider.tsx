@@ -105,7 +105,8 @@ export interface IzinUbah {
   alasan?: string;
 }
 
-type Hasil = { ok: true; nama?: string } | { ok: false; pesan: string };
+/** isian: kolom halaman masuk yang keliru, bila diketahui */
+type Hasil = { ok: true; nama?: string } | { ok: false; pesan: string; isian?: "email" | "sandi" };
 
 /* ---------- Isian tahap pengadaan (dikirim ke RPC simpan_*) ---------- */
 export interface IsianNotaDinas {
@@ -380,10 +381,24 @@ const REFERENSI_KOSONG: Referensi = { akun: [], unit: [], penyedia: [], pegawai:
 function pesanLogin(e: { message: string; status?: number; code?: string }): string {
   const m = e.message ?? "";
   if (e.code === "user_banned" || /banned/i.test(m)) return "Akun ini nonaktif. Hubungi Administrator.";
-  if (/Invalid login credentials/i.test(m)) return "Email atau kata sandi salah";
   if (/Email not confirmed/i.test(m)) return "Email belum dikonfirmasi. Hubungi Administrator.";
   if (e.status === 429 || /rate limit|too many/i.test(m)) return "Terlalu banyak percobaan masuk. Tunggu beberapa menit lalu coba lagi.";
   return pesanGalat(e);
+}
+
+/**
+ * Masuk ditolak: emailnya atau kata sandinya yang keliru? Supabase Auth menjawab sama untuk keduanya, jadi ditanyakan ke database.
+ * Pertanyaannya dibatasi (lihat periksa_email_masuk); bila tidak terjawab, pesannya kembali umum.
+ */
+async function sebabDitolak(sb: ReturnType<typeof supabase>, email: string): Promise<{ pesan: string; isian?: "email" | "sandi" }> {
+  try {
+    const { data } = await sb.rpc("periksa_email_masuk", { p_email: email });
+    if (data === false) return { pesan: "Email ini tidak terdaftar. Periksa lagi ejaannya.", isian: "email" };
+    if (data === true) return { pesan: "Kata sandi salah. Perhatikan huruf besar dan kecilnya.", isian: "sandi" };
+  } catch {
+    /* jaringan terputus: pesan umum saja */
+  }
+  return { pesan: "Email atau kata sandi salah" };
 }
 
 export default function StoreProvider({ children }: { children: ReactNode }) {
@@ -710,7 +725,9 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
 
   const masuk: StoreValue["masuk"] = async (email, sandi) => {
     const sb = supabase();
-    const { data, error } = await sb.auth.signInWithPassword({ email: email.trim().toLowerCase(), password: sandi });
+    const alamat = email.trim().toLowerCase();
+    const { data, error } = await sb.auth.signInWithPassword({ email: alamat, password: sandi });
+    if (error && /Invalid login credentials/i.test(error.message)) return { ok: false, ...(await sebabDitolak(sb, alamat)) };
     if (error || !data.user) return { ok: false, pesan: pesanLogin(error ?? { message: "Gagal masuk" }) };
     tandaiAktif();
     setKeluarOtomatis(false);

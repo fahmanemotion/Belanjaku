@@ -689,6 +689,8 @@ button.me:hover, button.me.buka { box-shadow: 0 0 0 2px color-mix(in srgb, var(-
 .login-field { display: grid; gap: 6px; font-size: 12.5px; font-weight: 600; color: var(--muted); }
 .login-field input { border: 1px solid var(--line); background: var(--sub); border-radius: 12px; padding: 12px 14px; font-size: 14.5px; font-weight: 500; color: var(--ink); width: 100%; }
 .login-field input:focus { outline: none; border-color: var(--accent); background: var(--panel); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 16%, transparent); }
+.login-field input[aria-invalid="true"] { border-color: var(--bad); }
+.login-field input[aria-invalid="true"]:focus { border-color: var(--bad); box-shadow: 0 0 0 3px color-mix(in srgb, var(--bad) 16%, transparent); }
 .login-sandi, .isian-sandi { position: relative; display: block; }
 .login-sandi input, .form .isian-sandi input { padding-right: 48px; }
 .login-sandi button, .isian-sandi button { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; color: var(--muted); }
@@ -2542,6 +2544,7 @@ button.doc-chip:hover { background: color-mix(in srgb, var(--accent) 10%, var(--
   .tabel-kegiatan.tabel-netto td { padding-left: 0; padding-right: 0; }
   .tabel-perubahan td.main, .tabel-perubahan td.sel-aksi { min-width: 0; }
   .tabel-perubahan td[data-label="Yang Harus Diubah"] { max-width: none; }
+  .tabel-perubahan .st { white-space: normal; align-items: baseline; }
   .tabel-perubahan .aksi-baris { justify-content: flex-start; }
 }
 

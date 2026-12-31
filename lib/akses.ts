@@ -11,7 +11,8 @@
  *   Pejabat Pengadaan RM / BLU : Pengadaan — Surat Pesanan ke penyedia & Nota Pembelian, sesuai sumber dana — boleh banyak akun
  *                         Kontrak (SPK) — Undangan, Penawaran, Evaluasi & BAHPL; PPK: Nota Dinas, SPK, Serah Terima, Pembayaran
  *   Operator Pengadaan  : mengerjakan SEMUA dokumen Kwitansi & Kontrak (bagian PPK maupun Pejabat Pengadaan), RM maupun BLU menurut
- *                         tabel yang dibuka, unit kerja mana pun — boleh banyak akun. PPK & Pejabat Pengadaan tetap bisa mengerjakannya sendiri
+ *                         tabel yang dibuka, unit kerja mana pun — boleh banyak akun. PPK & Pejabat Pengadaan tetap bisa mengerjakannya sendiri.
+ *                         Di menu Belanja langsung melihat tabel Pengadaan, tanpa tab Honor. Menu Pencairan & Pengesahan hanya untuk memantau
  *   Menu Belanja        : satu baris isian untuk satu kegiatan (Operator Pengadaan & Administrator, karena mengisi bagian PPK dan
  *                         Pejabat Pengadaan sekaligus), daftar Menunggu HPS, dan tabel semua paket Kwitansi & SPK. Semua peran melihat;
  *                         tahap berikutnya dikerjakan menurut izin pengadaan.ppk / pengadaan.pp / pengadaan.validasi
@@ -112,7 +113,7 @@ export const AKSES: Record<Peran, AturanPeran> = {
     tugas: "Isi target penarikan dana per jenis belanja per bulan (Hal. III DIPA) dan unggah FA Detail SAKTI",
   },
   "Operator Pengadaan": {
-    modul: ["dashboard", "pengadaan", "kontrak", "belanja", "aktivitas", "referensi"],
+    modul: ["dashboard", "pengadaan", "kontrak", "belanja", "aktivitas", "pencairan", "pengesahan", "referensi"],
     izin: ["belanja.buat", "belanja.lihatSemua", "pengadaan.ppk", "pengadaan.pp"],
     tugas: "Kerjakan semua dokumen Kwitansi & Kontrak, RM maupun BLU, untuk divalidasi PPK & Pejabat Pengadaan",
   },
@@ -180,6 +181,10 @@ export const AKSES: Record<Peran, AturanPeran> = {
  */
 export const MODUL_DISEMBUNYIKAN: readonly Modul[] = ["pengadaan", "kontrak"];
 export const modulTersembunyi = (modul: Modul) => MODUL_DISEMBUNYIKAN.includes(modul);
+
+/** Menu yang hanya dipantau peran ini: tanpa tombol mengajukan, menghentikan, atau membuka perubahan. Pengajuannya tetap lewat menu Belanja */
+const HANYA_PANTAU: Partial<Record<Peran, readonly Modul[]>> = { "Operator Pengadaan": ["pencairan", "pengesahan"] };
+export const hanyaPantau = (peran: Peran, modul: Modul) => HANYA_PANTAU[peran]?.includes(modul) ?? false;
 
 export const bolehModul = (peran: Peran, modul: Modul) => !modulTersembunyi(modul) && (AKSES[peran]?.modul.includes(modul) ?? false);
 export const bolehIzin = (peran: Peran, izin: Izin) => AKSES[peran]?.izin.includes(izin) ?? false;

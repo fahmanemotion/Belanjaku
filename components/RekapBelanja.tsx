@@ -37,7 +37,7 @@ import { usePajak } from "@/components/usePajak";
 import { useMakBelumAda } from "@/components/usePokTahun";
 import TombolUnduhRekap from "@/components/UnduhRekap";
 import { Badge, BadgeDana, DiTabelLain, EmptyRow, Field, Modal, PageHead, Paginasi, PilihDana, Saring, SearchBox, Status, useHalaman, type Tone } from "@/components/ui";
-import type { Izin } from "@/lib/akses";
+import { hanyaPantau, type Izin } from "@/lib/akses";
 import {
   BULAN_12,
   DAFTAR_DANA,
@@ -96,7 +96,7 @@ interface Konfig {
 const KONFIG: Record<JenisRekap, Konfig> = {
   pencairan: {
     judul: "Pencairan",
-    subjudul: "Kegiatan yang pajaknya sudah divalidasi, dibayarkan sebesar nilai netto. Centang kegiatan, lalu cairkan sekaligus.",
+    subjudul: "Kegiatan yang pajaknya sudah divalidasi, dibayarkan sebesar nilai netto.",
     izin: "pencairan.rekap",
     ikon: "wallet",
     tombol: "Cairkan",
@@ -114,7 +114,7 @@ const KONFIG: Record<JenisRekap, Konfig> = {
   },
   pengesahan: {
     judul: "Pengesahan",
-    subjudul: "Kegiatan yang sudah dicairkan dan menunggu disahkan (belanja RM masuk langsung setelah pajaknya divalidasi). Centang kegiatan, lalu sahkan sekaligus.",
+    subjudul: "Kegiatan yang sudah dicairkan dan menunggu disahkan (belanja RM masuk langsung setelah pajaknya divalidasi).",
     izin: "pengesahan.sahkan",
     ikon: "stamp",
     tombol: "Sahkan",
@@ -144,7 +144,7 @@ const lawan = (d: Dana): Dana => (d === "RM" ? "BLU" : "RM");
 export default function RekapBelanja({ jenis }: { jenis: JenisRekap }) {
   const K = KONFIG[jenis];
   const cair = jenis === "pencairan";
-  const { kegiatan: kegiatanSemua, rekap, boleh, danaAktif: dana, pilihDana, tahunAktif: tahun } = useStore();
+  const { kegiatan: kegiatanSemua, rekap, boleh, penggunaAktif, danaAktif: dana, pilihDana, tahunAktif: tahun } = useStore();
   // Pencairan: Operator Pencairan; Pengesahan: Operator Pengesahan; Bendahara Pengeluaran (& Pembantu) dan Administrator: keduanya
   const bisa = boleh(K.izin);
   const { potongan } = usePajak();
@@ -253,7 +253,7 @@ export default function RekapBelanja({ jenis }: { jenis: JenisRekap }) {
     <>
       <PageHead
         title={K.judul}
-        subtitle={K.subjudul}
+        subtitle={bisa ? `${K.subjudul} Centang kegiatan, lalu ${K.tombol.toLowerCase()} sekaligus.` : K.subjudul}
         actions={
           <>
             {/* tahun & Download selalu di ujung kanan, sama dengan menu Belanja */}
@@ -277,7 +277,7 @@ export default function RekapBelanja({ jenis }: { jenis: JenisRekap }) {
         ))}
       </div>
 
-      <TabelPerubahan tahap={[tujuan]} />
+      <TabelPerubahan tahap={[tujuan]} pantau={hanyaPantau(penggunaAktif.peran, jenis)} />
 
       {/* Pindah tabel: Daftar (belum diproses) ⇄ Riwayat (sudah diproses) */}
       <div className="tab-tampilan" role="group" aria-label={`Tabel ${K.judul.toLowerCase()}`}>
@@ -574,7 +574,7 @@ function DaftarRekap({
                       <TandaPerubahan k={k} />
                       {/* baris bisa diklik, jadi klik di ikon ditahan */}
                       <span className="ikon-aksi aksi-langsung" onClick={(e) => e.stopPropagation()}>
-                        <TombolPerubahan k={k} />
+                        {!hanyaPantau(penggunaAktif.peran, jenis) && <TombolPerubahan k={k} />}
                         <TombolCetak k={k} onClick={() => setDicetak(k)} />
                       </span>
                     </td>
@@ -1649,7 +1649,7 @@ function DetailRekap({
 }) {
   const K = KONFIG[jenis];
   const cair = jenis === "pencairan";
-  const { infoPengguna, rekap } = useStore();
+  const { infoPengguna, penggunaAktif, rekap } = useStore();
   const [dicetak, setDicetak] = useState<Kegiatan | null>(null);
   const { potongan } = usePajak();
   const pajak = jumlah(dok.map(potongan));
@@ -1781,7 +1781,7 @@ function DetailRekap({
                     )}
                     <TandaPerubahan k={k} />
                     <span className="ikon-aksi aksi-langsung">
-                      <TombolPerubahan k={k} />
+                      {!hanyaPantau(penggunaAktif.peran, jenis) && <TombolPerubahan k={k} />}
                       <TombolCetak k={k} onClick={() => setDicetak(k)} />
                     </span>
                   </td>
