@@ -54,18 +54,12 @@ export const INFO_PPH: Record<JenisPph, { untuk: string; tarif: { persen: number
   },
   "PPh 22": {
     untuk: "pengadaan barang",
-    tarif: [
-      { persen: 1.5, ket: "pembelian barang" },
-      { persen: 3, ket: "penyedia tanpa NPWP" },
-    ],
+    tarif: [{ persen: 1.5, ket: "pembelian barang" }],
     catatan: "Tidak dipungut untuk BBM, gas, pelumas, benda pos, air, listrik, dan belanja dengan kartu kredit pemerintah: pilih Tanpa PPh.",
   },
   "PPh 23": {
     untuk: "pemeliharaan & jasa",
-    tarif: [
-      { persen: 2, ket: "pemeliharaan & jasa lain" },
-      { persen: 4, ket: "penyedia tanpa NPWP" },
-    ],
+    tarif: [{ persen: 2, ket: "pemeliharaan & jasa lain" }],
     catatan: "Dihitung dari nilai jasanya. Bahan dengan faktur sendiri boleh dikeluarkan (tulis dalam rupiah).",
   },
   "PPh 4(2)": {
