@@ -3,7 +3,8 @@
 /**
  * Riwayat Rekap Pajak (menu Pajak): pajak yang sudah dibayar, satu baris untuk satu rekap (PJK-2026-0001) yang terbentuk saat "Bayar Pajak".
  * Baris diklik → daftar kegiatan di dalamnya. Tanggal bayar, No. billing / NTPN & catatannya bisa dilengkapi (izin pajak.kelola).
- * Kegiatan keluar dari rekapnya hanya bila tahap Pajak dibuka lewat pengajuan perubahan; rekap yang kosong hilang sendiri.
+ * Kegiatan yang salah dilepas satu per satu lewat tombol Batal (v132): kembali ke Rekap Pajak, hitungan pajak & Pencairannya tetap.
+ * Kegiatan juga keluar bila tahap Pajak dibuka lewat pengajuan perubahan. Rekap yang tidak berisi lagi hilang sendiri.
  */
 import { useState } from "react";
 import Icon from "@/components/Icon";
@@ -11,7 +12,7 @@ import { KepalaKegiatan, SelKegiatan, kolomKegiatan } from "@/components/KolomKe
 import { TandaPerubahan, TombolPerubahan } from "@/components/Perubahan";
 import { RincianPajak, namaBulan, pajakBaris, perJenisPajak, useIsianBayar, type Baris } from "@/components/RekapPajak";
 import { useStore } from "@/components/StoreProvider";
-import { DiTabelLain, EmptyRow, Modal, Paginasi, Saring, SearchBox, Status, useHalaman } from "@/components/ui";
+import { DiTabelLain, EmptyRow, Field, Modal, Paginasi, Saring, SearchBox, Status, useHalaman } from "@/components/ui";
 import type { Dana } from "@/lib/data";
 import { rupiah, tanggal, tanggalJam } from "@/lib/format";
 import type { RekapPajak } from "@/lib/types";
@@ -197,6 +198,9 @@ const DEPAN = kolomKegiatan(true) - 1;
 function IsiRekap({ r, isi, bisa, onKembali, onUbah }: RekapBayar & { bisa: boolean; onKembali: () => void; onUbah: () => void }) {
   const { infoPengguna } = useStore();
   const hal = useHalaman(isi, r.nomor);
+  /** kegiatan yang tanda bayarnya akan dibatalkan */
+  const [salah, setSalah] = useState<string | null>(null);
+  const dibatalkan = isi.find((b) => b.k.id === salah);
   return (
     <>
       <div className="kembali-rekap">
@@ -271,7 +275,12 @@ function IsiRekap({ r, isi, bisa, onKembali, onUbah }: RekapBayar & { bisa: bool
                     </span>
                   </td>
                   <td className="full sel-aksi">
-                    <div className="aksi-baris">
+                    <div className="aksi-baris aksi-sebaris">
+                      {bisa && !k.perubahan && (
+                        <button type="button" className="btn soft sm" aria-label={`Batalkan bayar pajak ${k.id}`} title="Salah masuk rekap: keluarkan kegiatan ini saja" onClick={() => setSalah(k.id)}>
+                          Batal
+                        </button>
+                      )}
                       <div className="ikon-aksi">
                         <TombolPerubahan k={k} />
                       </div>
@@ -291,7 +300,49 @@ function IsiRekap({ r, isi, bisa, onKembali, onUbah }: RekapBayar & { bisa: bool
         </div>
         <Paginasi halaman={hal.halaman} jumlahHalaman={hal.jumlahHalaman} total={isi.length} ukuran={hal.ukuran} satuan="kegiatan" onPindah={hal.pindah} />
       </section>
+      {dibatalkan && <KonfirmasiBatal r={r} isi={isi} b={dibatalkan} onClose={() => setSalah(null)} />}
     </>
+  );
+}
+
+/** Melepas tanda bayar satu kegiatan yang salah; kegiatan lain di rekapnya tetap */
+function KonfirmasiBatal({ r, isi, b: { k, h }, onClose }: RekapBayar & { b: Baris; onClose: () => void }) {
+  const { batalBayarPajak, toast } = useStore();
+  const [alasan, setAlasan] = useState("");
+  const sisa = isi.filter((x) => x.k.id !== k.id);
+  return (
+    <Modal
+      title={`Batalkan bayar pajak ${k.id}?`}
+      description="Hanya kegiatan ini yang kembali ke Rekap Pajak sebagai belum dibayar. Hitungan pajak dan Pencairannya tidak berubah."
+      submitLabel="Batalkan bayar"
+      tutup="Tidak jadi"
+      bahaya
+      onSubmit={async () => {
+        if (!(await batalBayarPajak(r.nomor, k.id, alasan))) return;
+        toast(`${k.id} kembali ke Rekap Pajak, belum dibayar`);
+        onClose();
+      }}
+      onClose={onClose}
+    >
+      <div className="full ringkas" aria-label="Akibat pembatalan">
+        <div>
+          <span>{k.uraian}</span>
+          <b className="num">{rupiah(h.pajak)}</b>
+        </div>
+        <div className="total">
+          <span>{sisa.length ? `Sisa ${r.nomor}: ${sisa.length} kegiatan` : `${r.nomor} ikut hilang karena tidak berisi lagi`}</span>
+          <b className="num">{rupiah(pajakBaris(sisa))}</b>
+        </div>
+      </div>
+      {r.referensi && sisa.length > 0 && (
+        <p className="peringatan-isian">
+          No. billing / NTPN rekap ini sudah diisi ({r.referensi}). Pastikan total sisanya sama dengan yang disetor.
+        </p>
+      )}
+      <Field label="Alasan (opsional)" full>
+        <input value={alasan} maxLength={500} onChange={(e) => setAlasan(e.target.value)} placeholder="mis. Salah centang" />
+      </Field>
+    </Modal>
   );
 }
 

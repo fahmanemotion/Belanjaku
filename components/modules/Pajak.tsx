@@ -2,10 +2,10 @@
 
 /**
  * Modul Pajak — antara Validasi dan Pencairan, empat tabel per sumber dana (RM | BLU). Perjadin tidak masuk.
- *  - Daftar Kegiatan: semua kegiatan yang dokumen aslinya sudah divalidasi beserta nilai brutonya. Operator Pajak memeriksa hitungannya (ikon pensil:
+ *  - Daftar Belanja: semua kegiatan yang dokumen aslinya sudah divalidasi beserta nilai brutonya. Operator Pajak memeriksa hitungannya (ikon pensil:
  *    jendela Atur pajak kegiatan, sudah terisi menurut aturan), mencentang, lalu Validasi. Sejak itu nilai & pajaknya terkunci dan
  *    kegiatannya maju ke Pencairan (RM dicairkan otomatis, jadi langsung ke Pengesahan).
- *  - Riwayat Pajak: semua yang sudah divalidasi.
+ *  - Blj Sdh Hitung Pajak: semua yang sudah divalidasi.
  *  - Rekap Pajak & Riwayat Rekap Pajak: catatan bendahara, pajak yang belum dibayar dan rekap yang sudah dibayar (components/RekapPajak.tsx,
  *    components/RiwayatRekapPajak.tsx). Hanya penanda, tidak menahan Pencairan.
  * Hitungan & dasar hukumnya ada di lib/pajak.ts. Mengatur dan memvalidasi hanya untuk izin pajak.kelola; peran lain melihat.
@@ -124,12 +124,12 @@ export default function Pajak() {
 
       <TabelPerubahan tahap={["Pajak"]} />
 
-      {/* Pindah tabel: Daftar Kegiatan (belum divalidasi) → Riwayat Pajak (sudah divalidasi); Rekap Pajak (belum dibayar) → Riwayat Rekap Pajak */}
+      {/* Pindah tabel: Daftar Belanja (belum divalidasi) → Blj Sdh Hitung Pajak (sudah divalidasi); Rekap Pajak (belum dibayar) → Riwayat Rekap Pajak */}
       <div className="tab-tampilan empat" role="group" aria-label="Tabel pajak">
         {(
           [
-            { id: "daftar", ikon: "percent", judul: `Daftar Kegiatan ${dana}`, ket: `${tunggu.length} menunggu validasi · bruto ${rupiahSingkat(bruto(tunggu))}`, n: tunggu.length },
-            { id: "riwayat", ikon: "history", judul: `Riwayat Pajak ${dana}`, ket: `${riwayat.length} sudah divalidasi · bruto ${rupiahSingkat(bruto(riwayat))}`, n: 0 },
+            { id: "daftar", ikon: "percent", judul: `Daftar Belanja ${dana}`, ket: `${tunggu.length} menunggu validasi · bruto ${rupiahSingkat(bruto(tunggu))}`, n: tunggu.length },
+            { id: "riwayat", ikon: "history", judul: `Blj Sdh Hitung Pajak ${dana}`, ket: `${riwayat.length} sudah divalidasi · bruto ${rupiahSingkat(bruto(riwayat))}`, n: 0 },
             { id: "rekap", ikon: "wallet", judul: `Rekap Pajak ${dana}`, ket: `${belumBayar.length} belum dibayar · ${rupiahSingkat(pajakBaris(belumBayar))}`, n: belumBayar.length },
             { id: "dibayar", ikon: "check", judul: `Riwayat Rekap Pajak ${dana}`, ket: `${dibayar.length} rekap dibayar · ${rupiahSingkat(totalRekap(dibayar))}`, n: 0 },
           ] as const
@@ -152,7 +152,7 @@ export default function Pajak() {
       </div>
       <p className="note tab-catatan">
         {tampilan === "daftar"
-          ? `Kegiatan yang divalidasi langsung masuk Riwayat Pajak dan ${dana === "RM" ? "Pengesahan (RM dicairkan otomatis)" : "Daftar Pencairan"}.`
+          ? `Kegiatan yang divalidasi langsung masuk Blj Sdh Hitung Pajak dan ${dana === "RM" ? "Pengesahan (RM dicairkan otomatis)" : "Daftar Pencairan"}.`
           : tampilan === "riwayat"
             ? "Semua kegiatan yang pajaknya sudah divalidasi, termasuk yang tidak dipotong."
             : tampilan === "rekap"
@@ -161,7 +161,7 @@ export default function Pajak() {
       </p>
 
       {tampilan === "daftar" ? (
-        <DaftarKegiatan key={`d${dana}${tahun}`} baris={tunggu} barisLain={didana(menunggu, lain)} cocokCari={cari} />
+        <DaftarBelanja key={`d${dana}${tahun}`} baris={tunggu} barisLain={didana(menunggu, lain)} cocokCari={cari} />
       ) : tampilan === "dibayar" ? (
         <RiwayatRekapPajak key={`b${dana}${tahun}`} daftar={dibayar} daftarLain={rekapDana(lain)} />
       ) : (
@@ -178,8 +178,8 @@ export default function Pajak() {
   );
 }
 
-/* ---------- Daftar Kegiatan: nilai bruto semua kegiatan yang masuk, dihitung lalu divalidasi ---------- */
-function DaftarKegiatan({ baris, barisLain, cocokCari }: IsiTabel) {
+/* ---------- Daftar Belanja: nilai bruto semua kegiatan yang masuk, dihitung lalu divalidasi ---------- */
+function DaftarBelanja({ baris, barisLain, cocokCari }: IsiTabel) {
   const { danaAktif: dana, pilihDana, tahunAktif: tahun, penggunaAktif, boleh } = useStore();
   const { aturan, keterangan } = usePajak();
   const [jenis, setJenis] = useState<JenisDokumen | "Semua">("Semua");
@@ -220,10 +220,10 @@ function DaftarKegiatan({ baris, barisLain, cocokCari }: IsiTabel) {
   const kolom = kolomKegiatan(true) + 3 + (bisa ? 1 : 0);
 
   return (
-    <section className="panel ada-paginasi" ref={hal.ref} aria-label={`Daftar kegiatan ${dana}`}>
+    <section className="panel ada-paginasi" ref={hal.ref} aria-label={`Daftar Belanja ${dana}`}>
       <div className="ph">
         <div>
-          <h3>Daftar Kegiatan {dana}</h3>
+          <h3>Daftar Belanja {dana}</h3>
           <p className="sub">
             {tampil.length} kegiatan menunggu validasi pajak · bruto {rupiah(bruto(tampil))}
           </p>

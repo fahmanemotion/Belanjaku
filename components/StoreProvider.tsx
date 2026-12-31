@@ -219,6 +219,8 @@ interface StoreValue {
   buatRekapPajak: (ids: string[], total: number, isian: IsianBayarPajak) => Promise<RekapPajak | null>;
   /** melengkapi tanggal bayar, kode billing / NTPN & catatan; false bila gagal */
   ubahRekapPajak: (nomor: string, isian: IsianBayarPajak) => Promise<boolean>;
+  /** melepas tanda bayar satu kegiatan saja: kembali ke Rekap Pajak, rekapnya dihitung ulang (hilang bila kosong). false bila gagal */
+  batalBayarPajak: (nomor: string, id: string, alasan: string) => Promise<boolean>;
 
   /* Sesi & hak akses */
   /** pemeriksaan sesi awal selesai (mencegah halaman login berkedip) */
@@ -1004,6 +1006,9 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
   };
 
   const pasangRekapPajak = (r: RekapPajak) => setRekapPajak((prev) => [r, ...prev.filter((x) => x.nomor !== r.nomor)].sort((a, b) => b.nomor.localeCompare(a.nomor)));
+  /** rekap yang isinya berkurang; null = sudah tidak berisi lagi, jadi ikut hilang */
+  const perbaruiRekapPajak = (nomor: string, r: RekapPajak | null) =>
+    r ? pasangRekapPajak(rapikanRekapPajak(r)) : setRekapPajak((prev) => prev.filter((x) => x.nomor !== nomor));
   const buatRekapPajak: StoreValue["buatRekapPajak"] = async (ids, total, isian) => {
     if (!wajib("pajak.kelola", "membayar pajak belanja")) return null;
     const r = await rpc<{ rekap: RekapPajak; pengajuan: Kegiatan[]; aktivitas: Aktivitas[] }>("buat_rekap_pajak", {
@@ -1030,6 +1035,19 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
     });
     if (!r) return false;
     pasangRekapPajak(rapikanRekapPajak(r.rekap));
+    tambahLog(r.aktivitas);
+    return true;
+  };
+  const batalBayarPajak: StoreValue["batalBayarPajak"] = async (nomor, id, alasan) => {
+    if (!wajib("pajak.kelola", "membatalkan bayar pajak")) return false;
+    const r = await rpc<{ pengajuan: Kegiatan; rekap: RekapPajak | null; aktivitas: Aktivitas[] }>("batal_bayar_pajak", {
+      p_nomor: nomor,
+      p_id: id,
+      p_alasan: alasan.trim() || null,
+    });
+    if (!r) return false;
+    perbaruiRekapPajak(nomor, r.rekap);
+    pasangKegiatan(rapikanKegiatan(r.pengajuan));
     tambahLog(r.aktivitas);
     return true;
   };
@@ -1061,11 +1079,7 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
         return !baru ? [x] : baru.rekap ? [rapikanRekap(baru.rekap as Rekap)] : [];
       }),
     );
-    for (const x of r.rekap)
-      if (x.jenis === "pajak") {
-        if (x.rekap) pasangRekapPajak(rapikanRekapPajak(x.rekap));
-        else setRekapPajak((prev) => prev.filter((y) => y.nomor !== x.nomor));
-      }
+    for (const x of r.rekap) if (x.jenis === "pajak") perbaruiRekapPajak(x.nomor, x.rekap);
     if (r.pengajuanDihapus) setKegiatan((prev) => prev.filter((x) => x.id !== r.pengajuanDihapus));
     if (r.paket) pasangPaket(rapikanPaket(r.paket));
     const k = r.pengajuan && rapikanKegiatan(r.pengajuan);
@@ -1482,6 +1496,7 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
     rekapPajak,
     buatRekapPajak,
     ubahRekapPajak,
+    batalBayarPajak,
     daftarMak,
     barisPok,
     cariMak,

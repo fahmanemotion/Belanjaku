@@ -731,6 +731,7 @@ button.me:hover, button.me.buka { box-shadow: 0 0 0 2px color-mix(in srgb, var(-
 .aksi-baris { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
 .aksi-baris > .note, .aksi-baris > .btn, .aksi-baris > .tbar { flex: none; }
 .aksi-baris .btn.sm { padding: 8px 12px; }
+.aksi-baris.aksi-sebaris { flex-direction: row; align-items: center; justify-content: flex-end; gap: 4px; }
 .ikon-aksi { display: flex; gap: 4px; flex: none; }
 .ikon-aksi.aksi-langsung { margin-top: 6px; }
 .ib-aksi {

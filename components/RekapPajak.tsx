@@ -2,11 +2,11 @@
 
 /**
  * Menu Pajak setelah divalidasi, per sumber dana. Rekap yang sudah dibayar ada di components/RiwayatRekapPajak.tsx.
- *  - Riwayat Pajak: semua kegiatan yang pajaknya sudah divalidasi (termasuk yang tidak dipotong), dengan nilai bruto, pajak, netto, dan posisinya.
+ *  - Blj Sdh Hitung Pajak: semua kegiatan yang pajaknya sudah divalidasi (termasuk yang tidak dipotong), dengan nilai bruto, pajak, netto, dan posisinya.
  *  - Rekap Pajak: catatan bendahara, pajak yang belum dibayar. Hanya yang dipotong, tanpa bruto & netto. Dicentang lalu "Bayar Pajak":
  *    hasilnya satu rekap (PJK-2026-0001) dengan tanggal bayar, dan kegiatannya pindah ke Riwayat Rekap Pajak.
- * Bayar hanya penanda (keputusan user, v129): tidak menahan Pencairan maupun Pengesahan. Database (buat_rekap_pajak, ubah_rekap_pajak) menghitung
- * ulang pajaknya dan memeriksa aturan yang sama; kegiatan keluar dari rekapnya bila tahap Pajak dibuka lewat pengajuan perubahan.
+ * Bayar hanya penanda (keputusan user, v129): tidak menahan Pencairan maupun Pengesahan. Database (buat_rekap_pajak, ubah_rekap_pajak,
+ * batal_bayar_pajak) menghitung ulang pajaknya dan memeriksa aturan yang sama.
  */
 import { useState } from "react";
 import Icon from "@/components/Icon";
@@ -97,7 +97,7 @@ const bulanPajak = (k: Kegiatan) => (k.pajak?.pada ?? k.tanggal).slice(0, 7);
 /** "2026-12" → "Desember 2026" */
 export const namaBulan = (b: string) => `${NAMA_BULAN[Number(b.slice(5)) - 1]} ${b.slice(0, 4)}`;
 
-/** `catatan` = Rekap Pajak (yang belum dibayar); selain itu Riwayat Pajak. `onDibayar` = setelah kegiatannya menjadi satu rekap */
+/** `catatan` = Rekap Pajak (yang belum dibayar); selain itu Blj Sdh Hitung Pajak. `onDibayar` = setelah kegiatannya menjadi satu rekap */
 export function TabelPajak({ baris, barisLain, cocokCari, catatan = false, onDibayar }: IsiTabel & { catatan?: boolean; onDibayar?: () => void }) {
   const { danaAktif: dana, pilihDana, tahunAktif: tahun, infoPengguna, boleh } = useStore();
   const bisa = catatan && boleh("pajak.kelola");
@@ -107,7 +107,7 @@ export function TabelPajak({ baris, barisLain, cocokCari, catatan = false, onDib
   const [cari, setCari] = useState("");
   const [dibayar, setDibayar] = useState<Baris[] | null>(null);
   const [dipilih, setDipilih] = useState<string[]>([]);
-  const nama = catatan ? "Rekap Pajak" : "Riwayat Pajak";
+  const nama = catatan ? "Rekap Pajak" : "Blj Sdh Hitung Pajak";
   const lain: Dana = dana === "RM" ? "BLU" : "RM";
   const cocok = ({ k, h }: Baris) =>
     (jenis === "Semua" || k.jenisDokumen === jenis) &&
@@ -227,7 +227,7 @@ export function TabelPajak({ baris, barisLain, cocokCari, catatan = false, onDib
               <EmptyRow cols={depan + (catatan ? 2 : 4)}>
                 {adaFilter
                   ? `Tidak ada kegiatan ${dana} yang cocok dengan filter.`
-                  : `${catatan ? `Tidak ada pajak ${dana} TA ${tahun} yang belum dibayar` : `Belum ada pajak yang divalidasi di ${dana} TA ${tahun}`}. Kegiatan masuk ke sini setelah pajaknya divalidasi di Daftar Kegiatan.`}
+                  : `${catatan ? `Tidak ada pajak ${dana} TA ${tahun} yang belum dibayar` : `Belum ada pajak yang divalidasi di ${dana} TA ${tahun}`}. Kegiatan masuk ke sini setelah pajaknya divalidasi di Daftar Belanja.`}
               </EmptyRow>
             ) : (
               hal.tampil.map(({ k, h }) => (

@@ -210,6 +210,7 @@ export function Modal({
   nonaktif = false,
   lebar = false,
   jaga = false,
+  tutup = "Batal",
 }: {
   title: string;
   description: string;
@@ -229,6 +230,8 @@ export function Modal({
    * Form lebar "tabel" otomatis terjaga begitu ada yang diketik.
    */
   jaga?: boolean;
+  /** tulisan tombol yang menutup tanpa menyimpan; diganti bila tindakannya sendiri bernama batal */
+  tutup?: string;
 }) {
   const formRef = useRef<HTMLFormElement>(null);
   const [sedang, setSedang] = useState(false);
@@ -281,7 +284,7 @@ export function Modal({
         <div className="form">{children}</div>
         <div className="mfoot">
           <button type="button" className="btn soft" onClick={onClose} disabled={sedang}>
-            Batal
+            {tutup}
           </button>
           <button type="submit" className={`btn ${bahaya ? "danger-solid" : "dark"}`} disabled={sedang || nonaktif}>
             {sedang ? "Menyimpan…" : submitLabel}
