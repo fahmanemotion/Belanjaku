@@ -118,3 +118,25 @@ export function terbilang(n: number): string {
   const bulat = Math.round(Math.abs(n));
   return (bulat === 0 ? "nol" : eja(bulat)) + " rupiah";
 }
+
+/** Jumlah angka NPWP: 16 (sekarang) atau 15 (NPWP lama) */
+export const npwpLengkap = (teks: string): boolean => /^\d{15,16}$/.test(teks.replace(/\D/g, ""));
+
+/**
+ * NPWP dengan pemisahnya: 16 angka → 001.234.567.8-901.000, NPWP lama 15 angka → 01.234.567.8-901.000.
+ * Dipakai selama diketik: pemisah muncul begitu kelompok angkanya penuh dan diteruskan.
+ */
+export function formatNpwp(teks: string): string {
+  const d = teks.replace(/\D/g, "").slice(0, 16);
+  let hasil = "";
+  let i = 0;
+  for (const [panjang, pemisah] of [[d.length === 15 ? 2 : 3, ""], [3, "."], [3, "."], [1, "."], [3, "-"], [3, "."]] as const) {
+    if (i >= d.length) break;
+    hasil += pemisah + d.slice(i, i + panjang);
+    i += panjang;
+  }
+  return hasil;
+}
+
+/** NPWP dari berkas atau data lama: diberi pemisah bila angkanya lengkap, selain itu dibiarkan apa adanya */
+export const rapikanNpwp = (teks: string): string => (npwpLengkap(teks) ? formatNpwp(teks) : teks.trim());

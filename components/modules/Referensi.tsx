@@ -5,9 +5,9 @@ import FormPengaturanDokumen from "@/components/FormPengaturanDokumen";
 import Icon from "@/components/Icon";
 import { useStore, type JenisReferensi } from "@/components/StoreProvider";
 import Combobox, { type OpsiCombo } from "@/components/Combobox";
-import { Badge, EmptyRow, Field, Modal, PageHead, Paginasi, SearchBox, Status, Tabs, useHalaman, type Tone } from "@/components/ui";
+import { Badge, EmptyRow, Field, InputNpwp, Modal, PageHead, Paginasi, SearchBox, Status, Tabs, useHalaman, type Tone } from "@/components/ui";
 import { GOLONGAN_NARASUMBER, STATUS_PEGAWAI, labelJenisAkun } from "@/lib/data";
-import { tanggal } from "@/lib/format";
+import { formatNpwp, npwpLengkap, rapikanNpwp, tanggal } from "@/lib/format";
 import { OPSI_JNS_PKR } from "@/lib/pengadaan";
 import {
   KOLOM_IMPOR,
@@ -136,7 +136,7 @@ export default function Referensi() {
       </tr>
     ));
   if (tab === "penyedia")
-    rows = referensi.penyedia.filter((r) => cocok([r.nama, r.bidang, r.kota, r.pimpinan, r.alamat, r.npwp])).map((r) => (
+    rows = referensi.penyedia.filter((r) => cocok([r.nama, r.bidang, r.kota, r.pimpinan, r.alamat, ...cariNpwp(r.npwp)])).map((r) => (
       <tr key={r.id}>
         <td className="main">
           <b>{r.nama}</b>
@@ -154,7 +154,7 @@ export default function Referensi() {
       </tr>
     ));
   if (adalahOrang(tab))
-    rows = referensi[tab === "pegawai" ? "pegawai" : "narasumber"].filter((r) => cocok([r.nama, r.nip, r.status, r.golongan, r.jabatan, r.instansi, r.bank, r.npwp, r.rekening])).map((r) => (
+    rows = referensi[tab === "pegawai" ? "pegawai" : "narasumber"].filter((r) => cocok([r.nama, r.nip, r.status, r.golongan, r.jabatan, r.instansi, r.bank, ...cariNpwp(r.npwp), r.rekening])).map((r) => (
       <tr key={r.id}>
         <td className="main">
           <b>{r.nama}</b>
@@ -559,9 +559,17 @@ const ISIAN: Record<Jenis, { kunci: string; label: string; contoh?: string; kode
   ],
 };
 
+/** NPWP bisa dicari dengan atau tanpa pemisahnya */
+const cariNpwp = (npwp: string) => [npwp, formatNpwp(npwp), npwp.replace(/\D/g, "")];
+
 function nilaiAwal(jenis: Jenis, awal?: Baris): Record<string, string> {
   if (!awal) return Object.fromEntries(ISIAN[jenis].map((f) => [f.kunci, ""]));
-  return Object.fromEntries(ISIAN[jenis].map((f) => [f.kunci, String((awal as unknown as Record<string, unknown>)[f.kunci] ?? "")]));
+  return Object.fromEntries(
+    ISIAN[jenis].map((f) => {
+      const isi = String((awal as unknown as Record<string, unknown>)[f.kunci] ?? "");
+      return [f.kunci, f.kunci === "npwp" ? rapikanNpwp(isi) : isi];
+    }),
+  );
 }
 
 function FormReferensi({ jenis, awal, onClose }: { jenis: Jenis; awal?: Baris; onClose: () => void }) {
@@ -581,6 +589,7 @@ function FormReferensi({ jenis, awal, onClose }: { jenis: Jenis; awal?: Baris; o
       return;
     }
     if (jenis === "akun" && !/^\d{6}$/.test(v.kode)) return toast("Kode akun harus 6 digit angka");
+    if (v.npwp && !npwpLengkap(v.npwp)) return toast(`NPWP harus 16 angka (NPWP lama 15 angka), yang ditulis baru ${v.npwp.replace(/\D/g, "").length}`);
     if (jenis === "dana" && !/^#[0-9a-fA-F]{6}$/.test(v.warna)) return toast("Warna harus format hex #RRGGBB");
     const data: Record<string, string | boolean> = adalahPihak(jenis) ? { ...v, aktif } : v;
     const kunci = awal ? (adalahPihak(jenis) ? (awal as RefPenyedia).id : v.kode) : undefined;
@@ -606,6 +615,8 @@ function FormReferensi({ jenis, awal, onClose }: { jenis: Jenis; awal?: Baris; o
               opsi={[{ value: "", label: "Belum diisi" }, ...f.pilihan]}
               tanpaPapanKetik
             />
+          ) : f.kunci === "npwp" ? (
+            <InputNpwp value={nilai.npwp ?? ""} onChange={(npwp) => setNilai((n) => ({ ...n, npwp }))} />
           ) : (
           <input
             value={nilai[f.kunci] ?? ""}

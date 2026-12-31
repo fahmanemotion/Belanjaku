@@ -1,14 +1,15 @@
 "use client";
 
 /**
- * Isian MAK pada Nota Dinas (menu Kwitansi & Kontrak).
- *  - Bawaan: pilih dari FA Detail tahun nota dinas.
- *  - Tulis manual: untuk kegiatan yang belum ada di kertas kerja. Paketnya tetap berjalan sampai dicairkan, tetapi
+ * Isian MAK: Nota Dinas Kwitansi & SPK, dan pencatatan honorarium, gaji, remunerasi, perjadin & invoice.
+ *  - Bawaan: pilih dari FA Detail tahun dokumennya; `akun` mempersempit pilihannya (akunJenis di lib/data.ts).
+ *  - Tulis manual: untuk kegiatan yang belum ada di kertas kerja. Kegiatannya tetap berjalan sampai dicairkan, tetapi
  *    pengesahan menolaknya sampai Perencanaan mengunggah revisi FA Detail yang memuat MAK itu.
  * Database memeriksa ulang aturan yang sama (app.terima_mak_manual).
  */
 import { useMemo, useState, type ReactNode } from "react";
 import Combobox, { type OpsiCombo } from "@/components/Combobox";
+import { TombolKolom } from "@/components/IsianDokumen";
 import { useStore } from "@/components/StoreProvider";
 import { Field } from "@/components/ui";
 import { CatatanMakTahun, type MakTahun } from "@/components/usePokTahun";
@@ -53,63 +54,79 @@ export function useIsianMak(makAwal: string | undefined, dana: string, info: Mak
   };
 }
 
+const NAMA_ISIAN = "Mata Anggaran Kegiatan (MAK)";
+
 export default function IsianMak({
   isian,
   dana,
   info,
+  akun: akunJenis,
   rinci,
 }: {
   isian: ReturnType<typeof useIsianMak>;
   dana: string;
   info: MakTahun;
+  /** hanya MAK dengan akun ini yang ditawarkan; kosong = semua akun sumber dananya */
+  akun?: string[];
   /** keterangan MAK terpilih (pagu & sisa) */
   rinci?: ReactNode;
 }) {
   const { namaAkun } = useStore();
   const { mak, manual, akun, akunBaru, salah, diFa } = isian;
   const opsi: OpsiCombo[] = useMemo(
-    () => (dana ? info.daftarMak.filter((m) => akunSesuaiDana(m.akun, dana)).map((m) => ({ value: m.kode, label: m.kode, mono: true })) : []),
-    [dana, info.daftarMak],
+    () =>
+      dana
+        ? info.daftarMak
+            // MAK yang sudah tersimpan tetap terbaca walaupun akunnya di luar pilihan
+            .filter((m) => akunSesuaiDana(m.akun, dana) && (!akunJenis || akunJenis.includes(m.akun) || m.kode === mak))
+            .map((m) => ({ value: m.kode, label: m.kode, mono: true }))
+        : [],
+    [dana, info.daftarMak, akunJenis, mak],
   );
 
   if (!manual)
     return (
-      <div className="full isian-mak">
-        <Field label="Mata Anggaran Kegiatan (MAK)">
-          <Combobox
-            value={mak}
-            onChange={isian.setMak}
-            opsi={opsi}
-            disabled={!dana}
-            placeholder={dana ? "Pilih MAK" : "Pilih sumber dana terlebih dahulu"}
-            teksCari="Cari kode MAK…"
-            kosong={`Tidak ada MAK ${dana} yang cocok`}
-          />
-          {rinci}
-          <CatatanMakTahun mak={mak} info={info} />
-        </Field>
-        <small className="isian-catatan">
-          Kegiatannya belum ada di kertas kerja?{" "}
-          <button type="button" className="tautan" onClick={isian.pakaiManual} disabled={!dana}>
-            Tulis MAK manual
-          </button>
-        </small>
+      <div className="full isian-grup">
+        <span className="kepala-isian">
+          {NAMA_ISIAN}
+          {dana && <TombolKolom teks="Tulis manual" ket="untuk MAK yang belum ada di FA Detail" onClick={isian.pakaiManual} />}
+        </span>
+        <Combobox
+          label={NAMA_ISIAN}
+          value={mak}
+          onChange={isian.setMak}
+          opsi={opsi}
+          disabled={!dana}
+          placeholder={dana ? "Pilih MAK" : "Pilih sumber dana terlebih dahulu"}
+          teksCari="Cari kode MAK…"
+          kosong={`Tidak ada MAK ${dana} yang cocok`}
+        />
+        {rinci}
+        {dana && akunJenis && (
+          <small className="isian-catatan">
+            Pilihannya hanya akun {akunJenis.join(" dan ")}. Akun lain lewat Tulis manual.
+          </small>
+        )}
+        <CatatanMakTahun mak={mak} info={info} />
       </div>
     );
 
   return (
-    <div className="full isian-mak">
-      <Field label="Mata Anggaran Kegiatan (MAK), ditulis manual">
-        <input
-          className="mono"
-          value={mak}
-          onChange={(e) => isian.tulis(e.target.value)}
-          placeholder={`mis. 1975.DAB.002.051.A.${dana === "BLU" ? "525112" : "521211"}`}
-          aria-invalid={!!salah || undefined}
-          spellCheck={false}
-          autoComplete="off"
-        />
-      </Field>
+    <div className="full isian-grup">
+      <span className="kepala-isian">
+        {NAMA_ISIAN}
+        <TombolKolom teks="Pilih dari FA" ket="pilih MAK dari daftar FA Detail" onClick={isian.pakaiDaftar} />
+      </span>
+      <input
+        className="mono"
+        aria-label={NAMA_ISIAN}
+        value={mak}
+        onChange={(e) => isian.tulis(e.target.value)}
+        placeholder={`mis. 1975.DAB.002.051.A.${akunJenis?.[0] ?? (dana === "BLU" ? "525112" : "521211")}`}
+        aria-invalid={!!salah || undefined}
+        spellCheck={false}
+        autoComplete="off"
+      />
       {akunBaru && (
         <Field label={`Nama akun ${akun}`}>
           <input value={isian.akunUraian} maxLength={150} onChange={(e) => isian.setAkunUraian(e.target.value)} placeholder="mis. Belanja Barang Non Operasional Lainnya" />
@@ -125,16 +142,11 @@ export default function IsianMak({
       {mak && !salah && !diFa && !info.memuat && (
         <p className="peringatan-isian">
           MAK ini belum ada di FA Detail{info.tahunFa ? ` TA ${info.tahunFa}` : ""}
-          {akunBaru ? "" : ` (akun ${akun} · ${namaAkun(akun)})`}. Paket tetap bisa diproses sampai dicairkan, tetapi <b>baru bisa disahkan</b> setelah Perencanaan
-          mengunggah revisi FA Detail yang memuat MAK ini.
+          {akunBaru ? "" : ` (akun ${akun} · ${namaAkun(akun)})`}. Kegiatannya tetap bisa diproses sampai dicairkan, tetapi <b>baru bisa disahkan</b> setelah
+          Perencanaan mengunggah revisi FA Detail yang memuat MAK ini.
         </p>
       )}
-      <small className="isian-catatan">
-        Susunan kode: Kegiatan.KRO.RO.Komponen.Subkomponen.Akun{" "}
-        <button type="button" className="tautan" onClick={isian.pakaiDaftar}>
-          Pilih dari FA Detail
-        </button>
-      </small>
+      <small className="isian-catatan">Susunan kode: Kegiatan.KRO.RO.Komponen.Subkomponen.Akun</small>
     </div>
   );
 }

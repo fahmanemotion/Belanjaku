@@ -409,7 +409,8 @@ buat sebagai SPK; HPS SPK di atas pagu; pembelian/penawaran di atas HPS; negosia
 
 ### MAK ditulis manual (kegiatan belum ada di kertas kerja)
 
-- Pada Nota Dinas **Kwitansi** dan **Kontrak**, PPK bisa memakai **Tulis MAK manual** bila kegiatannya belum ada di FA Detail. Kodenya tetap
+- Pada Nota Dinas **Kwitansi** dan **SPK**, dan (sejak v124) pada pencatatan **honorarium, gaji, remunerasi, perjadin & invoice**, tombol
+  **Tulis manual** di atas kolom MAK dipakai bila kegiatannya belum ada di FA Detail (`components/IsianMak.tsx`). Kodenya tetap
   harus lengkap (`Kegiatan.KRO.RO.Komponen.Subkomponen.Akun`), akunnya akun belanja (51/52/53), dan cocok dengan sumber dana. Akun yang belum
   ada di Referensi diberi nama di form itu dan ikut ditambahkan ke Referensi (tercatat di Riwayat Aktivitas).
 - Paketnya berjalan seperti biasa sampai menjadi dokumen belanja dan **bisa dicairkan**. Di tabel Kwitansi, Kontrak, Pencairan, dan Pengesahan
@@ -417,7 +418,8 @@ buat sebagai SPK; HPS SPK di atas pagu; pembelian/penawaran di atas HPS; negosia
 - **Pengesahan menolaknya** sampai Perencanaan mengunggah revisi FA Detail yang memuat MAK itu; setelah itu tandanya hilang dan dokumennya bisa
   disahkan selama sisa anggarannya cukup. Bila kode di revisi berbeda, MAK-nya diperbaiki lewat **pengajuan perubahan** (lihat *Alur satu pintu*).
 - Menu **Perencanaan** menampilkan daftar **MAK menunggu revisi FA Detail** beserta dokumen dan nilainya.
-- Honorarium, gaji, remunerasi, perjadin, dan invoice: MAK-nya harus ada di FA Detail.
+- Pilihan MAK dari FA Detail dipersempit menurut jenis dokumennya (`akunJenis` di `lib/data.ts`, sejak v124): **Honorarium** BLU 525111, RM 522151 &
+  523111; **Gaji & Remunerasi** BLU 525111. Yang lain menampilkan semua akun sumber dananya. Ini hanya menyaring pilihan; akun lain lewat **Tulis manual**.
 
 ## Cara kerja singkat
 
@@ -533,6 +535,8 @@ barunya di-push:
 - `20261231130000_alur_satu_pintu.sql` (v122): alur satu pintu dan pengajuan perubahan (lihat *Alur satu pintu*). Kolom `pengajuan.pajak_validasi`,
   `pengajuan.perubahan`, `pajak_belanja.dari_aturan`; RPC `validasi_pajak`, `ajukan_perubahan`, `buka_perubahan`, `tutup_perubahan` (baru); `batal_rekap_pencairan`,
   `batal_rekap_pengesahan`, dan `ganti_mak_pengajuan` dihapus karena digantikan pengajuan perubahan. Data yang sudah ada tidak berubah. **Jalankan sebelum menerbitkan v122.** Aman dijalankan ulang.
+- `20261231140000_mak_manual_langsung.sql` (v124): `buat_pengajuan` & `ubah_pengajuan` menerima MAK yang ditulis manual (`app.periksa_mak_langsung`,
+  aturannya sama dengan Kwitansi & SPK). Data yang sudah ada tidak berubah. **Jalankan sebelum menerbitkan v124.** Aman dijalankan ulang.
 - `20261230260000_jenis_pekerjaan_spk.sql` (v104): `simpan_nota_dinas_kontrak` menerima `jnsPkr` (BRG / KONST). Jalankan sebelum menerbitkan versinya.
   Aman dijalankan ulang; paket yang sudah ada tidak berubah.
 
@@ -700,6 +704,8 @@ tahun itu belum diunggah, kartu menampilkan "FA Detail TA … belum diunggah". P
   Blokir untuk detail yang tidak ada lagi di FA Detail aktif ditandai "tidak berlaku".
 - **Pengesahan — sisa anggaran per MAK**: di form Sahkan → *Intip rincian*, kegiatan yang MAK-nya tidak cukup ditandai merah
   (sisa · diusulkan · kurang). MAK yang keliru diperbaiki lewat **pengajuan perubahan** (*Ganti MAK* langsung di Pengesahan dihapus sejak v122).
+- **NPWP** diberi pemisah sendiri selama diketik (sejak v124; `InputNpwp` di `components/ui.tsx`, `formatNpwp` di `lib/format.ts`): 16 angka menjadi
+  `001.234.567.8-901.000`, NPWP lama 15 angka `01.234.567.8-901.000`. Berlaku di Referensi, isian penyedia di Belanja, dan hasil unggah Excel.
 - **Impor referensi dari Excel** (Referensi → tab Akun Belanja / Unit Kerja / Penyedia / Nominatif Pegawai → **Draft Excel**, isi, lalu **Upload Excel**):
   draft berisi lembar isian (kolom *Jenis Belanja* akun berupa dropdown: Belanja Pegawai/Barang/Modal (RM), Belanja Barang/Modal (BLU)),
   petunjuk, dan data yang sudah ada. Sebelum disimpan tampil pratinjau: data baru, yang sudah ada (dilewati, tidak ditimpa), dan baris

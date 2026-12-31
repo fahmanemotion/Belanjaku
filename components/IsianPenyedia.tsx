@@ -7,7 +7,7 @@
 import { useState } from "react";
 import Combobox, { type OpsiCombo } from "@/components/Combobox";
 import { useStore } from "@/components/StoreProvider";
-import { Field } from "@/components/ui";
+import { Field, InputNpwp } from "@/components/ui";
 import { dataPenyedia, kurangPenyedia, salahPenyedia } from "@/lib/pengadaan";
 import type { DataPenyedia } from "@/lib/types";
 
@@ -88,7 +88,7 @@ export default function IsianPenyedia({
             <input value={d.kota} onChange={isi("kota")} />
           </Field>
           <Field label="NPWP">
-            <input value={d.npwp} onChange={isi("npwp")} className="mono" placeholder="15–16 digit" />
+            <InputNpwp value={d.npwp} onChange={(npwp) => isi("npwp")({ target: { value: npwp } })} />
           </Field>
           <Field label="Bank">
             <input value={d.bank} onChange={isi("bank")} placeholder="BANK BNI" />

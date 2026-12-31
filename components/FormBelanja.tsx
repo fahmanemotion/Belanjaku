@@ -10,11 +10,12 @@
  */
 import { useEffect, useMemo, useState } from "react";
 import Combobox, { type OpsiCombo } from "@/components/Combobox";
+import IsianMak, { useIsianMak } from "@/components/IsianMak";
 import IsianPenerima, { hitungPenerima, type PilihanPenerima } from "@/components/IsianPenerima";
 import { useStore, type KegiatanBaru } from "@/components/StoreProvider";
-import { CatatanMakTahun, useMakTahun } from "@/components/usePokTahun";
+import { useMakTahun } from "@/components/usePokTahun";
 import { Field, InputRupiah, Modal } from "@/components/ui";
-import { JENIS_DOKUMEN, adalahLangsung, akunSesuaiDana, cairOtomatis, infoJenisDokumen, lolosPajak, memakaiPenerima, tahunTanggal, type Dana } from "@/lib/data";
+import { JENIS_DOKUMEN, adalahLangsung, akunJenis, akunSesuaiDana, cairOtomatis, infoJenisDokumen, lolosPajak, memakaiPenerima, tahunTanggal, type Dana } from "@/lib/data";
 import { rupiah, tanggalBaru, terbilang } from "@/lib/format";
 import { akunDariMak } from "@/lib/mak";
 import { PesanGanda } from "@/components/IsianDokumen";
@@ -100,7 +101,6 @@ export default function FormBelanja({
   const daftarPenerima = useMemo(() => hitungPenerima(penerima, jenisDokumen, referensi), [penerima, jenisDokumen, referensi]);
   const [unit, setUnit] = useState(awal?.unit ?? "");
   const [dana, setDana] = useState<SumberDana | "">(awal?.dana ?? danaAwal ?? "");
-  const [mak, setMak] = useState(awal?.mak ?? "");
   const [nilai, setNilai] = useState(awal ? String(awal.nilai) : "");
   const [tgl, setTgl] = useState(awal?.tanggal ?? tanggalBaru(tahunAktif));
   const [catatan, setCatatan] = useState("");
@@ -116,13 +116,15 @@ export default function FormBelanja({
     .filter((d) => d.kode === "RM" || d.kode === "BLU")
     .map((d) => ({ value: d.kode, label: d.kode }));
 
-  // MAK dari DIPA tahun dokumen (urutan sesuai DIPA), hanya yang akunnya sesuai sumber dana
+  // MAK dari FA Detail tahun dokumen, hanya akun yang dipakai jenis dokumen & sumber dananya; atau ditulis manual
   const makTahun = useMakTahun(tgl);
-  const { daftarMak } = makTahun;
-  const opsiMak: OpsiCombo[] = useMemo(
-    () => (dana ? daftarMak.filter((m) => akunSesuaiDana(m.akun, dana)).map((m) => ({ value: m.kode, label: m.kode, mono: true })) : []),
-    [dana, daftarMak],
-  );
+  const isianMak = useIsianMak(awal?.mak, dana, makTahun);
+  const { mak } = isianMak;
+  /** MAK yang dipilih dari daftar dikosongkan bila akunnya di luar pilihan jenis dokumen & sumber dana yang baru */
+  const sesuaikanMak = (jenis: string, d: string) => {
+    const akun = akunDariMak(mak);
+    if (mak && !isianMak.manual && !(akunSesuaiDana(akun, d) && (akunJenis(jenis, d)?.includes(akun) ?? true))) isianMak.setMak("");
+  };
   // Nilai tidak dibatasi sisa anggaran MAK (sisa anggaran baru berlaku saat pengesahan)
   const { dirinci } = daftarPenerima;
   const n = kePenerima && dirinci ? daftarPenerima.total : Number(nilai);
@@ -132,8 +134,7 @@ export default function FormBelanja({
 
   const gantiDana = (d: string) => {
     setDana(d as SumberDana);
-    // MAK lama dikosongkan bila akunnya tidak sesuai sumber dana baru
-    if (mak && !akunSesuaiDana(akunDariMak(mak), d)) setMak("");
+    sesuaikanMak(jenisDokumen, d);
   };
 
   const simpan = async () => {
@@ -146,13 +147,14 @@ export default function FormBelanja({
       kePenerima ? orang.length === 0 && "penerima" : !penyedia && "penyedia",
       !unit && "unit kerja",
       !dana && "sumber dana",
-      !mak && "Mata Anggaran Kegiatan",
+      ...isianMak.kurang,
       !(n > 0) && "nilai",
     ].filter(Boolean);
     if (kurang.length) {
       toast(`Lengkapi ${kurang.join(", ")}`);
       return;
     }
+    if (isianMak.salah) return toast(isianMak.salah);
     if (!akunSesuaiDana(akunDariMak(mak), dana)) {
       toast(`MAK ${mak} tidak sesuai untuk sumber dana ${dana}`);
       return;
@@ -163,7 +165,7 @@ export default function FormBelanja({
       uraian: uraian.trim(),
       unit,
       dana: dana as SumberDana,
-      mak,
+      ...isianMak.kirim,
       akun: akunDariMak(mak),
       jenisDokumen: jenisDokumen as JenisDokumen,
       noDokumen: noDokumen.trim(),
@@ -218,7 +220,15 @@ export default function FormBelanja({
           } />
       </Field>
       <Field label="Jenis dokumen">
-        <Combobox value={jenisDokumen} onChange={(v) => setJenisDokumen(v as JenisDokumen)} opsi={opsiDokumen} placeholder="Pilih jenis dokumen" />
+        <Combobox
+          value={jenisDokumen}
+          onChange={(v) => {
+            setJenisDokumen(v as JenisDokumen);
+            sesuaikanMak(v, dana);
+          }}
+          opsi={opsiDokumen}
+          placeholder="Pilih jenis dokumen"
+        />
       </Field>
       <Field label="No. dokumen">
         <input value={noDokumen} onChange={(e) => setNoDokumen(e.target.value)} placeholder={infoJenisDokumen(jenisDokumen || "Kwitansi").contohNo} aria-invalid={!!ganda || undefined} />
@@ -256,18 +266,7 @@ export default function FormBelanja({
       <Field label="Sumber dana">
         <Combobox value={dana} onChange={gantiDana} opsi={opsiDana} placeholder="Pilih RM atau BLU" />
       </Field>
-      <Field label="Mata Anggaran Kegiatan (MAK)" full>
-        <Combobox
-          value={mak}
-          onChange={setMak}
-          opsi={opsiMak}
-          disabled={!dana}
-          placeholder={dana ? "Pilih MAK" : "Pilih sumber dana terlebih dahulu"}
-          teksCari="Cari kode MAK…"
-          kosong={`Tidak ada MAK ${dana} yang cocok`}
-        />
-        <CatatanMakTahun mak={mak} info={makTahun} />
-      </Field>
+      <IsianMak isian={isianMak} dana={dana} info={makTahun} akun={akunJenis(jenisDokumen, dana)} />
       <Field label="Nilai (Rp)">
         {kePenerima && dirinci ? (
           <input className="isian-tetap" value={rupiah(n).replace(/^Rp\s*/, "")} readOnly tabIndex={-1} title="Jumlah semua penerima di atas" />

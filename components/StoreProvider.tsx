@@ -72,6 +72,10 @@ import type {
 export type KegiatanBaru = Omit<Kegiatan, "id" | "status" | "pencairan" | "pengesahan" | "dibuatOleh" | "penyedia"> & {
   /** honorarium, gaji, remunerasi & perjadin: penerimanya, dengan jumlah per orang bila dirinci */
   penerima?: { id: string; nilai?: number }[];
+  /** MAK ditulis manual karena belum ada di FA Detail (baru bisa disahkan setelah revisi FA Detail diunggah) */
+  makManual?: boolean;
+  /** nama akun, bila akun MAK manual belum ada di Referensi */
+  akunUraian?: string;
 };
 export type JenisReferensi = keyof Referensi;
 
@@ -779,9 +783,15 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
     unit: d.unit,
     dana: d.dana,
     mak: d.mak,
+    makManual: d.makManual,
+    akunUraian: d.akunUraian,
     nilai: d.nilai,
     tanggal: d.tanggal,
   });
+  /** MAK manual bisa menambah akun baru di Referensi → daftar akun dimuat ulang */
+  const segarkanAkun = async (d: { akunUraian?: string }) => {
+    if (d.akunUraian) await segarkan.referensi().catch(() => {});
+  };
 
   /** belanja.buat: Kwitansi & Kontrak; belanja.langsung: honorarium, gaji, remunerasi, perjadin & invoice (sama dengan app.wajib_catat) */
   const bolehCatat = (jenis: Kegiatan["jenisDokumen"]) => boleh(adalahLangsung(jenis) ? "belanja.langsung" : "belanja.buat");
@@ -794,6 +804,7 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
     pasangKegiatan(k);
     tambahLog(r.aktivitas);
     if (k.jenisDokumen === "Honorarium") segarkan.pajak().catch(() => {});
+    await segarkanAkun(data);
     return k;
   };
 
@@ -821,6 +832,7 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
     pasangKegiatan(rapikanKegiatan(r.pengajuan));
     tambahLog(r.aktivitas);
     if (r.pengajuan.jenisDokumen === "Honorarium") segarkan.pajak().catch(() => {});
+    await segarkanAkun(data);
     return { berubah: r.berubah };
   };
 
@@ -1010,9 +1022,8 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
       ? rpc<BalasanPaket>("ubah_tahap_paket", { p_id: id, p_ubah: { [tahap]: data } })
       : rpc<BalasanPaket>(fungsi, { p_id: id, ...args, p_data: data });
 
-  /** Nota dinas dengan MAK manual bisa menambah akun baru di Referensi → daftar akun dimuat ulang */
   const terimaNota = async (data: IsianNotaDinas, r: BalasanPaket | null) => {
-    if (r && data.akunUraian) await segarkan.referensi().catch(() => {});
+    if (r) await segarkanAkun(data);
     return terimaPaket(r);
   };
   const simpanNotaDinas: StoreValue["simpanNotaDinas"] = async (id, data) => {

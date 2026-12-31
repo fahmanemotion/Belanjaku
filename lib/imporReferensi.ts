@@ -14,6 +14,7 @@
  */
 import { bacaXlsxBernomor, buatXlsx, type LembarTulis } from "./xlsx";
 import { STATUS_PEGAWAI } from "./data";
+import { rapikanNpwp } from "./format";
 import { JNS_PKR } from "./pengadaan";
 import type { JnsPkr, Referensi } from "./types";
 
@@ -67,7 +68,7 @@ export const KOLOM_IMPOR: Record<JenisImpor, KolomImpor[]> = {
     { kunci: "alamat", judul: "Alamat", lebar: 40, maks: 300, contoh: "Jl. Tentara Pelajar No. 173, Makassar" },
     { kunci: "bidang", judul: "Bidang Usaha", lebar: 22, maks: 150, contoh: "Alat tulis kantor", alias: ["bidang"] },
     { kunci: "kota", judul: "Kota", lebar: 16, maks: 100, contoh: "Makassar" },
-    { kunci: "npwp", judul: "NPWP", lebar: 22, teks: true, maks: 40, contoh: "01.234.567.8-801.000" },
+    { kunci: "npwp", judul: "NPWP", lebar: 22, teks: true, maks: 40, contoh: "001.234.567.8-901.000" },
     { kunci: "bank", judul: "Bank", lebar: 16, maks: 80, contoh: "BANK BNI" },
     { kunci: "rekening", judul: "No. Rekening", lebar: 20, teks: true, maks: 40, contoh: "0123456789", alias: ["rekening", "nomor rekening"] },
     { kunci: "jnsPkr", judul: "JNS PKR", lebar: 12, maks: 20, contoh: "BRG", alias: ["jenis pekerjaan", "jnis pkr", "jns pekerjaan"] },
@@ -78,7 +79,7 @@ export const KOLOM_IMPOR: Record<JenisImpor, KolomImpor[]> = {
     { kunci: "status", judul: "Status Pegawai", lebar: 18, maks: 40, contoh: "PNS", alias: ["status", "status kepegawaian", "jenis pegawai", "jenis kepegawaian", "kepegawaian"] },
     { kunci: "golongan", judul: "Golongan", lebar: 20, maks: 60, contoh: "Penata (III/c)", alias: ["gol", "pangkat", "gol ruang", "golongan ruang", "pangkat gol", "pangkat golongan", "pangkat gol ruang", "pangkat golongan ruang"] },
     { kunci: "jabatan", judul: "Jabatan", lebar: 30, maks: 150, contoh: "Dosen", alias: ["nama jabatan", "jabatan terakhir"] },
-    { kunci: "npwp", judul: "NPWP", lebar: 22, teks: true, maks: 40, contoh: "01.234.567.8-801.000", alias: ["no npwp", "nomor npwp"] },
+    { kunci: "npwp", judul: "NPWP", lebar: 22, teks: true, maks: 40, contoh: "001.234.567.8-901.000", alias: ["no npwp", "nomor npwp"] },
     { kunci: "bank", judul: "Bank", lebar: 16, maks: 80, contoh: "BANK BNI", alias: ["nama bank"] },
     { kunci: "rekening", judul: "No. Rekening", lebar: 20, teks: true, maks: 40, contoh: "0123456789", alias: ["rekening", "nomor rekening", "no rek", "nomor rek", "rek", "no rekening bank", "nomor rekening bank"] },
   ],
@@ -295,6 +296,7 @@ export async function bacaImporReferensi(jenis: JenisImpor, file: File, ref: Ref
       if (v.status && !dikenal) salah.push(`Status Pegawai "${v.status}" tidak ada di pilihan (${STATUS_PEGAWAI.join(", ")})`);
       else v.status = dikenal ?? "";
     }
+    if (v.npwp) v.npwp = rapikanNpwp(v.npwp);
     for (const c of kolom) {
       if (c.wajib && !v[c.kunci]) salah.push(`${c.judul} wajib diisi`);
       else if (v[c.kunci] && (v[c.kunci].length > c.maks || (c.min && v[c.kunci].length < c.min)))

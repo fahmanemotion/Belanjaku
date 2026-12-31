@@ -15,7 +15,7 @@ import {
 import Combobox from "./Combobox";
 import Icon from "./Icon";
 import { DAFTAR_DANA, NAMA_DANA, type Dana } from "@/lib/data";
-import { desimal } from "@/lib/format";
+import { desimal, formatNpwp } from "@/lib/format";
 import { bulatkan } from "@/lib/pengadaan";
 import { angkaDari } from "@/lib/tempelExcel";
 import type { StatusBelanja } from "@/lib/types";
@@ -481,6 +481,61 @@ export function InputRupiah({
       onChange={(e) => terapkan(e.target.value, e.target.selectionStart ?? e.target.value.length)}
       onKeyDown={onKeyDown}
       onPaste={onPaste}
+    />
+  );
+}
+
+/* ---------- Isian NPWP: pemisahnya muncul sendiri saat diketik, 001.234.567.8-901.000 ---------- */
+export function InputNpwp({ value, onChange, ...atribut }: { value: string; onChange: (npwp: string) => void } & Pick<InputHTMLAttributes<HTMLInputElement>, "aria-label" | "id">) {
+  const ref = useRef<HTMLInputElement>(null);
+  const kursor = useRef<number | null>(null);
+  const tampil = formatNpwp(value);
+
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (el && kursor.current !== null && document.activeElement === el) el.setSelectionRange(kursor.current, kursor.current);
+    kursor.current = null;
+  }, [tampil]);
+
+  const terapkan = (teks: string, posisi: number) => {
+    const baru = formatNpwp(teks);
+    const p = posisiSetelahDigit(baru, teks.slice(0, posisi).replace(/\D/g, "").length);
+    if (baru === tampil) {
+      // yang diketik bukan angka, atau angkanya sudah 16: tampilan & kursor tetap
+      requestAnimationFrame(() => {
+        const el = ref.current;
+        if (el && document.activeElement === el) el.setSelectionRange(p, p);
+      });
+    } else kursor.current = p;
+    onChange(baru);
+  };
+
+  // Backspace/Delete tepat di samping pemisah menghapus angka di sebelahnya, bukan pemisahnya saja
+  const onKeyDown = (e: KeyboardReact<HTMLInputElement>) => {
+    const el = e.currentTarget;
+    const s = el.selectionStart ?? 0;
+    if (s !== el.selectionEnd) return;
+    if (e.key === "Backspace" && s >= 2 && /\D/.test(el.value[s - 1])) {
+      e.preventDefault();
+      terapkan(el.value.slice(0, s - 2) + el.value.slice(s), s - 2);
+    } else if (e.key === "Delete" && s + 1 < el.value.length && /\D/.test(el.value[s])) {
+      e.preventDefault();
+      terapkan(el.value.slice(0, s) + el.value.slice(s + 2), s);
+    }
+  };
+
+  return (
+    <input
+      {...atribut}
+      ref={ref}
+      type="text"
+      inputMode="numeric"
+      autoComplete="off"
+      className="mono"
+      value={tampil}
+      placeholder="001.234.567.8-901.000"
+      onChange={(e) => terapkan(e.target.value, e.target.selectionStart ?? e.target.value.length)}
+      onKeyDown={onKeyDown}
     />
   );
 }

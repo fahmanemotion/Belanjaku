@@ -4,7 +4,7 @@
  * (app.jumlah_item, app.total_ppn di supabase/migrations/20261020090000_pengadaan_kwitansi.sql).
  */
 import { statusBelanja } from "./data";
-import { rupiah, terbilang } from "./format";
+import { npwpLengkap, rapikanNpwp, rupiah, terbilang } from "./format";
 import type { AlurPaket, BagianValidasi, DataPejabat, DataPenyedia, ItemPaket, JnsPkr, Kegiatan, Paket, Pengguna, Rekap, RefPenyedia, StatusBelanja, TahapKontrak, TahapPaket } from "./types";
 
 /* ---------- Tahap ---------- */
@@ -519,15 +519,14 @@ export function dataPejabat(u?: Pengguna): DataPejabat | undefined {
 
 export function dataPenyedia(p?: RefPenyedia): DataPenyedia | undefined {
   if (!p) return undefined;
-  return { id: p.id, nama: p.nama, pimpinan: p.pimpinan, jabatan: p.jabatan, alamat: p.alamat, kota: p.kota, npwp: p.npwp, bank: p.bank, rekening: p.rekening };
+  return { id: p.id, nama: p.nama, pimpinan: p.pimpinan, jabatan: p.jabatan, alamat: p.alamat, kota: p.kota, npwp: rapikanNpwp(p.npwp), bank: p.bank, rekening: p.rekening };
 }
 
 /** Data penyedia yang lengkap tetapi keliru; batasnya sama dengan pemeriksaan database */
 export function salahPenyedia(d: DataPenyedia): string | null {
-  const digitNpwp = d.npwp.replace(/\D/g, "").length;
   return d.alamat.trim().length < 5
     ? "Alamat penyedia minimal 5 karakter"
-    : digitNpwp < 15 || digitNpwp > 16
+    : !npwpLengkap(d.npwp)
       ? "NPWP penyedia harus 15 atau 16 digit"
       : !/^[0-9][0-9 .-]{4,39}$/.test(d.rekening.trim())
         ? "Nomor rekening penyedia hanya angka, minimal 5 digit"
