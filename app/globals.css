@@ -271,7 +271,7 @@ main { min-width: 0; }
   border-radius: 999px; padding: 8px 32px 8px 14px; font-size: 13px; font-weight: 600; cursor: pointer; width: 100%;
 }
 .sel::after { content: ""; position: absolute; right: 13px; top: 50%; width: 7px; height: 7px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: translateY(-70%) rotate(45deg); pointer-events: none; }
-/* Pilihan ringkas model combobox (filter, tahun, bulan, judul tabel). ::before tak terlihat: menahan lebar sesuai pilihan terpanjang */
+/* Pilihan ringkas model combobox (filter, tahun, bulan, judul tabel). ::before tak terlihat: menahan lebar sesuai pilihan terpanjang, atau pilihan yang tampil (`pas`) */
 .sel-combo { --isi: 8px 36px 8px 14px; --huruf: 13px; display: inline-block; vertical-align: middle; max-width: 100%; }
 .sel-combo::before {
   content: attr(data-ukur); display: block; visibility: hidden; overflow: hidden; white-space: nowrap;
@@ -494,8 +494,8 @@ tfoot td { background: var(--sub); font-weight: 700; border-top: 1px solid var(-
 .sel-bulan.sel-bulan-saja { --isi: 10px 38px 10px 16px; }
 .sel-bulan .combo:not(.buka) .combo-input input { box-shadow: var(--shadow); }
 .sel-tahun .combo-input input { font-weight: 700; }
-/* lebar kotak diukur dari satu label terpanjang (.sel-combo::before); "TA 2026" sedikit lebih lebar daripada "TA 2027", jadi diberi kelonggaran */
-.sel-bulan.sel-combo::before { border-right-width: 8px; }
+/* lebarnya pas dengan pilihan yang tampil (prop `pas`); 2px kelonggaran supaya pembulatan lebar huruf tidak memotong tulisannya */
+.sel-bulan.sel-combo::before { border-right-width: 3px; }
 /* tahun selain tahun berjalan: disorot agar pengguna sadar sedang melihat data tahun lain */
 .sel-tahun.lain .combo:not(.buka) .combo-input input { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 9%, var(--panel)); color: var(--accent); }
 

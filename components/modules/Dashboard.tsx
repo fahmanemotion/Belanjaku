@@ -1062,6 +1062,7 @@ export default function Dashboard() {
             <PilihTahun />
             <PilihCombo
               label="Bulan untuk kartu target"
+              pas
               kelas="sel-bulan sel-bulan-saja"
               value={String(bulan)}
               onChange={(b) => setBulan(Number(b))}

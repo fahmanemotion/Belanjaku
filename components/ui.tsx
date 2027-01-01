@@ -673,6 +673,7 @@ export function PilihCombo<T extends string>({
   ikon,
   title,
   disabled,
+  pas,
 }: {
   label: string;
   value: T;
@@ -683,8 +684,10 @@ export function PilihCombo<T extends string>({
   ikon?: ReactNode;
   title?: string;
   disabled?: boolean;
+  /** lebar kotak mengikuti pilihan yang sedang tampil, bukan pilihan terpanjang (tahun & bulan di judul halaman) */
+  pas?: boolean;
 }) {
-  const ukur = opsi.reduce((a, o) => (o.label.length > a.length ? o.label : a), "");
+  const ukur = (pas && opsi.find((o) => o.value === value)?.label) || opsi.reduce((a, o) => (o.label.length > a.length ? o.label : a), "");
   return (
     <span className={`sel sel-combo ${kelas}`} data-ukur={ukur} title={title}>
       {ikon}

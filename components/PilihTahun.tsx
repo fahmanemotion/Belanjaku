@@ -30,6 +30,7 @@ export default function PilihTahun({ terkunci, onGanti }: { /** alasan tidak bis
   return (
     <PilihCombo
       label="Tahun anggaran"
+      pas
       title={terkunci ?? "Tahun anggaran — berlaku di semua menu"}
       kelas={`sel-bulan sel-tahun ${tahunAktif !== tahunIni ? "lain" : ""}`}
       ikon={<Icon name="calendar" />}
