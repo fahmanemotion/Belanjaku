@@ -238,3 +238,12 @@ export async function bacaExcelTarget(file: File): Promise<{ isian: IsianTarget;
   if (terisi === 0) return { galat: "Tidak ada baris jenis belanja yang dikenali (mis. \"Belanja Barang (RM)\")." };
   return { isian, terisi };
 }
+
+/* ---------- Warna capaian & deviasi (v143) ---------- */
+/** batas deviasi Halaman III DIPA (persen dari target) */
+export const BATAS_DEVIASI = 5;
+/** `p` = (realisasi − target) / target × 100. Merah: kurang dari target lebih dari 5%; hijau: dalam batas 5%; kuning: melebihi target lebih dari 5% */
+export function nadaDeviasi(p: number): "good" | "warn" | "bad" {
+  const bulat = Math.round(p * 100) / 100;
+  return bulat < -BATAS_DEVIASI ? "bad" : bulat > BATAS_DEVIASI ? "warn" : "good";
+}

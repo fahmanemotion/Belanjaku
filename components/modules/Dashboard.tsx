@@ -31,6 +31,7 @@ import {
   BARIS_TARGET,
   cocokBaris,
   cocokDana,
+  nadaDeviasi,
   tahunTersedia,
   targetBaris,
   targetBulanan,
@@ -179,17 +180,24 @@ const LABEL_DASAR: Record<DasarRealisasi, string> = { fa: "FA Detail SAKTI", pen
 /** Deviasi Halaman III DIPA: rata-rata selisih mutlak realisasi terhadap target tiap bulan (bulan berjalan ikut dihitung) */
 interface DeviasiRpd {
   persen: number;
+  /** jumlah realisasi bulan-bulan itu kurang dari targetnya (menentukan warnanya: merah bila kurang, kuning bila lebih) */
+  kurang: boolean;
   /** bulan (1–12) yang dihitung: punya target, dan realisasinya tidak tergabung dengan bulan lain */
   bulan: number[];
 }
 function deviasiRpd(target: number[], real: HasilRealisasi, batas: number): DeviasiRpd | null {
   const bulan = target.flatMap((t, i) => (i < batas && t > 0 && !real.gabung.some((g) => i + 1 >= g.dari && i + 1 <= g.sampai) ? [i + 1] : []));
-  return bulan.length ? { bulan, persen: (jumlah(bulan.map((b) => Math.abs(real.nilai[b - 1] - target[b - 1]) / target[b - 1])) / bulan.length) * 100 } : null;
+  if (!bulan.length) return null;
+  return {
+    bulan,
+    persen: (jumlah(bulan.map((b) => Math.abs(real.nilai[b - 1] - target[b - 1]) / target[b - 1])) / bulan.length) * 100,
+    kurang: jumlah(bulan.map((b) => real.nilai[b - 1] - target[b - 1])) < 0,
+  };
 }
 const kartuDeviasi = (d: DeviasiRpd | null, tahun?: string): { label: string; nilai: string; nada?: Nada } => ({
   label: ["Deviasi Hal. III DIPA", tahun, d && (d.bulan.length > 1 ? `rata-rata ${d.bulan.length} bln` : BULAN_12[d.bulan[0] - 1])].filter(Boolean).join(" · "),
   nilai: d ? `${desimal(d.persen, 2)}%` : "—",
-  nada: !d ? undefined : d.persen <= 5 ? "good" : d.persen <= 10 ? "warn" : "bad",
+  nada: d ? nadaDeviasi(d.kurang ? -d.persen : d.persen) : undefined,
 });
 
 /** "Jan–Okt" */
@@ -285,7 +293,7 @@ function PanelGrafik({
         label: `Realisasi s.d. ${sd}`,
         nilai: rupiahSingkat(real),
         sub: tanpaFa ? `FA Detail TA ${tahun} belum diunggah` : capaian === null ? `menurut ${LABEL_DASAR[dasar]}` : `capaian ${desimal(capaian)}% dari target`,
-        nada: capaian === null ? undefined : capaian >= 95 ? "good" : capaian >= 85 ? "warn" : "bad",
+        nada: capaian === null ? undefined : nadaDeviasi(capaian - 100),
       },
       {
         ...kartuDeviasi(data.deviasi),
@@ -453,7 +461,7 @@ function PanelGrafik({
         {(data.sorot !== undefined || adaTarget) && (
           <p className="note">
             {data.sorot !== undefined && `Kolom abu-abu: ${periode === "bulanan" ? "bulan" : "tahun"} berjalan, angkanya masih bisa berubah. `}
-            {adaTarget && `Angka di ${jenis === "batang" ? "atas batang" : "titik terakhir"}: deviasi terhadap target${data.targetJalan ? ` (TA ${tahunIni}: target ${data.targetJalan.teks})` : ""}.`}
+            {adaTarget && `Deviasi terhadap target${data.targetJalan ? ` (TA ${tahunIni}: target ${data.targetJalan.teks})` : ""}: hijau dalam batas 5%, merah kurang, kuning lebih.`}
           </p>
         )}
         {data.gabung.map((g) => (
@@ -956,7 +964,7 @@ function PanelTabel({ tahun, pok }: { tahun: number; pok: PokTahun }) {
 /* =========================================================
    Kartu target per jenis belanja (bulan terpilih)
    ========================================================= */
-const nadaCapaian = (v: number): Nada => (v >= 95 ? "good" : v >= 75 ? "warn" : "bad");
+const nadaCapaian = (v: number): Nada => nadaDeviasi(v - 100);
 
 /** Satu baris target per jenis belanja × sumber dana (tahun terpilih), realisasi menurut dasar yang dipilih di grafik */
 function BarisTarget({ b, bulan, realisasi, tahun }: { b: TBarisTarget; bulan: number; realisasi: Realisasi; tahun: number }) {

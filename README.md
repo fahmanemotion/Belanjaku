@@ -731,6 +731,8 @@ tahun itu belum diunggah, kartu menampilkan "FA Detail TA … belum diunggah". P
   `lib/target.ts`). Unggah FA Detail setiap bulan: bulan yang terlewat digabung ke bulan berikutnya dan deviasinya tidak dihitung.
   **Deviasi Hal. III DIPA** = rata-rata selisih mutlak realisasi terhadap target tiap bulan; sejak v142 bulan berjalan langsung ikut dihitung (tidak
   menunggu tutup buku). Di tampilan Tahunan, tahun berjalan dibandingkan dengan target s.d. bulan yang sudah ada realisasinya.
+  Warna angka capaian & deviasi (sejak v143, `nadaDeviasi`): **merah** realisasi kurang dari target lebih dari 5%, **hijau** dalam batas 5%,
+  **kuning** melebihi target lebih dari 5%. Kurva S menggambar persen terhadap pagu, tetapi angka deviasinya juga terhadap target (kumulatif).
 - **Aturan RPD (rencana penarikan dana)**: target TA *n* baru bisa diisi (sel tabel, Draft/Upload Excel, Simpan) setelah **FA Detail TA *n*
   diunggah** — sebelum itu tabel terkunci dengan pesan "Upload FA Detail TA *n* terlebih dahulu" dan tombol Upload FA Detail.
   Total target tiap jenis belanja **tidak boleh melebihi pagu FA Detail**: baris yang melebihi ditandai **merah** ("Melebihi pagu",

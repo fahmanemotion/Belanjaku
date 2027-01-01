@@ -317,7 +317,8 @@ main { min-width: 0; }
 .tip > div { display: flex; align-items: center; gap: 6px; }
 .tip > div span { margin-left: auto; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .tip i { width: 8px; height: 8px; border-radius: 2px; display: inline-block; flex: none; }
-.tip .ok span { color: var(--good); }
+.tip .good span { color: var(--good); }
+.tip .warn span { color: var(--warn); }
 .tip .bad span { color: var(--bad); }
 .tip .muted { color: var(--muted); }
 

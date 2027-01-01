@@ -10,6 +10,7 @@
  */
 import { useEffect, useRef, useState } from "react";
 import { desimal, rupiah, rupiahSingkat } from "@/lib/format";
+import { nadaDeviasi } from "@/lib/target";
 
 export type JenisGrafik = "batang" | "garis";
 
@@ -31,8 +32,8 @@ interface Props {
   ariaLabel: string;
 }
 
-/** Batas deviasi yang dianggap wajar (persen) */
-const BATAS_DEVIASI = 5;
+/** warna angka deviasi: merah kurang dari target, hijau dalam batas 5%, kuning melebihi target */
+const warnaDeviasi = (p: number) => `var(--${nadaDeviasi(p)})`;
 
 /** Ukuran wadah (lebar & tinggi) yang selalu mengikuti layar */
 function useUkuran(awal: { w: number; h: number }) {
@@ -92,6 +93,11 @@ export default function GrafikTargetRealisasi({ labels, labelPanjang, target, re
   const adaTarget = target.some((v) => v > 0);
   /** patokan deviasi satu periode */
   const patokan = (i: number) => (targetJalan?.i === i ? targetJalan.nilai : target[i]);
+  /** deviasi terhadap target (persen), dasarnya sama dengan kartu ringkasan; Kurva S memakai angka kumulatif. null bila target periode itu belum diisi */
+  const deviasi = (i: number) => {
+    const t = modeKurvaS ? tgtKum[i] : patokan(i);
+    return t ? (((modeKurvaS ? realKum[i] : (realisasi[i] ?? 0)) - t) / t) * 100 : null;
+  };
   /** realisasinya diketahui di periode ini (Kurva S: angka kumulatifnya) */
   const tahu = (i: number) => i < nReal && (!gabung?.[i] || gabung[i].akhir);
   const iReal = labels.map((_, i) => i).filter(tahu);
@@ -109,7 +115,7 @@ export default function GrafikTargetRealisasi({ labels, labelPanjang, target, re
     const i = hover;
     const t = modeKurvaS ? tgtKum[i] : target[i];
     const r = tahu(i) ? (modeKurvaS ? realKum[i] : (realisasi[i] ?? 0)) : null;
-    const dev = r === null || !adaTarget ? null : modeKurvaS ? ((r - t) / pagu) * 100 : patokan(i) && !gabung?.[i] ? ((r - patokan(i)) / patokan(i)) * 100 : null;
+    const dev = r === null || (!modeKurvaS && gabung?.[i]) ? null : deviasi(i);
     return { i, t, r, dev };
   })();
 
@@ -151,7 +157,7 @@ export default function GrafikTargetRealisasi({ labels, labelPanjang, target, re
             const yT = y(tV[i]);
             const ada = i < nReal;
             const yR = ada ? y(rV[i]) : T + ih;
-            const dev = ada && patokan(i) && !gabung?.[i] ? (((realisasi[i] ?? 0) - patokan(i)) / patokan(i)) * 100 : null;
+            const dev = ada && !gabung?.[i] ? deviasi(i) : null;
             const redup = hover !== null && hover !== i;
             return (
               <g key={lb} opacity={redup ? 0.45 : 1}>
@@ -164,7 +170,7 @@ export default function GrafikTargetRealisasi({ labels, labelPanjang, target, re
                     textAnchor="middle"
                     fontSize={kecil ? 9.5 : 10.5}
                     fontWeight={700}
-                    style={{ fill: Math.abs(dev) <= BATAS_DEVIASI ? "var(--good)" : "var(--bad)" }}
+                    style={{ fill: warnaDeviasi(dev) }}
                   >
                     {tanda(dev)}
                     {desimal(Math.abs(dev), 0)}%
@@ -224,14 +230,16 @@ export default function GrafikTargetRealisasi({ labels, labelPanjang, target, re
               const k = nReal - 1;
               const yr = y(rV[k]);
               const yt = y(tV[k]);
-              const selisih = modeKurvaS ? rV[k] - tV[k] : patokan(k) ? (((realisasi[k] ?? 0) - patokan(k)) / patokan(k)) * 100 : 0;
+              const dev = deviasi(k);
+              if (adaTarget && dev === null) return null;
+              const warna = dev === null ? "var(--ink)" : warnaDeviasi(dev);
               // titiknya berdekatan (deviasi kecil): angkanya di atas kedua titik, di kiri bila muat, supaya tidak menimpa garis target yang naik
               const dekat = adaTarget && Math.abs(yr - yt) < 24;
               const kanan = dekat ? cx(k) < L + 120 : cx(k) < W - 150;
-              const teks = !adaTarget ? `Realisasi ${desimal(rV[k])}%` : modeKurvaS ? `Deviasi ${tanda(selisih)}${desimal(Math.abs(selisih))} poin` : `${tanda(selisih)}${desimal(Math.abs(selisih))}%`;
+              const teks = dev === null ? `Realisasi ${desimal(rV[k])}%` : `${modeKurvaS ? "Deviasi " : ""}${tanda(dev)}${desimal(Math.abs(dev))}%`;
               return (
                 <g>
-                  {adaTarget && <line x1={cx(k)} x2={cx(k)} y1={yr} y2={yt} style={{ stroke: "var(--bad)" }} strokeWidth={1.5} strokeDasharray="3 3" />}
+                  {adaTarget && <line x1={cx(k)} x2={cx(k)} y1={yr} y2={yt} style={{ stroke: warna }} strokeWidth={1.5} strokeDasharray="3 3" />}
                   <text
                     x={cx(k) + (kanan ? 10 : -10)}
                     y={dekat ? Math.min(yr, yt) - 12 : adaTarget ? (yr + yt) / 2 + 4 : yr - 10}
@@ -240,7 +248,7 @@ export default function GrafikTargetRealisasi({ labels, labelPanjang, target, re
                     fontWeight={700}
                     paintOrder="stroke"
                     strokeWidth={4}
-                    style={{ fill: !adaTarget ? "var(--ink)" : Math.abs(selisih) <= BATAS_DEVIASI ? "var(--good)" : "var(--bad)", stroke: "var(--panel)" }}
+                    style={{ fill: warna, stroke: "var(--panel)" }}
                   >
                     {teks}
                   </text>
@@ -299,16 +307,15 @@ export default function GrafikTargetRealisasi({ labels, labelPanjang, target, re
           </div>
           {modeKurvaS && tip.r !== null && (
             <div className="muted">
-              Progres<span>{desimal((tip.r / pagu) * 100)}%{adaTarget && ` / ${desimal((tip.t / pagu) * 100)}%`}</span>
+              Dari pagu<span>{desimal((tip.r / pagu) * 100)}%{adaTarget && ` / ${desimal((tip.t / pagu) * 100)}%`}</span>
             </div>
           )}
           {tip.dev !== null && (
-            <div className={Math.abs(tip.dev) <= BATAS_DEVIASI ? "ok" : "bad"}>
+            <div className={nadaDeviasi(tip.dev)}>
               Deviasi
               <span>
                 {tanda(tip.dev)}
-                {desimal(Math.abs(tip.dev))}
-                {modeKurvaS ? " poin" : "%"}
+                {desimal(Math.abs(tip.dev))}%
               </span>
             </div>
           )}
