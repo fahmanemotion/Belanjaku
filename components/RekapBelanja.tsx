@@ -55,6 +55,7 @@ import {
   jumlah,
   labelRekap,
   menungguDi,
+  nomorDokumen,
   sudahDicairkan,
   tahunTanggal,
   type Dana,
@@ -1210,7 +1211,7 @@ function RincianKegiatan({
                             <td className="r num">{no}</td>
                             <td className="rincian-uraian">{k.uraian}</td>
                             <td>
-                              <span className="mono">{k.noDokumen || "-"}</span>
+                              <span className="mono">{nomorDokumen(k) || "–"}</span>
                               <small className="sub-ref">{tanggal(k.tanggal)}</small>
                             </td>
                             <td>

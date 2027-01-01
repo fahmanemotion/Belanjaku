@@ -15,7 +15,7 @@ import { KepalaKegiatan, SelKegiatan, kolomKegiatan } from "@/components/KolomKe
 import { TandaPerubahan, TombolPerubahan } from "@/components/Perubahan";
 import { useStore } from "@/components/StoreProvider";
 import { Badge, DiTabelLain, EmptyRow, Field, Modal, Paginasi, Saring, SearchBox, Status, TONE_BELANJA, useHalaman, type Tone } from "@/components/ui";
-import { JENIS_DOKUMEN, NAMA_BULAN, type Dana } from "@/lib/data";
+import { JENIS_DOKUMEN, NAMA_BULAN, nomorDokumen, type Dana } from "@/lib/data";
 import { hariIni, rupiah, tanggal, tanggalJam } from "@/lib/format";
 import { JENIS_PPH, labelPph, namaPph, persen, type HasilPajak } from "@/lib/pajak";
 import { NAMA_POSISI, referensiGanda } from "@/lib/pengadaan";
@@ -399,7 +399,7 @@ function FormBayar({ isi, onClose, onSelesai }: { isi: Baris[]; onClose: () => v
             <span>
               <b>{k.uraian}</b>
               <small>
-                <span className="mono">{k.noDokumen}</span> · {k.penyedia}
+                {nomorDokumen(k) && <><span className="mono">{k.noDokumen}</span> · </>}{k.penyedia}
               </small>
             </span>
             <b className="num">{rupiah(h.pajak)}</b>

@@ -16,7 +16,7 @@ import { TandaMakBelumAda } from "@/components/TandaMak";
 import Icon from "./Icon";
 import { useStore } from "./StoreProvider";
 import { Badge, BadgeDana } from "./ui";
-import { infoJenisDokumen, memakaiPenerima } from "@/lib/data";
+import { infoJenisDokumen, memakaiPenerima, nomorDokumen } from "@/lib/data";
 import { rupiah } from "@/lib/format";
 import type { Kegiatan } from "@/lib/types";
 
@@ -71,7 +71,7 @@ export function SelKegiatan({ k, tanpaDana = false, tanpaNilai = false, makBelum
           </div>
         </div>
       </td>
-      <td className="mono full" data-label="No. Dokumen">{k.noDokumen}</td>
+      <td className="mono full" data-label="No. Dokumen">{nomorDokumen(k) || "–"}</td>
       <td data-label="Jenis Dokumen">
         <Badge tone={dok.tone}>{k.jenisDokumen}</Badge>
       </td>

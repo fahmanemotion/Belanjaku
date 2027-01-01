@@ -1033,7 +1033,6 @@ export default function Dashboard() {
   const [salam, setSalam] = useState("Selamat datang");
   const [filter, setFilter] = useState<FilterDana>("Gabung");
   const tahunIni = tahunBerjalan();
-  const bulanIni = bulanBerjalan();
   const pok = usePokTahun(tahun);
   const { daftarMak, dataPok } = pok;
   /** Filter bulan untuk kartu target — default bulan berjalan (hari ini) */
@@ -1052,8 +1051,6 @@ export default function Dashboard() {
   const periodeFa = dataPok?.sumber.periode;
   // FA Detail lebih lama dari bulan berjalan → angka pagu/blokir/realisasi belum per hari ini
   const faUsang = faDetailUsang(periodeFa, tahun);
-  /** "(berjalan)" hanya untuk bulan ini di tahun berjalan */
-  const berjalan = (b: number) => tahun === tahunIni && b === bulanIni;
 
   return (
     <>
@@ -1068,7 +1065,7 @@ export default function Dashboard() {
               kelas="sel-bulan sel-bulan-saja"
               value={String(bulan)}
               onChange={(b) => setBulan(Number(b))}
-              opsi={NAMA_BULAN.map((b, i) => ({ value: String(i + 1), label: `${b} ${tahun}${berjalan(i + 1) ? " (berjalan)" : ""}` }))}
+              opsi={NAMA_BULAN.map((b, i) => ({ value: String(i + 1), label: `${b} ${tahun}` }))}
             />
           </>
         }
@@ -1152,8 +1149,7 @@ export default function Dashboard() {
             <div>
               <h3>Target per Jenis Belanja</h3>
               <p className="sub">
-                s.d. {NAMA_BULAN[bulan - 1]} {tahun}
-                {berjalan(bulan) ? " (berjalan)" : ""} · realisasi ({LABEL_DASAR[dasar]}) / target Hal. III DIPA
+                s.d. {NAMA_BULAN[bulan - 1]} {tahun} · realisasi ({LABEL_DASAR[dasar]}) / target Hal. III DIPA
               </p>
             </div>
           </div>

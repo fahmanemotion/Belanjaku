@@ -11,7 +11,7 @@ import { createPortal } from "react-dom";
 import Icon from "./Icon";
 import { useStore } from "./StoreProvider";
 import { PilihCombo } from "./ui";
-import { JENIS_BELANJA, PERAN_PPK, adalahPpk, jenisBelanjaDariAkun, memakaiPenerima } from "@/lib/data";
+import { JENIS_BELANJA, PERAN_PPK, adalahPpk, jenisBelanjaDariAkun, memakaiPenerima, nomorDokumen } from "@/lib/data";
 import { hariIni, rupiah, sekarang, tanggal, tanggalJam, tanggalPanjang, terbilang } from "@/lib/format";
 import type { Aktivitas, Kegiatan, PenerimaDokumen } from "@/lib/types";
 
@@ -123,7 +123,7 @@ export default function CetakKegiatan({ k, onClose }: { k: Kegiatan; onClose: ()
             <tbody>
               <tr><th>Uraian kegiatan</th><td>{k.uraian}</td></tr>
               {k.unit && <tr><th>Unit kerja</th><td>{namaUnit(k.unit)}</td></tr>}
-              <tr><th>Dokumen</th><td>{k.jenisDokumen} · <span className="mono">{k.noDokumen}</span></td></tr>
+              <tr><th>Dokumen</th><td>{k.jenisDokumen}{nomorDokumen(k) && <> · <span className="mono">{k.noDokumen}</span></>}</td></tr>
               <tr><th>Tanggal dokumen</th><td>{tanggalPanjang(k.tanggal, false)}</td></tr>
               <tr><th>{kePenerima ? "Penerima" : "Penyedia"}</th><td>{k.penyedia}</td></tr>
               <tr><th>Sumber dana</th><td>{k.dana}{namaDana ? ` (${namaDana})` : ""}</td></tr>

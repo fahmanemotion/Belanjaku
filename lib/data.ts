@@ -121,15 +121,16 @@ export const JENIS_DOKUMEN: {
   info: string;
   tone: "g" | "w" | "b" | "i" | "p" | "";
   ikon: "receipt" | "contract" | "cap" | "wallet" | "plane" | "file";
-  contohNo: string;
+  /** contoh isian nomor; kosong = jenis ini dicatat tanpa nomor dokumen */
+  contohNo?: string;
 }[] = [
   { value: "Kwitansi", info: "belanja langsung", tone: "w", ikon: "receipt", contohNo: "0420/KWT/BLU/X/2026" },
   { value: "Kontrak", info: "SPK / kontrak", tone: "i", ikon: "contract", contohNo: "014/KTR/PPK-BLU/X/2026" },
-  { value: "Honorarium", info: "honor pegawai: mengajar, panitia, pengelola anggaran", tone: "g", ikon: "cap", contohNo: "0115/HON/RM/X/2026" },
-  { value: "Honor Narsum", info: "honor narasumber", tone: "g", ikon: "cap", contohNo: "0116/HNS/BLU/X/2026" },
-  { value: "Gaji", info: "gaji, tunjangan, uang makan, lembur", tone: "", ikon: "wallet", contohNo: "0232/GJ/RM/X/2026" },
-  { value: "Remunerasi", info: "remunerasi pegawai BLU", tone: "", ikon: "wallet", contohNo: "0233/REM/BLU/X/2026" },
-  { value: "Perjadin", info: "perjalanan dinas (SPD)", tone: "p", ikon: "plane", contohNo: "0416/SPD/BLU/X/2026" },
+  { value: "Honorarium", info: "honor pegawai: mengajar, panitia, pengelola anggaran", tone: "g", ikon: "cap" },
+  { value: "Honor Narsum", info: "honor narasumber", tone: "g", ikon: "cap" },
+  { value: "Gaji", info: "gaji, tunjangan, uang makan, lembur", tone: "", ikon: "wallet" },
+  { value: "Remunerasi", info: "remunerasi pegawai BLU", tone: "", ikon: "wallet" },
+  { value: "Perjadin", info: "perjalanan dinas (SPD)", tone: "p", ikon: "plane" },
   { value: "Invoice", info: "tagihan listrik, air, internet", tone: "i", ikon: "file", contohNo: "nomor tagihan / invoice" },
 ];
 
@@ -176,6 +177,12 @@ export const GOLONGAN_NARASUMBER = [
 ];
 
 export const infoJenisDokumen = (j: JenisDokumen) => JENIS_DOKUMEN.find((x) => x.value === j) ?? JENIS_DOKUMEN[0];
+/** Honorarium, honor narsum, gaji, remunerasi & perjadin dicatat tanpa nomor dokumen (v147); yang dicatat sebelumnya mungkin masih punya */
+export const memakaiNomor = (j: JenisDokumen | ""): boolean => !j || !!infoJenisDokumen(j).contohNo;
+/** isi no_dokumen untuk dokumen tanpa nomor: kolomnya wajib terisi di database, dan isian tanpa angka tidak dihitung sebagai nomor ganda */
+export const TANPA_NOMOR = "-";
+/** Nomor dokumen untuk ditampilkan; kosong bila tanpa nomor */
+export const nomorDokumen = (k: { noDokumen: string }): string => (k.noDokumen === TANPA_NOMOR ? "" : k.noDokumen);
 
 export const PERAN: Peran[] = [
   "Administrator",

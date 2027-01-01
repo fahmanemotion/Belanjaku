@@ -22,7 +22,7 @@ import { DiTabelLain, EmptyRow, Field, InputDesimal, InputRupiah, Modal, PageHea
 import { JENIS_BERPAJAK, RincianPajak, TabelPajak, bruto, jumlahBaris, pajakBaris, type Baris, type IsiTabel } from "@/components/RekapPajak";
 import RiwayatRekapPajak, { totalRekap, type RekapBayar } from "@/components/RiwayatRekapPajak";
 import { usePajak } from "@/components/usePajak";
-import { diTahun, menungguDi, tahunTanggal, type Dana } from "@/lib/data";
+import { diTahun, menungguDi, nomorDokumen, tahunTanggal, type Dana } from "@/lib/data";
 import { rupiah, rupiahSingkat } from "@/lib/format";
 import {
   GOLONGAN_PPH21,
@@ -519,7 +519,7 @@ function FormPajak({ k, h, aturan, ket, onClose }: { k: Kegiatan; h: HasilPajak;
   };
 
   return (
-    <Modal title="Atur pajak kegiatan" description={`${k.uraian} · ${k.noDokumen}`} submitLabel="Simpan" onSubmit={simpan} onClose={onClose} nonaktif={salah !== "" || (cara === "manual" && kosong)}>
+    <Modal title="Atur pajak kegiatan" description={[k.uraian, nomorDokumen(k)].filter(Boolean).join(" · ")} submitLabel="Simpan" onSubmit={simpan} onClose={onClose} nonaktif={salah !== "" || (cara === "manual" && kosong)}>
       <Field label="Cara potong" full>
         <Combobox
           label="Cara potong"

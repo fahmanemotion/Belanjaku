@@ -87,7 +87,7 @@ kegiatannya lalu berjalan lagi dari tahap yang sudah terbuka. Fungsi database: `
    Pencairan mencatatnya dari menu **Belanja → Catat Honor, Gaji, Perjadin & Invoice** (sejak v122; `components/TabelLangsung.tsx`). Penerima honor dkk. dipilih per nama dari **Referensi → Nominatif Pegawai** dan
    **Narasumber** (`components/IsianPenerima.tsx`; ada tombol pilih sekaligus semua pegawai atau per status). Sejak v135 **Honorarium** hanya
    menampilkan pegawai dan **Honor Narsum** hanya narasumber; gaji & remunerasi hanya pegawai, perjadin boleh keduanya. **Unit kerja** tidak diisi untuk
-   Honor Narsum & Invoice, dan **sumber dana** catatan baru selalu mengikuti tabel (RM / BLU) yang sedang dibuka. Jumlah
+   Honor Narsum & Invoice, **nomor dokumen** hanya diisi untuk Invoice (sejak v147; yang lain tersimpan sebagai `-`), dan **sumber dana** catatan baru selalu mengikuti tabel (RM / BLU) yang sedang dibuka. Jumlah
    bruto per orang boleh dirinci semuanya (nilai dokumen terjumlah sendiri) atau dikosongkan semuanya (nilai ditulis sendiri). Invoice memakai
    **Referensi → Penyedia** (nilai total tagihan).
    Pencatatnya bisa mengubah / menghapus dari tabel itu sampai pajaknya divalidasi (Perjadin: sampai dicairkan atau disahkan), dan semua peran bisa mencetak
@@ -260,7 +260,7 @@ Mengikuti berkas `NODIN_KWITANSI.xlsx` (sheet pertama s.d. terakhir). Satu **pak
 
   | Nomor | Tidak boleh sama dengan |
   | --- | --- |
-  | Dokumen Kwitansi & SPK, honorarium, gaji, remunerasi, perjadin | nomor dokumen lain pada tahun anggaran yang sama, apa pun jenis dan sumber dananya |
+  | Dokumen Kwitansi & SPK (dan honorarium, gaji, remunerasi, perjadin yang dicatat sebelum v147) | nomor dokumen lain pada tahun anggaran yang sama, apa pun jenis dan sumber dananya |
   | Surat Penawaran, Surat Permohonan Pembayaran, invoice | surat lain dari **penyedia yang sama** pada tahun yang sama (penyedia lain boleh) |
   | No. Dokumen di Pencairan & Pengesahan | rekap lain pada tahun yang sama; rekap RM yang pencairannya dibuat otomatis tetap memakai nomor pengesahannya |
 

@@ -4,7 +4,8 @@
  * Formulir catat / ubah dokumen belanja dan konfirmasi hapusnya (menu Belanja).
  *   `langsung`      : honorarium, honor narsum, gaji, remunerasi, perjadin & invoice, tanpa paket pengadaan (izin belanja.langsung);
  *                     penerimanya per nama dari Referensi → Nominatif Pegawai & Narasumber (components/IsianPenerima.tsx),
- *                     khusus invoice dari Referensi → Penyedia. Honor Narsum & Invoice tidak memakai unit kerja (v135)
+ *                     khusus invoice dari Referensi → Penyedia. Honor Narsum & Invoice tidak memakai unit kerja (v135),
+ *                     dan hanya Invoice yang memakai nomor dokumen (v147)
  *   tanpa `langsung`: hanya untuk mengubah Kwitansi/Kontrak lama yang dicatat sebelum v83 tanpa paket; yang baru selalu lewat
  *                     tahap Kwitansi / SPK di menu Belanja
  */
@@ -15,7 +16,7 @@ import IsianPenerima, { hitungPenerima, type PilihanPenerima } from "@/component
 import { useStore, type KegiatanBaru } from "@/components/StoreProvider";
 import { useMakTahun } from "@/components/usePokTahun";
 import { Field, InputRupiah, Modal } from "@/components/ui";
-import { JENIS_DOKUMEN, adalahLangsung, akunJenis, akunSesuaiDana, infoJenisDokumen, memakaiPenerima, memakaiUnit, tahunTanggal, type Dana } from "@/lib/data";
+import { JENIS_DOKUMEN, TANPA_NOMOR, adalahLangsung, akunJenis, akunSesuaiDana, infoJenisDokumen, memakaiNomor, memakaiPenerima, memakaiUnit, nomorDokumen, tahunTanggal, type Dana } from "@/lib/data";
 import { rupiah, tanggalBaru, terbilang } from "@/lib/format";
 import { akunDariMak } from "@/lib/mak";
 import { PesanGanda } from "@/components/IsianDokumen";
@@ -46,7 +47,7 @@ export function KonfirmasiHapus({ k, onClose }: { k: Kegiatan; onClose: () => vo
     >
       <div className="full ringkas">
         <div><span>Uraian</span><b>{k.uraian}</b></div>
-        <div><span>{k.jenisDokumen}</span><b className="mono">{k.noDokumen}</b></div>
+        <div><span>{k.jenisDokumen}</span><b className="mono">{nomorDokumen(k) || "tanpa nomor"}</b></div>
         <div><span>MAK</span><b className="mono">{k.mak}</b></div>
         <div><span>Akun</span><b>{k.akun} {namaAkun(k.akun)}</b></div>
         <div><span>Status</span><b>{k.status}</b></div>
@@ -79,7 +80,10 @@ export default function FormBelanja({
   const { referensi, nomorDipakai, tambahKegiatan, editKegiatan, penerimaDokumen, boleh, tahunAktif, pilihTahun, toast } = useStore();
   const [uraian, setUraian] = useState(awal?.uraian ?? "");
   const [jenisDokumen, setJenisDokumen] = useState<JenisDokumen | "">(awal?.jenisDokumen ?? (langsung ? "Honorarium" : "Kwitansi"));
-  const [noDokumen, setNoDokumen] = useState(awal?.noDokumen ?? "");
+  const [isianNomor, setIsianNomor] = useState(awal && memakaiNomor(awal.jenisDokumen) ? nomorDokumen(awal) : "");
+  const denganNomor = memakaiNomor(jenisDokumen);
+  /** nomor honor dkk. yang telanjur dicatat sebelum v147 tidak ikut terhapus saat dokumennya diubah */
+  const noDokumen = denganNomor ? isianNomor.trim() : awal && !memakaiNomor(awal.jenisDokumen) ? awal.noDokumen : TANPA_NOMOR;
   /** honorarium dkk.: pegawai & narasumber; Invoice, Kwitansi & Kontrak: satu penyedia */
   const kePenerima = memakaiPenerima(jenisDokumen);
   const [penyedia, setPenyedia] = useState(awal?.penyediaId ?? "");
@@ -146,7 +150,7 @@ export default function FormBelanja({
     const kurang = [
       !uraian.trim() && "uraian kegiatan",
       !jenisDokumen && "jenis dokumen",
-      !noDokumen.trim() && "nomor dokumen",
+      !noDokumen && "nomor dokumen",
       kePenerima ? orang.length === 0 && "penerima" : !penyedia && "penyedia",
       denganUnit && !unit && "unit kerja",
       !dana && "sumber dana",
@@ -171,7 +175,7 @@ export default function FormBelanja({
       ...isianMak.kirim,
       akun: akunDariMak(mak),
       jenisDokumen: jenisDokumen as JenisDokumen,
-      noDokumen: noDokumen.trim(),
+      noDokumen,
       ...(kePenerima ? { penerima: orang.map((o) => (dirinci ? { id: o.id, nilai: Number(penerima[o.id]) } : { id: o.id })) } : { penyediaId: penyedia }),
       nilai: n,
       tanggal: tgl,
@@ -224,7 +228,7 @@ export default function FormBelanja({
                     : "mis. Honorarium mengajar dosen bulan Januari"
           } />
       </Field>
-      <Field label="Jenis dokumen">
+      <Field label="Jenis dokumen" full={!denganNomor}>
         <Combobox
           value={jenisDokumen}
           onChange={(v) => {
@@ -235,9 +239,11 @@ export default function FormBelanja({
           placeholder="Pilih jenis dokumen"
         />
       </Field>
-      <Field label="No. dokumen">
-        <input value={noDokumen} onChange={(e) => setNoDokumen(e.target.value)} placeholder={infoJenisDokumen(jenisDokumen || "Kwitansi").contohNo} aria-invalid={!!ganda || undefined} />
-      </Field>
+      {denganNomor && (
+        <Field label="No. dokumen">
+          <input value={isianNomor} onChange={(e) => setIsianNomor(e.target.value)} placeholder={infoJenisDokumen(jenisDokumen || "Kwitansi").contohNo} aria-invalid={!!ganda || undefined} />
+        </Field>
+      )}
       <PesanGanda pesan={ganda ? [ganda] : []} />
       {kePenerima ? (
         penerimaAwal === null ? (

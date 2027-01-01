@@ -39,7 +39,7 @@ export default function PilihTahun({ terkunci, onGanti }: { /** alasan tidak bis
         pilihTahun(Number(t));
         onGanti?.();
       }}
-      opsi={opsi.map((t) => ({ value: String(t), label: `TA ${t}${t === tahunIni ? " (berjalan)" : ""}` }))}
+      opsi={opsi.map((t) => ({ value: String(t), label: `TA ${t}` }))}
     />
   );
 }

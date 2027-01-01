@@ -16,7 +16,7 @@ import { FormAjukan, TabelPerubahan, TandaPerubahan, TombolPerubahan, useHakPeru
 import PilihTahun, { DiTahunLain } from "@/components/PilihTahun";
 import { useStore } from "@/components/StoreProvider";
 import { DiTabelLain, EmptyRow, Field, Modal, PageHead, Paginasi, PilihDana, Saring, SearchBox, Status, TONE_BELANJA, useHalaman } from "@/components/ui";
-import { JENIS_DOKUMEN, STATUS_BELANJA, cairOtomatis, diTahun, memakaiPenerima, menungguDi, tahunTanggal, type Dana } from "@/lib/data";
+import { JENIS_DOKUMEN, STATUS_BELANJA, cairOtomatis, diTahun, memakaiPenerima, menungguDi, nomorDokumen, tahunTanggal, type Dana } from "@/lib/data";
 import { hariIni, rupiah, rupiahSingkat, tanggal, tanggalJam } from "@/lib/format";
 import { NAMA_POSISI } from "@/lib/pengadaan";
 import { daftarDokumen } from "@/lib/satuBaris";
@@ -451,7 +451,7 @@ function DataDicocokkan({ k }: { k: Kegiatan }) {
         {[
           ["Uraian", k.uraian],
           ["Jenis dokumen", k.jenisDokumen === "Kontrak" ? "SPK" : k.jenisDokumen],
-          ["No. dokumen", k.noDokumen],
+          ...(nomorDokumen(k) ? [["No. dokumen", k.noDokumen]] : []),
           ["Tanggal dokumen", tanggal(k.tanggal)],
           [memakaiPenerima(k.jenisDokumen) ? "Penerima" : "Penyedia", k.penyedia],
           ...(k.unit ? [["Unit kerja", namaUnit(k.unit)]] : []),
@@ -500,7 +500,7 @@ const DaftarDicocokkan = ({ isi }: { isi: Kegiatan[] }) => (
         <span>
           <b>{k.uraian}</b>
           <small>
-            <span className="mono">{k.noDokumen}</span> · {k.penyedia} · {k.setor ? `disetor ${tanggal(k.setor.tanggal)}` : "belum disetor"}
+            {nomorDokumen(k) && <><span className="mono">{k.noDokumen}</span> · </>}{k.penyedia} · {k.setor ? `disetor ${tanggal(k.setor.tanggal)}` : "belum disetor"}
           </small>
         </span>
         <b className="num">{rupiah(k.nilai)}</b>
