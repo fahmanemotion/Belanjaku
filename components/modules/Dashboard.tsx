@@ -36,7 +36,6 @@ import {
   targetBaris,
   targetBulanan,
   type BarisTarget as TBarisTarget,
-  type DasarRealisasi,
   type HasilRealisasi,
 } from "@/lib/target";
 import { useRealisasi, type Realisasi } from "@/components/useRealisasi";
@@ -171,11 +170,10 @@ function KartuDana({ dana, tahun, daftarMak }: { dana: Dana; tahun: number; daft
 /* =========================================================
    Panel grafik Target vs Realisasi
    Target  : Halaman III DIPA yang diisi di menu Perencanaan (tabel target_penarikan)
-   Realisasi: FA Detail SAKTI yang diunggah (bawaan), atau kegiatan Belanjaku menurut tanggal pencairan / tanggal pengesahan
+   Realisasi: FA Detail SAKTI (basis SP2D) yang diunggah bagian Perencanaan
    ========================================================= */
 type Periode = "bulanan" | "tahunan";
 type Nada = "good" | "warn" | "bad";
-const LABEL_DASAR: Record<DasarRealisasi, string> = { fa: "FA Detail SAKTI", pencairan: "tanggal pencairan", pengesahan: "tanggal pengesahan" };
 
 /** Deviasi Halaman III DIPA: rata-rata selisih mutlak realisasi terhadap target tiap bulan (bulan berjalan ikut dihitung) */
 interface DeviasiRpd {
@@ -205,27 +203,23 @@ const rentangBulan = (g: { dari: number; sampai: number }) => `${BULAN_12[g.dari
 
 function PanelGrafik({
   filter,
-  dasar,
-  onDasar,
   realisasi,
   tahun,
   daftarMak,
 }: {
   filter: FilterDana;
-  dasar: DasarRealisasi;
-  onDasar: (d: DasarRealisasi) => void;
   realisasi: Realisasi;
   /** tahun anggaran dari filter tahun Dashboard (grafik bulanan) */
   tahun: number;
   /** MAK FA Detail tahun itu (pagu untuk Kurva S bila target belum diisi) */
   daftarMak: InfoMak[];
 }) {
-  const { target, kegiatan, boleh } = useStore();
+  const { target, boleh } = useStore();
   const [periode, setPeriode] = useState<Periode>("bulanan");
   const tahunIni = tahunBerjalan();
   const bulanIni = bulanBerjalan();
   const { hitung, tahunFa, memuat, galat } = realisasi;
-  const daftarTahun = useMemo(() => tahunTersedia(target, kegiatan, tahunIni, tahunFa), [target, kegiatan, tahunIni, tahunFa]);
+  const daftarTahun = useMemo(() => tahunTersedia(target, tahunIni, tahunFa), [target, tahunIni, tahunFa]);
   const [jenis, setJenis] = useState<JenisGrafik>("batang");
   const paguPok = jumlah(daftarMak.filter((m) => danaDari(filter).includes(m.dana)).map((m) => m.pagu));
 
@@ -275,8 +269,8 @@ function PanelGrafik({
   const adaTarget = data.target.some((v) => v > 0);
   /** bulan yang realisasinya tergabung dengan bulan lain: deviasinya tidak bisa dihitung sendiri */
   const gabungan = (i: number) => data.gabung.find((g) => i + 1 >= g.dari && i + 1 <= g.sampai);
-  /** dasar FA Detail, tetapi FA Detail tahun itu belum diunggah */
-  const tanpaFa = dasar === "fa" && periode === "bulanan" && !memuat && !galat && !tahunFa.includes(tahun);
+  /** FA Detail tahun itu belum diunggah */
+  const tanpaFa = periode === "bulanan" && !memuat && !galat && !tahunFa.includes(tahun);
 
   // ---------- ringkasan di atas grafik ----------
   let ringkasan: { label: string; nilai: string; sub: string; nada?: Nada }[];
@@ -292,7 +286,7 @@ function PanelGrafik({
       {
         label: `Realisasi s.d. ${sd}`,
         nilai: rupiahSingkat(real),
-        sub: tanpaFa ? `FA Detail TA ${tahun} belum diunggah` : capaian === null ? `menurut ${LABEL_DASAR[dasar]}` : `capaian ${desimal(capaian)}% dari target`,
+        sub: tanpaFa ? `FA Detail TA ${tahun} belum diunggah` : capaian === null ? "menurut FA Detail SAKTI" : `capaian ${desimal(capaian)}% dari target`,
         nada: capaian === null ? undefined : nadaDeviasi(capaian - 100),
       },
       {
@@ -355,8 +349,8 @@ function PanelGrafik({
       <div className="ph chart-head">
         <div>
           <h3>Target vs Realisasi</h3>
-          {/* dasar realisasinya terbaca di pilihan sebelahnya; teks ini sengaja satu baris agar susunannya sama di Batang & Kurva S */}
-          <p className="sub" title={`${sub} · realisasi menurut ${LABEL_DASAR[dasar]}`}>
+          {/* sengaja satu baris agar susunannya sama di Batang & Kurva S */}
+          <p className="sub" title={`${sub} · realisasi menurut FA Detail SAKTI (SP2D)`}>
             {sub}
           </p>
         </div>
@@ -368,17 +362,6 @@ function PanelGrafik({
               </button>
             ))}
           </div>
-
-          <PilihCombo<DasarRealisasi>
-            label="Dasar realisasi"
-            value={dasar}
-            onChange={onDasar}
-            opsi={[
-              { value: "fa", label: "Realisasi: FA Detail" },
-              { value: "pencairan", label: "Realisasi: pencairan" },
-              { value: "pengesahan", label: "Realisasi: pengesahan" },
-            ]}
-          />
 
           <div className="seg seg-sm seg-ic" role="group" aria-label="Jenis grafik">
             <button type="button" className={jenis === "batang" ? "on" : ""} aria-pressed={jenis === "batang"} onClick={() => setJenis("batang")}>
@@ -415,8 +398,8 @@ function PanelGrafik({
           <Icon name="info" />
           <span>
             {galat
-              ? `Realisasi dari FA Detail belum bisa dimuat (${galat}). Muat ulang halaman, atau pilih Realisasi: pencairan.`
-              : `FA Detail TA ${tahun} belum diunggah, jadi realisasinya belum ada. Kegiatan yang dicairkan lewat Belanjaku bisa dilihat di pilihan Realisasi: pencairan.`}
+              ? `Realisasi dari FA Detail belum bisa dimuat (${galat}). Muat ulang halaman untuk mencoba lagi.`
+              : `FA Detail TA ${tahun} belum diunggah, jadi realisasinya belum ada. FA Detail diunggah bagian Perencanaan.`}
           </span>
         </p>
       )}
@@ -992,7 +975,7 @@ function PanelTabel({ tahun, pok }: { tahun: number; pok: PokTahun }) {
    ========================================================= */
 const nadaCapaian = (v: number): Nada => nadaDeviasi(v - 100);
 
-/** Satu baris target per jenis belanja × sumber dana (tahun terpilih), realisasi menurut dasar yang dipilih di grafik */
+/** Satu baris target per jenis belanja × sumber dana (tahun terpilih), realisasi dari FA Detail */
 function BarisTarget({ b, bulan, realisasi, tahun }: { b: TBarisTarget; bulan: number; realisasi: Realisasi; tahun: number }) {
   const { target } = useStore();
   const tahunIni = tahunBerjalan();
@@ -1063,9 +1046,8 @@ export default function Dashboard() {
   const { daftarMak, dataPok } = pok;
   /** Filter bulan untuk kartu target — default bulan berjalan (hari ini) */
   const [bulan, setBulan] = useState(bulanBerjalan);
-  /** dasar realisasi di grafik & kartu target: FA Detail (bawaan), tanggal pencairan, atau tanggal pengesahan */
-  const [dasar, setDasar] = useState<DasarRealisasi>("fa");
-  const realisasiGrafik = useRealisasi(dasar);
+  /** realisasi di grafik & kartu target: FA Detail (SP2D) */
+  const realisasiGrafik = useRealisasi();
 
   useEffect(() => setSalam(sapaan(new Date().getHours())), []);
 
@@ -1168,7 +1150,7 @@ export default function Dashboard() {
         <KartuDana dana="RM" tahun={tahun} daftarMak={daftarMak} />
 
         {/* ---------- Grafik target vs realisasi ---------- */}
-        <PanelGrafik filter={filter} dasar={dasar} onDasar={setDasar} realisasi={realisasiGrafik} tahun={tahun} daftarMak={daftarMak} />
+        <PanelGrafik filter={filter} realisasi={realisasiGrafik} tahun={tahun} daftarMak={daftarMak} />
 
         {/* ---------- Target per jenis belanja (ikut filter bulan di atas) ---------- */}
         <section className="panel c-side" aria-label="Target per jenis belanja">
@@ -1176,7 +1158,7 @@ export default function Dashboard() {
             <div>
               <h3>Target per Jenis Belanja</h3>
               <p className="sub">
-                s.d. {NAMA_BULAN[bulan - 1]} {tahun} · realisasi ({LABEL_DASAR[dasar]}) / target Hal. III DIPA
+                s.d. {NAMA_BULAN[bulan - 1]} {tahun} · realisasi (FA Detail SAKTI) / target Hal. III DIPA
               </p>
             </div>
           </div>

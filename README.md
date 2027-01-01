@@ -733,7 +733,8 @@ tahun itu belum diunggah, kartu menampilkan "FA Detail TA … belum diunggah". P
   (✓ bila total target = pagu FA Detail). Bisa diisi langsung atau lewat **Draft Excel / Upload Excel**; disimpan lewat RPC
   `simpan_target_penarikan` (tabel `target_penarikan`, tercatat di Riwayat Aktivitas). Halaman yang sama menampilkan FA Detail tahun terpilih
   dan tombol Upload FA Detail. Dashboard: grafik **Target vs Realisasi** & **Target per Jenis Belanja** memakai target ini;
-  realisasinya menurut pilihan di grafik: **FA Detail** (bawaan sejak v140), **tanggal pencairan**, atau **tanggal pengesahan** kegiatan Belanjaku.
+  realisasinya dari **FA Detail basis SP2D** yang diunggah Perencanaan (v140; pilihan tanggal pencairan/pengesahan dihapus di v150).
+  Boleh diunggah tiap hari: unggahan di bulan yang sama tidak dijumlah dobel, yang dipakai hanya unggahan terakhir bulan itu.
   Realisasi FA Detail bersifat kumulatif, jadi nilai per bulan = selisih antarperiode yang diunggah (RPC `realisasi_fa_detail`,
   `lib/target.ts`). Unggah FA Detail setiap bulan: bulan yang terlewat digabung ke bulan berikutnya dan deviasinya tidak dihitung.
   **Deviasi Hal. III DIPA** = rata-rata selisih mutlak realisasi terhadap target tiap bulan; sejak v142 bulan berjalan langsung ikut dihitung (tidak
