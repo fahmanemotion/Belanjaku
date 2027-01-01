@@ -974,18 +974,17 @@ function BarisTarget({ b, bulan, realisasi, tahun }: { b: TBarisTarget; bulan: n
   const real = realisasi.hitung(tahun, cocokBaris(b));
   const batas = Math.min(tahun < tahunIni ? 12 : tahun > tahunIni ? 0 : bulanBerjalan(), real.sampai);
   const tgt = targetBaris(target, tahun, b.dana, b.jenis);
-  const i = bulan - 1;
-  /** bulan ini tergabung dengan bulan lain di satu FA Detail: nilai bulan ini sendiri tidak diketahui */
-  const g = real.gabung.find((x) => bulan >= x.dari && bulan <= x.sampai);
-  const targetBulan = tgt[i];
-  const realisasiBulan = bulan <= batas && !g ? real.nilai[i] : null;
-  /** FA Detail belum sampai bulan terpilih: target & realisasi "s.d." dibandingkan pada periode FA Detail itu */
-  const bulanSd = Math.min(bulan, real.sampai || bulan);
+  /** periode baris atas: Januari s.d. bulan terpilih, atau s.d. bulan terakhir yang sudah ada realisasinya bila belum sampai ke sana */
+  const bulanSd = Math.min(bulan, batas || bulan);
+  /** bulan itu tergabung dengan bulan sesudahnya di satu FA Detail: realisasi s.d. bulan itu sendiri tidak diketahui */
+  const g = real.gabung.find((x) => bulanSd >= x.dari && bulanSd < x.sampai);
   const targetSd = jumlah(tgt.slice(0, bulanSd));
-  const realisasiSd = batas === 0 || (g && bulan < g.sampai) ? null : jumlah(real.nilai.slice(0, Math.min(bulan, batas)));
-  const capaian = realisasiBulan === null || !targetBulan ? null : (realisasiBulan / targetBulan) * 100;
-  const capaianSd = targetSd && realisasiSd !== null ? (realisasiSd / targetSd) * 100 : null;
-  const bln = BULAN_12[i];
+  const realisasiSd = batas === 0 || g ? null : jumlah(real.nilai.slice(0, bulanSd));
+  const capaian = targetSd && realisasiSd !== null ? (realisasiSd / targetSd) * 100 : null;
+  /** baris bawah: seluruh realisasi tahun itu terhadap target setahun. Warnanya netral, tahunnya belum tentu selesai */
+  const targetSetahun = jumlah(tgt);
+  const realisasiSetahun = batas === 0 ? null : jumlah(real.nilai.slice(0, batas));
+  const serapan = targetSetahun && realisasiSetahun !== null ? (realisasiSetahun / targetSetahun) * 100 : null;
 
   return (
     <div className="trow" role="group" aria-label={`${b.nama} ${b.dana}`}>
@@ -996,28 +995,31 @@ function BarisTarget({ b, bulan, realisasi, tahun }: { b: TBarisTarget; bulan: n
       </div>
       <div
         className="bar-track"
-        title={capaian === null ? (targetBulan ? "Belum ada realisasi" : "Target bulan ini belum diisi") : `${desimal(capaian)}% dari target ${NAMA_BULAN[i]}`}
+        title={capaian === null ? (targetSd ? "Belum ada realisasi" : `Target s.d. ${NAMA_BULAN[bulanSd - 1]} belum diisi`) : `${desimal(capaian)}% dari target s.d. ${NAMA_BULAN[bulanSd - 1]}`}
       >
         <div className="bar-fill" style={{ width: `${Math.min(100, capaian ?? 0)}%` }} />
       </div>
       <dl className="trow-nilai">
         <div>
-          <dt>{bln}</dt>
-          <dd>
-            {realisasiBulan === null ? <span title={g ? `Realisasi ${rentangBulan(g)} hanya diketahui sebagai satu jumlah` : undefined}>{g ? "tergabung" : "belum ada"}</span> : <b className="num">{rupiahSingkat(realisasiBulan)}</b>}
-            <span>/</span>
-            <span className="num">{targetBulan ? rupiahSingkat(targetBulan) : "—"}</span>
-          </dd>
-        </div>
-        <div>
           <dt>s.d. {BULAN_12[bulanSd - 1]}</dt>
           <dd>
-            {realisasiSd === null ? <span>belum ada</span> : <span className="num">{rupiahSingkat(realisasiSd)}</span>}
+            {realisasiSd === null ? <span title={g ? `Realisasi ${rentangBulan(g)} hanya diketahui sebagai satu jumlah` : undefined}>{g ? "tergabung" : "belum ada"}</span> : <b className="num">{rupiahSingkat(realisasiSd)}</b>}
             <span>/</span>
             <span className="num">{targetSd ? rupiahSingkat(targetSd) : "—"}</span>
-            {capaianSd !== null && <em className={nadaCapaian(capaianSd)}>{desimal(capaianSd)}%</em>}
           </dd>
         </div>
+        {/* s.d. Desember sudah ada di baris atas: tidak diulang */}
+        {bulanSd < 12 && (
+          <div>
+            <dt>s.d. Des</dt>
+            <dd title={serapan === null ? undefined : `${desimal(serapan)}% dari target setahun`}>
+              {realisasiSetahun === null ? <span>belum ada</span> : <span className="num">{rupiahSingkat(realisasiSetahun)}</span>}
+              <span>/</span>
+              <span className="num">{targetSetahun ? rupiahSingkat(targetSetahun) : "—"}</span>
+              {serapan !== null && <em>{desimal(serapan)}%</em>}
+            </dd>
+          </div>
+        )}
       </dl>
     </div>
   );
@@ -1150,7 +1152,7 @@ export default function Dashboard() {
             <div>
               <h3>Target per Jenis Belanja</h3>
               <p className="sub">
-                {NAMA_BULAN[bulan - 1]} {tahun}
+                s.d. {NAMA_BULAN[bulan - 1]} {tahun}
                 {berjalan(bulan) ? " (berjalan)" : ""} · realisasi ({LABEL_DASAR[dasar]}) / target Hal. III DIPA
               </p>
             </div>

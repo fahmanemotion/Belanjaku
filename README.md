@@ -733,6 +733,8 @@ tahun itu belum diunggah, kartu menampilkan "FA Detail TA … belum diunggah". P
   menunggu tutup buku). Di tampilan Tahunan, tahun berjalan dibandingkan dengan target s.d. bulan yang sudah ada realisasinya.
   Warna angka capaian & deviasi (sejak v143, `nadaDeviasi`): **merah** realisasi kurang dari target lebih dari 5%, **hijau** dalam batas 5%,
   **kuning** melebihi target lebih dari 5%. Kurva S menggambar persen terhadap pagu, tetapi angka deviasinya juga terhadap target (kumulatif).
+  Target per Jenis Belanja (sejak v144): baris atas realisasi / target Januari s.d. bulan terpilih (persen & warnanya di label), baris bawah
+  seluruh realisasi tahun itu / target setahun (s.d. Des).
 - **Aturan RPD (rencana penarikan dana)**: target TA *n* baru bisa diisi (sel tabel, Draft/Upload Excel, Simpan) setelah **FA Detail TA *n*
   diunggah** — sebelum itu tabel terkunci dengan pesan "Upload FA Detail TA *n* terlebih dahulu" dan tombol Upload FA Detail.
   Total target tiap jenis belanja **tidak boleh melebihi pagu FA Detail**: baris yang melebihi ditandai **merah** ("Melebihi pagu",
