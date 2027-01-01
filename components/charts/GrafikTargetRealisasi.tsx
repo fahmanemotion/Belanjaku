@@ -222,14 +222,16 @@ export default function GrafikTargetRealisasi({ labels, labelPanjang, target, re
               const yr = y(rV[k]);
               const yt = y(tV[k]);
               const selisih = modeKurvaS ? rV[k] - tV[k] : target[k] ? ((rV[k] - tV[k]) / tV[k]) * 100 : 0;
-              const kanan = cx(k) < W - 150;
+              // titiknya berdekatan (deviasi kecil): angkanya di atas kedua titik, di kiri bila muat, supaya tidak menimpa garis target yang naik
+              const dekat = adaTarget && Math.abs(yr - yt) < 24;
+              const kanan = dekat ? cx(k) < L + 120 : cx(k) < W - 150;
               const teks = !adaTarget ? `Realisasi ${desimal(rV[k])}%` : modeKurvaS ? `Deviasi ${tanda(selisih)}${desimal(Math.abs(selisih))} poin` : `${tanda(selisih)}${desimal(Math.abs(selisih))}%`;
               return (
                 <g>
                   {adaTarget && <line x1={cx(k)} x2={cx(k)} y1={yr} y2={yt} style={{ stroke: "var(--bad)" }} strokeWidth={1.5} strokeDasharray="3 3" />}
                   <text
                     x={cx(k) + (kanan ? 10 : -10)}
-                    y={adaTarget ? (yr + yt) / 2 + 4 : yr - 10}
+                    y={dekat ? Math.min(yr, yt) - 12 : adaTarget ? (yr + yt) / 2 + 4 : yr - 10}
                     textAnchor={kanan ? "start" : "end"}
                     fontSize={11.5}
                     fontWeight={700}
@@ -278,17 +280,18 @@ export default function GrafikTargetRealisasi({ labels, labelPanjang, target, re
       {tip && (
         <div className="tip" style={{ left: posTip, width: lebarTip }} role="status">
           <b>
+            {modeKurvaS && "s.d. "}
             {labelPanjang?.[tip.i] ?? labels[tip.i]}
             {tip.i === sorot ? " · berjalan" : ""}
           </b>
           <div>
             <i style={{ background: "var(--accent)" }} />
-            {modeKurvaS ? "Target kumulatif" : "Target"}
+            Target
             <span>{adaTarget ? rupiahSingkat(tip.t) : "belum diisi"}</span>
           </div>
           <div>
             <i style={{ background: "var(--ink)" }} />
-            {modeKurvaS ? "Realisasi kumulatif" : "Realisasi"}
+            Realisasi
             <span>{tip.r !== null ? rupiahSingkat(tip.r) : gabung?.[tip.i] ? "tergabung" : "belum ada"}</span>
           </div>
           {modeKurvaS && tip.r !== null && (

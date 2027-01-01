@@ -315,7 +315,7 @@ function PanelGrafik({
   const sub =
     periode === "bulanan"
       ? kurvaS
-        ? `Kurva S · progres kumulatif terhadap ${paguPok ? "pagu" : "total target"} · TA ${tahun} · ${LABEL_FILTER[filter]}`
+        ? `Kumulatif terhadap ${paguPok ? "pagu" : "total target"} · TA ${tahun} · ${LABEL_FILTER[filter]}`
         : `Per bulan · TA ${tahun} · ${LABEL_FILTER[filter]}`
       : jenis === "batang"
         ? `Per tahun anggaran ${rentang} · ${LABEL_FILTER[filter]}`
@@ -326,8 +326,9 @@ function PanelGrafik({
       <div className="ph chart-head">
         <div>
           <h3>Target vs Realisasi</h3>
-          <p className="sub">
-            {sub} · realisasi menurut {LABEL_DASAR[dasar]}
+          {/* dasar realisasinya terbaca di pilihan sebelahnya; teks ini sengaja satu baris agar susunannya sama di Batang & Kurva S */}
+          <p className="sub" title={`${sub} · realisasi menurut ${LABEL_DASAR[dasar]}`}>
+            {sub}
           </p>
         </div>
         <div className="chart-ctrl">
@@ -427,10 +428,10 @@ function PanelGrafik({
           <span><i style={{ background: "var(--ink)" }} />Realisasi</span>
           {kurvaS && adaTarget && <span><i style={{ background: "var(--accent)", opacity: 0.3 }} />Deviasi</span>}
         </div>
-        {data.sorot !== undefined && (
+        {(data.sorot !== undefined || adaTarget) && (
           <p className="note">
-            Kolom abu-abu: periode berjalan (belum tutup buku), tidak dihitung dalam deviasi.
-            {jenis === "batang" && adaTarget && " Angka di atas batang: deviasi terhadap target."}
+            {data.sorot !== undefined && "Kolom abu-abu: periode berjalan (belum tutup buku), tidak dihitung dalam deviasi. "}
+            {adaTarget && `Angka di ${jenis === "batang" ? "atas batang" : "titik terakhir"}: deviasi terhadap target.`}
           </p>
         )}
         {data.gabung.map((g) => (

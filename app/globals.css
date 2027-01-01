@@ -296,11 +296,14 @@ main { min-width: 0; }
 .c-chart .chart-box { flex: 1; display: flex; flex-direction: column; min-height: 0; }
 /* Judul & kontrol satu baris; legenda + catatan di bawah grafik */
 .chart-head { align-items: flex-start; margin-bottom: 12px; }
-.chart-head .chart-ctrl { margin: 0; justify-content: flex-end; }
-.chart-head .chart-ctrl .seg-ic { margin-left: 0; }
+/* Letak tombol ditentukan lebar panel, bukan panjang teks di kirinya: sama di Batang, Kurva S, Bulanan, dan Tahunan */
+.chart-head > div:first-child { flex: 1 1 320px; min-width: 0; }
+.chart-head .sub { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chart-head .chart-ctrl { flex: 0 0 auto; max-width: 100%; margin: 0; }
+.chart-head .chart-ctrl .seg-ic { margin-left: 0; grid-auto-columns: minmax(100px, 1fr); }
 .chart-foot { display: flex; align-items: baseline; gap: 6px 16px; flex-wrap: wrap; margin: 8px 2px 0; }
 .chart-foot .legend { flex: none; }
-.chart-foot .note { margin: 0; font-size: 11px; }
+.chart-foot .note { flex: 1 1 100%; margin: 0; font-size: 11px; }
 
 /* Tooltip grafik */
 .gtr { position: relative; flex: 1; touch-action: pan-y; }
