@@ -22,8 +22,10 @@ interface Props {
   jenis: JenisGrafik;
   kumulatif: boolean;
   pagu: number;
-  /** indeks periode berjalan (belum tutup buku) */
+  /** indeks periode berjalan */
   sorot?: number;
+  /** grafik tahunan: deviasi tahun berjalan dihitung terhadap target s.d. bulan ini, bukan target setahun penuh */
+  targetJalan?: { i: number; nilai: number; teks: string };
   /** periode yang realisasinya hanya diketahui sebagai satu jumlah; `akhir` = periode tempat jumlah itu tercatat. Deviasi per periodenya tidak dihitung */
   gabung?: ({ teks: string; akhir: boolean } | undefined)[];
   ariaLabel: string;
@@ -65,7 +67,7 @@ function batang(x: number, y: number, w: number, h: number, r: number) {
 
 const tanda = (v: number) => (v > 0 ? "+" : v < 0 ? "−" : "");
 
-export default function GrafikTargetRealisasi({ labels, labelPanjang, target, realisasi, jenis, kumulatif, pagu, sorot, gabung, ariaLabel }: Props) {
+export default function GrafikTargetRealisasi({ labels, labelPanjang, target, realisasi, jenis, kumulatif, pagu, sorot, targetJalan, gabung, ariaLabel }: Props) {
   const [ref, ukuran] = useUkuran({ w: 760, h: 0 });
   const [hover, setHover] = useState<number | null>(null);
 
@@ -88,6 +90,8 @@ export default function GrafikTargetRealisasi({ labels, labelPanjang, target, re
 
   const modeKurvaS = jenis === "garis" && kumulatif;
   const adaTarget = target.some((v) => v > 0);
+  /** patokan deviasi satu periode */
+  const patokan = (i: number) => (targetJalan?.i === i ? targetJalan.nilai : target[i]);
   /** realisasinya diketahui di periode ini (Kurva S: angka kumulatifnya) */
   const tahu = (i: number) => i < nReal && (!gabung?.[i] || gabung[i].akhir);
   const iReal = labels.map((_, i) => i).filter(tahu);
@@ -105,7 +109,7 @@ export default function GrafikTargetRealisasi({ labels, labelPanjang, target, re
     const i = hover;
     const t = modeKurvaS ? tgtKum[i] : target[i];
     const r = tahu(i) ? (modeKurvaS ? realKum[i] : (realisasi[i] ?? 0)) : null;
-    const dev = r === null || !adaTarget ? null : modeKurvaS ? ((r - t) / pagu) * 100 : t && !gabung?.[i] ? ((r - t) / t) * 100 : null;
+    const dev = r === null || !adaTarget ? null : modeKurvaS ? ((r - t) / pagu) * 100 : patokan(i) && !gabung?.[i] ? ((r - patokan(i)) / patokan(i)) * 100 : null;
     return { i, t, r, dev };
   })();
 
@@ -147,8 +151,7 @@ export default function GrafikTargetRealisasi({ labels, labelPanjang, target, re
             const yT = y(tV[i]);
             const ada = i < nReal;
             const yR = ada ? y(rV[i]) : T + ih;
-            // periode berjalan belum tutup buku → deviasinya tidak ditampilkan
-            const dev = ada && i !== sorot && target[i] && !gabung?.[i] ? (((realisasi[i] ?? 0) - target[i]) / target[i]) * 100 : null;
+            const dev = ada && patokan(i) && !gabung?.[i] ? (((realisasi[i] ?? 0) - patokan(i)) / patokan(i)) * 100 : null;
             const redup = hover !== null && hover !== i;
             return (
               <g key={lb} opacity={redup ? 0.45 : 1}>
@@ -221,7 +224,7 @@ export default function GrafikTargetRealisasi({ labels, labelPanjang, target, re
               const k = nReal - 1;
               const yr = y(rV[k]);
               const yt = y(tV[k]);
-              const selisih = modeKurvaS ? rV[k] - tV[k] : target[k] ? ((rV[k] - tV[k]) / tV[k]) * 100 : 0;
+              const selisih = modeKurvaS ? rV[k] - tV[k] : patokan(k) ? (((realisasi[k] ?? 0) - patokan(k)) / patokan(k)) * 100 : 0;
               // titiknya berdekatan (deviasi kecil): angkanya di atas kedua titik, di kiri bila muat, supaya tidak menimpa garis target yang naik
               const dekat = adaTarget && Math.abs(yr - yt) < 24;
               const kanan = dekat ? cx(k) < L + 120 : cx(k) < W - 150;
@@ -307,6 +310,12 @@ export default function GrafikTargetRealisasi({ labels, labelPanjang, target, re
                 {desimal(Math.abs(tip.dev))}
                 {modeKurvaS ? " poin" : "%"}
               </span>
+            </div>
+          )}
+          {targetJalan?.i === tip.i && (
+            <div className="muted">
+              Target {targetJalan.teks}
+              <span>{rupiahSingkat(targetJalan.nilai)}</span>
             </div>
           )}
           {gabung?.[tip.i] && <div className="muted">{gabung[tip.i]?.teks}</div>}

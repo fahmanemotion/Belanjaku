@@ -36,6 +36,7 @@ import {
   targetBulanan,
   type BarisTarget as TBarisTarget,
   type DasarRealisasi,
+  type HasilRealisasi,
 } from "@/lib/target";
 import { useRealisasi, type Realisasi } from "@/components/useRealisasi";
 import { ringkasanDana } from "@/lib/ringkasan";
@@ -174,6 +175,23 @@ function KartuDana({ dana, tahun, daftarMak }: { dana: Dana; tahun: number; daft
 type Periode = "bulanan" | "tahunan";
 type Nada = "good" | "warn" | "bad";
 const LABEL_DASAR: Record<DasarRealisasi, string> = { fa: "FA Detail SAKTI", pencairan: "tanggal pencairan", pengesahan: "tanggal pengesahan" };
+
+/** Deviasi Halaman III DIPA: rata-rata selisih mutlak realisasi terhadap target tiap bulan (bulan berjalan ikut dihitung) */
+interface DeviasiRpd {
+  persen: number;
+  /** bulan (1–12) yang dihitung: punya target, dan realisasinya tidak tergabung dengan bulan lain */
+  bulan: number[];
+}
+function deviasiRpd(target: number[], real: HasilRealisasi, batas: number): DeviasiRpd | null {
+  const bulan = target.flatMap((t, i) => (i < batas && t > 0 && !real.gabung.some((g) => i + 1 >= g.dari && i + 1 <= g.sampai) ? [i + 1] : []));
+  return bulan.length ? { bulan, persen: (jumlah(bulan.map((b) => Math.abs(real.nilai[b - 1] - target[b - 1]) / target[b - 1])) / bulan.length) * 100 } : null;
+}
+const kartuDeviasi = (d: DeviasiRpd | null, tahun?: string): { label: string; nilai: string; nada?: Nada } => ({
+  label: ["Deviasi Hal. III DIPA", tahun, d && (d.bulan.length > 1 ? `rata-rata ${d.bulan.length} bln` : BULAN_12[d.bulan[0] - 1])].filter(Boolean).join(" · "),
+  nilai: d ? `${desimal(d.persen, 2)}%` : "—",
+  nada: !d ? undefined : d.persen <= 5 ? "good" : d.persen <= 10 ? "warn" : "bad",
+});
+
 /** "Jan–Okt" */
 const rentangBulan = (g: { dari: number; sampai: number }) => `${BULAN_12[g.dari - 1]}–${BULAN_12[g.sampai - 1]}`;
 
@@ -219,7 +237,7 @@ function PanelGrafik({
         // sama dengan persen di kartu Pagu Belanja; tanpa FA Detail dipakai total target
         pagu: paguPok || jumlah(tgt),
         sorot: tahun === tahunIni ? bulanIni - 1 : undefined,
-        bulanTutup: tahun < tahunIni ? 12 : tahun === tahunIni ? bulanIni - 1 : 0,
+        deviasi: deviasiRpd(tgt, real, batas),
       };
     }
     const rows = daftarTahun.map((t) => ({
@@ -228,6 +246,11 @@ function PanelGrafik({
       realisasi: jumlah(hitung(t, cocok).nilai),
     }));
     const iJalan = rows.findIndex((r) => r.tahun === tahunIni);
+    // tahun berjalan dibandingkan dengan target s.d. bulan yang sudah ada realisasinya, bukan target setahun penuh
+    const realIni = hitung(tahunIni, cocok);
+    const tgtIni = targetBulanan(target, tahunIni, filter);
+    const batasIni = Math.min(bulanIni, realIni.sampai);
+    const targetSd = jumlah(tgtIni.slice(0, batasIni));
     return {
       labels: rows.map((r) => String(r.tahun)),
       labelPanjang: rows.map((r) => `TA ${r.tahun}`),
@@ -236,7 +259,8 @@ function PanelGrafik({
       gabung: [],
       pagu: 0,
       sorot: iJalan >= 0 ? iJalan : undefined,
-      bulanTutup: 0,
+      deviasi: deviasiRpd(tgtIni, realIni, batasIni),
+      targetJalan: iJalan >= 0 && targetSd > 0 ? { i: iJalan, nilai: targetSd, teks: `s.d. ${BULAN_12[batasIni - 1]}` } : undefined,
     };
   }, [periode, tahun, filter, hitung, target, daftarTahun, tahunIni, bulanIni, paguPok]);
 
@@ -252,11 +276,6 @@ function PanelGrafik({
     const nR = data.realisasi.filter((r) => r !== null).length;
     const tgt = jumlah(data.target.slice(0, nR));
     const real = jumlah(data.realisasi.slice(0, nR).map((r) => r ?? 0));
-    const tutup = Math.min(nR, data.bulanTutup);
-    const bulanDev = Array.from({ length: tutup }, (_, i) => i).filter((i) => data.target[i] > 0 && !gabungan(i));
-    const dev = bulanDev.length
-      ? (jumlah(bulanDev.map((i) => Math.abs((data.realisasi[i] ?? 0) - data.target[i]) / data.target[i])) / bulanDev.length) * 100
-      : null;
     const sd = nR ? `${BULAN_12[nR - 1]} ${tahun}` : String(tahun);
     const capaian = tgt ? (real / tgt) * 100 : null;
     const selisih = real - tgt;
@@ -269,15 +288,18 @@ function PanelGrafik({
         nada: capaian === null ? undefined : capaian >= 95 ? "good" : capaian >= 85 ? "warn" : "bad",
       },
       {
-        label: bulanDev.length ? `Deviasi Hal. III DIPA · rata-rata ${bulanDev.length} bln` : "Deviasi Hal. III DIPA",
-        nilai: dev === null ? "—" : `${desimal(dev, 2)}%`,
-        sub:
-          dev === null
-            ? adaTarget
-              ? "belum ada bulan tutup buku"
-              : "isi target untuk menghitung deviasi"
-            : `batas 5% · selisih ${selisih < 0 ? "−" : "+"}${rupiahSingkat(Math.abs(selisih))}`,
-        nada: dev === null ? undefined : dev <= 5 ? "good" : dev <= 10 ? "warn" : "bad",
+        ...kartuDeviasi(data.deviasi),
+        sub: data.deviasi
+          ? `batas 5% · selisih ${selisih < 0 ? "−" : "+"}${rupiahSingkat(Math.abs(selisih))}`
+          : !adaTarget
+            ? "isi target untuk menghitung deviasi"
+            : tanpaFa
+              ? `FA Detail TA ${tahun} belum diunggah`
+              : nR === 0
+                ? "belum ada realisasi"
+                : data.gabung.length
+                  ? "realisasi per bulannya belum terpisah"
+                  : "target bulan-bulan ini belum diisi",
       },
     ];
   } else {
@@ -302,9 +324,8 @@ function PanelGrafik({
         nada: iMax >= 0 ? nada(serapan[iMax]) : undefined,
       },
       {
-        label: `Serapan TA ${tahunIni} (berjalan)`,
-        nilai: jalan && jalan.t ? `${desimal((jalan.r / jalan.t) * 100)}%` : "—",
-        sub: `s.d. ${NAMA_BULAN[bulanIni - 1]} · ${rupiahSingkat(jalan?.r ?? 0)}`,
+        ...kartuDeviasi(data.deviasi, `TA ${tahunIni}`),
+        sub: `${data.deviasi ? "batas 5% · " : jalan?.t ? "" : "target belum diisi · "}serapan ${jalan?.t ? `${desimal((jalan.r / jalan.t) * 100)}% · ` : ""}${rupiahSingkat(jalan?.r ?? 0)}`,
       },
     ];
   }
@@ -413,6 +434,7 @@ function PanelGrafik({
           kumulatif={kurvaS}
           pagu={data.pagu || 1}
           sorot={data.sorot}
+          targetJalan={data.targetJalan}
           gabung={data.labels.map((_, i) => {
             const g = gabungan(i);
             const akhir = i + 1 === g?.sampai;
@@ -430,8 +452,8 @@ function PanelGrafik({
         </div>
         {(data.sorot !== undefined || adaTarget) && (
           <p className="note">
-            {data.sorot !== undefined && "Kolom abu-abu: periode berjalan (belum tutup buku), tidak dihitung dalam deviasi. "}
-            {adaTarget && `Angka di ${jenis === "batang" ? "atas batang" : "titik terakhir"}: deviasi terhadap target.`}
+            {data.sorot !== undefined && `Kolom abu-abu: ${periode === "bulanan" ? "bulan" : "tahun"} berjalan, angkanya masih bisa berubah. `}
+            {adaTarget && `Angka di ${jenis === "batang" ? "atas batang" : "titik terakhir"}: deviasi terhadap target${data.targetJalan ? ` (TA ${tahunIni}: target ${data.targetJalan.teks})` : ""}.`}
           </p>
         )}
         {data.gabung.map((g) => (

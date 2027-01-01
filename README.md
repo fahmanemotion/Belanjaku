@@ -729,6 +729,8 @@ tahun itu belum diunggah, kartu menampilkan "FA Detail TA … belum diunggah". P
   realisasinya menurut pilihan di grafik: **FA Detail** (bawaan sejak v140), **tanggal pencairan**, atau **tanggal pengesahan** kegiatan Belanjaku.
   Realisasi FA Detail bersifat kumulatif, jadi nilai per bulan = selisih antarperiode yang diunggah (RPC `realisasi_fa_detail`,
   `lib/target.ts`). Unggah FA Detail setiap bulan: bulan yang terlewat digabung ke bulan berikutnya dan deviasinya tidak dihitung.
+  **Deviasi Hal. III DIPA** = rata-rata selisih mutlak realisasi terhadap target tiap bulan; sejak v142 bulan berjalan langsung ikut dihitung (tidak
+  menunggu tutup buku). Di tampilan Tahunan, tahun berjalan dibandingkan dengan target s.d. bulan yang sudah ada realisasinya.
 - **Aturan RPD (rencana penarikan dana)**: target TA *n* baru bisa diisi (sel tabel, Draft/Upload Excel, Simpan) setelah **FA Detail TA *n*
   diunggah** — sebelum itu tabel terkunci dengan pesan "Upload FA Detail TA *n* terlebih dahulu" dan tombol Upload FA Detail.
   Total target tiap jenis belanja **tidak boleh melebihi pagu FA Detail**: baris yang melebihi ditandai **merah** ("Melebihi pagu",

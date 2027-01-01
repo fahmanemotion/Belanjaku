@@ -81,7 +81,7 @@ export function tahunBerjalan(): number {
 export const tahunTanggal = (tanggal: string) => Number(tanggal.slice(0, 4));
 /** Dokumen termasuk tahun anggaran `tahun` (menurut tanggal dokumennya) */
 export const diTahun = (tanggal: string, tahun: number) => tanggal.startsWith(`${tahun}-`);
-/** Bulan berjalan (1–12) = bulan hari ini. Bulan ini belum tutup buku, jadi tidak dihitung dalam deviasi. */
+/** Bulan berjalan (1–12) = bulan hari ini. Ikut dihitung dalam deviasi (v142), angkanya masih bisa berubah sampai bulannya berakhir. */
 export function bulanBerjalan(): number {
   return new Date().getMonth() + 1;
 }
