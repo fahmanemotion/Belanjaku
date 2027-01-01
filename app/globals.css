@@ -494,6 +494,8 @@ tfoot td { background: var(--sub); font-weight: 700; border-top: 1px solid var(-
 .sel-bulan.sel-bulan-saja { --isi: 10px 38px 10px 16px; }
 .sel-bulan .combo:not(.buka) .combo-input input { box-shadow: var(--shadow); }
 .sel-tahun .combo-input input { font-weight: 700; }
+/* lebar kotak diukur dari satu label terpanjang (.sel-combo::before); "TA 2026" sedikit lebih lebar daripada "TA 2027", jadi diberi kelonggaran */
+.sel-bulan.sel-combo::before { border-right-width: 8px; }
 /* tahun selain tahun berjalan: disorot agar pengguna sadar sedang melihat data tahun lain */
 .sel-tahun.lain .combo:not(.buka) .combo-input input { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 9%, var(--panel)); color: var(--accent); }
 
