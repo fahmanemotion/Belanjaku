@@ -1,12 +1,13 @@
 "use client";
 
 /**
- * Lonceng pengingat di bilah atas. Isinya dihitung langsung dari datanya (tidak disimpan), jadi hilang sendiri setelah dikerjakan:
+ * Lonceng pengingat di bilah atas, hanya untuk tahun anggaran yang sedang dikerjakan (pilihan tahun, v146). Isinya dihitung langsung dari datanya (tidak disimpan),
+ * jadi hilang sendiri setelah dikerjakan:
  *   PPK & Pejabat Pengadaan : paket yang menunggu validasinya, dan (tanpa angka) paket yang sedang dikerjakan
  *   Operator Pengadaan      : paket yang dikembalikan untuk diperbaiki, dan baris Belanja yang menunggu HPS
  *   Validator Dokumen       : kegiatan yang dokumen aslinya belum divalidasi
  *   Operator Pajak          : kegiatan yang menunggu validasi pajak
- *   Perencanaan             : kegiatan tahun berjalan yang MAK-nya belum ada di FA Detail atau pagunya kurang (Outstanding Revisi MAK)
+ *   Perencanaan             : kegiatan yang MAK-nya belum ada di FA Detail atau pagunya kurang (Outstanding Revisi MAK)
  *   Semua petugas           : pengajuan perubahan yang tahapnya menjadi tugasnya, atau yang harus diperbaikinya
  */
 import Link from "next/link";
@@ -15,7 +16,7 @@ import Icon, { type IconName } from "./Icon";
 import { useStore } from "./StoreProvider";
 import { useHakPerubahan } from "./Perubahan";
 import { useRevisiMak } from "./useRevisiMak";
-import { adalahOperator, danaPeran, menungguDi, tahunBerjalan, tahunTanggal, type Dana } from "@/lib/data";
+import { adalahOperator, danaPeran, menungguDi, tahunTanggal, type Dana } from "@/lib/data";
 import { belumTervalidasi, validasiSaya } from "@/lib/pengadaan";
 import { MENU_TAHAP, tahapTerakhir } from "@/lib/perubahan";
 import type { KegiatanRevisi } from "@/lib/revisiMak";
@@ -108,14 +109,15 @@ export const pengingatRevisi = (xs: KegiatanRevisi[], tahun: number): ButirPengi
   kelompokkan(xs.map((x) => ({ jenis: "revisi" as const, apa: "kegiatan", ikon: "calendar" as const, href: "/perencanaan", dana: x.dana, tahun })));
 
 export default function Pengingat() {
-  const { paket, kegiatan, barisBelanja, penggunaAktif, tahunAktif, pilihDana, pilihTahun, pilihTabelPerencanaan, boleh } = useStore();
+  const { paket, kegiatan, barisBelanja, penggunaAktif, tahunAktif, pilihDana, pilihTabelPerencanaan, boleh } = useStore();
   const [buka, setBuka] = useState(false);
   const wrap = useRef<HTMLDivElement>(null);
   const hak = useHakPerubahan();
-  // hanya bagi yang bisa mengunggah revisinya, dan hanya tahun berjalan (permintaan user, v145)
-  const tahunIni = tahunBerjalan();
-  const revisi = pengingatRevisi(useRevisiMak(boleh("pok.unggah"), tahunIni).daftar, tahunIni);
-  const butir = [...pengingatKegiatan(kegiatan, penggunaAktif, hak.buka), ...revisi, ...susunPengingat(paket, penggunaAktif, barisBelanja)].sort((a, b) => URUT.indexOf(a.jenis) - URUT.indexOf(b.jenis));
+  // hanya bagi yang bisa mengunggah revisinya
+  const revisi = pengingatRevisi(useRevisiMak(boleh("pok.unggah"), tahunAktif).daftar, tahunAktif);
+  const butir = [...pengingatKegiatan(kegiatan, penggunaAktif, hak.buka), ...revisi, ...susunPengingat(paket, penggunaAktif, barisBelanja)]
+    .filter((b) => b.tahun === tahunAktif)
+    .sort((a, b) => URUT.indexOf(a.jenis) - URUT.indexOf(b.jenis));
   const perlu = butir.filter((b) => b.jenis !== "jalan").reduce((s, b) => s + b.jumlah, 0);
 
   useEffect(() => {
@@ -145,7 +147,7 @@ export default function Pengingat() {
       </button>
       {buka && (
         <div className="menu-akun menu-pengingat" role="region" aria-label="Pengingat">
-          <b className="pengingat-judul">Pengingat</b>
+          <b className="pengingat-judul">Pengingat TA {tahunAktif}</b>
           {butir.length === 0 && <p className="pengingat-kosong">Tidak ada yang menunggu Anda.</p>}
           {butir.map((b) => (
             <Link
@@ -155,7 +157,6 @@ export default function Pengingat() {
               onClick={() => {
                 pilihDana(b.dana);
                 if (b.jenis === "revisi") pilihTabelPerencanaan("revisi");
-                if (b.tahun !== tahunAktif) pilihTahun(b.tahun);
                 setBuka(false);
               }}
             >
@@ -165,7 +166,6 @@ export default function Pengingat() {
                   {b.jumlah} {b.apa} {b.dana}
                 </b>{" "}
                 {TEKS[b.jenis]}
-                {b.tahun !== tahunAktif && ` (TA ${b.tahun})`}
               </span>
             </Link>
           ))}

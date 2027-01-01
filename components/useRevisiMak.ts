@@ -1,8 +1,8 @@
 "use client";
 
 /**
- * Outstanding Revisi MAK satu tahun anggaran (aturannya di lib/revisiMak.ts). Menu Perencanaan: tahun yang dipilih; lonceng: tahun berjalan saja,
- * karena yang direvisi adalah FA Detail tahun berjalan (v145). Kegiatan dibandingkan dengan FA Detail tahunnya sendiri: yang terbaru diambil dari
+ * Outstanding Revisi MAK satu tahun anggaran (aturannya di lib/revisiMak.ts). Menu Perencanaan dan lonceng sama-sama
+ * memakai tahun yang sedang dikerjakan (v146). Kegiatan dibandingkan dengan FA Detail tahunnya sendiri: yang terbaru diambil dari
  * store, tahun lain dimuat hanya bila masih ada kegiatannya yang belum disahkan. Belum diunggah = semua MAK tahun itu belum ada.
  */
 import { useEffect, useMemo, useState } from "react";
