@@ -1432,7 +1432,7 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
         arsipGagal = true;
       }
     }
-    const r = await rpc<{ unggahan: number; aktivitas: Aktivitas[] }>("terapkan_pok", {
+    const r = await rpc<{ unggahan: number; aktivitas: Aktivitas[]; berkas_lama?: string[] }>("terapkan_pok", {
       p_data: { sumber: { file: data.sumber.file, periode: data.sumber.periode, satker: data.sumber.satker }, uraian: data.uraian, akun: data.akun, mak: data.mak, item: data.item },
       p_file_nama: data.sumber.file,
       p_file_path: path,
@@ -1443,7 +1443,10 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
     }
     tambahLog(r.aktivitas);
     setVersiPok((v) => v + 1);
-    await Promise.allSettled([segarkan.pok(), segarkan.referensi()]);
+    // Unggahan lama di bulan yang sama sudah ditimpa di database; berkas Excel-nya ikut dihapus.
+    // Bila penghapusan ini terputus, database melaporkannya lagi pada unggahan berikutnya.
+    const lama = r.berkas_lama ?? [];
+    await Promise.allSettled([segarkan.pok(), segarkan.referensi(), ...(lama.length ? [sb.storage.from("fa-detail").remove(lama)] : [])]);
     if (arsipGagal) toast("Data FA Detail tersimpan, tetapi file aslinya gagal diarsipkan di Storage");
     return true;
   };

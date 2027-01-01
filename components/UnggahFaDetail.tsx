@@ -71,7 +71,7 @@ export default function UnggahFaDetail({ onClose, onTersimpan }: { onClose: () =
   return (
     <Modal
       title="Upload FA Detail"
-      description="Berkas Excel (.xlsx) dari SAKTI: Laporan FA Detail 16 Segmen basis SP2D (judulnya LAPORAN REALISASI SP2D), per Program sampai Akun atau Item. Basis akrual ditolak. Kertas Kerja POK untuk semua pengguna akan diganti dengan isi berkas ini."
+      description="Berkas Excel (.xlsx) dari SAKTI: Laporan FA Detail 16 Segmen basis SP2D (judulnya LAPORAN REALISASI SP2D), per Program sampai Akun atau Item. Basis akrual ditolak. Kertas Kerja POK untuk semua pengguna diganti dengan isi berkas ini. Boleh diunggah setiap hari: unggahan sebelumnya di bulan yang sama ditimpa."
       submitLabel="Terapkan data"
       onSubmit={terapkan}
       onClose={onClose}
