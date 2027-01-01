@@ -697,7 +697,7 @@ Font (Bricolage Grotesque, Onest, JetBrains Mono) dimuat dari Google Fonts; tanp
 |---------------|-----|
 | `/kontrak`    | Alur Kontrak (SPK) 7 tahap: tombol **RM \| BLU**, kartu tahap & tabel kontrak, rincian per tahap, form tiap tahap, cetak 27 dokumen (Nota Dinas HPS s.d. Kwitansi & BA Pembayaran) |
 | `/pengadaan`  | Alur dokumen Kwitansi: tombol **RM \| BLU**, kartu 4 tahap & tabel paket per sumber dana (filter tahap, *Perlu tindakan saya*), rincian paket per tahap, form tiap tahap, cetak 10 dokumen sesuai format Excel |
-| `/dashboard`  | Pagu & jenis belanja dari FA Detail (filter **Gabung / RM / BLU**), kartu BLU & RM, grafik Target vs Realisasi, target per jenis belanja, tabel **Kegiatan Belanja / Kertas Kerja POK** (pilih lewat judul tabel) |
+| `/dashboard`  | Pagu & jenis belanja dari FA Detail (filter **Gabung / RM / BLU**), kartu BLU & RM, grafik Target vs Realisasi, target per jenis belanja, tabel **Kegiatan Belanja / Kegiatan Unit / Kertas Kerja POK** (pilih lewat judul tabel) |
 | `/belanja`    | **Baris isian** satu kegiatan (Kwitansi / SPK) + Upload HPS → semua tahap terbit sekaligus; daftar **Menunggu HPS**; tabel Kwitansi & SPK (tombol **RM \| BLU**) dengan bilah tahap, tombol tahap berikutnya, rincian & cetak, filter posisi, jenis dokumen & tugas saya |
 | `/aktivitas`  | Riwayat aktivitas (jejak audit): siapa, kapan, dokumen apa, apa yang berubah; lacak paket (PKT-…), dokumen (BLJ-…), atau rekap (CAIR-… / SAH-…); ekspor CSV |
 | `/pencairan`  | Tombol **RM \| BLU**; **Daftar** berceklist per sumber dana → **Cairkan** (satu rekap untuk dana tabel itu); **Riwayat Pencairan** berupa tabel rekapan per dana → *Lihat daftar* kegiatan yang sudah dicairkan (status pengesahan, batal rekap) |
@@ -707,6 +707,12 @@ Font (Bricolage Grotesque, Onest, JetBrains Mono) dimuat dari Google Fonts; tanp
 
 Nomor dibuat database: paket pengadaan `PKT-2026-0001` (tahun mengikuti tanggal Nota Dinas), dokumen belanja `BLJ-2026-0001`,
 rekap pencairan `CAIR-2026-0001`, rekap pengesahan `SAH-2026-0001` (tahun rekap mengikuti tanggal pencairan/pengesahan). Nomor tidak dipakai ulang walau dokumennya dihapus atau rekapnya dibatalkan.
+
+### Kegiatan Unit
+
+Di Dashboard, klik judul tabel **Kegiatan Belanja** lalu pilih **Kegiatan Unit**. Isinya kegiatan yang sama dengan Kegiatan Belanja, tetapi kolom No. Dokumen
+dan Penyedia diganti satu kolom **Unit Kerja**, dengan filter unit kerja. Honor Narsum & Invoice tidak dicatat per unit kerja: unitnya tampil "–" dan
+bisa disaring lewat pilihan **Tanpa unit kerja**, sehingga jumlah kedua tabel selalu sama.
 
 ### Kertas Kerja POK & upload FA Detail
 

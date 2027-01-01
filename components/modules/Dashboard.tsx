@@ -42,7 +42,7 @@ import {
 import { useRealisasi, type Realisasi } from "@/components/useRealisasi";
 import { ringkasanDana } from "@/lib/ringkasan";
 import type { JenisDokumen } from "@/lib/types";
-import { JUMLAH_KOLOM_KEGIATAN, KepalaKegiatan, SelKegiatan } from "@/components/KolomKegiatan";
+import { KepalaKegiatan, SelKegiatan, kolomKegiatan } from "@/components/KolomKegiatan";
 import { desimal, hariIni, rupiah, rupiahSingkat, tanggalJam, tanggalPanjang } from "@/lib/format";
 import type { BarisPok, DataPok, InfoMak } from "@/lib/mak";
 import { NAMA_POSISI } from "@/lib/pengadaan";
@@ -475,8 +475,11 @@ function PanelGrafik({
 }
 
 /* =========================================================
-   Tabel Kegiatan Belanja
+   Tabel Kegiatan Belanja & Kegiatan Unit
+   Isinya sama; Kegiatan Unit menampilkan Unit Kerja sebagai pengganti No. Dokumen & Penyedia.
    ========================================================= */
+/** pilihan filter untuk dokumen yang memang tidak dicatat per unit kerja (Honor Narsum & Invoice) */
+const TANPA_UNIT = "-";
 type FilterDok = "Semua" | JenisDokumen;
 type FilterSumber = "Semua" | Dana;
 type FilterJenisBelanja = "Semua" | JenisBelanja;
@@ -487,9 +490,9 @@ const NAMA_JENIS_BELANJA: Record<JenisBelanja, string> = {
   Modal: "Belanja Modal",
 };
 
-function TabelKegiatan({ judul, tahun }: { judul: ReactNode; tahun: number }) {
+function TabelKegiatan({ judul, tahun, perUnit = false }: { judul: ReactNode; tahun: number; perUnit?: boolean }) {
   // Semua peran melihat seluruh kegiatan (pengguna tidak terikat unit kerja)
-  const { kegiatan } = useStore();
+  const { kegiatan, namaUnit } = useStore();
   const [sumber, setSumber] = useState<FilterSumber>("Semua");
   const [jenisBel, setJenisBel] = useState<FilterJenisBelanja>("Semua");
   /** jenis belanja yang tidak ada di sumber dana baru (mis. Pegawai di BLU) kembali ke Semua */
@@ -498,8 +501,21 @@ function TabelKegiatan({ judul, tahun }: { judul: ReactNode; tahun: number }) {
     if (!opsiJenisBelanja(d).some((o) => o.value === jenisBel)) setJenisBel("Semua");
   };
   const [dok, setDok] = useState<FilterDok>("Semua");
+  const [unit, setUnit] = useState("Semua");
   const [cari, setCari] = useState("");
-  const adaFilter = sumber !== "Semua" || jenisBel !== "Semua" || dok !== "Semua" || cari !== "";
+  const adaFilter = sumber !== "Semua" || jenisBel !== "Semua" || dok !== "Semua" || unit !== "Semua" || cari !== "";
+
+  // pilihan unit hanya unit yang punya kegiatan di tahun ini; unit yang sedang dipilih tetap ada walau tahunnya diganti
+  const opsiUnit = useMemo(() => {
+    const ada = new Set(kegiatan.filter((k) => diTahun(k.tanggal, tahun)).map((k) => k.unit || TANPA_UNIT));
+    if (unit !== "Semua") ada.add(unit);
+    const tanpa = ada.delete(TANPA_UNIT);
+    return [
+      { value: "Semua", label: "Semua unit" },
+      ...[...ada].map((u) => ({ value: u, label: namaUnit(u) })).sort((a, b) => a.label.localeCompare(b.label, "id")),
+      ...(tanpa ? [{ value: TANPA_UNIT, label: "Tanpa unit kerja" }] : []),
+    ];
+  }, [kegiatan, tahun, unit, namaUnit]);
 
   const baris = useMemo(() => {
     const q = cari.toLowerCase();
@@ -509,10 +525,13 @@ function TabelKegiatan({ judul, tahun }: { judul: ReactNode; tahun: number }) {
         (sumber === "Semua" || k.dana === sumber) &&
         (jenisBel === "Semua" || jenisBelanjaDariAkun(k.akun) === jenisBel) &&
         (dok === "Semua" || k.jenisDokumen === dok) &&
-        [k.uraian, k.noDokumen, k.penyedia, k.akun, k.mak].join(" ").toLowerCase().includes(q),
+        (unit === "Semua" || (k.unit || TANPA_UNIT) === unit) &&
+        // yang dicari hanya isi kolom yang tampil
+        [k.uraian, ...(perUnit ? [k.unit && namaUnit(k.unit)] : [k.noDokumen, k.penyedia]), k.akun, k.mak].join(" ").toLowerCase().includes(q),
     );
-  }, [kegiatan, tahun, sumber, jenisBel, dok, cari]);
+  }, [kegiatan, tahun, sumber, jenisBel, dok, unit, cari, perUnit, namaUnit]);
   const total = jumlah(baris.map((k) => k.nilai));
+  const kolom = kolomKegiatan(false, perUnit);
   // 25 kegiatan per halaman; setiap filter berubah kembali ke halaman 1
   const hal = useHalaman(baris);
   const saring =
@@ -525,6 +544,7 @@ function TabelKegiatan({ judul, tahun }: { judul: ReactNode; tahun: number }) {
     setSumber("Semua");
     setJenisBel("Semua");
     setDok("Semua");
+    setUnit("Semua");
     setCari("");
     hal.awal();
   };
@@ -539,6 +559,7 @@ function TabelKegiatan({ judul, tahun }: { judul: ReactNode; tahun: number }) {
             {sumber !== "Semua" && ` · ${sumber}`}
             {jenisBel !== "Semua" && ` · ${NAMA_JENIS_BELANJA[jenisBel]}`}
             {dok !== "Semua" && ` · ${dok}`}
+            {unit !== "Semua" && ` · ${unit === TANPA_UNIT ? "Tanpa unit kerja" : namaUnit(unit)}`}
           </p>
         </div>
         <div className="tbar filter-kegiatan">
@@ -564,7 +585,8 @@ function TabelKegiatan({ judul, tahun }: { judul: ReactNode; tahun: number }) {
             onChange={saring(setDok)}
             opsi={[{ value: "Semua", label: "Semua dokumen" }, ...JENIS_DOKUMEN.map((j) => ({ value: j.value, label: j.value }))]}
           />
-          <SearchBox id="kegiatan-cari" value={cari} onChange={saring(setCari)} placeholder="Cari kegiatan atau penyedia" />
+          {perUnit && <Saring<string> label="Unit kerja" value={unit} onChange={saring(setUnit)} opsi={opsiUnit} pas />}
+          <SearchBox id="kegiatan-cari" value={cari} onChange={saring(setCari)} placeholder={perUnit ? "Cari kegiatan atau unit" : "Cari kegiatan atau penyedia"} />
           {adaFilter && (
             <button type="button" className="btn soft sm" onClick={reset}>
               <Icon name="close" />
@@ -577,17 +599,17 @@ function TabelKegiatan({ judul, tahun }: { judul: ReactNode; tahun: number }) {
         <table className="tabel-kegiatan">
           <thead>
             <tr>
-              <KepalaKegiatan />
+              <KepalaKegiatan perUnit={perUnit} />
               <th>Status</th>
             </tr>
           </thead>
           <tbody>
             {baris.length === 0 ? (
-              <EmptyRow cols={JUMLAH_KOLOM_KEGIATAN + 1}>Tidak ada kegiatan yang cocok.</EmptyRow>
+              <EmptyRow cols={kolom + 1}>Tidak ada kegiatan yang cocok.</EmptyRow>
             ) : (
               hal.tampil.map((k) => (
                 <tr key={k.id}>
-                  <SelKegiatan k={k} />
+                  <SelKegiatan k={k} perUnit={perUnit} />
                   <td data-label="Status">
                     <Status tone={TONE_BELANJA[k.status]}>{NAMA_POSISI[k.status]}</Status>
                     {(k.pengesahan ?? k.pencairan) && <span className="status-rekap mono">{(k.pengesahan ?? k.pencairan)?.nomor}</span>}
@@ -599,7 +621,7 @@ function TabelKegiatan({ judul, tahun }: { judul: ReactNode; tahun: number }) {
           {baris.length > 0 && (
             <tfoot>
               <tr>
-                <td colSpan={JUMLAH_KOLOM_KEGIATAN - 1}>
+                <td colSpan={kolom - 1}>
                   Total {jml(baris.length)} kegiatan
                   {hal.jumlahHalaman > 1 && <span className="note"> (semua halaman)</span>}
                 </td>
@@ -922,16 +944,17 @@ function TabelPokIsi({ judul, barisPok, dataPok, bisaUnggah }: { judul: ReactNod
 }
 
 /* =========================================================
-   Panel tabel dashboard: judulnya dropdown Kegiatan Belanja ⇄ Kertas Kerja POK
+   Panel tabel dashboard: judulnya dropdown Kegiatan Belanja ⇄ Kegiatan Unit ⇄ Kertas Kerja POK
    ========================================================= */
-type JenisTabel = "kegiatan" | "pok";
+type JenisTabel = "kegiatan" | "unit" | "pok";
 const KUNCI_TABEL = "belanjaku-tabel-dashboard";
 
 function PanelTabel({ tahun, pok }: { tahun: number; pok: PokTahun }) {
   // pilihan tabel diingat selama tab browser terbuka (kembali dari modul lain tetap di tabel yang sama)
   const [tabel, setTabel] = useState<JenisTabel>(() => {
     try {
-      return sessionStorage.getItem(KUNCI_TABEL) === "pok" ? "pok" : "kegiatan";
+      const v = sessionStorage.getItem(KUNCI_TABEL);
+      return v === "pok" || v === "unit" ? v : "kegiatan";
     } catch {
       return "kegiatan";
     }
@@ -948,17 +971,20 @@ function PanelTabel({ tahun, pok }: { tahun: number; pok: PokTahun }) {
     <h3 className="judul-tabel">
       <PilihCombo<JenisTabel>
         label="Pilih tabel"
+        pas
         kelas="judul-pilih"
         value={tabel}
         onChange={ganti}
         opsi={[
           { value: "kegiatan", label: "Kegiatan Belanja" },
+          { value: "unit", label: "Kegiatan Unit" },
           { value: "pok", label: "Kertas Kerja POK" },
         ]}
       />
     </h3>
   );
-  return tabel === "pok" ? <TabelPok judul={judul} tahun={tahun} pok={pok} /> : <TabelKegiatan judul={judul} tahun={tahun} />;
+  // key: filter kembali ke awal saat pindah tabel, supaya filter unit tidak ikut terbawa tanpa terlihat
+  return tabel === "pok" ? <TabelPok judul={judul} tahun={tahun} pok={pok} /> : <TabelKegiatan key={tabel} judul={judul} tahun={tahun} perUnit={tabel === "unit"} />;
 }
 
 /* =========================================================

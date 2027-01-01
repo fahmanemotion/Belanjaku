@@ -684,7 +684,7 @@ export function PilihCombo<T extends string>({
   ikon?: ReactNode;
   title?: string;
   disabled?: boolean;
-  /** lebar kotak mengikuti pilihan yang sedang tampil, bukan pilihan terpanjang (tahun & bulan di judul halaman) */
+  /** lebar kotak mengikuti pilihan yang sedang tampil, bukan pilihan terpanjang (tahun & bulan di judul halaman, judul tabel Dashboard) */
   pas?: boolean;
 }) {
   const ukur = (pas && opsi.find((o) => o.value === value)?.label) || opsi.reduce((a, o) => (o.label.length > a.length ? o.label : a), "");
@@ -702,13 +702,16 @@ export function Saring<T extends string>({
   value,
   onChange,
   opsi,
+  pas,
 }: {
   label: string;
   value: T;
   onChange: (v: T) => void;
   opsi: { value: T; label: string; info?: string; grup?: string }[];
+  /** lebar mengikuti pilihan yang tampil; untuk pilihan yang namanya bisa sangat panjang, mis. unit kerja */
+  pas?: boolean;
 }) {
-  return <PilihCombo label={label} value={value} onChange={onChange} opsi={opsi} kelas={`saring ${value !== "Semua" ? "aktif" : ""}`} />;
+  return <PilihCombo label={label} value={value} onChange={onChange} opsi={opsi} pas={pas} kelas={`saring ${value !== "Semua" ? "aktif" : ""}`} />;
 }
 
 /* ---------- Pagination tabel ---------- */

@@ -9,6 +9,7 @@
  * Kode MAK (Mata Anggaran Kegiatan) tampil di bawah uraian kegiatan.
  * Tabel yang sudah dipisah per sumber dana (Belanja, Pencairan, Pengesahan) memakai `tanpaDana`:
  * kolom Sumber Dana tidak ditampilkan karena isinya sama untuk seluruh baris.
+ * Dashboard → Kegiatan Unit memakai `perUnit`: No. Dokumen & Penyedia diganti satu kolom Unit Kerja.
  * Rekap Pajak memakai `tanpaNilai`: yang ditampilkan di sana hanya jumlah pajaknya.
  */
 import { Fragment, type ReactNode } from "react";
@@ -20,17 +21,17 @@ import { infoJenisDokumen, memakaiPenerima, nomorDokumen } from "@/lib/data";
 import { rupiah } from "@/lib/format";
 import type { Kegiatan } from "@/lib/types";
 
-export const JUMLAH_KOLOM_KEGIATAN = 7;
+const JUMLAH_KOLOM_KEGIATAN = 7;
 /** Jumlah kolom kegiatan; tanpa kolom Sumber Dana pada tabel per sumber dana */
-export const kolomKegiatan = (tanpaDana = false) => JUMLAH_KOLOM_KEGIATAN - (tanpaDana ? 1 : 0);
+export const kolomKegiatan = (tanpaDana = false, perUnit = false) => JUMLAH_KOLOM_KEGIATAN - (tanpaDana ? 1 : 0) - (perUnit ? 1 : 0);
 
-export function KepalaKegiatan({ tanpaDana = false, tanpaNilai = false, nilai = "Nilai" }: { tanpaDana?: boolean; tanpaNilai?: boolean; /** mis. "Nilai Bruto" bila ada kolom pajak & netto */ nilai?: string }) {
+export function KepalaKegiatan({ tanpaDana = false, tanpaNilai = false, perUnit = false, nilai = "Nilai" }: { tanpaDana?: boolean; tanpaNilai?: boolean; /** kolom Unit Kerja menggantikan No. Dokumen & Penyedia */ perUnit?: boolean; /** mis. "Nilai Bruto" bila ada kolom pajak & netto */ nilai?: string }) {
   return (
     <>
       <th>Uraian Kegiatan</th>
-      <th>No. Dokumen</th>
+      {perUnit ? <th>Unit Kerja</th> : <th>No. Dokumen</th>}
       <th>Jenis Dokumen</th>
-      <th>Penyedia / Penerima</th>
+      {!perUnit && <th>Penyedia / Penerima</th>}
       {!tanpaDana && <th>Sumber Dana</th>}
       <th>Akun</th>
       {!tanpaNilai && <th className="r">{nilai}</th>}
@@ -38,7 +39,7 @@ export function KepalaKegiatan({ tanpaDana = false, tanpaNilai = false, nilai = 
   );
 }
 
-export function SelKegiatan({ k, tanpaDana = false, tanpaNilai = false, makBelumAda = false, tanda }: { k: Kegiatan; tanpaDana?: boolean; tanpaNilai?: boolean; /** MAK belum ada di FA Detail → diberi tanda */ makBelumAda?: boolean; /** tanda lain di bawah MAK, mis. pagu kurang */ tanda?: ReactNode }) {
+export function SelKegiatan({ k, tanpaDana = false, tanpaNilai = false, perUnit = false, makBelumAda = false, tanda }: { k: Kegiatan; tanpaDana?: boolean; tanpaNilai?: boolean; /** kolom Unit Kerja menggantikan No. Dokumen & Penyedia */ perUnit?: boolean; /** MAK belum ada di FA Detail → diberi tanda */ makBelumAda?: boolean; /** tanda lain di bawah MAK, mis. pagu kurang */ tanda?: ReactNode }) {
   const { namaUnit, namaAkun, cariMak } = useStore();
   const dok = infoJenisDokumen(k.jenisDokumen);
   const mak = cariMak(k.mak);
@@ -67,15 +68,19 @@ export function SelKegiatan({ k, tanpaDana = false, tanpaNilai = false, makBelum
             </span>
             {makBelumAda && <TandaMakBelumAda />}
             {tanda}
-            {k.unit && <small>{namaUnit(k.unit)}</small>}
+            {!perUnit && k.unit && <small>{namaUnit(k.unit)}</small>}
           </div>
         </div>
       </td>
-      <td className="mono full" data-label="No. Dokumen">{nomorDokumen(k) || "–"}</td>
+      {perUnit ? (
+        <td className="full" data-label="Unit Kerja">{k.unit ? namaUnit(k.unit) : "–"}</td>
+      ) : (
+        <td className="mono full" data-label="No. Dokumen">{nomorDokumen(k) || "–"}</td>
+      )}
       <td data-label="Jenis Dokumen">
         <Badge tone={dok.tone}>{k.jenisDokumen}</Badge>
       </td>
-      <td data-label={memakaiPenerima(k.jenisDokumen) ? "Penerima" : "Penyedia"}>{k.penyedia}</td>
+      {!perUnit && <td data-label={memakaiPenerima(k.jenisDokumen) ? "Penerima" : "Penyedia"}>{k.penyedia}</td>}
       {!tanpaDana && (
         <td data-label="Sumber Dana">
           <BadgeDana dana={k.dana} />

@@ -357,6 +357,7 @@ tr.baru td { animation: sorot-baru 2.6s ease-out; background: color-mix(in srgb,
 .tabel-kegiatan td.main { min-width: 205px; }
 .tabel-kegiatan td.mono { white-space: nowrap; font-size: 11.5px; }
 .tabel-kegiatan td[data-label="Penyedia"] { min-width: 140px; }
+.tabel-kegiatan td[data-label="Unit Kerja"] { min-width: 170px; }
 .tabel-kegiatan .act small { font-size: 11px; }
 .tabel-kegiatan .akun-ur { max-width: 130px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* Kolom uraian (dan kotak centang) tetap di kiri saat tabel digeser ke samping */
