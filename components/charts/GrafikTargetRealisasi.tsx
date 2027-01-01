@@ -4,6 +4,7 @@
  * Grafik Target vs Realisasi
  * - jenis "batang": dua batang per periode (Target | Realisasi) + label deviasi di atasnya
  * - jenis "garis" + kumulatif: Kurva S (persen kumulatif terhadap pagu) dengan area deviasi diarsir
+ * Target yang belum diisi tidak digambar dan deviasinya tidak dihitung.
  * - jenis "garis" tanpa kumulatif: tren nilai per periode (dipakai untuk tampilan tahunan)
  * Lebar gambar mengikuti wadahnya, jadi teks tetap terbaca di HP maupun monitor besar.
  */
@@ -23,6 +24,8 @@ interface Props {
   pagu: number;
   /** indeks periode berjalan (belum tutup buku) */
   sorot?: number;
+  /** periode yang realisasinya hanya diketahui sebagai satu jumlah; `akhir` = periode tempat jumlah itu tercatat. Deviasi per periodenya tidak dihitung */
+  gabung?: ({ teks: string; akhir: boolean } | undefined)[];
   ariaLabel: string;
 }
 
@@ -62,7 +65,7 @@ function batang(x: number, y: number, w: number, h: number, r: number) {
 
 const tanda = (v: number) => (v > 0 ? "+" : v < 0 ? "−" : "");
 
-export default function GrafikTargetRealisasi({ labels, labelPanjang, target, realisasi, jenis, kumulatif, pagu, sorot, ariaLabel }: Props) {
+export default function GrafikTargetRealisasi({ labels, labelPanjang, target, realisasi, jenis, kumulatif, pagu, sorot, gabung, ariaLabel }: Props) {
   const [ref, ukuran] = useUkuran({ w: 760, h: 0 });
   const [hover, setHover] = useState<number | null>(null);
 
@@ -84,6 +87,10 @@ export default function GrafikTargetRealisasi({ labels, labelPanjang, target, re
   const realKum = kumul(realisasi.slice(0, nReal).map((r) => r ?? 0));
 
   const modeKurvaS = jenis === "garis" && kumulatif;
+  const adaTarget = target.some((v) => v > 0);
+  /** realisasinya diketahui di periode ini (Kurva S: angka kumulatifnya) */
+  const tahu = (i: number) => i < nReal && (!gabung?.[i] || gabung[i].akhir);
+  const iReal = labels.map((_, i) => i).filter(tahu);
   const tV = modeKurvaS ? tgtKum.map((v) => (v / pagu) * 100) : target.map((v) => v / 1e9);
   const rV = modeKurvaS ? realKum.map((v) => (v / pagu) * 100) : realisasi.slice(0, nReal).map((v) => (v ?? 0) / 1e9);
 
@@ -97,8 +104,8 @@ export default function GrafikTargetRealisasi({ labels, labelPanjang, target, re
   const tip = hover === null ? null : (() => {
     const i = hover;
     const t = modeKurvaS ? tgtKum[i] : target[i];
-    const r = i < nReal ? (modeKurvaS ? realKum[i] : (realisasi[i] ?? 0)) : null;
-    const dev = r === null ? null : modeKurvaS ? ((r - t) / pagu) * 100 : t ? ((r - t) / t) * 100 : 0;
+    const r = tahu(i) ? (modeKurvaS ? realKum[i] : (realisasi[i] ?? 0)) : null;
+    const dev = r === null || !adaTarget ? null : modeKurvaS ? ((r - t) / pagu) * 100 : t && !gabung?.[i] ? ((r - t) / t) * 100 : null;
     return { i, t, r, dev };
   })();
 
@@ -135,12 +142,13 @@ export default function GrafikTargetRealisasi({ labels, labelPanjang, target, re
             const gap = Math.max(2, gw * 0.05);
             const bw = (inner - gap) / 2;
             const xT = cx(i) - inner / 2;
-            const xR = xT + bw + gap;
+            // tanpa target hanya ada satu batang, diletakkan di tengah
+            const xR = adaTarget ? xT + bw + gap : cx(i) - bw / 2;
             const yT = y(tV[i]);
             const ada = i < nReal;
             const yR = ada ? y(rV[i]) : T + ih;
             // periode berjalan belum tutup buku → deviasinya tidak ditampilkan
-            const dev = ada && i !== sorot && target[i] ? (((realisasi[i] ?? 0) - target[i]) / target[i]) * 100 : null;
+            const dev = ada && i !== sorot && target[i] && !gabung?.[i] ? (((realisasi[i] ?? 0) - target[i]) / target[i]) * 100 : null;
             const redup = hover !== null && hover !== i;
             return (
               <g key={lb} opacity={redup ? 0.45 : 1}>
@@ -165,67 +173,69 @@ export default function GrafikTargetRealisasi({ labels, labelPanjang, target, re
         ) : (
           /* ================= GARIS / KURVA S ================= */
           <>
-            {nReal > 0 && (
+            {iReal.length > 0 && adaTarget && (
               <polygon
                 points={[
-                  ...tV.slice(0, nReal).map((v, i) => `${cx(i)},${y(v)}`),
-                  ...rV.map((v, i) => `${cx(i)},${y(v)}`).reverse(),
+                  ...iReal.map((i) => `${cx(i)},${y(tV[i])}`),
+                  ...iReal.map((i) => `${cx(i)},${y(rV[i])}`).reverse(),
                 ].join(" ")}
                 style={{ fill: "var(--accent)" }}
                 opacity={0.13}
               />
             )}
+            {adaTarget && (
+              <polyline
+                points={tV.map((v, i) => `${cx(i)},${y(v)}`).join(" ")}
+                fill="none"
+                style={{ stroke: "var(--accent)" }}
+                strokeWidth={2.5}
+                strokeDasharray="7 5"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            )}
             <polyline
-              points={tV.map((v, i) => `${cx(i)},${y(v)}`).join(" ")}
-              fill="none"
-              style={{ stroke: "var(--accent)" }}
-              strokeWidth={2.5}
-              strokeDasharray="7 5"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-            <polyline
-              points={rV.map((v, i) => `${cx(i)},${y(v)}`).join(" ")}
+              points={iReal.map((i) => `${cx(i)},${y(rV[i])}`).join(" ")}
               fill="none"
               style={{ stroke: "var(--ink)" }}
               strokeWidth={3}
               strokeLinecap="round"
               strokeLinejoin="round"
             />
-            {tV.map((v, i) => (
+            {adaTarget && tV.map((v, i) => (
               <circle key={`t${i}`} cx={cx(i)} cy={y(v)} r={hover === i ? 5 : 3.5} style={{ fill: "var(--panel)", stroke: "var(--accent)" }} strokeWidth={2} />
             ))}
-            {rV.map((v, i) => (
+            {iReal.map((i) => (
               <circle
                 key={`r${i}`}
                 cx={cx(i)}
-                cy={y(v)}
+                cy={y(rV[i])}
                 r={hover === i || i === nReal - 1 ? 5.5 : 3.5}
                 style={{ fill: i === nReal - 1 ? "var(--ink)" : "var(--panel)", stroke: "var(--ink)" }}
                 strokeWidth={2}
               />
             ))}
 
-            {/* penanda deviasi pada titik realisasi terakhir */}
-            {nReal > 0 && (() => {
+            {/* penanda deviasi (tanpa target: persen realisasi) pada titik realisasi terakhir */}
+            {nReal > 0 && (adaTarget || modeKurvaS) && (() => {
               const k = nReal - 1;
               const yr = y(rV[k]);
               const yt = y(tV[k]);
               const selisih = modeKurvaS ? rV[k] - tV[k] : target[k] ? ((rV[k] - tV[k]) / tV[k]) * 100 : 0;
               const kanan = cx(k) < W - 150;
-              const teks = modeKurvaS ? `Deviasi ${tanda(selisih)}${desimal(Math.abs(selisih))} poin` : `${tanda(selisih)}${desimal(Math.abs(selisih))}%`;
+              const teks = !adaTarget ? `Realisasi ${desimal(rV[k])}%` : modeKurvaS ? `Deviasi ${tanda(selisih)}${desimal(Math.abs(selisih))} poin` : `${tanda(selisih)}${desimal(Math.abs(selisih))}%`;
               return (
                 <g>
-                  <line x1={cx(k)} x2={cx(k)} y1={yr} y2={yt} style={{ stroke: "var(--bad)" }} strokeWidth={1.5} strokeDasharray="3 3" />
+                  {adaTarget && <line x1={cx(k)} x2={cx(k)} y1={yr} y2={yt} style={{ stroke: "var(--bad)" }} strokeWidth={1.5} strokeDasharray="3 3" />}
                   <text
                     x={cx(k) + (kanan ? 10 : -10)}
-                    y={(yr + yt) / 2 + 4}
+                    y={adaTarget ? (yr + yt) / 2 + 4 : yr - 10}
                     textAnchor={kanan ? "start" : "end"}
                     fontSize={11.5}
                     fontWeight={700}
                     paintOrder="stroke"
                     strokeWidth={4}
-                    style={{ fill: Math.abs(selisih) <= BATAS_DEVIASI ? "var(--good)" : "var(--bad)", stroke: "var(--panel)" }}
+                    style={{ fill: !adaTarget ? "var(--ink)" : Math.abs(selisih) <= BATAS_DEVIASI ? "var(--good)" : "var(--bad)", stroke: "var(--panel)" }}
                   >
                     {teks}
                   </text>
@@ -274,16 +284,16 @@ export default function GrafikTargetRealisasi({ labels, labelPanjang, target, re
           <div>
             <i style={{ background: "var(--accent)" }} />
             {modeKurvaS ? "Target kumulatif" : "Target"}
-            <span>{rupiahSingkat(tip.t)}</span>
+            <span>{adaTarget ? rupiahSingkat(tip.t) : "belum diisi"}</span>
           </div>
           <div>
             <i style={{ background: "var(--ink)" }} />
             {modeKurvaS ? "Realisasi kumulatif" : "Realisasi"}
-            <span>{tip.r === null ? "belum ada" : rupiahSingkat(tip.r)}</span>
+            <span>{tip.r !== null ? rupiahSingkat(tip.r) : gabung?.[tip.i] ? "tergabung" : "belum ada"}</span>
           </div>
           {modeKurvaS && tip.r !== null && (
             <div className="muted">
-              Progres<span>{desimal((tip.r / pagu) * 100)}% / {desimal((tip.t / pagu) * 100)}%</span>
+              Progres<span>{desimal((tip.r / pagu) * 100)}%{adaTarget && ` / ${desimal((tip.t / pagu) * 100)}%`}</span>
             </div>
           )}
           {tip.dev !== null && (
@@ -296,6 +306,7 @@ export default function GrafikTargetRealisasi({ labels, labelPanjang, target, re
               </span>
             </div>
           )}
+          {gabung?.[tip.i] && <div className="muted">{gabung[tip.i]?.teks}</div>}
           {tip.r !== null && <div className="muted mono" style={{ fontSize: 10.5 }}>{rupiah(tip.r)}</div>}
         </div>
       )}

@@ -473,7 +473,7 @@ tfoot td { background: var(--sub); font-weight: 700; border-top: 1px solid var(-
 .trow .bar-track { margin: 0; height: 7px; }
 .trow-nilai { display: grid; gap: 1px; margin: 0; }
 .trow-nilai > div { display: flex; align-items: baseline; gap: 8px; min-width: 0; font-size: 11.5px; color: var(--muted); }
-.trow-nilai dt { flex: 0 0 50px; }
+.trow-nilai dt { flex: 0 0 54px; white-space: nowrap; }
 .trow-nilai dd { flex: 1; min-width: 0; margin: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 4px; }
 .trow-nilai dd b { color: var(--ink); font-weight: 700; }
 .trow-nilai em { margin-left: auto; font-style: normal; font-weight: 700; }
@@ -1105,7 +1105,7 @@ button.doc-chip:hover { background: color-mix(in srgb, var(--accent) 10%, var(--
 /* Panel target makin sempit di laptop/tablet → angka sedikit diperkecil agar tetap satu baris */
 @media (max-width: 1440px) {
   .trow-nilai > div { font-size: 11px; gap: 6px; }
-  .trow-nilai dt { flex-basis: 42px; }
+  .trow-nilai dt { flex-basis: 50px; }
 }
 /* Laptop: menu dipadatkan bertahap agar tetap satu baris bersama nama akun */
 @media (max-width: 1440px) {

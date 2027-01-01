@@ -42,7 +42,7 @@ import {
   rapikanRekapPajak,
 } from "@/lib/db";
 import { susunBarisPok, susunDaftarMak, type BarisPok, type DataPok, type InfoMak } from "@/lib/mak";
-import { paguDariRpc, type PaguTarget } from "@/lib/target";
+import { paguDariRpc, type PaguTarget, type RealisasiFa } from "@/lib/target";
 import { terapkanBlokir } from "@/lib/blokir";
 import type { AturanPajakTahun, IsianPajak, PajakBelanja, PajakDivalidasi, Pph21Dokumen } from "@/lib/pajak";
 import { nomorLangsung, nomorPaket, type NomorDipakai } from "@/lib/pengadaan";
@@ -195,6 +195,8 @@ interface StoreValue {
   simpanTarget: (tahun: number, baris: TargetPenarikan[]) => Promise<{ berubah: number } | null>;
   /** pagu FA Detail aktif per baris target untuk satu tahun; null bila FA Detail tahun itu belum diunggah (galat dilempar) */
   muatPaguTarget: (tahun: number) => Promise<PaguTarget | null>;
+  /** realisasi kumulatif setiap FA Detail yang diunggah, per sumber dana × jenis belanja (grafik Dashboard); melempar galat bila gagal */
+  muatRealisasiFa: () => Promise<RealisasiFa[]>;
   /** blokir anggaran manual per detail POK, semua tahun */
   blokir: BlokirManual[];
   /** tambah / ubah blokir manual satu detail (izin target.kelola); null bila gagal */
@@ -964,6 +966,12 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
     return data ? paguDariRpc(data as Parameters<typeof paguDariRpc>[0]) : null;
   }, []);
 
+  const muatRealisasiFa = useCallback<StoreValue["muatRealisasiFa"]>(async () => {
+    const { data, error } = await supabase().rpc("realisasi_fa_detail");
+    if (error) throw new Error(pesanGalat(error));
+    return (data ?? []) as RealisasiFa[];
+  }, []);
+
   const simpanBlokir: StoreValue["simpanBlokir"] = async (b) => {
     if (!wajib("target.kelola", "mengisi blokir anggaran")) return null;
     const r = await rpc<{ berubah: boolean; aktivitas: Aktivitas[] }>("simpan_blokir_manual", {
@@ -1449,6 +1457,7 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
     target,
     simpanTarget,
     muatPaguTarget,
+    muatRealisasiFa,
     siap,
     terkonfigurasi: supabaseTerkonfigurasi,
     sudahMasuk,

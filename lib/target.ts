@@ -3,10 +3,11 @@
  * ---------------------------------------------------------------------
  * Target diisi bagian Perencanaan / Administrator di menu Perencanaan (tabel target_penarikan):
  * per tahun anggaran × sumber dana × jenis belanja × bulan.
- * Realisasi dihitung dari kegiatan di Belanjaku per bulan, menurut tanggal pencairan atau tanggal pengesahan.
+ * Realisasi per bulan (components/useRealisasi.tsx): dari FA Detail SP2D yang diunggah (bawaan, v140), atau dari kegiatan di
+ * Belanjaku menurut tanggal pencairan / tanggal pengesahan.
  * Jenis belanja kegiatan ditentukan kode akunnya (51 Pegawai, 52 Barang, 53 Modal; 525/537 = BLU).
  */
-import { BULAN_12, NAMA_BULAN, jenisBelanjaDariAkun, jumlah, type Dana, type FilterDana, type JenisBelanja } from "./data";
+import { BULAN_12, NAMA_BULAN, bacaPeriode, jumlah, type Dana, type FilterDana, type JenisBelanja } from "./data";
 import type { Kegiatan, TargetPenarikan } from "./types";
 import { bacaXlsxBernomor, buatXlsx } from "./xlsx";
 
@@ -20,8 +21,51 @@ export const BARIS_TARGET: { kode: string; dana: Dana; jenis: JenisBelanja; nama
 ];
 export type BarisTarget = (typeof BARIS_TARGET)[number];
 
-/** Dasar realisasi: tanggal pencairan (uang keluar) atau tanggal pengesahan */
-export type DasarRealisasi = "pencairan" | "pengesahan";
+/** Dasar realisasi: FA Detail SAKTI (SP2D), atau kegiatan Belanjaku menurut tanggal pencairan (uang keluar) / tanggal pengesahan */
+export type DasarRealisasi = "fa" | "pencairan" | "pengesahan";
+
+/** Realisasi kumulatif s.d. satu periode FA Detail (RPC realisasi_fa_detail) */
+export interface RealisasiFa {
+  tahun: number;
+  /** mis. "Januari 2027" */
+  periode: string;
+  aktif: boolean;
+  rincian: { dana: Dana; jenis: JenisBelanja; nilai: number }[];
+}
+
+export interface HasilRealisasi {
+  /** 12 bulan */
+  nilai: number[];
+  /** bulan terakhir yang datanya ada (0 = belum ada sama sekali); bulan sesudahnya "belum ada", bukan nol */
+  sampai: number;
+  /** rentang bulan yang realisasinya hanya diketahui sebagai satu jumlah, tercatat di bulan `sampai` (FA Detail bulan di antaranya tidak diunggah) */
+  gabung: { dari: number; sampai: number }[];
+}
+
+/**
+ * Realisasi per bulan dari FA Detail: selisih angka kumulatif antarperiode yang diunggah pada tahun itu.
+ * Periode sesudah FA Detail yang aktif diabaikan, supaya jumlahnya selalu sama dengan realisasi di kartu Pagu Belanja.
+ */
+export function realisasiFaBulanan(daftar: RealisasiFa[], tahun: number, cocok: (dana: Dana, jenis: JenisBelanja) => boolean): HasilRealisasi {
+  const urut = daftar
+    .flatMap((x) => {
+      const p = x.tahun === tahun ? bacaPeriode(x.periode) : null;
+      return p ? [{ x, bulan: p.bulan }] : [];
+    })
+    .sort((a, b) => a.bulan - b.bulan);
+  const aktif = urut.find((u) => u.x.aktif)?.bulan ?? 0;
+  const hasil: HasilRealisasi = { nilai: Array(12).fill(0) as number[], sampai: 0, gabung: [] };
+  let sebelum = 0;
+  for (const { x, bulan } of urut) {
+    if (bulan > aktif) break;
+    const kumulatif = jumlah(x.rincian.filter((r) => cocok(r.dana, r.jenis)).map((r) => Number(r.nilai) || 0));
+    hasil.nilai[bulan - 1] = kumulatif - sebelum;
+    if (bulan - hasil.sampai > 1) hasil.gabung.push({ dari: hasil.sampai + 1, sampai: bulan });
+    hasil.sampai = bulan;
+    sebelum = kumulatif;
+  }
+  return hasil;
+}
 
 const danaDari = (f: FilterDana): Dana[] => (f === "Gabung" ? ["RM", "BLU"] : [f]);
 
@@ -53,12 +97,12 @@ export function realisasiBulanan(kegiatan: Kegiatan[], tahun: number, dasar: Das
   }
   return hasil;
 }
-export const cocokDana = (f: FilterDana) => (k: Kegiatan) => danaDari(f).includes(k.dana as Dana);
-export const cocokBaris = (b: BarisTarget) => (k: Kegiatan) => k.dana === b.dana && jenisBelanjaDariAkun(k.akun) === b.jenis;
+export const cocokDana = (f: FilterDana) => (dana: Dana) => danaDari(f).includes(dana);
+export const cocokBaris = (b: BarisTarget) => (dana: Dana, jenis: JenisBelanja | null) => dana === b.dana && jenis === b.jenis;
 
 /** Tahun yang punya target atau realisasi, ditambah tahun berjalan (urut naik) */
-export function tahunTersedia(target: TargetPenarikan[], kegiatan: Kegiatan[], tahunIni: number): number[] {
-  const s = new Set<number>([tahunIni, ...target.filter((t) => t.nilai > 0).map((t) => t.tahun)]);
+export function tahunTersedia(target: TargetPenarikan[], kegiatan: Kegiatan[], tahunIni: number, tahunFa: number[] = []): number[] {
+  const s = new Set<number>([tahunIni, ...tahunFa, ...target.filter((t) => t.nilai > 0).map((t) => t.tahun)]);
   for (const k of kegiatan) {
     for (const tgl of [k.pencairan?.tanggal, k.pengesahan?.tanggal]) if (tgl) s.add(Number(tgl.slice(0, 4)));
   }
