@@ -432,11 +432,15 @@ buat sebagai SPK; SPK dengan total HPS di atas **Rp500 juta (BLU)** atau **Rp200
 - **Pengesahan menolaknya** sampai Perencanaan mengunggah revisi FA Detail yang memuat MAK itu; setelah itu tandanya hilang dan dokumennya bisa
   disahkan selama sisa anggarannya cukup. Bila kode di revisi berbeda, MAK-nya diperbaiki lewat **pengajuan perubahan** (lihat *Alur satu pintu*).
 - Menu **Perencanaan** punya tombol pindah tabel (sejak v137): *Rencana Penarikan Dana* dan **Outstanding Revisi MAK**, yaitu daftar kegiatan yang
-  MAK-nya belum ada di FA Detail: kode MAK, bagian yang belum ada (mis. *Akun 522151*), posisi, pencatat, dan nilainya. Memuat belanja yang belum
-  disahkan, paket yang belum menjadi belanja, dan baris yang menunggu HPS. Kegiatannya hilang sendiri setelah revisi FA Detail diunggah. Jumlahnya
-  juga tampil di lonceng Perencanaan & Administrator (`lib/revisiMak.ts`, `components/OutstandingRevisiMak.tsx`). Panel Kertas Kerja POK
-  dan Blokir Anggaran hanya tampil di tabel Rencana Penarikan Dana (sejak v138). Tabel itu hanya memeriksa kode MAK;
-  kecukupan pagunya diperiksa di Pengesahan: sejak v139 kegiatan yang sisa anggaran MAK-nya kurang sudah bertanda *Pagu kurang Rp…* di Daftar
+  MAK-nya **belum ada di FA Detail** (bagian yang belum ada disebut, mis. *Akun 522151*) atau **pagunya kurang** (sejak v141: *Pagu kurang Rp…*,
+  sisa pagu, dan kebutuhannya). Memuat belanja yang belum disahkan, paket yang belum menjadi belanja, dan baris yang menunggu HPS.
+  - Kegiatan hilang sendiri setelah FA Detail terbaru memuat MAK-nya **dan** sisa pagunya cukup untuk semua kegiatan MAK itu yang belum disahkan;
+    bila salah satunya tidak terpenuhi (revisi berikutnya, blokir, atau kegiatan baru), otomatis muncul lagi.
+  - Sisa pagu dihitung sama dengan Pengesahan: pagu − blokir − realisasi − yang sudah disahkan tetapi belum termasuk realisasi FA Detail itu.
+  - Tiap tahun dibandingkan dengan FA Detail tahun itu sendiri. Kegiatan di tahun lain diberitahukan di atas tabel dan di lonceng Perencanaan &
+    Administrator (`lib/revisiMak.ts`, `components/useRevisiMak.ts`, `components/OutstandingRevisiMak.tsx`).
+  - Panel Kertas Kerja POK dan Blokir Anggaran hanya tampil di tabel Rencana Penarikan Dana (sejak v138).
+- Pengesahan tetap memeriksa pagunya: sejak v139 kegiatan yang sisa anggaran MAK-nya kurang sudah bertanda *Pagu kurang Rp…* di Daftar
   Pengesahan sebelum dicentang (bagi yang berhak mengesahkan).
 - Pilihan MAK dari FA Detail dipersempit menurut jenis dokumennya (`akunJenis` di `lib/data.ts`, sejak v124): **Honorarium & Honor Narsum** BLU 525111, RM 522151
   (jasa profesi), 521213 (honor output kegiatan) & 521115 (honor pengelola anggaran), dikelompokkan per akun (v125); **Gaji & Remunerasi** BLU 525111. Yang lain menampilkan semua akun sumber dananya. Ini hanya menyaring pilihan; akun lain lewat **Tulis manual**.

@@ -3,7 +3,7 @@
 /**
  * PERENCANAAN — Rencana Penarikan Dana (Halaman III DIPA) & Kertas Kerja POK (FA Detail SAKTI)
  * - Dua tabel di atas bergantian lewat tombolnya (v137): Rencana Penarikan Dana, dan Outstanding Revisi MAK = kegiatan yang MAK-nya
- *   belum ada di FA Detail (components/OutstandingRevisiMak.tsx).
+ *   belum ada di FA Detail atau pagunya kurang (components/OutstandingRevisiMak.tsx).
  * - Target per jenis belanja per bulan: diisi Perencanaan / Administrator (izin target.kelola),
  *   langsung di sel tabel atau lewat Draft Excel → Upload Excel.
  * - Aturan RPD: target baru bisa diisi setelah FA Detail tahun anggaran yang sama diunggah, dan total target
@@ -21,10 +21,10 @@ import { useStore } from "@/components/StoreProvider";
 import UnggahFaDetail from "@/components/UnggahFaDetail";
 import OutstandingRevisiMak from "@/components/OutstandingRevisiMak";
 import { InputRupiah, PageHead } from "@/components/ui";
+import { useRevisiMak } from "@/components/useRevisiMak";
 import { usePokTahun } from "@/components/usePokTahun";
 import { BULAN_12, NAMA_BULAN, faDetailUsang, jumlah, type Dana } from "@/lib/data";
 import { desimal, rupiah, rupiahSingkat, tanggalJam } from "@/lib/format";
-import { kegiatanRevisi } from "@/lib/revisiMak";
 import {
   BARIS_TARGET,
   bacaExcelTarget,
@@ -40,17 +40,14 @@ import type { TargetPenarikan } from "@/lib/types";
 import { simpanBerkas } from "@/lib/xlsx";
 
 export default function Perencanaan() {
-  const { target, blokir, boleh, simpanTarget, muatPaguTarget, dataPokFa, tahunAktif: tahun, pilihTahun, versiPok, kegiatan, paket, barisBelanja, tabelPerencanaan: tabel, pilihTabelPerencanaan: setTabel, toast } = useStore();
+  const { target, blokir, boleh, simpanTarget, muatPaguTarget, dataPokFa, tahunAktif: tahun, pilihTahun, versiPok, tabelPerencanaan: tabel, pilihTabelPerencanaan: setTabel, toast } = useStore();
   const bisaIsi = boleh("target.kelola");
   const bisaUnggah = boleh("pok.unggah");
   /** FA Detail tahun anggaran terpilih (ringkasan di bawah & blokir anggaran) */
   const pok = usePokTahun(tahun);
   const { dataPok, daftarMak } = pok;
-  const revisi = useMemo(() => {
-    if (!dataPok) return [];
-    const ada = new Set(daftarMak.map((m) => m.kode));
-    return kegiatanRevisi({ kegiatan, paket, baris: barisBelanja }, tahun, (mak) => !ada.has(mak));
-  }, [dataPok, daftarMak, kegiatan, paket, barisBelanja, tahun]);
+  const semuaRevisi = useRevisiMak(true);
+  const revisi = semuaRevisi.perTahun.get(tahun) ?? [];
   const tersimpan = useMemo(() => isianDariTarget(target, tahun), [target, tahun]);
   const [isian, setIsian] = useState<IsianTarget>(tersimpan);
   const [diubah, setDiubah] = useState(false);
@@ -265,14 +262,14 @@ export default function Perencanaan() {
           <Icon name="clipboard" />
           <span className="tab-teks">
             <b>Outstanding Revisi MAK</b>
-            <small>{revisi.length ? `Belum ada di FA Detail · ${rupiahSingkat(jumlah(revisi.map((x) => x.nilai ?? 0)))}` : pok.memuat ? "Memeriksa FA Detail…" : dataPok ? "Semua MAK sudah ada di FA Detail" : `FA Detail TA ${tahun} belum diunggah`}</small>
+            <small>{revisi.length ? `MAK belum ada atau pagu kurang · ${rupiahSingkat(jumlah(revisi.map((x) => x.nilai ?? 0)))}` : pok.memuat ? "Memeriksa FA Detail…" : dataPok ? "Semua MAK ada dan pagunya cukup" : `FA Detail TA ${tahun} belum diunggah`}</small>
           </span>
           {revisi.length > 0 && <span className="count">{revisi.length}</span>}
         </button>
       </div>
 
       {tabel === "revisi" ? (
-        <OutstandingRevisiMak tahun={tahun} daftar={revisi} pok={pok} terkunci={kunciTahun} />
+        <OutstandingRevisiMak tahun={tahun} revisi={semuaRevisi} pok={pok} terkunci={kunciTahun} />
       ) : (
       <section className="panel target-panel" aria-label="Rencana penarikan dana">
         <div className="ph">

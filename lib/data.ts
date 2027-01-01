@@ -94,6 +94,12 @@ export function bacaPeriode(teks: string | undefined | null): { tahun: number; b
   return bulan ? { tahun: Number(m[2]), bulan } : null;
 }
 
+/** Hari terakhir periode FA Detail (ISO): "Oktober 2026" → "2026-10-31"; null bila formatnya lain. Sama dengan app.akhir_periode di database */
+export function akhirPeriode(teks: string | undefined | null): string | null {
+  const p = bacaPeriode(teks);
+  return p && new Date(Date.UTC(p.tahun, p.bulan, 0)).toISOString().slice(0, 10);
+}
+
 /** FA Detail tahun anggaran `tahun` lebih lama dari bulan berjalan (tahun lalu: belum periode Desember) → angkanya belum per hari ini */
 export function faDetailUsang(periode: string | undefined | null, tahun: number): boolean {
   const p = bacaPeriode(periode);

@@ -6,7 +6,7 @@
  *   Operator Pengadaan      : paket yang dikembalikan untuk diperbaiki, dan baris Belanja yang menunggu HPS
  *   Validator Dokumen       : kegiatan yang dokumen aslinya belum divalidasi
  *   Operator Pajak          : kegiatan yang menunggu validasi pajak
- *   Perencanaan             : kegiatan yang MAK-nya belum ada di FA Detail (Outstanding Revisi MAK)
+ *   Perencanaan             : kegiatan yang MAK-nya belum ada di FA Detail atau pagunya kurang (Outstanding Revisi MAK)
  *   Semua petugas           : pengajuan perubahan yang tahapnya menjadi tugasnya, atau yang harus diperbaikinya
  */
 import Link from "next/link";
@@ -14,10 +14,11 @@ import { useEffect, useRef, useState } from "react";
 import Icon, { type IconName } from "./Icon";
 import { useStore } from "./StoreProvider";
 import { useHakPerubahan } from "./Perubahan";
+import { useRevisiMak } from "./useRevisiMak";
 import { adalahOperator, danaPeran, menungguDi, tahunTanggal, type Dana } from "@/lib/data";
 import { belumTervalidasi, validasiSaya } from "@/lib/pengadaan";
 import { MENU_TAHAP, tahapTerakhir } from "@/lib/perubahan";
-import { kegiatanRevisi } from "@/lib/revisiMak";
+import type { KegiatanRevisi } from "@/lib/revisiMak";
 import type { BarisBelanja } from "@/lib/satuBaris";
 import type { Kegiatan, Paket, Pengguna } from "@/lib/types";
 
@@ -40,7 +41,7 @@ const TEKS: Record<Jenis, string> = {
   buka: "diajukan perubahannya, menunggu Anda",
   dokumen: "menunggu validasi dokumen",
   pajak: "menunggu validasi pajak",
-  revisi: "menunggu revisi MAK di FA Detail",
+  revisi: "perlu revisi MAK atau pagu di FA Detail",
   hps: "menunggu upload HPS",
   jalan: "sedang dikerjakan",
 };
@@ -102,19 +103,17 @@ export function pengingatKegiatan(kegiatan: Kegiatan[], u: Pick<Pengguna, "id" |
   );
 }
 
-/** Kegiatan yang MAK-nya di luar FA Detail aktif (tahun terbaru yang diunggah); hanya bagi yang bisa mengunggah revisinya */
-export function pengingatRevisi(data: { kegiatan: Kegiatan[]; paket: Paket[]; baris: BarisBelanja[] }, tahunFa: number | undefined, kodeFa: string[]): ButirPengingat[] {
-  if (!tahunFa) return [];
-  const ada = new Set(kodeFa);
-  return kelompokkan(kegiatanRevisi(data, tahunFa, (mak) => !ada.has(mak)).map((x) => ({ jenis: "revisi", apa: "kegiatan", ikon: "calendar", href: "/perencanaan", dana: x.dana, tahun: tahunFa })));
-}
+/** Kegiatan di Outstanding Revisi MAK, semua tahun */
+export const pengingatRevisi = (perTahun: Map<number, KegiatanRevisi[]>): ButirPengingat[] =>
+  kelompokkan([...perTahun].flatMap(([tahun, xs]) => xs.map((x) => ({ jenis: "revisi" as const, apa: "kegiatan", ikon: "calendar" as const, href: "/perencanaan", dana: x.dana, tahun }))));
 
 export default function Pengingat() {
-  const { paket, kegiatan, barisBelanja, penggunaAktif, tahunAktif, pilihDana, pilihTahun, pilihTabelPerencanaan, dataPokFa, daftarMak, boleh } = useStore();
+  const { paket, kegiatan, barisBelanja, penggunaAktif, tahunAktif, pilihDana, pilihTahun, pilihTabelPerencanaan, boleh } = useStore();
   const [buka, setBuka] = useState(false);
   const wrap = useRef<HTMLDivElement>(null);
   const hak = useHakPerubahan();
-  const revisi = boleh("pok.unggah") ? pengingatRevisi({ kegiatan, paket, baris: barisBelanja }, dataPokFa?.sumber.tahun, daftarMak.map((m) => m.kode)) : [];
+  // hanya bagi yang bisa mengunggah revisinya
+  const revisi = pengingatRevisi(useRevisiMak(boleh("pok.unggah")).perTahun);
   const butir = [...pengingatKegiatan(kegiatan, penggunaAktif, hak.buka), ...revisi, ...susunPengingat(paket, penggunaAktif, barisBelanja)].sort((a, b) => URUT.indexOf(a.jenis) - URUT.indexOf(b.jenis));
   const perlu = butir.filter((b) => b.jenis !== "jalan").reduce((s, b) => s + b.jumlah, 0);
 

@@ -1,23 +1,27 @@
 "use client";
 
 /**
- * Menu Perencanaan, tabel kedua (v137): kegiatan yang MAK-nya belum ada di Kertas Kerja POK / FA Detail, sebagai catatan bahan revisi.
- * Satu baris satu kegiatan (susunannya di lib/revisiMak.ts); hilang sendiri setelah FA Detail hasil revisi yang memuat MAK itu diunggah.
+ * Menu Perencanaan, tabel kedua (v137): kegiatan yang MAK-nya belum ada di Kertas Kerja POK / FA Detail, atau yang pagunya kurang (v141),
+ * sebagai catatan bahan revisi. Satu baris satu kegiatan (susunannya di lib/revisiMak.ts); hilang sendiri setelah FA Detail terbaru memuat
+ * MAK itu dan pagunya cukup.
  */
 import { useMemo, useState } from "react";
-import PilihTahun from "@/components/PilihTahun";
+import PilihTahun, { DiTahunLain } from "@/components/PilihTahun";
 import { useStore } from "@/components/StoreProvider";
 import { Badge, BadgeDana, EmptyRow, Paginasi, Saring, SearchBox, Status, TONE_BELANJA, useHalaman } from "@/components/ui";
 import type { PokTahun } from "@/components/usePokTahun";
+import type { RevisiMak } from "@/components/useRevisiMak";
 import { jumlah, type Dana } from "@/lib/data";
 import { rupiah, tanggal } from "@/lib/format";
 import { akunDariMak } from "@/lib/mak";
 import { bagianBelumAda, type KegiatanRevisi } from "@/lib/revisiMak";
 
 const nilaiSemua = (xs: KegiatanRevisi[]) => jumlah(xs.map((x) => x.nilai ?? 0));
+const TANPA: KegiatanRevisi[] = [];
 
-export default function OutstandingRevisiMak({ tahun, daftar, pok, terkunci }: { tahun: number; daftar: KegiatanRevisi[]; pok: PokTahun; /** alasan tahun tidak bisa diganti */ terkunci?: string }) {
+export default function OutstandingRevisiMak({ tahun, revisi, pok, terkunci }: { tahun: number; revisi: RevisiMak; pok: PokTahun; /** alasan tahun tidak bisa diganti */ terkunci?: string }) {
   const { namaAkun, infoPengguna } = useStore();
+  const daftar = revisi.perTahun.get(tahun) ?? TANPA;
   const [dana, setDana] = useState<Dana | "Semua">("Semua");
   const [cari, setCari] = useState("");
   const kodeFa = useMemo(() => pok.daftarMak.map((m) => m.kode), [pok.daftarMak]);
@@ -28,21 +32,29 @@ export default function OutstandingRevisiMak({ tahun, daftar, pok, terkunci }: {
     return peta;
   }, [daftar]);
 
+  const keterangan = (x: KegiatanRevisi) =>
+    x.pagu ? (x.pagu.kurang ? `Pagu kurang ${rupiah(x.pagu.kurang)}` : "Pagu habis") : pok.dataPok ? `${bagianBelumAda(x.mak, kodeFa)} belum ada` : `FA Detail TA ${tahun} belum diunggah`;
+  const pagu = daftar.filter((x) => x.pagu).length;
+  const rincian = [daftar.length - pagu && `${daftar.length - pagu} MAK belum ada`, pagu && `${pagu} pagu kurang`].filter(Boolean).join(", ");
+
   const q = cari.trim().toLowerCase();
   const baris = daftar.filter(
     (x) =>
       (dana === "Semua" || x.dana === dana) &&
-      (!q || [x.nomor ?? "", x.uraian, x.jenis, x.mak, namaAkun(akunDariMak(x.mak)), x.posisi, infoPengguna(x.oleh).nama].join(" ").toLowerCase().includes(q)),
+      (!q || [x.nomor ?? "", x.uraian, x.jenis, x.mak, namaAkun(akunDariMak(x.mak)), keterangan(x), x.posisi, infoPengguna(x.oleh).nama].join(" ").toLowerCase().includes(q)),
   );
   const hal = useHalaman(baris, `${tahun}|${dana}|${q}`);
 
-  const kosong = pok.memuat
-    ? `Memuat FA Detail TA ${tahun}…`
-    : !pok.dataPok
-      ? `FA Detail TA ${tahun} belum diunggah, jadi MAK kegiatan belum bisa dibandingkan. Unggah di tabel Rencana Penarikan Dana.`
-      : daftar.length === 0
-        ? `Semua kegiatan TA ${tahun} memakai MAK yang sudah ada di FA Detail. Tidak ada yang perlu direvisi.`
-        : "Tidak ada kegiatan yang cocok dengan saringan ini.";
+  const kosong =
+    daftar.length > 0
+      ? "Tidak ada kegiatan yang cocok dengan saringan ini."
+      : !revisi.tahunKegiatan.includes(tahun)
+        ? `Belum ada kegiatan TA ${tahun} yang menunggu disahkan, jadi tidak ada yang perlu direvisi.`
+        : revisi.perTahun.has(tahun)
+          ? `Semua kegiatan TA ${tahun} memakai MAK yang ada di FA Detail dan pagunya cukup. Tidak ada yang perlu direvisi.`
+          : pok.memuat
+            ? `Memuat FA Detail TA ${tahun}…`
+            : `FA Detail TA ${tahun} belum bisa dimuat. Muat ulang halaman ini.`;
 
   return (
     <section className="panel ada-paginasi" ref={hal.ref} aria-label="Outstanding revisi MAK">
@@ -52,12 +64,12 @@ export default function OutstandingRevisiMak({ tahun, daftar, pok, terkunci }: {
           <p className="sub">
             {daftar.length > 0 ? (
               <>
-                {daftar.length} kegiatan pada {perMak.size} MAK · total <b className="num">{rupiah(nilaiSemua(daftar))}</b>
+                {daftar.length} kegiatan ({rincian}) · total <b className="num">{rupiah(nilaiSemua(daftar))}</b>
                 <br />
-                Hilang otomatis setelah FA Detail memuat MAK-nya. Kecukupan pagu diperiksa di Pengesahan.
+                Hilang otomatis setelah FA Detail terbaru memuat MAK-nya dan pagunya cukup.
               </>
             ) : (
-              "Kegiatan yang MAK-nya belum ada di Kertas Kerja POK (FA Detail)."
+              "Kegiatan yang MAK-nya belum ada di FA Detail atau pagunya kurang."
             )}
           </p>
         </div>
@@ -76,6 +88,8 @@ export default function OutstandingRevisiMak({ tahun, daftar, pok, terkunci }: {
           <SearchBox id="cari-revisi-mak" value={cari} onChange={setCari} placeholder="Cari kegiatan, MAK, akun" />
         </div>
       </div>
+      {/* tahun terkunci selama ada isian target yang belum disimpan */}
+      {!terkunci && <DiTahunLain tahun={[...revisi.perTahun].flatMap(([t, xs]) => xs.map(() => t))} satuan="kegiatan yang perlu revisi MAK atau pagu" onGanti={hal.awal} />}
       <div className="tw stack">
         <table className="tabel-mak-revisi">
           <thead>
@@ -106,7 +120,13 @@ export default function OutstandingRevisiMak({ tahun, daftar, pok, terkunci }: {
                   <td data-label="MAK" className="full">
                     <span className="mono">{x.mak}</span>
                     <small className="sub-ref">{namaAkun(akunDariMak(x.mak))}</small>
-                    <span className="tanda-mak">{bagianBelumAda(x.mak, kodeFa)} belum ada</span>
+                    <span className={`tanda-mak ${x.pagu ? "kurang" : ""}`}>{keterangan(x)}</span>
+                    {x.pagu && (
+                      <small className="sub-ref">
+                        Sisa pagu {rupiah(x.pagu.sisa)}, kebutuhan {x.pagu.banyak > 1 && `${x.pagu.banyak} kegiatan `}
+                        {rupiah(x.pagu.kebutuhan)}
+                      </small>
+                    )}
                   </td>
                   <td data-label="Dana">
                     <BadgeDana dana={x.dana} />
@@ -117,7 +137,7 @@ export default function OutstandingRevisiMak({ tahun, daftar, pok, terkunci }: {
                   <td data-label="Dicatat oleh">{infoPengguna(x.oleh).nama}</td>
                   <td className="r num" data-label="Nilai">
                     {x.nilai === undefined ? <span className="note">Belum ada HPS</span> : <b>{rupiah(x.nilai)}</b>}
-                    {semak.length > 1 && (
+                    {!x.pagu && semak.length > 1 && (
                       <small className="sub-ref">
                         MAK ini: {semak.length} kegiatan, {rupiah(nilaiSemua(semak))}
                       </small>

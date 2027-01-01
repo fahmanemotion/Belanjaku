@@ -337,8 +337,8 @@ interface StoreValue {
   dataPok: DataPok | null;
   /** FA Detail aktif apa adanya (Lock Pagu SAKTI, tanpa blokir manual) */
   dataPokFa: DataPok | null;
-  /** FA Detail aktif satu tahun anggaran (apa adanya); null bila belum diunggah atau gagal dimuat */
-  muatPokTahun: (tahun: number) => Promise<DataPok | null>;
+  /** FA Detail aktif satu tahun anggaran (apa adanya); null bila belum diunggah atau gagal dimuat (`lempar`: kegagalan dilempar, tanpa pesan) */
+  muatPokTahun: (tahun: number, lempar?: boolean) => Promise<DataPok | null>;
   daftarMak: InfoMak[];
   barisPok: BarisPok[];
   cariMak: (kode: string) => InfoMak | undefined;
@@ -949,10 +949,11 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
   };
 
   const muatPokTahun = useCallback<StoreValue["muatPokTahun"]>(
-    async (tahun) => {
+    async (tahun, lempar) => {
       try {
         return await muatPok(supabase(), tahun);
       } catch (e) {
+        if (lempar) throw e;
         toast(`FA Detail TA ${tahun} gagal dimuat: ${pesanGalat(e as Error)}`);
         return null;
       }
