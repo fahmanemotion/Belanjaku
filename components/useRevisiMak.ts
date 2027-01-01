@@ -1,53 +1,49 @@
 "use client";
 
 /**
- * Outstanding Revisi MAK semua tahun anggaran (menu Perencanaan & lonceng; aturannya di lib/revisiMak.ts).
- * Setiap tahun dibandingkan dengan FA Detail tahun itu sendiri: FA Detail terbaru diambil dari store, tahun lain dimuat hanya bila masih ada
- * kegiatannya yang belum disahkan. FA Detail yang belum diunggah = semua MAK tahun itu belum ada.
+ * Outstanding Revisi MAK satu tahun anggaran (aturannya di lib/revisiMak.ts). Menu Perencanaan: tahun yang dipilih; lonceng: tahun berjalan saja,
+ * karena yang direvisi adalah FA Detail tahun berjalan (v145). Kegiatan dibandingkan dengan FA Detail tahunnya sendiri: yang terbaru diambil dari
+ * store, tahun lain dimuat hanya bila masih ada kegiatannya yang belum disahkan. Belum diunggah = semua MAK tahun itu belum ada.
  */
 import { useEffect, useMemo, useState } from "react";
 import { useStore } from "@/components/StoreProvider";
 import { terapkanBlokir } from "@/lib/blokir";
 import type { DataPok } from "@/lib/mak";
-import { kegiatanRevisi, sisaPaguMak, tahunBelumSah, type KegiatanRevisi } from "@/lib/revisiMak";
+import { adaBelumSah, kegiatanRevisi, sisaPaguMak, type KegiatanRevisi } from "@/lib/revisiMak";
 
 export interface RevisiMak {
-  /** hanya tahun yang punya kegiatan belum disahkan; tahun yang FA Detail-nya masih dimuat / gagal dimuat belum ada di sini */
-  perTahun: Map<number, KegiatanRevisi[]>;
-  /** tahun yang punya kegiatan belum disahkan */
-  tahunKegiatan: number[];
+  daftar: KegiatanRevisi[];
+  /** ada kegiatan tahun itu yang belum disahkan */
+  adaKegiatan: boolean;
+  /** false = FA Detail tahun itu masih dimuat atau gagal dimuat, jadi daftarnya belum bisa ditentukan */
+  siap: boolean;
 }
 
-export function useRevisiMak(aktif: boolean): RevisiMak {
+export function useRevisiMak(aktif: boolean, tahun: number): RevisiMak {
   const { kegiatan, paket, barisBelanja, rekap, dataPok, dataPokFa, blokir, versiPok, muatPokTahun } = useStore();
   const data = useMemo(() => ({ kegiatan, paket, baris: barisBelanja }), [kegiatan, paket, barisBelanja]);
-  const tahunKegiatan = useMemo(() => (aktif ? tahunBelumSah(data) : []), [aktif, data]);
+  const adaKegiatan = useMemo(() => aktif && adaBelumSah(data, tahun), [aktif, data, tahun]);
   const tahunFa = dataPokFa?.sumber.tahun;
-  const lain = tahunKegiatan.filter((t) => t !== tahunFa).join(",");
+  const perluMuat = adaKegiatan && tahun !== tahunFa;
   // dimuat ulang setiap FA Detail baru diunggah (oleh siapa pun, tahun mana pun)
   const kunci = `${versiPok}|${tahunFa ?? ""}|${dataPokFa?.sumber.diunggah ?? ""}`;
   const [muatan, setMuatan] = useState<Map<number, DataPok | null>>(() => new Map());
   useEffect(() => {
-    if (!lain) return;
+    if (!perluMuat) return;
     let batal = false;
-    for (const t of lain.split(",").map(Number))
-      muatPokTahun(t, true).then(
-        (d) => !batal && setMuatan((m) => new Map(m).set(t, d)),
-        () => {}, // gagal dimuat: tahun itu tidak ditampilkan daripada keliru dianggap belum diunggah
-      );
+    muatPokTahun(tahun, true).then(
+      (d) => !batal && setMuatan((m) => new Map(m).set(tahun, d)),
+      () => {}, // gagal dimuat: daftarnya dikosongkan daripada keliru dianggap belum diunggah
+    );
     return () => {
       batal = true;
     };
-  }, [lain, kunci, muatPokTahun]);
+  }, [perluMuat, tahun, kunci, muatPokTahun]);
 
-  const perTahun = useMemo(() => {
-    const hasil = new Map<number, KegiatanRevisi[]>();
-    for (const t of tahunKegiatan) {
-      const mentah = muatan.get(t);
-      const pok = t === tahunFa ? dataPok : mentah && terapkanBlokir(mentah, blokir);
-      if (pok !== undefined) hasil.set(t, kegiatanRevisi(data, t, pok ? sisaPaguMak(pok, t, kegiatan, rekap) : new Map()));
-    }
-    return hasil;
-  }, [tahunKegiatan, muatan, tahunFa, dataPok, blokir, data, kegiatan, rekap]);
-  return { perTahun, tahunKegiatan };
+  return useMemo(() => {
+    const mentah = muatan.get(tahun);
+    const pok = tahun === tahunFa ? dataPok : mentah && terapkanBlokir(mentah, blokir);
+    const siap = pok !== undefined;
+    return { daftar: adaKegiatan && siap ? kegiatanRevisi(data, tahun, pok ? sisaPaguMak(pok, tahun, kegiatan, rekap) : new Map()) : [], adaKegiatan, siap };
+  }, [adaKegiatan, muatan, tahun, tahunFa, dataPok, blokir, data, kegiatan, rekap]);
 }

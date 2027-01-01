@@ -6,7 +6,7 @@
  * MAK itu dan pagunya cukup.
  */
 import { useMemo, useState } from "react";
-import PilihTahun, { DiTahunLain } from "@/components/PilihTahun";
+import PilihTahun from "@/components/PilihTahun";
 import { useStore } from "@/components/StoreProvider";
 import { Badge, BadgeDana, EmptyRow, Paginasi, Saring, SearchBox, Status, TONE_BELANJA, useHalaman } from "@/components/ui";
 import type { PokTahun } from "@/components/usePokTahun";
@@ -17,11 +17,10 @@ import { akunDariMak } from "@/lib/mak";
 import { bagianBelumAda, type KegiatanRevisi } from "@/lib/revisiMak";
 
 const nilaiSemua = (xs: KegiatanRevisi[]) => jumlah(xs.map((x) => x.nilai ?? 0));
-const TANPA: KegiatanRevisi[] = [];
 
 export default function OutstandingRevisiMak({ tahun, revisi, pok, terkunci }: { tahun: number; revisi: RevisiMak; pok: PokTahun; /** alasan tahun tidak bisa diganti */ terkunci?: string }) {
   const { namaAkun, infoPengguna } = useStore();
-  const daftar = revisi.perTahun.get(tahun) ?? TANPA;
+  const { daftar } = revisi;
   const [dana, setDana] = useState<Dana | "Semua">("Semua");
   const [cari, setCari] = useState("");
   const kodeFa = useMemo(() => pok.daftarMak.map((m) => m.kode), [pok.daftarMak]);
@@ -48,9 +47,9 @@ export default function OutstandingRevisiMak({ tahun, revisi, pok, terkunci }: {
   const kosong =
     daftar.length > 0
       ? "Tidak ada kegiatan yang cocok dengan saringan ini."
-      : !revisi.tahunKegiatan.includes(tahun)
+      : !revisi.adaKegiatan
         ? `Belum ada kegiatan TA ${tahun} yang menunggu disahkan, jadi tidak ada yang perlu direvisi.`
-        : revisi.perTahun.has(tahun)
+        : revisi.siap
           ? `Semua kegiatan TA ${tahun} memakai MAK yang ada di FA Detail dan pagunya cukup. Tidak ada yang perlu direvisi.`
           : pok.memuat
             ? `Memuat FA Detail TA ${tahun}…`
@@ -88,8 +87,6 @@ export default function OutstandingRevisiMak({ tahun, revisi, pok, terkunci }: {
           <SearchBox id="cari-revisi-mak" value={cari} onChange={setCari} placeholder="Cari kegiatan, MAK, akun" />
         </div>
       </div>
-      {/* tahun terkunci selama ada isian target yang belum disimpan */}
-      {!terkunci && <DiTahunLain tahun={[...revisi.perTahun].flatMap(([t, xs]) => xs.map(() => t))} satuan="kegiatan yang perlu revisi MAK atau pagu" onGanti={hal.awal} />}
       <div className="tw stack">
         <table className="tabel-mak-revisi">
           <thead>

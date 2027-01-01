@@ -437,8 +437,8 @@ buat sebagai SPK; SPK dengan total HPS di atas **Rp500 juta (BLU)** atau **Rp200
   - Kegiatan hilang sendiri setelah FA Detail terbaru memuat MAK-nya **dan** sisa pagunya cukup untuk semua kegiatan MAK itu yang belum disahkan;
     bila salah satunya tidak terpenuhi (revisi berikutnya, blokir, atau kegiatan baru), otomatis muncul lagi.
   - Sisa pagu dihitung sama dengan Pengesahan: pagu − blokir − realisasi − yang sudah disahkan tetapi belum termasuk realisasi FA Detail itu.
-  - Tiap tahun dibandingkan dengan FA Detail tahun itu sendiri. Kegiatan di tahun lain diberitahukan di atas tabel dan di lonceng Perencanaan &
-    Administrator (`lib/revisiMak.ts`, `components/useRevisiMak.ts`, `components/OutstandingRevisiMak.tsx`).
+  - Tiap tahun dibandingkan dengan FA Detail tahun itu sendiri. Sejak v145 kegiatan tahun lain tidak diberitahukan di atas tabel, dan lonceng Perencanaan &
+    Administrator hanya memuat tahun berjalan; daftar tahun lain dibuka lewat pilihan tahun (`lib/revisiMak.ts`, `components/useRevisiMak.ts`, `components/OutstandingRevisiMak.tsx`).
   - Panel Kertas Kerja POK dan Blokir Anggaran hanya tampil di tabel Rencana Penarikan Dana (sejak v138).
 - Pengesahan tetap memeriksa pagunya: sejak v139 kegiatan yang sisa anggaran MAK-nya kurang sudah bertanda *Pagu kurang Rp…* di Daftar
   Pengesahan sebelum dicentang (bagi yang berhak mengesahkan).

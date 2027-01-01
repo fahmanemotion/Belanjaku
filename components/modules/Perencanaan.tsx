@@ -46,8 +46,8 @@ export default function Perencanaan() {
   /** FA Detail tahun anggaran terpilih (ringkasan di bawah & blokir anggaran) */
   const pok = usePokTahun(tahun);
   const { dataPok, daftarMak } = pok;
-  const semuaRevisi = useRevisiMak(true);
-  const revisi = semuaRevisi.perTahun.get(tahun) ?? [];
+  const dataRevisi = useRevisiMak(true, tahun);
+  const revisi = dataRevisi.daftar;
   const tersimpan = useMemo(() => isianDariTarget(target, tahun), [target, tahun]);
   const [isian, setIsian] = useState<IsianTarget>(tersimpan);
   const [diubah, setDiubah] = useState(false);
@@ -269,7 +269,7 @@ export default function Perencanaan() {
       </div>
 
       {tabel === "revisi" ? (
-        <OutstandingRevisiMak tahun={tahun} revisi={semuaRevisi} pok={pok} terkunci={kunciTahun} />
+        <OutstandingRevisiMak tahun={tahun} revisi={dataRevisi} pok={pok} terkunci={kunciTahun} />
       ) : (
       <section className="panel target-panel" aria-label="Rencana penarikan dana">
         <div className="ph">

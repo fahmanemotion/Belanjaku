@@ -64,9 +64,9 @@ export function sisaPaguMak(pok: DataPok, tahun: number, kegiatan: Kegiatan[], r
 
 const sebutJenis = (j: string) => (j === "Kontrak" ? "SPK" : j);
 
-/** Tahun anggaran yang masih punya kegiatan belum disahkan */
-export const tahunBelumSah = ({ kegiatan, paket, baris }: DataRevisi): number[] =>
-  [...new Set([...kegiatan.filter((k) => !k.pengesahan).map((k) => tahunTanggal(k.tanggal)), ...paket.filter((p) => !p.pengajuanId).map((p) => p.tahun), ...baris.map((b) => b.tahun)])].sort((a, b) => b - a);
+/** Masih ada kegiatan tahun itu yang belum disahkan */
+export const adaBelumSah = ({ kegiatan, paket, baris }: DataRevisi, tahun: number): boolean =>
+  kegiatan.some((k) => !k.pengesahan && tahunTanggal(k.tanggal) === tahun) || paket.some((p) => !p.pengajuanId && p.tahun === tahun) || baris.some((b) => b.tahun === tahun);
 
 /** Kegiatan yang belum disahkan, paket yang belum menjadi belanja, dan baris yang menunggu HPS, yang MAK-nya belum ada atau pagunya kurang; urut menurut MAK lalu tanggal */
 export function kegiatanRevisi({ kegiatan, paket, baris }: DataRevisi, tahun: number, sisaPagu: Map<string, number>): KegiatanRevisi[] {
