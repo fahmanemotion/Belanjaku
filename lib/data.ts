@@ -165,6 +165,20 @@ export const bolehPegawai = (j: string | null | undefined): boolean => j !== "Ho
 export const adalahHonor = (j: string | null | undefined): boolean => j === "Honorarium" || j === "Honor Narsum";
 /** Dicatat per unit kerja; Honor Narsum & Invoice tidak (sama dengan app.memakai_unit) */
 export const memakaiUnit = (j: string | null | undefined): boolean => j !== "Honor Narsum" && j !== "Invoice";
+/** Bentuk kode unit kerja yang diterima database */
+export const POLA_KODE_UNIT = /^[A-Z0-9][A-Z0-9-]{1,11}$/;
+/**
+ * Kode unit kerja berikutnya (v158): melanjutkan nomor UKnn terbesar, mis. UK10 → UK11. Kode yang ditulis manual dengan pola
+ * lain (mis. PRODI-NKA) tidak memengaruhi urutannya; kode di `hindari` hanya dilewati.
+ */
+export function kodeUnitBerikut(terpakai: Iterable<string>, hindari?: ReadonlySet<string>): string {
+  const ada = new Set(terpakai);
+  let n = Math.max(0, ...[...ada].map((k) => Number(/^UK(\d{1,3})$/.exec(k)?.[1] ?? 0)));
+  let kode: string;
+  do kode = `UK${String(++n).padStart(2, "0")}`;
+  while (ada.has(kode) || hindari?.has(kode));
+  return kode;
+}
 /** Status di daftar nominatif pegawai (sama dengan tabel penerima) */
 export const STATUS_PEGAWAI = ["PNS", "PPPK", "Pegawai BLU", "Lainnya"];
 /** Golongan narasumber, penentu PPh 21 honornya (dibaca app.golongan_pph21) */

@@ -2383,6 +2383,10 @@ button.doc-chip:hover { background: color-mix(in srgb, var(--accent) 10%, var(--
 .bi-tambahan { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
 .bi-tambahan .bi-judul { margin: 0; font-family: var(--f-display); font-size: 15px; font-weight: 700; color: var(--ink); }
 .form p.isian-catatan { margin: 0; }
+/* Kode unit kerja: tombol Otomatis / Tulis manual sebaris dengan labelnya (v158) */
+.form .kolom-kode { position: relative; }
+.form .kolom-kode .bi-aksi { left: auto; right: 0; top: -5px; bottom: auto; }
+.form .kolom-kode input:read-only { color: color-mix(in srgb, var(--ink) 72%, var(--panel)); cursor: default; }
 .baris-terbit { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 10px; margin: 0 0 var(--gap); padding: 10px 14px; border-radius: 14px; background: var(--good-bg); color: var(--ink); font-size: 13.5px; }
 .baris-terbit > svg { width: 18px; height: 18px; flex: none; color: var(--good); }
 .baris-terbit > span { flex: 1 1 260px; }

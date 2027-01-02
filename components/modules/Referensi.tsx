@@ -3,10 +3,11 @@
 import { useRef, useState, type ChangeEvent, type ReactNode } from "react";
 import FormPengaturanDokumen from "@/components/FormPengaturanDokumen";
 import Icon from "@/components/Icon";
+import { TombolKolom } from "@/components/IsianDokumen";
 import { useStore, type JenisReferensi } from "@/components/StoreProvider";
 import Combobox, { type OpsiCombo } from "@/components/Combobox";
 import { Badge, EmptyRow, Field, InputNpwp, Modal, PageHead, Paginasi, SearchBox, Status, Tabs, useHalaman, type Tone } from "@/components/ui";
-import { GOLONGAN_NARASUMBER, STATUS_PEGAWAI, labelJenisAkun } from "@/lib/data";
+import { GOLONGAN_NARASUMBER, POLA_KODE_UNIT, STATUS_PEGAWAI, kodeUnitBerikut, labelJenisAkun } from "@/lib/data";
 import { formatNpwp, npwpLengkap, rapikanNpwp, tanggal } from "@/lib/format";
 import { OPSI_JNS_PKR } from "@/lib/pengadaan";
 import {
@@ -573,28 +574,43 @@ function nilaiAwal(jenis: Jenis, awal?: Baris): Record<string, string> {
 }
 
 function FormReferensi({ jenis, awal, onClose }: { jenis: Jenis; awal?: Baris; onClose: () => void }) {
-  const { simpanReferensi, toast } = useStore();
+  const { referensi, simpanReferensi, toast } = useStore();
   const isian = ISIAN[jenis];
   const [nilai, setNilai] = useState<Record<string, string>>(() => nilaiAwal(jenis, awal));
   const [aktif, setAktif] = useState(adalahPihak(jenis) && awal ? (awal as RefPenyedia).aktif : true);
   const label = SEBUTAN[jenis];
+  // Unit kerja baru: kodenya melanjutkan unit terakhir, dihitung dari daftar terbaru selama jendelanya terbuka, dan tetap bisa ditulis sendiri
+  const [kodeManual, setKodeManual] = useState(false);
+  const berkodeOtomatis = jenis === "unit" && !awal;
+  const kodeOtomatis = berkodeOtomatis ? kodeUnitBerikut(referensi.unit.map((u) => u.kode)) : "";
+  const kodeUnit = kodeManual ? (nilai.kode ?? "").trim() : kodeOtomatis;
+  const pemilikKode = berkodeOtomatis && kodeManual ? referensi.unit.find((u) => u.kode === kodeUnit) : undefined;
+  const masalahKode = pemilikKode
+    ? `Kode ${kodeUnit} sudah dipakai ${pemilikKode.nama}`
+    : kodeManual && kodeUnit && !POLA_KODE_UNIT.test(kodeUnit)
+      ? "Kode unit 2–12 karakter: huruf, angka, atau tanda hubung, tanpa spasi"
+      : null;
   // kode akun → jenis belanja & sumber dana langsung terlihat
   const infoAkun = jenis === "akun" && /^\d{6}$/.test(nilai.kode ?? "") ? labelJenisAkun(nilai.kode) : null;
 
   const simpan = async () => {
-    const v = Object.fromEntries(Object.entries(nilai).map(([k, x]) => [k, x.trim()]));
+    const v: Record<string, string> = Object.fromEntries(Object.entries(nilai).map(([k, x]) => [k, x.trim()]));
+    if (berkodeOtomatis) v.kode = kodeUnit;
     const wajib = isian.filter((f) => !f.opsional);
     if (wajib.some((f) => !v[f.kunci])) {
       toast(`Lengkapi ${wajib.filter((f) => !v[f.kunci]).map((f) => f.label.replace(/^[A-Z](?=[a-z])/, (h) => h.toLowerCase())).join(", ")}`);
       return;
     }
     if (jenis === "akun" && !/^\d{6}$/.test(v.kode)) return toast("Kode akun harus 6 digit angka");
+    if (masalahKode) return toast(masalahKode);
+    const kembar = jenis === "unit" ? referensi.unit.find((u) => u.nama.toLowerCase() === v.nama.toLowerCase() && u.kode !== (awal as RefUnit | undefined)?.kode) : undefined;
+    if (kembar) return toast(`Nama unit kerja sudah dipakai ${kembar.kode}`);
     if (v.npwp && !npwpLengkap(v.npwp)) return toast(`NPWP harus 16 angka (NPWP lama 15 angka), yang ditulis baru ${v.npwp.replace(/\D/g, "").length}`);
     if (jenis === "dana" && !/^#[0-9a-fA-F]{6}$/.test(v.warna)) return toast("Warna harus format hex #RRGGBB");
     const data: Record<string, string | boolean> = adalahPihak(jenis) ? { ...v, aktif } : v;
     const kunci = awal ? (adalahPihak(jenis) ? (awal as RefPenyedia).id : v.kode) : undefined;
     if (!(await simpanReferensi(jenis, data, kunci))) return;
-    toast(awal ? "Perubahan referensi tersimpan" : "Referensi tersimpan");
+    toast(awal ? "Perubahan referensi tersimpan" : berkodeOtomatis ? `Unit kerja tersimpan dengan kode ${v.kode}` : "Referensi tersimpan");
     onClose();
   };
 
@@ -606,7 +622,39 @@ function FormReferensi({ jenis, awal, onClose }: { jenis: Jenis; awal?: Baris; o
       onSubmit={simpan}
       onClose={onClose}
     >
-      {isian.map((f, i) => (
+      {isian.map((f, i) => f.kunci === "kode" && berkodeOtomatis ? (
+        <label key={f.kunci} className="kolom-kode">
+          Kode unit
+          <input
+            className="mono"
+            value={kodeManual ? nilai.kode ?? "" : kodeOtomatis}
+            readOnly={!kodeManual}
+            data-terisi={kodeManual ? undefined : ""}
+            onChange={(e) => setNilai((n) => ({ ...n, kode: e.target.value.toUpperCase() }))}
+            placeholder={`mis. ${kodeOtomatis}`}
+            maxLength={12}
+            spellCheck={false}
+            autoComplete="off"
+            aria-invalid={Boolean(masalahKode)}
+          />
+          {masalahKode && <small className="isian-catatan teks-peringatan" role="alert">{masalahKode}</small>}
+          {kodeManual ? (
+            <TombolKolom teks="Otomatis" ket="kode melanjutkan unit terakhir" onClick={() => setKodeManual(false)} />
+          ) : (
+            <TombolKolom
+              teks="Tulis manual"
+              ket="ketik kode unit sendiri"
+              onClick={(e) => {
+                setNilai((n) => ({ ...n, kode: n.kode || kodeOtomatis }));
+                setKodeManual(true);
+                const kolom = e.currentTarget.closest("label")?.querySelector("input");
+                kolom?.focus();
+                kolom?.select();
+              }}
+            />
+          )}
+        </label>
+      ) : (
         <Field key={f.kunci} label={f.label} full={adalahPihak(jenis) ? Boolean(f.lebar) : i === 1 || isian.length === 2}>
           {f.pilihan ? (
             <Combobox

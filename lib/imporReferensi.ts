@@ -13,7 +13,7 @@
  * Pegawai: berkas Excel milik kepegawaian/bendahara boleh langsung diunggah asalkan ada judul kolom Nama; judul lain dikenali lewat `alias`.
  */
 import { bacaXlsxBernomor, buatXlsx, type LembarTulis } from "./xlsx";
-import { STATUS_PEGAWAI } from "./data";
+import { POLA_KODE_UNIT, STATUS_PEGAWAI, kodeUnitBerikut } from "./data";
 import { rapikanNpwp } from "./format";
 import { JNS_PKR } from "./pengadaan";
 import type { JnsPkr, Referensi } from "./types";
@@ -57,7 +57,7 @@ export const KOLOM_IMPOR: Record<JenisImpor, KolomImpor[]> = {
     { kunci: "jenis", judul: "Jenis Belanja", lebar: 26, maks: 40, contoh: "Belanja Barang (RM)" },
   ],
   unit: [
-    { kunci: "kode", judul: "Kode Unit", lebar: 14, wajib: true, teks: true, maks: 12, contoh: "UK09", alias: ["kode"] },
+    { kunci: "kode", judul: "Kode Unit", lebar: 14, teks: true, maks: 12, contoh: "UK09", alias: ["kode"] },
     { kunci: "nama", judul: "Nama Unit Kerja", lebar: 44, wajib: true, min: 3, maks: 150, contoh: "Program Studi Nautika", alias: ["nama", "unit kerja", "nama unit"] },
     { kunci: "penanggungJawab", judul: "Penanggung Jawab", lebar: 32, maks: 150, contoh: "Ketua Program Studi" },
   ],
@@ -132,7 +132,7 @@ export function buatDraftReferensi(jenis: JenisImpor, ref: Referensi): Blob {
       "Jenis Belanja: pilih dari daftar (dropdown). Harus sesuai kode akun; bila dikosongkan diisi otomatis dari kode.",
     ],
     unit: [
-      "Kode Unit: 2–12 karakter huruf besar/angka/tanda hubung, mis. UK09 atau PRODI-NKA.",
+      "Kode Unit: boleh dikosongkan, kodenya dilanjutkan otomatis dari unit terakhir (mis. UK10 → UK11). Bila ditulis sendiri: 2–12 karakter huruf besar/angka/tanda hubung, mis. UK09 atau PRODI-NKA.",
       "Nama Unit Kerja: 3–150 karakter, tidak boleh sama dengan unit lain.",
       "Penanggung Jawab: boleh dikosongkan.",
     ],
@@ -263,6 +263,10 @@ export async function bacaImporReferensi(jenis: JenisImpor, file: File, ref: Ref
   const kunciDipakai = new Map<string, number>(); // kunci unik → nomor baris pertama di berkas
   const namaUnitAda = new Map(ref.unit.map((u) => [u.nama.toLowerCase(), u.kode]));
   const kodeUnitAda = new Set(ref.unit.map((u) => u.kode));
+  const rapikanKodeUnit = (s: string) => s.toUpperCase().replace(/\s/g, "");
+  /** kode otomatis melanjutkan yang sudah ada, dan melewati kode yang ditulis sendiri di baris mana pun di berkas ini */
+  const kodeUnitTerpakai = new Set(kodeUnitAda);
+  const kodeUnitDitulis = new Set(jenis === "unit" && peta.has("kode") ? data.map((b) => rapikanKodeUnit(teksSel(b.sel[peta.get("kode")!]))) : []);
   const kodeAkunAda = new Set(ref.akun.map((a) => a.kode));
   const namaPenyediaAda = new Set(ref.penyedia.map((p) => p.nama.toLowerCase()));
   // pegawai: NIP yang sama, atau nama yang sama bila salah satunya tanpa NIP = orang yang sama (sama dengan app.orang_kembar)
@@ -321,12 +325,18 @@ export async function bacaImporReferensi(jenis: JenisImpor, file: File, ref: Ref
       label = `${v.kode} ${v.uraian}`;
       sudah = kodeAkunAda.has(v.kode);
     } else if (jenis === "unit") {
-      v.kode = v.kode.toUpperCase().replace(/\s/g, "");
-      if (v.kode && !/^[A-Z0-9][A-Z0-9-]{1,11}$/.test(v.kode)) salah.push("Kode Unit hanya huruf besar, angka, dan tanda hubung (2–12 karakter)");
+      v.kode = rapikanKodeUnit(v.kode);
+      if (v.kode && !POLA_KODE_UNIT.test(v.kode)) salah.push("Kode Unit hanya huruf besar, angka, dan tanda hubung (2–12 karakter)");
+      const pemilikNama = namaUnitAda.get(v.nama.toLowerCase());
+      // tanpa kode: unit yang namanya sudah ada dikenali dari namanya (dilewati), yang baru mendapat kode berikutnya
+      if (!v.kode && pemilikNama) v.kode = pemilikNama;
+      else if (!v.kode && !salah.length && !kunciDipakai.has(`nama:${v.nama.toLowerCase()}`)) {
+        v.kode = kodeUnitBerikut(kodeUnitTerpakai, kodeUnitDitulis);
+        kodeUnitTerpakai.add(v.kode);
+      }
       kunci = v.kode;
       label = `${v.kode} ${v.nama}`;
       sudah = kodeUnitAda.has(v.kode);
-      const pemilikNama = namaUnitAda.get(v.nama.toLowerCase());
       if (!sudah && pemilikNama && pemilikNama !== v.kode) salah.push(`Nama Unit Kerja sudah dipakai unit ${pemilikNama}`);
     } else if (jenis === "pegawai") {
       label = v.nama;

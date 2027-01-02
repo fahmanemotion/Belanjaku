@@ -240,9 +240,9 @@ export function Modal({
   const tutupRef = useRef(onClose);
   tutupRef.current = onClose;
 
-  // Fokus ke isian pertama hanya sekali saat modal dibuka
+  // Fokus ke isian pertama hanya sekali saat modal dibuka; kolom yang diisi aplikasi (data-terisi) dilewati
   useEffect(() => {
-    formRef.current?.querySelector<HTMLElement>("input:not([type=file]),select,textarea")?.focus();
+    formRef.current?.querySelector<HTMLElement>("input:not([type=file]):not([data-terisi]),select,textarea")?.focus();
   }, []);
 
   useEffect(() => {
