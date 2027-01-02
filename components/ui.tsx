@@ -678,8 +678,8 @@ export function PilihCombo<T extends string>({
   label: string;
   value: T;
   onChange: (v: T) => void;
-  /** `info` = keterangan kecil di kanan pilihan saat daftarnya dibuka; `grup` = judul kelompok pilihan */
-  opsi: { value: T; label: string; info?: string; grup?: string }[];
+  /** `info` = keterangan kecil di kanan pilihan saat daftarnya dibuka; `grup` = judul kelompok pilihan; `tampil` = tulisan di kotaknya */
+  opsi: { value: T; label: string; info?: string; grup?: string; tampil?: string }[];
   kelas?: string;
   ikon?: ReactNode;
   title?: string;
@@ -687,7 +687,9 @@ export function PilihCombo<T extends string>({
   /** lebar kotak mengikuti pilihan yang sedang tampil, bukan pilihan terpanjang (tahun & bulan di judul halaman, judul tabel Dashboard) */
   pas?: boolean;
 }) {
-  const ukur = (pas && opsi.find((o) => o.value === value)?.label) || opsi.reduce((a, o) => (o.label.length > a.length ? o.label : a), "");
+  const terpilih = opsi.find((o) => o.value === value);
+  // nilai yang tidak ada di daftar tampil apa adanya di kotaknya (mis. rentang tanggal sendiri)
+  const ukur = (pas && (terpilih?.tampil ?? terpilih?.label ?? value)) || opsi.reduce((a, o) => (o.label.length > a.length ? o.label : a), "");
   return (
     <span className={`sel sel-combo ${kelas}`} data-ukur={ukur} title={title}>
       {ikon}

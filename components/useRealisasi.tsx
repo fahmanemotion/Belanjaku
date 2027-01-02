@@ -8,6 +8,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useStore } from "@/components/StoreProvider";
 import type { Dana, JenisBelanja } from "@/lib/data";
+import type { RealisasiRentang, Rentang } from "@/lib/rentang";
 import { realisasiFaBulanan, type HasilRealisasi, type RealisasiFa } from "@/lib/target";
 
 /** Saringan sumber dana & jenis belanja */
@@ -22,11 +23,16 @@ export interface Realisasi {
   galat?: string;
 }
 
+/** berganti setiap FA Detail baru diunggah (oleh siapa pun) */
+function useVersiFa(): string {
+  const { versiPok, dataPokFa } = useStore();
+  return `${versiPok}|${dataPokFa?.sumber.tahun ?? ""}|${dataPokFa?.sumber.diunggah ?? ""}`;
+}
+
 export function useRealisasi(): Realisasi {
-  const { muatRealisasiFa, versiPok, dataPokFa } = useStore();
+  const { muatRealisasiFa } = useStore();
   const [fa, setFa] = useState<{ data: RealisasiFa[] | null; galat?: string }>({ data: null });
-  // dimuat ulang setiap FA Detail baru diunggah (oleh siapa pun)
-  const kunci = `${versiPok}|${dataPokFa?.sumber.tahun ?? ""}|${dataPokFa?.sumber.diunggah ?? ""}`;
+  const kunci = useVersiFa();
   useEffect(() => {
     let batal = false;
     muatRealisasiFa().then(
@@ -41,4 +47,26 @@ export function useRealisasi(): Realisasi {
   const hitung = useCallback<Realisasi["hitung"]>((tahun, cocok) => realisasiFaBulanan(fa.data ?? [], tahun, cocok), [fa.data]);
   const tahunFa = useMemo(() => [...new Set((fa.data ?? []).map((x) => x.tahun))], [fa.data]);
   return { hitung, tahunFa, memuat: !fa.data && !fa.galat, galat: fa.galat };
+}
+
+/** Realisasi FA Detail satu rentang tanggal. Hanya meminta data bila rentangnya dipilih; null = tanpa rentang. */
+export function useRealisasiRentang(tahun: number, rentang: Rentang | null): { memuat: boolean; data?: RealisasiRentang; galat?: string } | null {
+  const { muatRealisasiRentang } = useStore();
+  const versi = useVersiFa();
+  const { dari = "", sampai = "" } = rentang ?? {};
+  const kunci = dari && `${tahun}|${dari}|${sampai}|${versi}`;
+  const [hasil, setHasil] = useState<{ kunci: string; data?: RealisasiRentang; galat?: string } | null>(null);
+  useEffect(() => {
+    if (!kunci) return;
+    let batal = false;
+    muatRealisasiRentang(tahun, { dari, sampai }).then(
+      (data) => !batal && setHasil({ kunci, data }),
+      (e: Error) => !batal && setHasil({ kunci, galat: e.message }),
+    );
+    return () => {
+      batal = true;
+    };
+  }, [kunci, tahun, dari, sampai, muatRealisasiRentang]);
+  if (!kunci) return null;
+  return hasil?.kunci === kunci ? { memuat: false, data: hasil.data, galat: hasil.galat } : { memuat: true };
 }

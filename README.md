@@ -581,6 +581,8 @@ barunya di-push:
   pelaku); keduanya mengikuti aturan akses tabel `aktivitas`. Tidak menyentuh data. Aman dijalankan ulang; jalankan sebelum menerbitkan versinya.
 - `20270102170000_kunci_tahun_lewat.sql` (v157): pemicu `a_kunci_tahun_lewat` di 13 tabel bertahun menolak perubahan data tahun yang sudah lewat (waktu
   Makassar) selain oleh Administrator. Tidak menyentuh data. Aman dijalankan ulang; jalankan sebelum menerbitkan versinya.
+- `20270102190000_realisasi_harian.sql` (v161): tabel `realisasi_harian` (paling banyak 6 baris per hari unggah), diisi `terapkan_pok`, dibaca
+  `realisasi_rentang`. FA Detail yang sudah ada dicatat sebagai titik awal; data lain tidak berubah. Aman dijalankan ulang; jalankan sebelum menerbitkan versinya.
 - `20261230260000_jenis_pekerjaan_spk.sql` (v104): `simpan_nota_dinas_kontrak` menerima `jnsPkr` (BRG / KONST). Jalankan sebelum menerbitkan versinya.
   Aman dijalankan ulang; paket yang sudah ada tidak berubah.
 
@@ -734,6 +736,13 @@ ditambah tahun lain yang punya data. Di Dashboard berlaku untuk kartu Pagu Belan
 Belanja (menurut tanggal dokumen), dan POK Detail. Pagu diambil dari FA Detail aktif tahun itu (`pok_aktif(p_tahun)`); bila FA Detail
 tahun itu belum diunggah, kartu menampilkan "FA Detail TA … belum diunggah". Pilihan tahun selain tahun berjalan disorot oranye.
 
+**Rentang tanggal** (v161, `components/PilihRentang.tsx`, `lib/rentang.ts`): pilihan cepat (hari ini, 7 hari terakhir, bulan, triwulan) atau tanggal
+sendiri di tahun anggaran itu. Berlaku untuk kartu Belanja BLU/RM, Kegiatan Belanja & Kegiatan Unit, menurut tanggal Nota Dinas (Kwitansi/SPK) atau
+tanggal dokumen (lainnya), sama dengan rekap Download menu Belanja. Disaring di browser dari data yang sudah dimuat, tanpa kueri baru.
+Kartu Pagu Belanja menambahkan **realisasi dalam rentang**: FA Detail terakhir yang diunggah di rentang itu dikurangi yang terakhir sebelum rentangnya.
+Tanggalnya tanggal unggah (paling lambat akhir bulan periodenya), jadi ketelitiannya mengikuti seberapa sering FA Detail diunggah. Karena unggahan
+bulan yang sama saling menimpa (v151), yang disimpan per hari hanya jumlahnya per sumber dana × jenis belanja. Grafik & target tetap per bulan.
+
 - **Kolom:** Uraian Kegiatan (uraian item + sub komponen), Kode MAK, Akun, Sumber Dana, Pagu, Realisasi (+ % serapan), Sisa Anggaran.
 - **Sumber dana dari kode akun:** 525xxx (Barang BLU) dan 537xxx (Modal BLU) = **BLU**, akun lainnya = **RM**. Setelah sumber dana dipilih,
   pilihan MAK/akun di semua form dan saringan (termasuk *Jenis belanja* di Dashboard dan Blokir Anggaran) hanya menampilkan akun dana itu.
@@ -823,6 +832,7 @@ kode satker 287494). Setelah **Terapkan data**:
 | view `v_pengajuan` | Dokumen belanja + status (*Belum dicairkan / Dicairkan / Disahkan*) yang dihitung dari rekapnya (posisi lengkap termasuk *Menunggu pajak* dihitung aplikasi, `lib/data.ts`), validasi pajak, pengajuan perubahan + nomor paket asal (`paket_id`) |
 | `aktivitas` | Riwayat aktivitas (hanya bertambah) |
 | `pok_unggahan`, `pok_uraian`, `pok_mak`, `pok_item` | POK Detail dari FA Detail |
+| `realisasi_harian` | Realisasi kumulatif FA Detail per hari unggah, per sumber dana × jenis belanja (filter rentang tanggal) |
 | Skema `app` | Fungsi bantu & penghitung nomor dokumen (tidak terbuka lewat API) |
 
 Fungsi RPC yang dipanggil aplikasi: `simpan_nota_dinas`, `simpan_pesanan`, `simpan_pembelian`, `simpan_kwitansi`,
@@ -863,6 +873,7 @@ belanjaku-pip/
 │   ├── StoreProvider.tsx   # sesi, data dari Supabase, realtime, aksi (RPC), hak akses, toast
 │   ├── RekapBelanja.tsx    # daftar berceklist + riwayat rekap (dipakai Pencairan & Pengesahan)
 │   ├── CetakPengadaan.tsx  # 10 dokumen pengadaan A4 (format berkas Excel NODIN_KWITANSI)
+│   ├── PilihRentang.tsx    # filter rentang tanggal Dashboard
 │   ├── PilihTahun.tsx      # pilihan tahun anggaran bersama semua menu
 │   ├── UnduhRekap.tsx      # tombol Download & jendela pilihan rekap Excel (Belanja, Pencairan, Pengesahan)
 │   ├── IsianDokumen.tsx    # kolom Tgl & No. satu dokumen Kwitansi (otomatis / tulis manual)
@@ -877,6 +888,7 @@ belanjaku-pip/
 │   ├── db.ts               # pemuat data & pemetaan baris database → tipe aplikasi
 │   ├── akses.ts            # HAK AKSES per peran (modul & izin)
 │   ├── lautInteraktif.ts   # latar laut interaktif di belakang form masuk: ombak mengikuti kursor, riak saat diklik, kapal kecil (canvas; diam bila gerakan dikurangi)
+│   ├── rentang.ts          # aturan rentang tanggal: pilihan cepat, teksnya, dan saringan kegiatan
 │   ├── mak.ts              # tipe & penyusun data MAK / POK Detail
 │   ├── faDetail.ts         # pembaca file FA Detail (.xlsx) SAKTI di browser + validasi
 │   ├── unduhRekap.ts       # saringan & susunan rekap Excel Belanja, Pencairan, Pengesahan

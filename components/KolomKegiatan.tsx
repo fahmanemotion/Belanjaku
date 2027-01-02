@@ -39,7 +39,7 @@ export function KepalaKegiatan({ tanpaDana = false, tanpaNilai = false, perUnit 
   );
 }
 
-export function SelKegiatan({ k, tanpaDana = false, tanpaNilai = false, perUnit = false, makBelumAda = false, tanda }: { k: Kegiatan; tanpaDana?: boolean; tanpaNilai?: boolean; /** kolom Unit Kerja menggantikan No. Dokumen & Penyedia */ perUnit?: boolean; /** MAK belum ada di FA Detail → diberi tanda */ makBelumAda?: boolean; /** tanda lain di bawah MAK, mis. pagu kurang */ tanda?: ReactNode }) {
+export function SelKegiatan({ k, tanpaDana = false, tanpaNilai = false, perUnit = false, makBelumAda = false, tanda, tanggal }: { k: Kegiatan; tanpaDana?: boolean; tanpaNilai?: boolean; /** kolom Unit Kerja menggantikan No. Dokumen & Penyedia */ perUnit?: boolean; /** MAK belum ada di FA Detail → diberi tanda */ makBelumAda?: boolean; /** tanda lain di bawah MAK, mis. pagu kurang */ tanda?: ReactNode; /** tanggal yang disaring rentang Dashboard, mis. "Nota Dinas 05 Jan 2027" */ tanggal?: string }) {
   const { namaUnit, namaAkun, cariMak } = useStore();
   const dok = infoJenisDokumen(k.jenisDokumen);
   const mak = cariMak(k.mak);
@@ -69,6 +69,7 @@ export function SelKegiatan({ k, tanpaDana = false, tanpaNilai = false, perUnit 
             {makBelumAda && <TandaMakBelumAda />}
             {tanda}
             {!perUnit && k.unit && <small>{namaUnit(k.unit)}</small>}
+            {tanggal && <small>{tanggal}</small>}
           </div>
         </div>
       </td>

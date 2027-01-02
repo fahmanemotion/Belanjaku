@@ -14,6 +14,8 @@ import Icon from "./Icon";
 export interface OpsiCombo {
   value: string;
   label: string;
+  /** tulisan di kotaknya saat pilihan ini terpilih, bila berbeda dari label di daftar */
+  tampil?: string;
   /** keterangan kecil di sisi kanan pilihan */
   info?: string;
   /** judul kelompok; pilihan dengan grup sama sebaiknya berurutan */
@@ -78,7 +80,7 @@ export default function Combobox({ id, value, onChange, opsi, placeholder = "Pil
     if (!q) return opsi;
     const cocok = (kata: string[]) =>
       opsi.filter((o) => {
-        const isi = [o.label, o.info ?? "", ID_ACAK.test(o.value) ? "" : o.value, o.grup ?? "", o.keterangan ?? ""].join(" ").toLowerCase();
+        const isi = [o.label, o.info ?? "", ID_ACAK.test(o.value) ? "" : o.value, o.grup ?? "", o.keterangan ?? "", o.tampil ?? ""].join(" ").toLowerCase();
         return o.tetap || kata.every((k) => isi.includes(k));
       });
     // Yang memuat persis tulisannya didahulukan; bila tidak ada, cukup memuat semua katanya ("nautika 42")
@@ -211,7 +213,7 @@ export default function Combobox({ id, value, onChange, opsi, placeholder = "Pil
           disabled={disabled}
           className={terpilih?.mono ? "isi-mono" : undefined}
           placeholder={placeholder}
-          value={terpilih?.label ?? value}
+          value={terpilih?.tampil ?? terpilih?.label ?? value}
           onClick={() => (buka ? kembali() : bukaDaftar())}
           onKeyDown={onKeyKolom}
         />

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
 import GrafikTargetRealisasi, { type JenisGrafik } from "@/components/charts/GrafikTargetRealisasi";
 import Icon, { type IconName } from "@/components/Icon";
+import PilihRentang from "@/components/PilihRentang";
 import PilihTahun from "@/components/PilihTahun";
 import { useStore } from "@/components/StoreProvider";
 import UnggahFaDetail from "@/components/UnggahFaDetail";
@@ -38,11 +39,12 @@ import {
   type BarisTarget as TBarisTarget,
   type HasilRealisasi,
 } from "@/lib/target";
-import { useRealisasi, type Realisasi } from "@/components/useRealisasi";
+import { useRealisasi, useRealisasiRentang, type Realisasi } from "@/components/useRealisasi";
 import { ringkasanDana } from "@/lib/ringkasan";
-import type { JenisDokumen } from "@/lib/types";
+import { SEMUA_TANGGAL, rentangPilihan, saringRentang, teksRentang, type HasilRentang, type Rentang } from "@/lib/rentang";
+import type { JenisDokumen, Kegiatan, Paket } from "@/lib/types";
 import { KepalaKegiatan, SelKegiatan, kolomKegiatan } from "@/components/KolomKegiatan";
-import { desimal, hariIni, rupiah, rupiahSingkat, tanggalJam, tanggalPanjang } from "@/lib/format";
+import { desimal, hariIni, rupiah, rupiahSingkat, tanggal, tanggalJam, tanggalPanjang } from "@/lib/format";
 import { susunBarisKro, type BarisKro, type BarisPok, type DataPok, type InfoMak } from "@/lib/mak";
 import { NAMA_POSISI } from "@/lib/pengadaan";
 
@@ -122,8 +124,8 @@ function Tile({
  * Kartu belanja per sumber dana: pagu dari POK Detail (FA Detail); total belanja, pencairan, dan pengesahan dari menu
  * Belanja, Pencairan, dan Pengesahan (lib/ringkasan.ts), sehingga angkanya sama dengan yang tampil di menu itu.
  */
-function KartuDana({ dana, tahun, daftarMak }: { dana: Dana; tahun: number; daftarMak: InfoMak[] }) {
-  const { kegiatan, paket, referensi } = useStore();
+function KartuDana({ dana, tahun, daftarMak, kegiatan, paket, periode }: { dana: Dana; tahun: number; daftarMak: InfoMak[]; /** sudah disaring rentang tanggal */ kegiatan: Kegiatan[]; paket: Paket[]; /** "TA 2027" atau rentang tanggalnya */ periode: string }) {
+  const { referensi } = useStore();
   const namaDana = referensi.dana.find((d) => d.kode === dana)?.nama ?? (dana === "RM" ? "Rupiah Murni" : "PNBP BLU");
   const pagu = jumlah(daftarMak.filter((m) => m.dana === dana).map((m) => m.pagu));
   const { total, pencairan, pengesahan } = useMemo(() => ringkasanDana(dana, tahun, kegiatan, paket), [dana, tahun, kegiatan, paket]);
@@ -135,7 +137,7 @@ function KartuDana({ dana, tahun, daftarMak }: { dana: Dana; tahun: number; daft
         <div>
           <h3>Belanja {dana}</h3>
           <p className="sub">
-            {namaDana} · TA {tahun} · {pagu ? `pagu ${rupiahSingkat(pagu)}` : "pagu belum diunggah"}
+            {namaDana} · {periode} · {pagu ? `pagu ${rupiahSingkat(pagu)}` : "pagu belum diunggah"}
           </p>
         </div>
         <BadgeDana dana={dana} />
@@ -463,6 +465,7 @@ function PanelGrafik({
    ========================================================= */
 /** pilihan filter untuk dokumen yang memang tidak dicatat per unit kerja (Honor Narsum & Invoice) */
 const TANPA_UNIT = "-";
+const teksTanggal = (t: ReturnType<HasilRentang["tanggal"]>) => `${t.nama} ${tanggal(t.iso)}`;
 type FilterDok = "Semua" | JenisDokumen;
 type FilterSumber = "Semua" | Dana;
 type FilterJenisBelanja = "Semua" | JenisBelanja;
@@ -473,9 +476,9 @@ const NAMA_JENIS_BELANJA: Record<JenisBelanja, string> = {
   Modal: "Belanja Modal",
 };
 
-function TabelKegiatan({ judul, tahun, perUnit = false }: { judul: ReactNode; tahun: number; perUnit?: boolean }) {
+function TabelKegiatan({ judul, tahun, kegiatan, periode, tanggalSaring, perUnit = false }: { judul: ReactNode; tahun: number; /** sudah disaring rentang tanggal */ kegiatan: Kegiatan[]; /** "TA 2027" atau rentang tanggalnya */ periode: string; /** ada bila rentang tanggal dipilih: tanggalnya ikut ditampilkan */ tanggalSaring?: HasilRentang["tanggal"]; perUnit?: boolean }) {
   // Semua peran melihat seluruh kegiatan (pengguna tidak terikat unit kerja)
-  const { kegiatan, namaUnit } = useStore();
+  const { namaUnit } = useStore();
   const [sumber, setSumber] = useState<FilterSumber>("Semua");
   const [jenisBel, setJenisBel] = useState<FilterJenisBelanja>("Semua");
   /** jenis belanja yang tidak ada di sumber dana baru (mis. Pegawai di BLU) kembali ke Semua */
@@ -516,7 +519,7 @@ function TabelKegiatan({ judul, tahun, perUnit = false }: { judul: ReactNode; ta
   const total = jumlah(baris.map((k) => k.nilai));
   const kolom = kolomKegiatan(false, perUnit);
   // 25 kegiatan per halaman; setiap filter berubah kembali ke halaman 1
-  const hal = useHalaman(baris);
+  const hal = useHalaman(baris, periode);
   const saring =
     <T,>(set: (v: T) => void) =>
     (v: T) => {
@@ -538,7 +541,7 @@ function TabelKegiatan({ judul, tahun, perUnit = false }: { judul: ReactNode; ta
         <div>
           {judul}
           <p className="sub">
-            TA {tahun} · {jml(baris.length)} kegiatan masuk dari Belanja · total {rupiah(total)}
+            {periode} · {jml(baris.length)} kegiatan masuk dari Belanja · total {rupiah(total)}
             {sumber !== "Semua" && ` · ${sumber}`}
             {jenisBel !== "Semua" && ` · ${NAMA_JENIS_BELANJA[jenisBel]}`}
             {dok !== "Semua" && ` · ${dok}`}
@@ -588,11 +591,11 @@ function TabelKegiatan({ judul, tahun, perUnit = false }: { judul: ReactNode; ta
           </thead>
           <tbody>
             {baris.length === 0 ? (
-              <EmptyRow cols={kolom + 1}>Tidak ada kegiatan yang cocok.</EmptyRow>
+              <EmptyRow cols={kolom + 1}>{tanggalSaring && !adaFilter ? `Tidak ada kegiatan bertanggal ${periode}.` : "Tidak ada kegiatan yang cocok."}</EmptyRow>
             ) : (
               hal.tampil.map((k) => (
                 <tr key={k.id}>
-                  <SelKegiatan k={k} perUnit={perUnit} />
+                  <SelKegiatan k={k} perUnit={perUnit} tanggal={tanggalSaring && teksTanggal(tanggalSaring(k))} />
                   <td data-label="Status">
                     <Status tone={TONE_BELANJA[k.status]}>{NAMA_POSISI[k.status]}</Status>
                     {(k.pengesahan ?? k.pencairan) && <span className="status-rekap mono">{(k.pengesahan ?? k.pencairan)?.nomor}</span>}
@@ -975,7 +978,7 @@ function TabelPokIsi({ judul, barisPok, dataPok, bisaUnggah, perKro }: { judul: 
 type JenisTabel = "kegiatan" | "unit" | "pok" | "kro";
 const KUNCI_TABEL = "belanjaku-tabel-dashboard";
 
-function PanelTabel({ tahun, pok }: { tahun: number; pok: PokTahun }) {
+function PanelTabel({ tahun, pok, ...saring }: { tahun: number; pok: PokTahun; kegiatan: Kegiatan[]; periode: string; tanggalSaring?: HasilRentang["tanggal"] }) {
   // pilihan tabel diingat selama tab browser terbuka (kembali dari modul lain tetap di tabel yang sama)
   const [tabel, setTabel] = useState<JenisTabel>(() => {
     try {
@@ -1014,7 +1017,7 @@ function PanelTabel({ tahun, pok }: { tahun: number; pok: PokTahun }) {
   return tabel === "pok" || tabel === "kro" ? (
     <TabelPok key={tabel} judul={judul} tahun={tahun} pok={pok} perKro={tabel === "kro"} />
   ) : (
-    <TabelKegiatan key={tabel} judul={judul} tahun={tahun} perUnit={tabel === "unit"} />
+    <TabelKegiatan key={tabel} judul={judul} tahun={tahun} perUnit={tabel === "unit"} {...saring} />
   );
 }
 
@@ -1083,10 +1086,39 @@ function BarisTarget({ b, bulan, realisasi, tahun }: { b: TBarisTarget; bulan: n
 }
 
 /* =========================================================
+   Realisasi FA Detail dalam rentang tanggal (di kartu Pagu Belanja)
+   ========================================================= */
+const rupiahAtauKosong = (n: number | null) => (n === null ? "—" : n < 0 ? `−${rupiah(-n)}` : rupiah(n));
+
+/** Angkanya selisih dua unggahan FA Detail, jadi tanggal unggahannya ditulis supaya jelas apa yang dihitung */
+function RealisasiDalamRentang({ rentang, hasil, nilai, pagu }: { rentang: Rentang; hasil: NonNullable<ReturnType<typeof useRealisasiRentang>>; nilai: number | null; pagu: number }) {
+  const { awal, akhir } = hasil.data ?? {};
+  const ket = hasil.memuat
+    ? "memuat…"
+    : hasil.galat
+      ? `Belum bisa dimuat (${hasil.galat})`
+      : !akhir
+        ? "Tidak ada FA Detail yang diunggah di rentang ini"
+        : awal
+          ? `FA Detail ${tanggal(akhir)} dikurangi FA Detail ${tanggal(awal)}`
+          : rentang.dari.endsWith("-01-01")
+            ? `FA Detail ${tanggal(akhir)}, dihitung dari awal tahun`
+            : `FA Detail ${tanggal(akhir)}, dihitung dari awal tahun karena belum ada unggahan sebelum ${tanggal(rentang.dari)}`;
+  return (
+    <div className="rentang-fa" role="status">
+      <span>Realisasi {teksRentang(rentang)}</span>
+      <b className="num">{rupiahAtauKosong(nilai)}</b>
+      {nilai !== null && pagu > 0 && <em>{desimal((nilai / pagu) * 100, 2)}% dari pagu</em>}
+      <small>{ket}</small>
+    </div>
+  );
+}
+
+/* =========================================================
    Halaman Dashboard
    ========================================================= */
 export default function Dashboard() {
-  const { penggunaAktif, tahunAktif: tahun, boleh, tahunTerkunci } = useStore();
+  const { penggunaAktif, tahunAktif: tahun, boleh, tahunTerkunci, kegiatan, paket } = useStore();
   const [salam, setSalam] = useState("Selamat datang");
   const [filter, setFilter] = useState<FilterDana>("Gabung");
   const tahunIni = tahunBerjalan();
@@ -1096,6 +1128,13 @@ export default function Dashboard() {
   const [bulan, setBulan] = useState(bulanBerjalan);
   /** realisasi di grafik & kartu target: FA Detail (SP2D) */
   const realisasiGrafik = useRealisasi();
+  /** Filter rentang tanggal: kartu BLU/RM & tabel kegiatan disaring sekali di sini, realisasinya dari catatan harian FA Detail */
+  const [pilihan, setPilihan] = useState(SEMUA_TANGGAL);
+  const { dari, sampai } = rentangPilihan(pilihan, tahun) ?? {};
+  const rentang = useMemo(() => (dari && sampai ? { dari, sampai } : null), [dari, sampai]);
+  const disaring = useMemo(() => (rentang ? saringRentang(rentang, kegiatan, paket) : { kegiatan, paket, tanggal: undefined }), [rentang, kegiatan, paket]);
+  const realisasiFa = useRealisasiRentang(tahun, rentang);
+  const periode = rentang ? teksRentang(rentang) : `TA ${tahun}`;
 
   useEffect(() => setSalam(sapaan(new Date().getHours())), []);
 
@@ -1107,6 +1146,9 @@ export default function Dashboard() {
   const periodeFa = dataPok?.sumber.periode;
   // FA Detail lebih lama dari bulan berjalan → angka pagu/blokir/realisasi belum per hari ini
   const faUsang = faDetailUsang(periodeFa, tahun);
+  /** realisasi FA Detail dalam rentang per jenis belanja; null = belum diketahui */
+  const realisasiRentang = (kode?: JenisBelanja) =>
+    realisasiFa?.data?.akhir ? jumlah(realisasiFa.data.rincian.filter((r) => danaDari(filter).includes(r.dana as Dana) && (!kode || r.jenis === kode)).map((r) => Number(r.nilai) || 0)) : null;
 
   return (
     <>
@@ -1124,6 +1166,7 @@ export default function Dashboard() {
               onChange={(b) => setBulan(Number(b))}
               opsi={NAMA_BULAN.map((b, i) => ({ value: String(i + 1), label: `${b} ${tahun}` }))}
             />
+            <PilihRentang tahun={tahun} pilihan={pilihan} onGanti={setPilihan} />
           </>
         }
       />
@@ -1149,6 +1192,8 @@ export default function Dashboard() {
               FA Detail masih periode {periodeFa}. {boleh("pok.unggah") ? "Upload" : `Minta ${tahunTerkunci ? "Administrator" : "Perencanaan"} mengunggah`} FA Detail terbaru agar pagu, blokir, dan realisasi sesuai hari ini.
             </span>
           )}
+
+          {rentang && realisasiFa && <RealisasiDalamRentang rentang={rentang} hasil={realisasiFa} nilai={realisasiRentang()} pagu={pagu} />}
 
           <div className="seg" role="group" aria-label="Filter sumber dana">
             {FILTER_DANA.map((f) => (
@@ -1179,6 +1224,7 @@ export default function Dashboard() {
                       <div><dt>Pagu</dt><dd>{rupiah(j.pagu)}</dd></div>
                       <div title={KET_BLOKIR}><dt>Blokir</dt><dd className="blokir">{rupiah(j.lock)}</dd></div>
                       <div><dt>Realisasi</dt><dd>{rupiah(j.realisasi)}</dd></div>
+                      {rentang && <div title={`Realisasi ${periode}`}><dt>Realisasi rentang</dt><dd>{rupiahAtauKosong(realisasiRentang(j.kode))}</dd></div>}
                       <div title="Pagu − blokir − realisasi (sama dengan SISA ANGGARAN SAKTI)"><dt>Sisa</dt><dd className="sisa">{rupiah(j.sisa)}</dd></div>
                     </dl>
                   </div>
@@ -1189,8 +1235,8 @@ export default function Dashboard() {
         </section>
 
         {/* ---------- Kartu BLU & RM ---------- */}
-        <KartuDana dana="BLU" tahun={tahun} daftarMak={daftarMak} />
-        <KartuDana dana="RM" tahun={tahun} daftarMak={daftarMak} />
+        <KartuDana dana="BLU" tahun={tahun} daftarMak={daftarMak} kegiatan={disaring.kegiatan} paket={disaring.paket} periode={periode} />
+        <KartuDana dana="RM" tahun={tahun} daftarMak={daftarMak} kegiatan={disaring.kegiatan} paket={disaring.paket} periode={periode} />
 
         {/* ---------- Grafik target vs realisasi ---------- */}
         <PanelGrafik filter={filter} realisasi={realisasiGrafik} tahun={tahun} daftarMak={daftarMak} />
@@ -1213,7 +1259,7 @@ export default function Dashboard() {
         </section>
 
         {/* ---------- Tabel Kegiatan Belanja / Kegiatan Unit / POK Detail / POK per KRO ---------- */}
-        <PanelTabel tahun={tahun} pok={pok} />
+        <PanelTabel tahun={tahun} pok={pok} kegiatan={disaring.kegiatan} periode={periode} tanggalSaring={disaring.tanggal} />
       </div>
     </>
   );

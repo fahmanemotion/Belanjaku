@@ -3,7 +3,7 @@
  * Satu berkas berisi satu lembar per sumber dana (RM | BLU); isinya satu tahun anggaran, disaring menurut tanggal, jenis dokumen, dan status.
  * Hanya menyaring dan menyusun tabelnya; jendela pilihannya ada di components/UnduhRekap.tsx.
  */
-import { JENIS_DOKUMEN, NAMA_BULAN, NAMA_DANA, NOMOR_OTOMATIS, diTahun, labelRekap, menungguDi, sudahDicairkan, type Dana } from "./data";
+import { JENIS_DOKUMEN, NAMA_DANA, NOMOR_OTOMATIS, diTahun, labelRekap, menungguDi, sudahDicairkan, type Dana } from "./data";
 import { tanggal } from "./format";
 import { NAMA_POSISI, dikembalikan, namaTahap, nilaiPaket, posisiPaket, type Posisi } from "./pengadaan";
 import type { JenisRekap, Kegiatan, Paket, Rekap } from "./types";
@@ -63,17 +63,7 @@ export const opsiStatus = (menu: MenuRekap): { value: string; label: string }[] 
           { value: "Tunggu", label: "Outstanding" },
         ];
 
-/* ---------- Pilihan cepat periode ---------- */
-const dua = (n: number) => String(n).padStart(2, "0");
-const akhirBulan = (tahun: number, bulan: number) => `${tahun}-${dua(bulan)}-${dua(new Date(Date.UTC(tahun, bulan, 0)).getUTCDate())}`;
-/** Semua tanggal, 12 bulan, dan 4 triwulan tahun anggaran itu */
-export function opsiPeriode(tahun: number): { value: string; label: string; grup?: string; dari: string; sampai: string }[] {
-  return [
-    { value: "semua", label: "Semua tanggal", dari: "", sampai: "" },
-    ...NAMA_BULAN.map((b, i) => ({ value: `b${i + 1}`, label: `${b} ${tahun}`, grup: "Bulan", dari: `${tahun}-${dua(i + 1)}-01`, sampai: akhirBulan(tahun, i + 1) })),
-    ...["I", "II", "III", "IV"].map((r, i) => ({ value: `t${i + 1}`, label: `Triwulan ${r} ${tahun}`, grup: "Triwulan", dari: `${tahun}-${dua(i * 3 + 1)}-01`, sampai: akhirBulan(tahun, i * 3 + 3) })),
-  ];
-}
+/* ---------- Periode ---------- */
 /** "01 Des 2026 s.d. 31 Des 2026" · "sejak …" · "sampai …" · "semua tanggal" */
 export function teksPeriode(dari: string, sampai: string): string {
   if (dari && sampai) return dari === sampai ? tanggal(dari) : `${tanggal(dari)} s.d. ${tanggal(sampai)}`;

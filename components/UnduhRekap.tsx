@@ -13,7 +13,8 @@ import { Field, Modal } from "@/components/ui";
 import { usePajak } from "@/components/usePajak";
 import { DAFTAR_DANA, INSTANSI, NAMA_DANA, type Dana } from "@/lib/data";
 import { rupiah } from "@/lib/format";
-import { JUDUL_MENU, NAMA_ACUAN, lembarRekap, namaBerkasRekap, opsiJenis, opsiPeriode, opsiStatus, saringRekap, type AcuanTanggal, type MenuRekap, type SaringanRekap } from "@/lib/unduhRekap";
+import { opsiPeriode } from "@/lib/rentang";
+import { JUDUL_MENU, NAMA_ACUAN, lembarRekap, namaBerkasRekap, opsiJenis, opsiStatus, saringRekap, type AcuanTanggal, type MenuRekap, type SaringanRekap } from "@/lib/unduhRekap";
 import { buatXlsx, simpanBerkas } from "@/lib/xlsx";
 
 const SEMUA = "Semua";

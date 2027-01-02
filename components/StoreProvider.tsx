@@ -41,6 +41,7 @@ import {
   rapikanRekapPajak,
 } from "@/lib/db";
 import { susunBarisPok, susunDaftarMak, type BarisPok, type DataPok, type InfoMak } from "@/lib/mak";
+import type { RealisasiRentang, Rentang } from "@/lib/rentang";
 import { paguDariRpc, type PaguTarget, type RealisasiFa } from "@/lib/target";
 import { terapkanBlokir } from "@/lib/blokir";
 import type { AturanPajakTahun, IsianPajak, PajakBelanja, PajakDivalidasi, Pph21Dokumen } from "@/lib/pajak";
@@ -198,6 +199,8 @@ interface StoreValue {
   muatPaguTarget: (tahun: number) => Promise<PaguTarget | null>;
   /** realisasi kumulatif setiap FA Detail yang diunggah, per sumber dana × jenis belanja (grafik Dashboard); melempar galat bila gagal */
   muatRealisasiFa: () => Promise<RealisasiFa[]>;
+  /** realisasi FA Detail satu rentang tanggal, paling banyak 6 baris ringkasan dari catatan hariannya */
+  muatRealisasiRentang: (tahun: number, rentang: Rentang) => Promise<RealisasiRentang>;
   /** blokir anggaran manual per detail POK, semua tahun */
   blokir: BlokirManual[];
   /** tambah / ubah blokir manual satu detail (izin target.kelola); null bila gagal */
@@ -1010,6 +1013,11 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
     if (error) throw new Error(pesanGalat(error));
     return (data ?? []) as RealisasiFa[];
   }, []);
+  const muatRealisasiRentang = useCallback<StoreValue["muatRealisasiRentang"]>(async (tahun, { dari, sampai }) => {
+    const { data, error } = await supabase().rpc("realisasi_rentang", { p_tahun: tahun, p_dari: dari, p_sampai: sampai });
+    if (error) throw new Error(pesanGalat(error));
+    return data as RealisasiRentang;
+  }, []);
 
   const simpanBlokir: StoreValue["simpanBlokir"] = async (b) => {
     if (!wajib("target.kelola", "mengisi blokir anggaran")) return null;
@@ -1503,6 +1511,7 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
     simpanTarget,
     muatPaguTarget,
     muatRealisasiFa,
+    muatRealisasiRentang,
     siap,
     terkonfigurasi: supabaseTerkonfigurasi,
     sudahMasuk,
