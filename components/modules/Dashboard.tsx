@@ -215,7 +215,7 @@ function PanelGrafik({
   /** MAK FA Detail tahun itu (pagu untuk Kurva S bila target belum diisi) */
   daftarMak: InfoMak[];
 }) {
-  const { target, boleh } = useStore();
+  const { target, boleh, tahunTerkunci } = useStore();
   const [periode, setPeriode] = useState<Periode>("bulanan");
   const tahunIni = tahunBerjalan();
   const bulanIni = bulanBerjalan();
@@ -389,7 +389,7 @@ function PanelGrafik({
           <Icon name="info" />
           <span>
             Target penarikan {periode === "bulanan" ? `TA ${tahun}` : ""} belum diisi, grafik baru menampilkan realisasi.{" "}
-            {boleh("target.kelola") ? <Link href="/perencanaan">Isi target di menu Perencanaan</Link> : "Target diisi bagian Perencanaan."}
+            {boleh("target.kelola") ? <Link href="/perencanaan">Isi target di menu Perencanaan</Link> : `Target diisi ${tahunTerkunci ? "Administrator" : "bagian Perencanaan"}.`}
           </span>
         </p>
       )}
@@ -1087,7 +1087,7 @@ function BarisTarget({ b, bulan, realisasi, tahun }: { b: TBarisTarget; bulan: n
    Halaman Dashboard
    ========================================================= */
 export default function Dashboard() {
-  const { penggunaAktif, tahunAktif: tahun, boleh } = useStore();
+  const { penggunaAktif, tahunAktif: tahun, boleh, tahunTerkunci } = useStore();
   const [salam, setSalam] = useState("Selamat datang");
   const [filter, setFilter] = useState<FilterDana>("Gabung");
   const tahunIni = tahunBerjalan();
@@ -1147,7 +1147,7 @@ export default function Dashboard() {
           </span>
           {faUsang && (
             <span className="note fa-usang" role="status">
-              FA Detail masih periode {periodeFa}. {boleh("pok.unggah") ? "Upload" : "Minta Perencanaan mengunggah"} FA Detail terbaru agar pagu, blokir, dan realisasi sesuai hari ini.
+              FA Detail masih periode {periodeFa}. {boleh("pok.unggah") ? "Upload" : `Minta ${tahunTerkunci ? "Administrator" : "Perencanaan"} mengunggah`} FA Detail terbaru agar pagu, blokir, dan realisasi sesuai hari ini.
             </span>
           )}
 

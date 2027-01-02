@@ -579,7 +579,7 @@ export function MenungguHps({
   /** id baris yang sedang diubah */
   diubah?: string;
 }) {
-  const { barisBelanja, tahunAktif, boleh, referensi, namaUnit, infoPengguna, hapusBarisBelanja, toast } = useStore();
+  const { barisBelanja, tahunAktif, boleh, tahunTerkunci, referensi, namaUnit, infoPengguna, hapusBarisBelanja, toast } = useStore();
   const { terbitkan, siapkan } = useTerbitkan();
   const [buka, setBuka] = useState<{ b: BarisBelanja; berkas?: File } | null>(null);
   const [hapus, setHapus] = useState<string | null>(null);
@@ -603,7 +603,7 @@ export function MenungguHps({
       <div className="ph">
         <div>
           <h3>Menunggu HPS · {xs.length}</h3>
-          <p className="sub">{bisa ? "Isian barisnya sudah lengkap. Dokumennya terbit begitu HPS diunggah." : "Menunggu Operator Pengadaan mengunggah HPS."}</p>
+          <p className="sub">{tahunTerkunci ? `TA ${tahunAktif} sudah lewat. Yang bisa melanjutkannya hanya Administrator.` : bisa ? "Isian barisnya sudah lengkap. Dokumennya terbit begitu HPS diunggah." : "Menunggu Operator Pengadaan mengunggah HPS."}</p>
         </div>
       </div>
       <ul className="daftar-hps">

@@ -40,7 +40,7 @@ import type { TargetPenarikan } from "@/lib/types";
 import { simpanBerkas } from "@/lib/xlsx";
 
 export default function Perencanaan() {
-  const { target, blokir, boleh, simpanTarget, muatPaguTarget, dataPokFa, tahunAktif: tahun, pilihTahun, versiPok, tabelPerencanaan: tabel, pilihTabelPerencanaan: setTabel, toast } = useStore();
+  const { target, blokir, boleh, tahunTerkunci, simpanTarget, muatPaguTarget, dataPokFa, tahunAktif: tahun, pilihTahun, versiPok, tabelPerencanaan: tabel, pilihTabelPerencanaan: setTabel, toast } = useStore();
   const bisaIsi = boleh("target.kelola");
   const bisaUnggah = boleh("pok.unggah");
   /** FA Detail tahun anggaran terpilih (ringkasan di bawah & blokir anggaran) */
@@ -284,7 +284,7 @@ export default function Perencanaan() {
                   {pagu?.periode && ` (${pagu.periode})`}
                 </>
               )}
-              {!bisaIsi && " · hanya Perencanaan dan Administrator yang dapat mengubah target"}
+              {!bisaIsi && (tahunTerkunci ? ` · TA ${tahun} sudah lewat, hanya Administrator yang dapat mengubahnya` : " · hanya Perencanaan dan Administrator yang dapat mengubah target")}
             </p>
           </div>
           <div className="tbar">
@@ -333,7 +333,7 @@ export default function Perencanaan() {
               <span>
                 <b>Upload FA Detail TA {tahun} terlebih dahulu.</b> Rencana penarikan dana baru bisa diisi setelah pagu dari FA Detail SAKTI tersedia, agar
                 target per jenis belanja bisa disesuaikan dengan pagunya.
-                {!bisaUnggah && " Upload dilakukan Perencanaan atau Administrator."}
+                {!bisaUnggah && ` Upload dilakukan ${tahunTerkunci ? "" : "Perencanaan atau "}Administrator.`}
               </span>
               {bisaUnggah && (
                 <button type="button" className="btn dark sm" onClick={() => setUnggah(true)}>
@@ -502,7 +502,7 @@ export default function Perencanaan() {
         )}
         <p className="note" style={{ marginTop: 12 }}>
           Rincian per MAK ada di <Link href="/dashboard">Dashboard → POK Detail</Link>.
-          {!bisaUnggah && " Upload dilakukan Perencanaan atau Administrator."}
+          {!bisaUnggah && ` Upload dilakukan ${tahunTerkunci ? "" : "Perencanaan atau "}Administrator.`}
         </p>
       </section>
 

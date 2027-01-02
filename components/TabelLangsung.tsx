@@ -12,17 +12,17 @@ import FormBelanja, { KonfirmasiHapus } from "@/components/FormBelanja";
 import Icon from "@/components/Icon";
 import { KepalaKegiatan, SelKegiatan, kolomKegiatan } from "@/components/KolomKegiatan";
 import { TandaPerubahan, TombolPerubahan } from "@/components/Perubahan";
-import { DiTahunLain } from "@/components/PilihTahun";
 import { useStore } from "@/components/StoreProvider";
 import { useMakBelumAda } from "@/components/usePokTahun";
 import { DiTabelLain, EmptyRow, Paginasi, Saring, SearchBox, Status, TONE_BELANJA, useHalaman } from "@/components/ui";
-import { JENIS_DOKUMEN, STATUS_BELANJA, adalahLangsung, cairOtomatis, diTahun, sebutSetor, tahunTanggal, type Dana } from "@/lib/data";
+import { kataTerkunci } from "@/lib/akses";
+import { JENIS_DOKUMEN, STATUS_BELANJA, adalahLangsung, cairOtomatis, diTahun, sebutSetor, type Dana } from "@/lib/data";
 import { rupiah, tanggal } from "@/lib/format";
 import { NAMA_POSISI } from "@/lib/pengadaan";
 import type { JenisDokumen, Kegiatan, StatusBelanja } from "@/lib/types";
 
 export default function TabelLangsung({ onPindahDana }: { onPindahDana: (d: Dana) => void }) {
-  const { kegiatan, danaAktif: dana, tahunAktif: tahun, penggunaAktif, boleh, izinUbah, infoPengguna, namaUnit } = useStore();
+  const { kegiatan, danaAktif: dana, tahunAktif: tahun, penggunaAktif, boleh, tahunTerkunci, izinUbah, infoPengguna, namaUnit } = useStore();
   const makBelumAda = useMakBelumAda(tahun);
   const [jenis, setJenis] = useState<JenisDokumen | "Semua">("Semua");
   const [posisi, setPosisi] = useState<StatusBelanja | "Semua">("Semua");
@@ -98,13 +98,14 @@ export default function TabelLangsung({ onPindahDana }: { onPindahDana: (d: Dana
         <Icon name="shield" />
         <span>
           Masuk sebagai <b>{penggunaAktif.nama}</b> ({penggunaAktif.peran}) ·{" "}
-          {boleh("belanja.langsung")
+          {tahunTerkunci
+            ? kataTerkunci(tahun)
+            : boleh("belanja.langsung")
             ? "Catatan Anda bisa diubah atau dihapus sampai dokumen aslinya divalidasi. Serahkan dokumen aslinya ke keuangan."
             : "Dicatat bendahara atau Operator Pencairan. Anda dapat memantau posisinya."}
         </span>
       </p>
       <DiTabelLain jumlah={adaFilter ? semua.filter((k) => k.dana === lain && diTahun(k.tanggal, tahun) && cocok(k)).length : 0} dana={lain} satuan="kegiatan" onBuka={() => onPindahDana(lain)} />
-      <DiTahunLain tahun={adaFilter || isi.length === 0 ? semua.filter((k) => k.dana === dana && !diTahun(k.tanggal, tahun) && cocok(k)).map((k) => tahunTanggal(k.tanggal)) : []} satuan="kegiatan" onGanti={hal.awal} />
       <div className="tw stack">
         <table className="tabel-kegiatan tabel-langsung">
           <thead>

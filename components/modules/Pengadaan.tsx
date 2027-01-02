@@ -21,7 +21,7 @@ import Icon from "@/components/Icon";
 import IsianMak, { useIsianMak } from "@/components/IsianMak";
 import IsianPenyedia, { useIsianPenyedia } from "@/components/IsianPenyedia";
 import IsianDokumen, { nomorAwal, nomorLengkap, type NilaiNomor } from "@/components/IsianDokumen";
-import PilihTahun, { DiTahunLain } from "@/components/PilihTahun";
+import PilihTahun from "@/components/PilihTahun";
 import { useStore } from "@/components/StoreProvider";
 import { useMakBelumAda, useMakTahun } from "@/components/usePokTahun";
 import {
@@ -38,6 +38,7 @@ import {
 } from "@/components/TabelBarang";
 import { CatatanMakBelumAda, TandaMakBelumAda } from "@/components/TandaMak";
 import { BadgeDana, Dialog, DiTabelLain, EmptyRow, Field, Modal, PageHead, Paginasi, PilihDana, Saring, SearchBox, Status, TONE_BELANJA, TabelLihatSaja, Tabs, useHalaman, type Tone } from "@/components/ui";
+import { kataTerkunci } from "@/lib/akses";
 import { PERAN_PPK, adalahOperator, adalahPp, adalahPpk, akunSesuaiDana, danaPeran, danaPpk, peranPp, sudahDicairkan, TUJUAN_VALIDASI, type Dana } from "@/lib/data";
 import { hariIni, rupiah, rupiahSingkat, tanggal, tanggalBaru } from "@/lib/format";
 import { akunDariMak } from "@/lib/mak";
@@ -237,7 +238,7 @@ export function useJendelaKwitansi(/** dipanggil setelah nota dinas baru terbit 
 }
 
 export default function Pengadaan() {
-  const { paket: semuaPaket, kegiatan, pengguna, penggunaAktif, referensi, infoPengguna, namaUnit, namaAkun, danaAktif: dana, pilihDana, tahunAktif: tahun } = useStore();
+  const { paket: semuaPaket, kegiatan, pengguna, penggunaAktif, referensi, infoPengguna, namaUnit, namaAkun, danaAktif: dana, pilihDana, tahunAktif: tahun, tahunTerkunci } = useStore();
   const paketAlur = useMemo(() => semuaPaket.filter(alurKwitansi), [semuaPaket]);
   // Hanya paket tahun anggaran terpilih (tahun nota dinasnya)
   const paket = useMemo(() => paketAlur.filter((p) => p.tahun === tahun), [paketAlur, tahun]);
@@ -288,14 +289,6 @@ export default function Pengadaan() {
   const tugasSaya = paketDana.filter(tugas).length;
   const adaFilter = saya !== "Semua" || cari !== "";
   const cocokLain = adaFilter ? paket.filter((p) => p.dana === lain && cocok(p)).length : 0;
-  // Tahun lain: hasil pencarian, paket yang menunggu tindakan saya, atau semua paket bila tahun ini masih kosong
-  const paketLain = paketAlur.filter((p) => p.tahun !== tahun);
-  const tugasLain = paketLain.filter(tugas);
-  const tahunLain = adaFilter
-    ? { xs: paketLain.filter(cocok), satuan: "paket yang cocok" }
-    : tugasLain.length
-      ? { xs: tugasLain, satuan: "paket yang perlu tindakan Anda" }
-      : { xs: paket.length === 0 ? paketLain : [], satuan: "paket kwitansi" };
   const nilaiDana = (d: Dana) => paket.filter((p) => p.dana === d).reduce((s, p) => s + nilaiPaket(p), 0);
   const jumlahDana = (d: Dana) => paket.filter((p) => p.dana === d).length;
 
@@ -304,7 +297,9 @@ export default function Pengadaan() {
   const pejabatSaya = adalahPpk(penggunaAktif.peran) || adalahPp(penggunaAktif.peran);
   const kurangSaya = pejabatSaya ? kurangPejabat(dataPejabat(profil), adalahPpk(penggunaAktif.peran)) : [];
 
-  const keterangan = hak.operator
+  const keterangan = tahunTerkunci
+    ? kataTerkunci(tahun)
+    : hak.operator
     ? `Anda mengerjakan semua dokumen kwitansi. Paket baru mengikuti tabel yang dibuka (sekarang ${dana}). Setelah lengkap, Pejabat Pengadaan & PPK ${dana} memvalidasinya.`
     : hak.bisaPpk && hak.bisaPp
     ? "Anda dapat menjalankan semua tahap pengadaan dan memvalidasinya."
@@ -457,7 +452,6 @@ export default function Pengadaan() {
           </span>
         </p>
         <DiTabelLain jumlah={cocokLain} dana={lain} satuan="paket" onBuka={() => pilihDana(lain)} />
-        <DiTahunLain tahun={tahunLain.xs.map((p) => p.tahun)} satuan={tahunLain.satuan} />
         <div className="tw stack">
           <table className={`tabel-paket ${pakaiCentang ? "tabel-pilih" : ""}`}>
             <thead>

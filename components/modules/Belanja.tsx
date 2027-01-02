@@ -21,7 +21,7 @@ import { AKSI_TAHAP, useHakKontrak, useJendelaKontrak } from "@/components/modul
 import { FormDataPejabat, useHakPaket, useJendelaKwitansi } from "@/components/modules/Pengadaan";
 import FormBelanja from "@/components/FormBelanja";
 import { TabelPerubahan, TandaPerubahan, TombolPerubahan } from "@/components/Perubahan";
-import PilihTahun, { DiTahunLain } from "@/components/PilihTahun";
+import PilihTahun from "@/components/PilihTahun";
 import { useStore } from "@/components/StoreProvider";
 import TabelLangsung from "@/components/TabelLangsung";
 import { LanjutanSpk } from "@/components/TahapSpk";
@@ -44,6 +44,7 @@ import {
   useHalaman,
   type Tone,
 } from "@/components/ui";
+import { kataTerkunci } from "@/lib/akses";
 import { adalahOperator, adalahPp, adalahPpk, cairOtomatis, diTahun, menungguDi, sebutSetor, type Dana } from "@/lib/data";
 import { rupiah, rupiahSingkat, tanggal } from "@/lib/format";
 import { NAMA_POSISI, TAHAP, TAHAP_KONTRAK, dataPejabat, dokumenTahap, kurangPejabat, nilaiPaket, posisiPaket, type Posisi } from "@/lib/pengadaan";
@@ -71,6 +72,8 @@ export default function Belanja() {
     pengaturanDokumen,
     pengguna,
     boleh,
+    punyaIzin,
+    tahunTerkunci,
   } = useStore();
   const hakKw = useHakPaket();
   const hakKo = useHakKontrak();
@@ -81,7 +84,7 @@ export default function Belanja() {
   const [cari, setCari] = useState("");
   const bisaLangsung = boleh("belanja.langsung");
   /** kedua bendahara & Operator Pencairan tidak mengerjakan pengadaan: tanpa tab, langsung ke tabel yang mereka catat */
-  const hanyaLangsung = bisaLangsung && !hakKw.bisaPpk && !hakKw.bisaPp;
+  const hanyaLangsung = punyaIzin("belanja.langsung") && !punyaIzin("pengadaan.ppk") && !punyaIzin("pengadaan.pp");
   /** Operator Pengadaan tidak mencatat honor dkk.: tanpa tab, langsung ke tabel Pengadaan */
   const hanyaPengadaan = adalahOperator(penggunaAktif.peran);
   const [tabDipilih, setTabel] = useState<Tabel>("pengadaan");
@@ -214,14 +217,6 @@ export default function Belanja() {
   const paketTerbit = terbit && semuaPaket.find((p) => p.id === terbit.id);
   const adaFilter = alur !== "Semua" || saya !== "Semua" || cari !== "";
   const cocokLain = adaFilter ? paket.filter((p) => p.dana === lain && cocok(p)).length : 0;
-  // Tahun lain: hasil pencarian, paket yang menunggu tindakan saya, atau semua paket bila tahun ini masih kosong
-  const paketLain = semuaPaket.filter((p) => p.tahun !== tahun);
-  const tugasLain = paketLain.filter(tugas);
-  const tahunLain = adaFilter
-    ? { xs: paketLain.filter(cocok), satuan: "paket yang cocok" }
-    : tugasLain.length
-      ? { xs: tugasLain, satuan: "paket yang perlu tindakan Anda" }
-      : { xs: paket.length === 0 ? paketLain : [], satuan: "paket" };
   const nilai = (xs: Paket[]) => xs.reduce((s, p) => s + nilaiPaket(p), 0);
   /** kegiatan tabel kedua: yang dicatat tanpa paket pengadaan */
   const langsung = kegiatan.filter((k) => !k.paketId && diTahun(k.tanggal, tahun));
@@ -234,7 +229,9 @@ export default function Belanja() {
   const langsungDana = langsung.filter((k) => k.dana === dana);
   const tugasDana = (d: Dana) => paket.filter((p) => p.dana === d && tugas(p)).length;
   const urutan = (["Dikerjakan", "Validasi", "Menunggu dokumen", "Menunggu pajak", "Belum dicairkan", "Dicairkan", "Disahkan"] as Posisi[]).filter((x) => x !== "Belum dicairkan" || !cairOtomatis(dana));
-  const keterangan = bisaBaris
+  const keterangan = tahunTerkunci
+    ? kataTerkunci(tahun)
+    : bisaBaris
     ? `Baris baru mengikuti tabel yang dibuka (sekarang ${dana}).`
     : hakKw.bisaPpk || hakKw.bisaPp
       ? "Tombol di kolom Aksi hanya muncul untuk tahap yang menjadi bagian Anda."
@@ -486,7 +483,6 @@ export default function Belanja() {
           </span>
         </p>
         <DiTabelLain jumlah={cocokLain} dana={lain} satuan="paket" onBuka={() => gantiDana(lain)} />
-        <DiTahunLain tahun={tahunLain.xs.map((p) => p.tahun)} satuan={tahunLain.satuan} onGanti={hal.awal} />
         <div className="tw stack">
           <table className={`tabel-paket tabel-papan ${pakaiCentang ? "tabel-pilih" : ""}`}>
             <thead>

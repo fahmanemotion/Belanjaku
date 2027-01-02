@@ -27,7 +27,7 @@ import IsianDokumen, { IsianSurat, nomorAwal, nomorLengkap, type NilaiNomor } fr
 import IsianMak, { useIsianMak } from "@/components/IsianMak";
 import IsianPenyedia, { useIsianPenyedia } from "@/components/IsianPenyedia";
 import { FormDataPejabat } from "@/components/modules/Pengadaan";
-import PilihTahun, { DiTahunLain } from "@/components/PilihTahun";
+import PilihTahun from "@/components/PilihTahun";
 import { useStore } from "@/components/StoreProvider";
 import { useMakBelumAda, useMakTahun } from "@/components/usePokTahun";
 import { TabelBeli, TabelHps, TabelLampiran, barisDariItem, barisKosong, barisTerisi, itemDariBaris, pesanBarang, salahBarang, type BarisBarang } from "@/components/TabelBarang";
@@ -46,6 +46,7 @@ import {
   useCentangValidasi,
 } from "@/components/ValidasiPaket";
 import { BadgeDana, Dialog, DiTabelLain, EmptyRow, Field, InputRupiah, InputTanggal, Modal, PageHead, Paginasi, PilihDana, Saring, SearchBox, Status, TONE_BELANJA, TabelLihatSaja, Tabs, useHalaman, type Tone } from "@/components/ui";
+import { kataTerkunci } from "@/lib/akses";
 import { PERAN_PPK, adalahOperator, adalahPp, adalahPpk, akunSesuaiDana, danaPeran, danaPpk, peranPp, sudahDicairkan, TUJUAN_VALIDASI, type Dana } from "@/lib/data";
 import { rupiah, rupiahSingkat, tanggal, tanggalBaru } from "@/lib/format";
 import { ketikTanggal, ketikanTanggal, paketTerlambat, tanggalBawaan, tanggalPaket, tanggalSemua, tanpaTerlambat, type SumberTanggal } from "@/lib/satuBaris";
@@ -244,7 +245,7 @@ export function useJendelaKontrak(/** dipanggil setelah nota dinas baru terbit *
 }
 
 export default function Kontrak() {
-  const { paket: semuaPaket, kegiatan, pengguna, penggunaAktif, referensi, pengaturanDokumen, boleh, infoPengguna, namaUnit, namaAkun, danaAktif: dana, pilihDana, tahunAktif: tahun } = useStore();
+  const { paket: semuaPaket, kegiatan, pengguna, penggunaAktif, referensi, pengaturanDokumen, boleh, infoPengguna, namaUnit, namaAkun, danaAktif: dana, pilihDana, tahunAktif: tahun, tahunTerkunci } = useStore();
   const hak = useHakKontrak();
   const makBelumAda = useMakBelumAda(tahun);
   const paketAlur = useMemo(() => semuaPaket.filter(alurKontrak), [semuaPaket]);
@@ -294,14 +295,6 @@ export default function Kontrak() {
   const tugasSaya = paketDana.filter(tugas).length;
   const adaFilter = saya !== "Semua" || cari !== "";
   const cocokLain = adaFilter ? paket.filter((p) => p.dana === lain && cocok(p)).length : 0;
-  // Tahun lain: hasil pencarian, paket yang menunggu tindakan saya, atau semua paket bila tahun ini masih kosong
-  const paketLain = paketAlur.filter((p) => p.tahun !== tahun);
-  const tugasLain = paketLain.filter(tugas);
-  const tahunLain = adaFilter
-    ? { xs: paketLain.filter(cocok), satuan: "kontrak yang cocok" }
-    : tugasLain.length
-      ? { xs: tugasLain, satuan: "kontrak yang perlu tindakan Anda" }
-      : { xs: paket.length === 0 ? paketLain : [], satuan: "kontrak" };
   const nilaiDana = (d: Dana) => paket.filter((p) => p.dana === d).reduce((s, p) => s + nilaiKontrak(p), 0);
   const jumlahDana = (d: Dana) => paket.filter((p) => p.dana === d).length;
 
@@ -312,7 +305,9 @@ export default function Kontrak() {
   const dipaAda = pengaturanDokumen.some((x) => x.tahun === tahun && x.dipaNomor && x.kpaNama);
   const bisaAturDipa = boleh("referensi.kelola");
 
-  const keterangan = hak.operator
+  const keterangan = tahunTerkunci
+    ? kataTerkunci(tahun)
+    : hak.operator
     ? `Anda mengerjakan semua dokumen kontrak. Paket baru mengikuti tabel yang dibuka (sekarang ${dana}). Setelah lengkap, Pejabat Pengadaan & PPK ${dana} memvalidasinya.`
     : hak.bisaPpk && hak.bisaPp
       ? "Anda dapat menjalankan semua tahap kontrak dan memvalidasinya."
@@ -482,7 +477,6 @@ export default function Kontrak() {
           </span>
         </p>
         <DiTabelLain jumlah={cocokLain} dana={lain} satuan="kontrak" onBuka={() => pilihDana(lain)} />
-        <DiTahunLain tahun={tahunLain.xs.map((p) => p.tahun)} satuan={tahunLain.satuan} />
         <div className="tw stack">
           <table className={`tabel-paket tabel-kontrak ${pakaiCentang ? "tabel-pilih" : ""}`}>
             <thead>

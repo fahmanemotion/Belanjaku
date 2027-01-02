@@ -13,10 +13,11 @@ import { useMemo, useState } from "react";
 import Icon from "@/components/Icon";
 import { KepalaKegiatan, SelKegiatan, kolomKegiatan } from "@/components/KolomKegiatan";
 import { FormAjukan, TabelPerubahan, TandaPerubahan, TombolPerubahan, useHakPerubahan } from "@/components/Perubahan";
-import PilihTahun, { DiTahunLain } from "@/components/PilihTahun";
+import PilihTahun from "@/components/PilihTahun";
 import { useStore } from "@/components/StoreProvider";
 import { DiTabelLain, EmptyRow, Field, Modal, PageHead, Paginasi, PilihDana, Saring, SearchBox, Status, TONE_BELANJA, useHalaman } from "@/components/ui";
-import { JENIS_DOKUMEN, STATUS_BELANJA, cairOtomatis, diTahun, memakaiPenerima, menungguDi, nomorDokumen, tahunTanggal, type Dana } from "@/lib/data";
+import { kataTerkunci } from "@/lib/akses";
+import { JENIS_DOKUMEN, STATUS_BELANJA, cairOtomatis, diTahun, memakaiPenerima, menungguDi, nomorDokumen, type Dana } from "@/lib/data";
 import { hariIni, rupiah, rupiahSingkat, tanggal, tanggalJam } from "@/lib/format";
 import { NAMA_POSISI } from "@/lib/pengadaan";
 import { daftarDokumen } from "@/lib/satuBaris";
@@ -69,13 +70,11 @@ export default function Validasi() {
     const xs = didana(menunggu, d);
     return `${xs.length} menunggu validasi · ${rupiahSingkat(jumlah(xs))}`;
   };
-  const tahunLain = semua.filter((k) => !k.dokumen && !diTahun(k.tanggal, tahun)).map((k) => tahunTanggal(k.tanggal));
 
   return (
     <>
       <PageHead title="Validasi" subtitle="Cocokkan dokumen asli yang disetor ke keuangan dengan data di aplikasi sebelum pajaknya dihitung." actions={<PilihTahun />} />
 
-      <DiTahunLain tahun={tahunLain} satuan="kegiatan menunggu validasi dokumen" />
 
       <PilihDana value={dana} onChange={pilihDana} info={{ RM: infoDana("RM"), BLU: infoDana("BLU") }} />
 
@@ -145,7 +144,7 @@ const SaringJenis = ({ nilai, baris, onChange }: { nilai: JenisDokumen | "Semua"
 
 /* ---------- Daftar Dokumen: belum divalidasi ---------- */
 function DaftarDokumen({ baris, barisLain, cocokCari }: Isi) {
-  const { danaAktif: dana, pilihDana, tahunAktif: tahun, penggunaAktif, boleh } = useStore();
+  const { danaAktif: dana, pilihDana, tahunAktif: tahun, penggunaAktif, boleh, tahunTerkunci } = useStore();
   const hak = useHakPerubahan();
   const [jenis, setJenis] = useState<JenisDokumen | "Semua">("Semua");
   const [setor, setSetor] = useState<Setor>("Semua");
@@ -218,7 +217,7 @@ function DaftarDokumen({ baris, barisLain, cocokCari }: Isi) {
         <Icon name="shield" />
         <span>
           Masuk sebagai <b>{penggunaAktif.nama}</b> ({penggunaAktif.peran}) ·{" "}
-          {bisa ? "Klik Periksa, cocokkan dengan dokumen aslinya, lalu validasi. Yang tidak sesuai dikembalikan dengan alasannya." : "Diperiksa Operator Pengesahan atau bendahara. Anda dapat memantau dokumen mana yang belum disetor."}
+          {tahunTerkunci ? kataTerkunci(tahun) : bisa ? "Klik Periksa, cocokkan dengan dokumen aslinya, lalu validasi. Yang tidak sesuai dikembalikan dengan alasannya." : "Diperiksa Operator Pengesahan atau bendahara. Anda dapat memantau dokumen mana yang belum disetor."}
         </span>
       </p>
       <DiTabelLain jumlah={adaFilter ? barisLain.filter(cocok).length : 0} dana={lain} satuan="kegiatan" onBuka={() => pilihDana(lain)} />

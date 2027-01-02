@@ -16,14 +16,14 @@ import { hariIni, rupiah, sekarang, tanggal, tanggalJam, tanggalPanjang, terbila
 import type { Aktivitas, Kegiatan, PenerimaDokumen } from "@/lib/types";
 
 export default function CetakKegiatan({ k, onClose }: { k: Kegiatan; onClose: () => void }) {
-  const { pengguna, penggunaAktif, referensi, namaUnit, namaAkun, infoPengguna, catatCetak, cariMak, jejakDokumen, penerimaDokumen, boleh } = useStore();
+  const { pengguna, penggunaAktif, referensi, namaUnit, namaAkun, infoPengguna, catatCetak, cariMak, jejakDokumen, penerimaDokumen, punyaIzin } = useStore();
   const [siap, setSiap] = useState(false);
   const [waktuCetak] = useState(sekarang);
   /** riwayat lengkap dokumen dari database (null = sedang dimuat) */
   const [riwayat, setRiwayat] = useState<Aktivitas[] | null>(null);
   /** honorarium, gaji, remunerasi & perjadin: penerimanya dilampirkan bila lebih dari satu orang (hanya bagi yang berhak melihatnya) */
   const kePenerima = memakaiPenerima(k.jenisDokumen);
-  const lihatPenerima = kePenerima && (boleh("belanja.langsung") || boleh("pengesahan.sahkan"));
+  const lihatPenerima = kePenerima && (punyaIzin("belanja.langsung") || punyaIzin("pengesahan.sahkan"));
   const [penerima, setPenerima] = useState<PenerimaDokumen[] | null>(lihatPenerima ? null : []);
   // PPK penanda tangan sesuai sumber dana dokumen (PPK RM / PPK BLU); sumber dana lain → semua PPK
   const peranPpk = k.dana === "RM" || k.dana === "BLU" ? PERAN_PPK[k.dana] : null;

@@ -40,6 +40,7 @@
  * dan diperiksa oleh Row Level Security serta fungsi RPC — tampilan hanya mengikuti.
  * Bila mengubah pembagian izin, ubah tabel izin_peran di database DAN tabel AKSES di bawah.
  */
+import { tahunBerjalan } from "./data";
 import type { Peran } from "./types";
 
 export type Modul = "dashboard" | "perencanaan" | "pengadaan" | "kontrak" | "belanja" | "validasi" | "aktivitas" | "pencairan" | "pengesahan" | "pajak" | "referensi" | "pengguna";
@@ -181,6 +182,24 @@ export const modulTersembunyi = (modul: Modul) => MODUL_DISEMBUNYIKAN.includes(m
 /** Menu yang hanya dipantau peran ini: tanpa tombol mengajukan, menghentikan, atau membuka perubahan. Pengajuannya tetap lewat menu Belanja */
 const HANYA_PANTAU: Partial<Record<Peran, readonly Modul[]>> = { "Operator Pengadaan": ["pencairan", "pengesahan"] };
 export const hanyaPantau = (peran: Peran, modul: Modul) => HANYA_PANTAU[peran]?.includes(modul) ?? false;
+
+/** Izin yang mengubah data satu tahun anggaran: tidak berlaku di tahun yang sudah lewat, kecuali bagi Administrator (v157) */
+export const IZIN_TAHUNAN: readonly Izin[] = [
+  "belanja.buat",
+  "belanja.langsung",
+  "dokumen.validasi",
+  "pajak.kelola",
+  "pencairan.rekap",
+  "pengesahan.sahkan",
+  "pok.unggah",
+  "target.kelola",
+  "pengadaan.ppk",
+  "pengadaan.pp",
+  "pengadaan.validasi",
+];
+/** Tahun anggaran yang sudah lewat hanya bisa dilihat, kecuali oleh Administrator (dijaga database: app.kunci_tahun_lewat) */
+export const tahunDikunci = (peran: Peran, tahun: number) => peran !== "Administrator" && tahun < tahunBerjalan();
+export const kataTerkunci = (tahun: number) => `TA ${tahun} sudah lewat, jadi hanya bisa dilihat. Yang bisa mengubahnya hanya Administrator.`;
 
 export const bolehModul = (peran: Peran, modul: Modul) => !modulTersembunyi(modul) && (AKSES[peran]?.modul.includes(modul) ?? false);
 export const bolehIzin = (peran: Peran, izin: Izin) => AKSES[peran]?.izin.includes(izin) ?? false;

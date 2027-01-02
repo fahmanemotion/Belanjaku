@@ -19,12 +19,13 @@ import type { Kegiatan, TahapAlur } from "@/lib/types";
 
 /** Hak pengguna ini atas pengajuan perubahan satu kegiatan */
 export function useHakPerubahan() {
-  const { penggunaAktif: u, boleh, paket } = useStore();
+  // tahun yang sudah lewat: tidak ada yang bisa diajukan, dibuka, atau ditutup
+  const { penggunaAktif: u, boleh, paket, tahunTerkunci } = useStore();
   const paketnya = (k: Kegiatan) => (k.paketId ? paket.find((p) => p.id === k.paketId) : undefined);
   return {
-    ajukan: (k: Kegiatan) => bisaAjukan(k, u, boleh, paketnya(k)),
-    buka: (k: Kegiatan) => k.perubahan?.status === "Berjalan" && pemegangTahap(k, tahapTerakhir(k), u, boleh, paketnya(k)),
-    tutup: (k: Kegiatan) => caraTutup(k, u, boleh, paketnya(k)),
+    ajukan: (k: Kegiatan) => !tahunTerkunci && bisaAjukan(k, u, boleh, paketnya(k)),
+    buka: (k: Kegiatan) => !tahunTerkunci && k.perubahan?.status === "Berjalan" && pemegangTahap(k, tahapTerakhir(k), u, boleh, paketnya(k)),
+    tutup: (k: Kegiatan) => (tahunTerkunci ? null : caraTutup(k, u, boleh, paketnya(k))),
   };
 }
 

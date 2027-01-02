@@ -16,13 +16,14 @@ import Icon from "@/components/Icon";
 import { TombolKolom } from "@/components/IsianDokumen";
 import { KepalaKegiatan, SelKegiatan, kolomKegiatan } from "@/components/KolomKegiatan";
 import { TabelPerubahan, TandaPerubahan, TombolPerubahan } from "@/components/Perubahan";
-import PilihTahun, { DiTahunLain } from "@/components/PilihTahun";
+import PilihTahun from "@/components/PilihTahun";
 import { useStore } from "@/components/StoreProvider";
 import { DiTabelLain, EmptyRow, Field, InputDesimal, InputRupiah, Modal, PageHead, Paginasi, PilihDana, Saring, SearchBox, useHalaman } from "@/components/ui";
 import { JENIS_BERPAJAK, RincianPajak, TabelPajak, bruto, jumlahBaris, pajakBaris, type Baris, type IsiTabel } from "@/components/RekapPajak";
 import RiwayatRekapPajak, { totalRekap, type RekapBayar } from "@/components/RiwayatRekapPajak";
 import { usePajak } from "@/components/usePajak";
-import { diTahun, menungguDi, nomorDokumen, tahunTanggal, type Dana } from "@/lib/data";
+import { kataTerkunci } from "@/lib/akses";
+import { diTahun, menungguDi, nomorDokumen, type Dana } from "@/lib/data";
 import { rupiah, rupiahSingkat } from "@/lib/format";
 import {
   GOLONGAN_PPH21,
@@ -83,7 +84,6 @@ export default function Pajak() {
     const xs = didana(menunggu, d);
     return `${xs.length} menunggu validasi · ${rupiahSingkat(bruto(xs))}`;
   };
-  const tahunLain = semua.filter((k) => !k.pajak && !diTahun(k.tanggal, tahun)).map((k) => tahunTanggal(k.tanggal));
 
   return (
     <>
@@ -93,7 +93,6 @@ export default function Pajak() {
         actions={<PilihTahun />}
       />
 
-      <DiTahunLain tahun={tahunLain} satuan="kegiatan menunggu validasi pajak" />
 
       <PilihDana value={dana} onChange={pilihDana} info={{ RM: infoDana("RM"), BLU: infoDana("BLU") }} />
 
@@ -180,7 +179,7 @@ export default function Pajak() {
 
 /* ---------- Daftar Belanja: nilai bruto semua kegiatan yang masuk, dihitung lalu divalidasi ---------- */
 function DaftarBelanja({ baris, barisLain, cocokCari }: IsiTabel) {
-  const { danaAktif: dana, pilihDana, tahunAktif: tahun, penggunaAktif, boleh } = useStore();
+  const { danaAktif: dana, pilihDana, tahunAktif: tahun, penggunaAktif, boleh, tahunTerkunci } = useStore();
   const { aturan, keterangan } = usePajak();
   const [jenis, setJenis] = useState<JenisDokumen | "Semua">("Semua");
   const [cara, setCara] = useState<FilterCara>("Semua");
@@ -262,7 +261,7 @@ function DaftarBelanja({ baris, barisLain, cocokCari }: IsiTabel) {
         <Icon name="shield" />
         <span>
           Masuk sebagai <b>{penggunaAktif.nama}</b> ({penggunaAktif.peran}) ·{" "}
-          {bisa ? "Ikon pensil untuk mengubah pajaknya. Bila sudah benar, centang lalu klik Validasi." : "Anda dapat melihat hitungan pajaknya."}
+          {tahunTerkunci ? kataTerkunci(tahun) : bisa ? "Ikon pensil untuk mengubah pajaknya. Bila sudah benar, centang lalu klik Validasi." : "Anda dapat melihat hitungan pajaknya."}
         </span>
       </p>
       {belum > 0 && (

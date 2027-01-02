@@ -150,8 +150,9 @@ kegiatannya lalu berjalan lagi dari tahap yang sudah terbuka. Fungsi database: `
 - **Tahun anggaran: satu pilihan untuk semua menu** (`components/PilihTahun.tsx`, `tahunAktif` di StoreProvider). Tahun yang dipilih di
   Dashboard, Perencanaan, Kwitansi, Kontrak, Belanja, Pencairan, Pengesahan, atau Pajak langsung berlaku di menu lainnya (juga KPA & DIPA di
   Referensi). Isi tabel, kartu, dan tab hanya tahun itu: belanja menurut tanggal dokumen, paket menurut tanggal nota dinas, rekap menurut tahun
-  dokumen di dalamnya. Pilihan diingat selama tab browser terbuka; setelah keluar kembali ke tahun berjalan. Dokumen tahun lain yang masih
-  menunggu diberitahukan dengan tombol **Buka TA …**. Dokumen baru bertanggal hari ini; bila tahun lain yang dibuka, 1 Januari (tahun depan)
+  dokumen di dalamnya. Pilihan diingat selama tab browser terbuka; setelah keluar kembali ke tahun berjalan. Sejak v157 data di tahun lain
+  tidak diberitahukan, dan **tahun yang sudah lewat terkunci**: semua peran hanya bisa melihat, mencetak, dan mengunduh; yang bisa menambah,
+  mengubah, atau menghapus datanya hanya Administrator (dijaga database, `app.kunci_tahun_lewat`; di layar `tahunTerkunci`). Dokumen baru bertanggal hari ini; bila tahun lain yang dibuka, 1 Januari (tahun depan)
   atau 31 Desember (tahun lalu) — setelah disimpan, tahun mengikuti tanggal dokumennya. Di Perencanaan pilihan tahun terkunci selama ada
   isian target yang belum disimpan. Riwayat Aktivitas dan Pengguna tidak dibagi per tahun.
 - Setiap Cairkan/Sahkan membentuk **rekap bernomor** (CAIR-… / SAH-…) berisi **satu sumber dana**: kegiatan yang dicentang
@@ -578,6 +579,8 @@ barunya di-push:
 - `20270102090000_validator_ke_pengesahan.sql` (v152): izin `dokumen.validasi` untuk **Operator Pengesahan**; peran Validator Dokumen (v130) dihapus.
 - `20270102140000_aktivitas_per_halaman.sql` (v156): dua fungsi baca, `cari_aktivitas` (saringan + satu halaman) dan `ringkasan_aktivitas` (kartu & daftar
   pelaku); keduanya mengikuti aturan akses tabel `aktivitas`. Tidak menyentuh data. Aman dijalankan ulang; jalankan sebelum menerbitkan versinya.
+- `20270102170000_kunci_tahun_lewat.sql` (v157): pemicu `a_kunci_tahun_lewat` di 13 tabel bertahun menolak perubahan data tahun yang sudah lewat (waktu
+  Makassar) selain oleh Administrator. Tidak menyentuh data. Aman dijalankan ulang; jalankan sebelum menerbitkan versinya.
 - `20261230260000_jenis_pekerjaan_spk.sql` (v104): `simpan_nota_dinas_kontrak` menerima `jnsPkr` (BRG / KONST). Jalankan sebelum menerbitkan versinya.
   Aman dijalankan ulang; paket yang sudah ada tidak berubah.
 
@@ -859,7 +862,7 @@ belanjaku-pip/
 │   ├── StoreProvider.tsx   # sesi, data dari Supabase, realtime, aksi (RPC), hak akses, toast
 │   ├── RekapBelanja.tsx    # daftar berceklist + riwayat rekap (dipakai Pencairan & Pengesahan)
 │   ├── CetakPengadaan.tsx  # 10 dokumen pengadaan A4 (format berkas Excel NODIN_KWITANSI)
-│   ├── PilihTahun.tsx      # pilihan tahun anggaran bersama semua menu + pemberitahuan data di tahun lain
+│   ├── PilihTahun.tsx      # pilihan tahun anggaran bersama semua menu
 │   ├── UnduhRekap.tsx      # tombol Download & jendela pilihan rekap Excel (Belanja, Pencairan, Pengesahan)
 │   ├── IsianDokumen.tsx    # kolom Tgl & No. satu dokumen Kwitansi (otomatis / tulis manual)
 │   ├── TabelBarang.tsx     # tabel barang/jasa bergaya Excel di form pengadaan (blok sel, keyboard, salin/tempel, urungkan)

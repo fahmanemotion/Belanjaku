@@ -15,7 +15,7 @@
  */
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import KeluarOtomatis from "./KeluarOtomatis";
-import { bolehModul, type Izin, type Modul } from "@/lib/akses";
+import { IZIN_TAHUNAN, bolehModul, kataTerkunci, tahunDikunci, type Izin, type Modul } from "@/lib/akses";
 import { adalahHonor, adalahLangsung, danaPeran, tahunBerjalan, type Dana } from "@/lib/data";
 import {
   kePengaturan,
@@ -243,7 +243,12 @@ interface StoreValue {
   keluarOtomatis: boolean;
   /** ganti kata sandi sendiri lewat API server (sekaligus menghapus tanda wajib ganti) */
   gantiSandi: (lama: string, baru: string) => Promise<Hasil>;
+  /** boleh melakukannya sekarang: izin yang mengubah data tahunan tidak berlaku di tahun yang sudah lewat (v157) */
   boleh: (izin: Izin) => boolean;
+  /** izin perannya saja, apa pun tahunnya: untuk susunan tampilan & hak melihat, bukan untuk tombol yang mengubah data */
+  punyaIzin: (izin: Izin) => boolean;
+  /** tahun anggaran terpilih sudah lewat dan pengguna ini bukan Administrator: hanya bisa dilihat */
+  tahunTerkunci: boolean;
   bolehBuka: (modul: Modul) => boolean;
   muatUlang: () => Promise<void>;
 
@@ -730,11 +735,17 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
   /* ---------- Sesi ---------- */
   const penggunaAktif = profil ?? PROFIL_KOSONG;
   const sudahMasuk = profil !== null;
-  const boleh = useCallback((izin: Izin) => izinSaya.has(izin), [izinSaya]);
+  const punyaIzin = useCallback((izin: Izin) => izinSaya.has(izin), [izinSaya]);
+  const tahunTerkunci = profil !== null && tahunDikunci(profil.peran, tahunAktif);
+  const boleh = useCallback((izin: Izin) => izinSaya.has(izin) && !(tahunTerkunci && IZIN_TAHUNAN.includes(izin)), [izinSaya, tahunTerkunci]);
   const bolehBuka = (modul: Modul) => profil !== null && bolehModul(profil.peran, modul);
   /** Penjaga tampilan: tampilkan pesan bila peran tidak berwenang (database tetap memeriksa ulang) */
   const wajib = (izin: Izin, aksi: string) => {
     if (boleh(izin)) return true;
+    if (punyaIzin(izin)) {
+      toast(kataTerkunci(tahunAktif));
+      return false;
+    }
     toast(`Peran ${penggunaAktif.peran} tidak berwenang ${aksi}`);
     return false;
   };
@@ -892,6 +903,7 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
 
   const izinUbah: StoreValue["izinUbah"] = (k) => {
     if (k.paketId) return { boleh: false, alasan: `${k.id} terbit dari paket pengadaan ${k.paketId}; ubah lewat rincian paketnya di menu Belanja` };
+    if (tahunTerkunci) return { boleh: false, alasan: kataTerkunci(tahunAktif) };
     if (!bolehCatat(k.jenisDokumen))
       return { boleh: false, alasan: `Peran ${penggunaAktif.peran} tidak dapat mengubah atau menghapus dokumen ${k.jenisDokumen}` };
     // dokumen milik akun yang dihapus / nonaktif ditangani Administrator (sama dengan app.wajib_pemilik)
@@ -1502,6 +1514,8 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
     keluarOtomatis,
     gantiSandi,
     boleh,
+    punyaIzin,
+    tahunTerkunci,
     bolehBuka,
     muatUlang: muatSemua,
     catatCetak,

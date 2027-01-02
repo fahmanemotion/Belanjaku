@@ -109,14 +109,15 @@ export const pengingatRevisi = (xs: KegiatanRevisi[], tahun: number): ButirPengi
   kelompokkan(xs.map((x) => ({ jenis: "revisi" as const, apa: "kegiatan", ikon: "calendar" as const, href: "/perencanaan", dana: x.dana, tahun })));
 
 export default function Pengingat() {
-  const { paket, kegiatan, barisBelanja, penggunaAktif, tahunAktif, pilihDana, pilihTabelPerencanaan, boleh } = useStore();
+  const { paket, kegiatan, barisBelanja, penggunaAktif, tahunAktif, pilihDana, pilihTabelPerencanaan, boleh, tahunTerkunci } = useStore();
   const [buka, setBuka] = useState(false);
   const wrap = useRef<HTMLDivElement>(null);
   const hak = useHakPerubahan();
   // hanya bagi yang bisa mengunggah revisinya
   const revisi = pengingatRevisi(useRevisiMak(boleh("pok.unggah"), tahunAktif).daftar, tahunAktif);
   const butir = [...pengingatKegiatan(kegiatan, penggunaAktif, hak.buka), ...revisi, ...susunPengingat(paket, penggunaAktif, barisBelanja)]
-    .filter((b) => b.tahun === tahunAktif)
+    // tahun yang sudah lewat hanya bisa dikerjakan Administrator
+    .filter((b) => b.tahun === tahunAktif && !tahunTerkunci)
     .sort((a, b) => URUT.indexOf(a.jenis) - URUT.indexOf(b.jenis));
   const perlu = butir.filter((b) => b.jenis !== "jalan").reduce((s, b) => s + b.jumlah, 0);
 

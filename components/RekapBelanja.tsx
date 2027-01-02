@@ -32,14 +32,14 @@ import CetakKegiatan from "@/components/CetakKegiatan";
 import Icon, { type IconName } from "@/components/Icon";
 import { KepalaKegiatan, SelKegiatan, kolomKegiatan } from "@/components/KolomKegiatan";
 import { TabelPerubahan, TandaPerubahan, TombolPerubahan } from "@/components/Perubahan";
-import PilihTahun, { DiTahunLain } from "@/components/PilihTahun";
+import PilihTahun from "@/components/PilihTahun";
 import { useStore } from "@/components/StoreProvider";
 import { TandaPaguKurang } from "@/components/TandaMak";
 import { usePajak } from "@/components/usePajak";
 import { useMakBelumAda } from "@/components/usePokTahun";
 import TombolUnduhRekap from "@/components/UnduhRekap";
 import { Badge, BadgeDana, DiTabelLain, EmptyRow, Field, Modal, PageHead, Paginasi, PilihDana, Saring, SearchBox, Status, useHalaman, type Tone } from "@/components/ui";
-import { hanyaPantau, type Izin } from "@/lib/akses";
+import { hanyaPantau, type Izin, kataTerkunci } from "@/lib/akses";
 import {
   BULAN_12,
   DAFTAR_DANA,
@@ -155,14 +155,6 @@ export default function RekapBelanja({ jenis }: { jenis: JenisRekap }) {
 
   // Hanya kegiatan tahun anggaran terpilih (menurut tanggal dokumen), jadi satu rekap selalu berisi satu tahun anggaran
   const kegiatan = useMemo(() => kegiatanSemua.filter((k) => diTahun(k.tanggal, tahun)), [kegiatanSemua, tahun]);
-  /** Tahun kegiatan yang masih menunggu di luar tahun terpilih — diberitahukan agar tidak terlewat */
-  const menungguTahunLain = useMemo(
-    () =>
-      kegiatanSemua
-        .filter((k) => !diTahun(k.tanggal, tahun) && menungguDi(k) === tujuan)
-        .map((k) => tahunTanggal(k.tanggal)),
-    [kegiatanSemua, tahun, tujuan],
-  );
   // Pencairan: pajaknya sudah divalidasi, belum dicairkan. Pengesahan: sudah dicairkan, belum disahkan. (kedua sumber dana)
   const menungguSemua = useMemo(() => {
     // Belanja RM dianggap sudah dicairkan: tidak pernah menunggu di Daftar Pencairan, langsung menunggu pengesahan
@@ -183,10 +175,6 @@ export default function RekapBelanja({ jenis }: { jenis: JenisRekap }) {
     () => rekap.filter((r) => r.jenisRekap === jenis && (tahunRekap.get(r.nomor)?.has(tahun) ?? diTahun(r.tanggal, tahun))).sort((a, b) => b.dibuatPada.localeCompare(a.dibuatPada) || b.nomor.localeCompare(a.nomor)),
     [rekap, jenis, tahun, tahunRekap],
   );
-  const rekapTahunLain = useMemo(() => {
-    const tampil = new Set(rekapSemua.map((r) => r.nomor));
-    return rekap.filter((r) => r.jenisRekap === jenis && !tampil.has(r.nomor)).map((r) => ({ r, tahun: Math.max(...(tahunRekap.get(r.nomor) ?? [tahunTanggal(r.tanggal)])) }));
-  }, [rekap, jenis, rekapSemua, tahunRekap]);
   // Tabel per sumber dana
   const menunggu = useMemo(() => menungguSemua.filter((k) => k.dana === dana), [menungguSemua, dana]);
   const daftarRekap = useMemo(() => rekapSemua.filter((r) => r.dana === dana), [rekapSemua, dana]);
@@ -266,7 +254,6 @@ export default function RekapBelanja({ jenis }: { jenis: JenisRekap }) {
         }
       />
 
-      <DiTahunLain tahun={menungguTahunLain} satuan={`kegiatan menunggu ${K.kata}`} />
 
       <PilihDana value={dana} onChange={gantiDana} info={{ RM: infoDana("RM"), BLU: infoDana("BLU") }} />
 
@@ -339,7 +326,6 @@ export default function RekapBelanja({ jenis }: { jenis: JenisRekap }) {
           dana={dana}
           daftar={daftarRekap}
           daftarLain={rekapSemua.filter((r) => r.dana !== dana)}
-          tahunLain={rekapTahunLain}
           otomatis={otomatisTunggu}
           // pencarian di Riwayat cocok di tabel dana lain: tetap di Riwayat
           onPindahDana={pilihDana}
@@ -418,7 +404,7 @@ function DaftarRekap({
 }) {
   const K = KONFIG[jenis];
   const cair = jenis === "pencairan";
-  const { namaUnit, infoPengguna, penggunaAktif, tahunAktif: tahun } = useStore();
+  const { namaUnit, infoPengguna, penggunaAktif, tahunAktif: tahun, tahunTerkunci } = useStore();
   const { potongan } = usePajak();
   const makBelumAda = useMakBelumAda(tahun);
   const [dicetak, setDicetak] = useState<Kegiatan | null>(null);
@@ -518,7 +504,9 @@ function DaftarRekap({
         <Icon name="shield" />
         <span>
           Masuk sebagai <b>{penggunaAktif.nama}</b> ({penggunaAktif.peran}) ·{" "}
-          {bisa
+          {tahunTerkunci
+            ? kataTerkunci(tahun)
+            : bisa
             ? `Centang kegiatan ${dana} yang akan ${K.kata}, lalu klik ${K.tombol}; kegiatan yang dicentang menjadi satu rekap ${K.proses} ${dana}. Kegiatan yang sudah ${K.kata} pindah ke Riwayat${cair ? " dan masuk Daftar Pengesahan" : ""}.`
             : `Anda dapat melihat daftar dan riwayat. ${K.pelaku}`}
         </span>
@@ -1370,7 +1358,6 @@ function RiwayatRekap({
   dana,
   daftar,
   daftarLain,
-  tahunLain,
   otomatis,
   onPindahDana,
   baru,
@@ -1381,8 +1368,6 @@ function RiwayatRekap({
   daftar: Rekap[];
   /** rekap dana lain (untuk ajakan pindah tabel saat mencari) */
   daftarLain: Rekap[];
-  /** rekap tahun anggaran lain (untuk ajakan pindah tahun saat mencari) */
-  tahunLain: { r: Rekap; tahun: number }[];
   /** Pencairan RM: belanja yang dicairkan otomatis dan belum disahkan (baris "Pencairan otomatis" paling atas) */
   otomatis: Kegiatan[];
   onPindahDana: (d: Dana) => void;
@@ -1527,7 +1512,6 @@ function RiwayatRekap({
           </div>
 
           <DiTabelLain jumlah={cocokLain} dana={lawan(dana)} satuan="rekap" onBuka={() => onPindahDana(lawan(dana))} />
-          {adaFilter && <DiTahunLain tahun={tahunLain.filter((x) => cocok(x.r)).map((x) => x.tahun)} satuan="rekap yang cocok" />}
           <div className="tw stack">
             <table className="tabel-rekap">
               <thead>
