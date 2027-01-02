@@ -732,6 +732,7 @@ tahun itu belum diunggah, kartu menampilkan "FA Detail TA … belum diunggah". P
   pilihan MAK/akun di semua form dan saringan (termasuk *Jenis belanja* di Dashboard dan Blokir Anggaran) hanya menampilkan akun dana itu.
 - **Sisa anggaran** = pagu − blokir − realisasi s.d. periode (sama dengan kolom SISA ANGGARAN di SAKTI).
   **Blokir** diambil dari kolom *Lock Pagu* FA Detail SAKTI; perubahan blokir dilakukan di SAKTI lalu FA Detail diunggah ulang.
+  Nilainya selalu tampil walau Rp0 (sejak v154) di kartu Jenis Belanja dan di kartu total tabel POK Detail & POK per KRO, dengan urutan Pagu, Blokir, Realisasi, Sisa.
 - **Perencanaan — target penarikan dana (Halaman III DIPA)**: menu **Perencanaan** (Perencanaan & Administrator) berisi tabel
   12 bulan × Belanja Pegawai/Barang/Modal (RM) dan Barang/Modal (BLU) per tahun anggaran, dengan Total, Pagu POK, dan Selisih
   (✓ bila total target = pagu FA Detail). Bisa diisi langsung atau lewat **Draft Excel / Upload Excel**; disimpan lewat RPC

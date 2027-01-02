@@ -1204,7 +1204,8 @@ button.doc-chip:hover { background: color-mix(in srgb, var(--accent) 10%, var(--
 .info-pok { display: flex; align-items: flex-start; gap: 8px; margin: -6px 0 12px; font-size: 12.5px; line-height: 1.45; color: var(--muted); }
 .info-pok svg { width: 15px; height: 15px; flex: none; margin-top: 2px; color: var(--accent); }
 .info-pok b { color: var(--ink); font-weight: 600; }
-.pok-stats { margin-bottom: 14px; }
+.pok-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-bottom: 14px; }
+@media (max-width: 1100px) { .pok-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .pok-stats b { font-size: 18px; font-variant-numeric: tabular-nums; }
 .tabel-pok { min-width: 1040px; }
 .tabel-pok th, .tabel-pok td { padding-left: 10px; padding-right: 10px; }

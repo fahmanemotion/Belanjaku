@@ -46,6 +46,7 @@ import { desimal, hariIni, rupiah, rupiahSingkat, tanggalJam, tanggalPanjang } f
 import { susunBarisKro, type BarisKro, type BarisPok, type DataPok, type InfoMak } from "@/lib/mak";
 import { NAMA_POSISI } from "@/lib/pengadaan";
 
+const KET_BLOKIR = "Blokir anggaran: kolom Lock Pagu FA Detail SAKTI, atau blokir manual di menu Perencanaan";
 const LABEL_FILTER: Record<FilterDana, string> = { Gabung: "RM + BLU", RM: "Rupiah Murni", BLU: "PNBP BLU" };
 
 function danaDari(filter: FilterDana): Dana[] {
@@ -900,7 +901,12 @@ function TabelPokIsi({ judul, barisPok, dataPok, bisaUnggah, perKro }: { judul: 
         <div>
           <span>Pagu</span>
           <b className="num">{rupiah(total.pagu)}</b>
-          <small>{total.lock > 0 ? `blokir ${rupiah(total.lock)}` : "tanpa blokir"}</small>
+          <small>{LABEL_FILTER[sumber === "Semua" ? "Gabung" : sumber]}</small>
+        </div>
+        <div title={KET_BLOKIR}>
+          <span>Blokir</span>
+          <b className="num">{rupiah(total.lock)}</b>
+          <small>{total.lock > 0 ? `${persenSerapan(total.lock, total.pagu)} dari pagu` : "tanpa blokir"}</small>
         </div>
         <div>
           <span>Realisasi</span>
@@ -1172,13 +1178,8 @@ export default function Dashboard() {
                     </div>
                     <dl>
                       <div><dt>Pagu</dt><dd>{rupiah(j.pagu)}</dd></div>
+                      <div title={KET_BLOKIR}><dt>Blokir</dt><dd>{rupiah(j.lock)}</dd></div>
                       <div><dt>Realisasi</dt><dd>{rupiah(j.realisasi)}</dd></div>
-                      {j.lock > 0 && (
-                        <div title="Blokir anggaran (kolom Lock Pagu pada FA Detail SAKTI)">
-                          <dt>Blokir</dt>
-                          <dd>{rupiah(j.lock)}</dd>
-                        </div>
-                      )}
                       <div title="Pagu − blokir − realisasi (sama dengan SISA ANGGARAN SAKTI)"><dt>Sisa</dt><dd className="sisa">{rupiah(j.sisa)}</dd></div>
                     </dl>
                   </div>
