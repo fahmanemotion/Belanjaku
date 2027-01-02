@@ -875,6 +875,7 @@ belanjaku-pip/
 │   ├── sandi.ts            # aturan kata sandi, pembuat kata sandi sementara, tanda wajib ganti
 │   ├── db.ts               # pemuat data & pemetaan baris database → tipe aplikasi
 │   ├── akses.ts            # HAK AKSES per peran (modul & izin)
+│   ├── lautInteraktif.ts   # latar laut interaktif di belakang form masuk: ombak mengikuti kursor, riak saat diklik, kapal kecil (canvas; diam bila gerakan dikurangi)
 │   ├── mak.ts              # tipe & penyusun data MAK / POK Detail
 │   ├── faDetail.ts         # pembaca file FA Detail (.xlsx) SAKTI di browser + validasi
 │   ├── unduhRekap.ts       # saringan & susunan rekap Excel Belanja, Pencairan, Pengesahan

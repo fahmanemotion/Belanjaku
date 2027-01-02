@@ -10,6 +10,7 @@ import Icon from "./Icon";
 import Logo, { Wordmark } from "./Logo";
 import PelabuhanSenja, { OmbakKaki } from "./PelabuhanSenja";
 import { tahunBerjalan } from "@/lib/data";
+import { jalankanLaut } from "@/lib/lautInteraktif";
 import { MENIT_DIAM } from "@/lib/sesiDiam";
 import { useStore } from "./StoreProvider";
 
@@ -37,7 +38,13 @@ export default function Login() {
   const emailRef = useRef<HTMLInputElement>(null);
   const sandiRef = useRef<HTMLInputElement>(null);
 
+  const latarRef = useRef<HTMLCanvasElement>(null);
+  const isiRef = useRef<HTMLElement>(null);
+  const kartuRef = useRef<HTMLDivElement>(null);
+
   useEffect(() => emailRef.current?.focus(), []);
+  // latar laut di belakang form: mengikuti kursor & ketukan
+  useEffect(() => (latarRef.current && isiRef.current && kartuRef.current ? jalankanLaut(latarRef.current, isiRef.current, kartuRef.current) : undefined), []);
 
   /** Tampilkan pesannya di bawah kolom yang keliru dan pindahkan kursor ke sana */
   const tolak = (g: Galat) => {
@@ -88,8 +95,9 @@ export default function Login() {
         <p className="login-kaki">Politeknik Ilmu Pelayaran Makassar · Tahun Anggaran {tahunBerjalan()}</p>
       </aside>
 
-      <main className="login-isi">
-        <div className="login-kartu">
+      <main className="login-isi" ref={isiRef}>
+        <canvas className="login-latar" ref={latarRef} aria-hidden="true" />
+        <div className="login-kartu" ref={kartuRef}>
           <div className="login-logo login-logo-hp">
             <Logo size={40} />
             <span>

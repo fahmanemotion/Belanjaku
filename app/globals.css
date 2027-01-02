@@ -685,8 +685,13 @@ button.me:hover, button.me.buka { box-shadow: 0 0 0 2px color-mix(in srgb, var(-
   .laut *, .laut-kaki *, .login-hero, .login-kartu { animation: none !important; }
 }
 
-.login-isi { display: grid; place-items: center; padding: clamp(20px, 4vw, 48px); }
-.login-kartu { width: min(470px, 100%); display: grid; gap: 22px; }
+/* latar laut interaktif (lib/lautInteraktif.ts); cahaya hangatnya sambungan matahari di panel kiri */
+.login-isi {
+  position: relative; overflow: hidden; display: grid; place-items: center; padding: clamp(20px, 4vw, 48px);
+  background: radial-gradient(95% 80% at 0% 74%, color-mix(in srgb, var(--accent) 13%, transparent), transparent 72%);
+}
+.login-latar { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.login-kartu { position: relative; z-index: 1; width: min(470px, 100%); display: grid; gap: 22px; }
 .login-logo-hp { display: none; }
 .login-form { background: var(--panel); border-radius: var(--r); padding: 28px; box-shadow: var(--shadow), 0 24px 60px -36px rgba(0, 0, 0, 0.3); display: grid; gap: 14px; }
 .login-form h2 { margin: 0; font-family: var(--f-display); font-size: 30px; letter-spacing: -0.035em; }
@@ -1179,8 +1184,7 @@ button.doc-chip:hover { background: color-mix(in srgb, var(--accent) 10%, var(--
   .login-logo-hp { display: flex; justify-content: center; }
   .login-logo-hp small { color: var(--muted); }
   /* pemandangan tidak tampil: gelombang tipis di dasar halaman */
-  .login-isi { position: relative; overflow: hidden; padding-bottom: 130px; }
-  .login-kartu { position: relative; z-index: 1; }
+  .login-isi { padding-bottom: 130px; background: radial-gradient(90% 46% at 50% 100%, color-mix(in srgb, var(--accent) 13%, transparent), transparent 76%); }
   .laut-kaki { display: block; position: absolute; inset: auto 0 0; height: 96px; overflow: hidden; pointer-events: none; }
   .laut-kaki svg { position: absolute; }
   .laut-ombak.k1 { height: 100%; color: color-mix(in srgb, var(--accent) 22%, transparent); animation-duration: 24s; }
