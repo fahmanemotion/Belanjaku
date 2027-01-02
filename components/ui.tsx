@@ -674,6 +674,7 @@ export function PilihCombo<T extends string>({
   title,
   disabled,
   pas,
+  ulang = false,
 }: {
   label: string;
   value: T;
@@ -686,14 +687,15 @@ export function PilihCombo<T extends string>({
   disabled?: boolean;
   /** lebar kotak mengikuti pilihan yang sedang tampil, bukan pilihan terpanjang (tahun & bulan di judul halaman, judul tabel Dashboard) */
   pas?: boolean;
+  /** pilihan yang sudah terpilih bisa diklik lagi, mis. "Pilih tanggal sendiri…" untuk mengganti tanggalnya */
+  ulang?: boolean;
 }) {
   const terpilih = opsi.find((o) => o.value === value);
-  // nilai yang tidak ada di daftar tampil apa adanya di kotaknya (mis. rentang tanggal sendiri)
-  const ukur = (pas && (terpilih?.tampil ?? terpilih?.label ?? value)) || opsi.reduce((a, o) => (o.label.length > a.length ? o.label : a), "");
+  const ukur = (pas && (terpilih?.tampil ?? terpilih?.label)) || opsi.reduce((a, o) => (o.label.length > a.length ? o.label : a), "");
   return (
     <span className={`sel sel-combo ${kelas}`} data-ukur={ukur} title={title}>
       {ikon}
-      <Combobox label={label} value={value} onChange={(v) => v !== value && onChange(v as T)} opsi={opsi} disabled={disabled} tanpaPapanKetik={opsi.length <= 12} />
+      <Combobox label={label} value={value} onChange={(v) => (ulang || v !== value) && onChange(v as T)} opsi={opsi} disabled={disabled} tanpaPapanKetik={opsi.length <= 12} />
     </span>
   );
 }

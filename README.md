@@ -736,8 +736,8 @@ ditambah tahun lain yang punya data. Di Dashboard berlaku untuk kartu Pagu Belan
 Belanja (menurut tanggal dokumen), dan POK Detail. Pagu diambil dari FA Detail aktif tahun itu (`pok_aktif(p_tahun)`); bila FA Detail
 tahun itu belum diunggah, kartu menampilkan "FA Detail TA … belum diunggah". Pilihan tahun selain tahun berjalan disorot oranye.
 
-**Rentang tanggal** (v161, `components/PilihRentang.tsx`, `lib/rentang.ts`): pilihan cepat (hari ini, 7 hari terakhir, bulan, triwulan) atau tanggal
-sendiri di tahun anggaran itu. Berlaku untuk kartu Belanja BLU/RM, Kegiatan Belanja & Kegiatan Unit, menurut tanggal Nota Dinas (Kwitansi/SPK) atau
+**Rentang tanggal** (v161, `components/PilihRentang.tsx`, `lib/rentang.ts`): **Semua tanggal** atau **Pilih tanggal sendiri…** (v162: hanya dua
+pilihan) di tahun anggaran itu. Berlaku untuk kartu Belanja BLU/RM, Kegiatan Belanja & Kegiatan Unit, menurut tanggal Nota Dinas (Kwitansi/SPK) atau
 tanggal dokumen (lainnya), sama dengan rekap Download menu Belanja. Disaring di browser dari data yang sudah dimuat, tanpa kueri baru.
 Kartu Pagu Belanja menambahkan **realisasi dalam rentang**: FA Detail terakhir yang diunggah di rentang itu dikurangi yang terakhir sebelum rentangnya.
 Tanggalnya tanggal unggah (paling lambat akhir bulan periodenya), jadi ketelitiannya mengikuti seberapa sering FA Detail diunggah. Karena unggahan
@@ -888,7 +888,7 @@ belanjaku-pip/
 │   ├── db.ts               # pemuat data & pemetaan baris database → tipe aplikasi
 │   ├── akses.ts            # HAK AKSES per peran (modul & izin)
 │   ├── lautInteraktif.ts   # latar laut interaktif di belakang form masuk: ombak mengikuti kursor, riak saat diklik, kapal kecil (canvas; diam bila gerakan dikurangi)
-│   ├── rentang.ts          # aturan rentang tanggal: pilihan cepat, teksnya, dan saringan kegiatan
+│   ├── rentang.ts          # aturan rentang tanggal: pilihannya, teksnya, dan saringan kegiatan
 │   ├── mak.ts              # tipe & penyusun data MAK / POK Detail
 │   ├── faDetail.ts         # pembaca file FA Detail (.xlsx) SAKTI di browser + validasi
 │   ├── unduhRekap.ts       # saringan & susunan rekap Excel Belanja, Pencairan, Pengesahan

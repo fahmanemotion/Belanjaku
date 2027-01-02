@@ -1,38 +1,35 @@
 "use client";
 
 /**
- * Filter rentang tanggal Dashboard: pilihan cepat (hari ini, 7 hari terakhir, bulan, triwulan) atau tanggal sendiri lewat jendela kecil.
+ * Filter rentang tanggal Dashboard: semua tanggal, atau tanggal sendiri lewat jendela kecil.
  * Aturan tanggalnya di lib/rentang.ts.
  */
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { Field, Modal, PilihCombo } from "@/components/ui";
 import { hariIni } from "@/lib/format";
-import { SEMUA_TANGGAL, opsiRentang, pilihanSendiri, rentangPilihan, teksRentang, type PilihanRentang, type Rentang } from "@/lib/rentang";
+import { SEMUA_TANGGAL, pilihanSendiri, rentangPilihan, teksRentang, type PilihanRentang, type Rentang } from "@/lib/rentang";
 
 const SENDIRI = "sendiri";
 
 export default function PilihRentang({ tahun, pilihan, onGanti }: { tahun: number; pilihan: PilihanRentang; onGanti: (p: PilihanRentang) => void }) {
   const [buka, setBuka] = useState(false);
   const kini = hariIni();
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- `kini`: pilihan "Hari ini" ikut berganti bila halaman terbuka melewati tengah malam
-  const cepat = useMemo(() => opsiRentang(tahun), [tahun, kini]);
   const aktif = rentangPilihan(pilihan, tahun);
-  const adaDiDaftar = cepat.some((o) => o.value === pilihan);
+  const teks = aktif ? teksRentang(aktif) : undefined;
 
   return (
     <>
       <PilihCombo<string>
         label="Rentang tanggal"
         pas
+        ulang
         title="Rentang tanggal kegiatan dan realisasi FA Detail"
         kelas={`sel-bulan sel-bulan-saja sel-rentang ${aktif ? "aktif" : ""}`}
-        // tanggal sendiri tidak ada di daftar: yang tampil di kotak langsung tanggalnya
-        value={!aktif ? SEMUA_TANGGAL : adaDiDaftar ? pilihan : teksRentang(aktif)}
+        value={aktif ? SENDIRI : SEMUA_TANGGAL}
         onChange={(v) => (v === SENDIRI ? setBuka(true) : onGanti(v))}
         opsi={[
           { value: SEMUA_TANGGAL, label: "Semua tanggal" },
-          { value: SENDIRI, label: "Pilih tanggal sendiri…", info: aktif && !adaDiDaftar ? teksRentang(aktif) : undefined },
-          ...cepat.map((o) => ({ value: o.value, label: o.label, grup: o.grup, tampil: teksRentang(o) })),
+          { value: SENDIRI, label: "Pilih tanggal sendiri…", info: teks, tampil: teks },
         ]}
       />
       {buka && (

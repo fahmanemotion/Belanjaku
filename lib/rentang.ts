@@ -4,10 +4,9 @@
  *    dan hasilnya hanya daftar rujukan ke kegiatan yang sama, bukan salinannya.
  *  - Tanggalnya sama dengan rekap Download menu Belanja: tanggal Nota Dinas untuk Kwitansi/SPK, tanggal dokumen untuk honor, gaji, invoice, dst.
  *  - Realisasi FA Detail per rentang dihitung database (realisasi_rentang) dari catatan hariannya.
- * Pilihannya satu teks tanpa tahun, jadi ikut berpindah saat tahun anggaran diganti.
+ * Pilihannya "semua" atau tanggal sendiri, disimpan tanpa tahun, jadi ikut berpindah saat tahun anggaran diganti.
  */
-import { BULAN_12, NAMA_BULAN, tahunBerjalan } from "./data";
-import { hariIni } from "./format";
+import { BULAN_12, NAMA_BULAN } from "./data";
 import type { Kegiatan, Paket } from "./types";
 
 export interface Rentang {
@@ -18,7 +17,7 @@ export interface Rentang {
 const dua = (n: number) => String(n).padStart(2, "0");
 const akhirBulan = (tahun: number, bulan: number) => `${tahun}-${dua(bulan)}-${dua(new Date(Date.UTC(tahun, bulan, 0)).getUTCDate())}`;
 
-/** Semua tanggal, 12 bulan, dan 4 triwulan tahun anggaran itu (juga pilihan Periode di jendela Download) */
+/** Pilihan Periode di jendela Download: semua tanggal, 12 bulan, dan 4 triwulan tahun anggaran itu */
 export function opsiPeriode(tahun: number): { value: string; label: string; grup?: string; dari: string; sampai: string }[] {
   return [
     { value: "semua", label: "Semua tanggal", dari: "", sampai: "" },
@@ -27,31 +26,13 @@ export function opsiPeriode(tahun: number): { value: string; label: string; grup
   ];
 }
 
-/** "semua", kode pilihan cepat, atau tanggal sendiri "01-04~01-08" */
+/** Filter Dashboard: "semua" atau tanggal sendiri "01-04~01-08" */
 export type PilihanRentang = string;
 export const SEMUA_TANGGAL: PilihanRentang = "semua";
 export const pilihanSendiri = (r: Rentang): PilihanRentang => `${r.dari.slice(5)}~${r.sampai.slice(5)}`;
 
-/** pilihan yang mengikuti hari ini; hanya ada di tahun berjalan */
-function opsiTerbaru(tahun: number): ReturnType<typeof opsiPeriode> {
-  if (tahun !== tahunBerjalan()) return [];
-  const kini = hariIni();
-  const [y, b, h] = kini.split("-").map(Number);
-  const pekan = new Date(Date.UTC(y, b - 1, h - 6)).toISOString().slice(0, 10);
-  const awalTahun = `${tahun}-01-01`;
-  return [
-    { value: "hari", label: "Hari ini", dari: kini, sampai: kini },
-    { value: "pekan", label: "7 hari terakhir", dari: pekan < awalTahun ? awalTahun : pekan, sampai: kini },
-  ];
-}
-
-/** Semua pilihan cepat selain "Semua tanggal" */
-export const opsiRentang = (tahun: number) => [...opsiTerbaru(tahun), ...opsiPeriode(tahun).filter((p) => p.dari)];
-
 /** Tanggal awal & akhir sebuah pilihan pada tahun anggaran itu; null = semua tanggal */
 export function rentangPilihan(pilihan: PilihanRentang, tahun: number): Rentang | null {
-  const cepat = opsiRentang(tahun).find((o) => o.value === pilihan);
-  if (cepat) return { dari: cepat.dari, sampai: cepat.sampai };
   const [dari, sampai] = pilihan.split("~");
   if (!sampai) return null;
   // 29 Februari di tahun yang bukan kabisat menjadi 28 Februari
