@@ -216,13 +216,18 @@ function PanelGrafik({
   daftarMak: InfoMak[];
 }) {
   const { target, boleh, tahunTerkunci } = useStore();
-  const [periode, setPeriode] = useState<Periode>("bulanan");
+  /** pilihan Bulanan/Tahunan, hanya untuk grafik Batang */
+  const [periodeBatang, setPeriodeBatang] = useState<Periode>("bulanan");
   const tahunIni = tahunBerjalan();
   const bulanIni = bulanBerjalan();
   const { hitung, tahunFa, memuat, galat } = realisasi;
   const daftarTahun = useMemo(() => tahunTersedia(target, tahunIni, tahunFa), [target, tahunIni, tahunFa]);
   const [jenis, setJenis] = useState<JenisGrafik>("batang");
   const paguPok = jumlah(daftarMak.filter((m) => danaDari(filter).includes(m.dana)).map((m) => m.pagu));
+  const bisaKurvaS = paguPok > 0 || targetBulanan(target, tahun, filter).some((v) => v > 0);
+  const kurvaS = bisaKurvaS && jenis === "garis";
+  /** Kurva S selalu per bulan; kembali ke Batang memakai pilihan sebelumnya */
+  const periode: Periode = kurvaS ? "bulanan" : periodeBatang;
 
   const data = useMemo(() => {
     const cocok = cocokDana(filter);
@@ -333,17 +338,10 @@ function PanelGrafik({
     ];
   }
 
-  const bisaKurvaS = periode === "bulanan" && data.pagu > 0;
-  const kurvaS = bisaKurvaS && jenis === "garis";
   const rentang = `${data.labels[0]}–${data.labels[data.labels.length - 1]}`;
-  const sub =
-    periode === "bulanan"
-      ? kurvaS
-        ? `Kumulatif terhadap ${paguPok ? "pagu" : "total target"} · TA ${tahun} · ${LABEL_FILTER[filter]}`
-        : `Per bulan · TA ${tahun} · ${LABEL_FILTER[filter]}`
-      : jenis === "batang"
-        ? `Per tahun anggaran ${rentang} · ${LABEL_FILTER[filter]}`
-        : `Tren tahunan ${rentang} · ${LABEL_FILTER[filter]}`;
+  const sub = `${
+    kurvaS ? `Kumulatif terhadap ${paguPok ? "pagu" : "total target"} · TA ${tahun}` : periode === "bulanan" ? `Per bulan · TA ${tahun}` : `Per tahun anggaran ${rentang}`
+  } · ${LABEL_FILTER[filter]}`;
 
   return (
     <section className="panel c-chart span2">
@@ -356,29 +354,31 @@ function PanelGrafik({
           </p>
         </div>
         <div className="chart-ctrl">
-          <div className="seg seg-sm" role="group" aria-label="Periode">
-            {(["bulanan", "tahunan"] as Periode[]).map((p) => (
-              <button key={p} type="button" className={p === periode ? "on" : ""} aria-pressed={p === periode} onClick={() => setPeriode(p)}>
-                {p === "bulanan" ? "Bulanan" : "Tahunan"}
-              </button>
-            ))}
-          </div>
+          {!kurvaS && (
+            <div className="seg seg-sm" role="group" aria-label="Periode">
+              {(["bulanan", "tahunan"] as Periode[]).map((p) => (
+                <button key={p} type="button" className={p === periode ? "on" : ""} aria-pressed={p === periode} onClick={() => setPeriodeBatang(p)}>
+                  {p === "bulanan" ? "Bulanan" : "Tahunan"}
+                </button>
+              ))}
+            </div>
+          )}
 
           <div className="seg seg-sm seg-ic" role="group" aria-label="Jenis grafik">
-            <button type="button" className={jenis === "batang" ? "on" : ""} aria-pressed={jenis === "batang"} onClick={() => setJenis("batang")}>
+            <button type="button" className={kurvaS ? "" : "on"} aria-pressed={!kurvaS} onClick={() => setJenis("batang")}>
               <Icon name="bars" />
               Batang
             </button>
             <button
               type="button"
-              className={jenis === "garis" ? "on" : ""}
-              aria-pressed={jenis === "garis"}
+              className={kurvaS ? "on" : ""}
+              aria-pressed={kurvaS}
               onClick={() => setJenis("garis")}
-              disabled={periode === "bulanan" && !bisaKurvaS}
-              title={periode === "bulanan" && !bisaKurvaS ? "Kurva S butuh target atau pagu" : undefined}
+              disabled={!bisaKurvaS}
+              title={!bisaKurvaS ? "Kurva S butuh target atau pagu" : undefined}
             >
               <Icon name="curve" />
-              {periode === "bulanan" ? "Kurva S" : "Garis"}
+              Kurva S
             </button>
           </div>
         </div>
@@ -417,13 +417,12 @@ function PanelGrafik({
 
       <div className="chart-box">
         <GrafikTargetRealisasi
-          key={`${periode}-${jenis}-${kurvaS}`}
+          key={`${periode}-${kurvaS}`}
           labels={data.labels}
           labelPanjang={data.labelPanjang}
           target={data.target}
           realisasi={data.realisasi}
-          jenis={kurvaS || periode === "tahunan" ? jenis : "batang"}
-          kumulatif={kurvaS}
+          jenis={kurvaS ? "garis" : "batang"}
           pagu={data.pagu || 1}
           sorot={data.sorot}
           targetJalan={data.targetJalan}

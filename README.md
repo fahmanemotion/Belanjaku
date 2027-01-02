@@ -751,9 +751,10 @@ tahun itu belum diunggah, kartu menampilkan "FA Detail TA … belum diunggah". P
   Realisasi FA Detail bersifat kumulatif, jadi nilai per bulan = selisih antarperiode yang diunggah (RPC `realisasi_fa_detail`,
   `lib/target.ts`). Unggah FA Detail setiap bulan: bulan yang terlewat digabung ke bulan berikutnya dan deviasinya tidak dihitung.
   **Deviasi Hal. III DIPA** = rata-rata selisih mutlak realisasi terhadap target tiap bulan; sejak v142 bulan berjalan langsung ikut dihitung (tidak
-  menunggu tutup buku). Di tampilan Tahunan, tahun berjalan dibandingkan dengan target s.d. bulan yang sudah ada realisasinya.
+  menunggu tutup buku). Di grafik Batang Tahunan, tahun berjalan dibandingkan dengan target s.d. bulan yang sudah ada realisasinya.
   Warna angka capaian & deviasi (sejak v143, `nadaDeviasi`): **merah** realisasi kurang dari target lebih dari 5%, **hijau** dalam batas 5%,
   **kuning** melebihi target lebih dari 5%. Kurva S menggambar persen terhadap pagu, tetapi angka deviasinya juga terhadap target (kumulatif).
+  Kurva S selalu per bulan; pilihan Bulanan/Tahunan hanya muncul di grafik Batang (sejak v160).
   Target per Jenis Belanja (sejak v144): baris atas realisasi / target Januari s.d. bulan terpilih (persen & warnanya di label), baris bawah
   seluruh realisasi tahun itu / target setahun (s.d. Des).
 - **Aturan RPD (rencana penarikan dana)**: target TA *n* baru bisa diisi (sel tabel, Draft/Upload Excel, Simpan) setelah **FA Detail TA *n*

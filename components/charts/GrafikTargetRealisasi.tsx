@@ -3,9 +3,8 @@
 /**
  * Grafik Target vs Realisasi
  * - jenis "batang": dua batang per periode (Target | Realisasi) + label deviasi di atasnya
- * - jenis "garis" + kumulatif: Kurva S (persen kumulatif terhadap pagu) dengan area deviasi diarsir
+ * - jenis "garis": Kurva S (persen kumulatif terhadap pagu) dengan area deviasi diarsir
  * Target yang belum diisi tidak digambar dan deviasinya tidak dihitung.
- * - jenis "garis" tanpa kumulatif: tren nilai per periode (dipakai untuk tampilan tahunan)
  * Lebar gambar mengikuti wadahnya, jadi teks tetap terbaca di HP maupun monitor besar.
  */
 import { useEffect, useRef, useState } from "react";
@@ -21,7 +20,6 @@ interface Props {
   target: number[];
   realisasi: (number | null)[];
   jenis: JenisGrafik;
-  kumulatif: boolean;
   pagu: number;
   /** indeks periode berjalan */
   sorot?: number;
@@ -68,7 +66,7 @@ function batang(x: number, y: number, w: number, h: number, r: number) {
 
 const tanda = (v: number) => (v > 0 ? "+" : v < 0 ? "−" : "");
 
-export default function GrafikTargetRealisasi({ labels, labelPanjang, target, realisasi, jenis, kumulatif, pagu, sorot, targetJalan, gabung, ariaLabel }: Props) {
+export default function GrafikTargetRealisasi({ labels, labelPanjang, target, realisasi, jenis, pagu, sorot, targetJalan, gabung, ariaLabel }: Props) {
   const [ref, ukuran] = useUkuran({ w: 760, h: 0 });
   const [hover, setHover] = useState<number | null>(null);
 
@@ -89,7 +87,7 @@ export default function GrafikTargetRealisasi({ labels, labelPanjang, target, re
   const tgtKum = kumul(target);
   const realKum = kumul(realisasi.slice(0, nReal).map((r) => r ?? 0));
 
-  const modeKurvaS = jenis === "garis" && kumulatif;
+  const modeKurvaS = jenis === "garis";
   const adaTarget = target.some((v) => v > 0);
   /** patokan deviasi satu periode */
   const patokan = (i: number) => (targetJalan?.i === i ? targetJalan.nilai : target[i]);
@@ -180,7 +178,7 @@ export default function GrafikTargetRealisasi({ labels, labelPanjang, target, re
             );
           })
         ) : (
-          /* ================= GARIS / KURVA S ================= */
+          /* ================= KURVA S ================= */
           <>
             {iReal.length > 0 && adaTarget && (
               <polygon
@@ -226,7 +224,7 @@ export default function GrafikTargetRealisasi({ labels, labelPanjang, target, re
             ))}
 
             {/* penanda deviasi (tanpa target: persen realisasi) pada titik realisasi terakhir */}
-            {nReal > 0 && (adaTarget || modeKurvaS) && (() => {
+            {nReal > 0 && (() => {
               const k = nReal - 1;
               const yr = y(rV[k]);
               const yt = y(tV[k]);
@@ -236,7 +234,7 @@ export default function GrafikTargetRealisasi({ labels, labelPanjang, target, re
               // titiknya berdekatan (deviasi kecil): angkanya di atas kedua titik, di kiri bila muat, supaya tidak menimpa garis target yang naik
               const dekat = adaTarget && Math.abs(yr - yt) < 24;
               const kanan = dekat ? cx(k) < L + 120 : cx(k) < W - 150;
-              const teks = dev === null ? `Realisasi ${desimal(rV[k])}%` : `${modeKurvaS ? "Deviasi " : ""}${tanda(dev)}${desimal(Math.abs(dev))}%`;
+              const teks = dev === null ? `Realisasi ${desimal(rV[k])}%` : `Deviasi ${tanda(dev)}${desimal(Math.abs(dev))}%`;
               return (
                 <g>
                   {adaTarget && <line x1={cx(k)} x2={cx(k)} y1={yr} y2={yt} style={{ stroke: warna }} strokeWidth={1.5} strokeDasharray="3 3" />}
