@@ -165,6 +165,8 @@ kegiatannya lalu berjalan lagi dari tahap yang sudah terbuka. Fungsi database: `
   Riwayat tampil sebagai **tabel per tanggal** (Jam · Operator · Aktivitas · Dokumen · Modul · Rincian); kolom Rincian meringkas
   perubahan (Sebelum → Sesudah) dan catatan, tombol panah membuka tabel perubahan lengkap ("Buka semua rincian" untuk semua baris).
   Di HP tiap aktivitas tampil sebagai kartu.
+  Sejak v156 saringan, pencarian, dan jumlahnya dikerjakan database atas **semua** catatan; aplikasi hanya mengunduh 25 baris halaman yang dibuka,
+  dan hanya menu Aktivitas yang sedang terbuka yang memantau aktivitas baru. Ekspor CSV mengambil semua catatan yang cocok. Riwayat tidak pernah dihapus.
 
 ### Menu Kwitansi: alur dokumen
 
@@ -574,6 +576,8 @@ barunya di-push:
 - `20261231210000_honor_narsum.sql` (v135): jenis dokumen **Honor Narsum** (hanya narasumber; Honorarium hanya pegawai) dan `pengajuan.unit` boleh kosong
   untuk Honor Narsum & Invoice. Data yang sudah ada tidak diubah. Aman dijalankan ulang; jalankan sebelum menerbitkan versinya.
 - `20270102090000_validator_ke_pengesahan.sql` (v152): izin `dokumen.validasi` untuk **Operator Pengesahan**; peran Validator Dokumen (v130) dihapus.
+- `20270102140000_aktivitas_per_halaman.sql` (v156): dua fungsi baca, `cari_aktivitas` (saringan + satu halaman) dan `ringkasan_aktivitas` (kartu & daftar
+  pelaku); keduanya mengikuti aturan akses tabel `aktivitas`. Tidak menyentuh data. Aman dijalankan ulang; jalankan sebelum menerbitkan versinya.
 - `20261230260000_jenis_pekerjaan_spk.sql` (v104): `simpan_nota_dinas_kontrak` menerima `jnsPkr` (BRG / KONST). Jalankan sebelum menerbitkan versinya.
   Aman dijalankan ulang; paket yang sudah ada tidak berubah.
 

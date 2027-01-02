@@ -8,7 +8,7 @@ import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
 import { labelJenisAkun, statusBelanja } from "./data";
 import type { DataPok } from "./mak";
 import type { AturanPajakTahun, PajakBelanja, Pph21Dokumen } from "./pajak";
-import type { Aktivitas, BlokirManual, DataKontrak, ItemPaket, JenisPencairan, Kegiatan, Paket, PengaturanDokumen, Pengguna, Peran, RefPenerima, Referensi, Rekap, RekapPajak, StatusBelanja, SumberDana, TargetPenarikan } from "./types";
+import type { BlokirManual, DataKontrak, ItemPaket, JenisPencairan, Kegiatan, Paket, PengaturanDokumen, Pengguna, Peran, RefPenerima, Referensi, Rekap, RekapPajak, StatusBelanja, SumberDana, TargetPenarikan } from "./types";
 
 /* ---------- Galat ---------- */
 type Galat = Pick<PostgrestError, "message"> & { code?: string };
@@ -168,32 +168,6 @@ export const kePengguna = (r: BarisPengguna): Pengguna => ({
   skTanggal: r.sk_tanggal ?? undefined,
 });
 
-interface BarisAktivitas {
-  id: number | string;
-  waktu: string;
-  oleh: string;
-  jenis: Aktivitas["jenis"];
-  modul: Aktivitas["modul"];
-  aksi: string;
-  objek_id: string | null;
-  objek_label: string | null;
-  perubahan: Aktivitas["perubahan"] | null;
-  catatan: string | null;
-}
-
-export const keAktivitas = (r: BarisAktivitas): Aktivitas => ({
-  id: String(r.id),
-  waktu: waktuLokal(r.waktu),
-  oleh: r.oleh,
-  jenis: r.jenis,
-  modul: r.modul,
-  aksi: r.aksi,
-  objekId: r.objek_id ?? undefined,
-  objekLabel: r.objek_label ?? undefined,
-  perubahan: r.perubahan ?? undefined,
-  catatan: r.catatan ?? undefined,
-});
-
 /* ---------- Pemuat data ---------- */
 export async function muatKegiatan(sb: SupabaseClient): Promise<Kegiatan[]> {
   const baris = await ambilSemua<BarisVPengajuan>((dari, sampai) =>
@@ -332,18 +306,6 @@ export async function muatPajak(sb: SupabaseClient): Promise<{ belanja: PajakBel
     aturan: (aturan.data ?? []) as AturanPajakTahun[],
     pph21: (pph21.data ?? []) as Pph21Dokumen[],
   };
-}
-
-/** 1.000 aktivitas terbaru; riwayat lengkap satu dokumen lewat jejakDokumen() */
-export async function muatAktivitas(sb: SupabaseClient): Promise<Aktivitas[]> {
-  const { data, error } = await sb
-    .from("aktivitas")
-    .select("id, waktu, oleh, jenis, modul, aksi, objek_id, objek_label, perubahan, catatan")
-    .order("waktu", { ascending: false })
-    .order("id", { ascending: false })
-    .limit(1000);
-  if (error) throw error;
-  return (data as BarisAktivitas[]).map(keAktivitas);
 }
 
 /** FA Detail aktif: tahun terbaru, atau tahun anggaran tertentu (null bila belum diunggah) */

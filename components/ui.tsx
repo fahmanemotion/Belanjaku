@@ -724,6 +724,14 @@ export const BARIS_PER_HALAMAN = 25;
  * Pasang `ref` di panel tabel agar layar kembali ke judul tabel saat pindah halaman.
  */
 export function useHalaman<T>(baris: T[], kunci = "") {
+  const hal = useNomorHalaman(baris.length, kunci);
+  const { halaman, ukuran } = hal;
+  const tampil = useMemo(() => baris.slice((halaman - 1) * ukuran, halaman * ukuran), [baris, halaman, ukuran]);
+  return { ...hal, tampil };
+}
+
+/** Nomor halaman saja, untuk tabel yang barisnya dikirim database per halaman (Riwayat Aktivitas); `total` = jumlah seluruh baris */
+export function useNomorHalaman(total: number, kunci = "") {
   const ukuran = BARIS_PER_HALAMAN;
   const [halaman, setHalaman] = useState(1);
   const [kunciLama, setKunciLama] = useState(kunci);
@@ -732,9 +740,8 @@ export function useHalaman<T>(baris: T[], kunci = "") {
     setHalaman(1);
   }
   const ref = useRef<HTMLElement>(null);
-  const jumlahHalaman = Math.max(1, Math.ceil(baris.length / ukuran));
+  const jumlahHalaman = Math.max(1, Math.ceil(total / ukuran));
   const aktif = Math.min(halaman, jumlahHalaman);
-  const tampil = useMemo(() => baris.slice((aktif - 1) * ukuran, aktif * ukuran), [baris, aktif, ukuran]);
   const pindah = (h: number) => {
     setHalaman(Math.min(Math.max(1, h), jumlahHalaman));
     const el = ref.current;
@@ -745,7 +752,7 @@ export function useHalaman<T>(baris: T[], kunci = "") {
       el.scrollIntoView({ behavior: halus ? "smooth" : "auto", block: "start" });
     }
   };
-  return { halaman: aktif, jumlahHalaman, tampil, ukuran, ref, pindah, awal: () => setHalaman(1) };
+  return { halaman: aktif, jumlahHalaman, ukuran, ref, pindah, awal: () => setHalaman(1) };
 }
 
 /** Nomor halaman yang ditampilkan, mis. 1 … 4 5 6 … 39 (0 = elipsis) */

@@ -20,7 +20,6 @@ import { adalahHonor, adalahLangsung, danaPeran, tahunBerjalan, type Dana } from
 import {
   kePengaturan,
   kePengguna,
-  muatAktivitas,
   muatIzin,
   muatKegiatan,
   keBarisBelanja,
@@ -52,6 +51,9 @@ import { lamaDiam, pencatatKeluar, sudahHabis, tandaiAktif } from "@/lib/sesiDia
 import { supabase, supabaseTerkonfigurasi } from "@/lib/supabase";
 import type {
   Aktivitas,
+  HalamanAktivitas,
+  RingkasanAktivitas,
+  SaringAktivitas,
   AnggaranMak,
   DataPenyedia,
   ItemPaket,
@@ -186,7 +188,6 @@ interface StoreValue {
   /** semua profil, termasuk yang sudah dihapus (untuk nama di riwayat) */
   pengguna: Pengguna[];
   referensi: Referensi;
-  aktivitas: Aktivitas[];
   /** paket pengadaan (alur Kwitansi & Kontrak), terbaru di atas */
   paket: Paket[];
   /** target penarikan dana (Halaman III DIPA) semua tahun */
@@ -248,6 +249,13 @@ interface StoreValue {
 
   /* Riwayat aktivitas */
   catatCetak: (k: Kegiatan) => void;
+  /** naik setiap ada aktivitas baru. Catatannya tidak diunduh ke semua pengguna: menu Aktivitas membaca sendiri halaman yang dibuka (v156) */
+  versiAktivitas: number;
+  /** satu halaman aktivitas yang cocok, disaring database dari semua catatan; null = gagal (pesannya sudah tampil) */
+  cariAktivitas: (saring: SaringAktivitas, halaman: number, ukuran: number) => Promise<HalamanAktivitas | null>;
+  ringkasanAktivitas: (hari: string) => Promise<RingkasanAktivitas | null>;
+  /** selama menu Aktivitas terbuka: versiAktivitas ikut naik saat pengguna lain mencatat sesuatu. Mengembalikan fungsi berhenti */
+  pantauAktivitas: () => () => void;
   /** riwayat lengkap satu dokumen langsung dari database */
   jejakDokumen: (id: string) => Promise<Aktivitas[]>;
   /** penerima satu dokumen honorarium, gaji, remunerasi & perjadin; null = gagal dimuat */
@@ -413,7 +421,7 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
   const [rekap, setRekap] = useState<Rekap[]>([]);
   const [pengguna, setPengguna] = useState<Pengguna[]>([]);
   const [referensi, setReferensi] = useState<Referensi>(REFERENSI_KOSONG);
-  const [aktivitas, setAktivitas] = useState<Aktivitas[]>([]);
+  const [versiAktivitas, setVersiAktivitas] = useState(0);
   const [paket, setPaket] = useState<Paket[]>([]);
   const [barisBelanja, setBarisBelanja] = useState<BarisBelanja[]>([]);
   const [target, setTarget] = useState<TargetPenarikan[]>([]);
@@ -497,7 +505,6 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
     setRekap([]);
     setPengguna([]);
     setReferensi(REFERENSI_KOSONG);
-    setAktivitas([]);
     setPaket([]);
     setBarisBelanja([]);
     setTarget([]);
@@ -534,7 +541,8 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
         } else if (saya) setProfil(saya);
       },
       referensi: async () => setReferensi(await muatReferensi(sb())),
-      aktivitas: async () => setAktivitas(await muatAktivitas(sb())),
+      // hanya memberi tahu menu Aktivitas; yang tidak membukanya tidak mengunduh apa pun
+      aktivitas: async () => setVersiAktivitas((v) => v + 1),
       paket: async () => setPaket(await muatPaket(sb())),
       baris: async () => setBarisBelanja(await muatBarisBelanja(sb())),
       pok: async () => setDataPokFa(await muatPok(sb())),
@@ -680,7 +688,6 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
         jadwal("kegiatan");
         jadwal("rekap");
       })
-      .on("postgres_changes", { event: "INSERT", schema: "public", table: "aktivitas" }, () => jadwal("aktivitas"))
       .on("postgres_changes", { event: "*", schema: "public", table: "pengguna" }, () => jadwal("pengguna"))
       .on("postgres_changes", { event: "*", schema: "public", table: "unit_kerja" }, () => jadwal("referensi"))
       .on("postgres_changes", { event: "*", schema: "public", table: "penyedia" }, () => jadwal("referensi"))
@@ -795,7 +802,7 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
   };
   const tambahLog = (baru?: Aktivitas[]) => {
     if (!baru?.length) return;
-    setAktivitas((prev) => [...baru, ...prev.filter((a) => !baru.some((b) => b.id === a.id))]);
+    setVersiAktivitas((v) => v + 1);
   };
   const pasangKegiatan = (k: Kegiatan) =>
     setKegiatan((prev) => {
@@ -817,6 +824,25 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
     const r = await rpc<PenerimaDokumen[]>("penerima_dokumen", { p_id: id });
     return r && r.map((x) => ({ ...x, nilai: x.nilai === undefined ? undefined : Number(x.nilai) }));
   };
+  const cariAktivitas: StoreValue["cariAktivitas"] = (saring, halaman, ukuran) => rpc<HalamanAktivitas>("cari_aktivitas", { p_filter: saring, p_halaman: halaman, p_ukuran: ukuran });
+  const ringkasanAktivitas: StoreValue["ringkasanAktivitas"] = (hari) => rpc<RingkasanAktivitas>("ringkasan_aktivitas", { p_hari: hari });
+  const urutKanal = useRef(0);
+  const pantauAktivitas = useCallback(() => {
+    const sb = supabase();
+    let tunda: ReturnType<typeof setTimeout> | undefined;
+    // nama unik: saluran lama yang belum selesai ditutup (menu dibuka lagi dengan cepat) tidak boleh dipakai ulang
+    const kanal = sb
+      .channel(`belanjaku-aktivitas-${++urutKanal.current}`)
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "aktivitas" }, () => {
+        clearTimeout(tunda);
+        tunda = setTimeout(() => setVersiAktivitas((v) => v + 1), 800);
+      })
+      .subscribe();
+    return () => {
+      clearTimeout(tunda);
+      sb.removeChannel(kanal);
+    };
+  }, []);
   const jejakDokumen: StoreValue["jejakDokumen"] = async (id) => (await rpc<Aktivitas[]>("jejak_dokumen", { p_objek_id: id })) ?? [];
 
   const namaUnit = useCallback((kode: string) => referensi.unit.find((u) => u.kode === kode)?.nama ?? kode, [referensi.unit]);
@@ -1456,7 +1482,10 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
     rekap,
     pengguna,
     referensi,
-    aktivitas,
+    versiAktivitas,
+    cariAktivitas,
+    ringkasanAktivitas,
+    pantauAktivitas,
     paket,
     target,
     simpanTarget,

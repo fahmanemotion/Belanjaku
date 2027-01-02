@@ -4,16 +4,17 @@
  * Riwayat Aktivitas — jejak audit seluruh tindakan operator, dalam bentuk tabel per tanggal.
  * Menjawab: siapa melakukan apa, kapan, pada dokumen mana, dan apa yang berubah.
  * Rincian perubahan (Sebelum → Sesudah) ringkas di kolom Rincian; tombol panah membuka tabel perubahan lengkap.
+ * Saringan, pencarian, dan jumlahnya dikerjakan database atas SEMUA catatan; yang diunduh hanya halaman yang dibuka (v156, RPC cari_aktivitas).
  * Klik nomor paket (PKT-…), nomor dokumen (BLJ-…), atau nomor rekap (CAIR-… / SAH-…) untuk "melacak" seluruh perjalanannya dari awal.
  */
-import { Fragment, useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import Icon from "@/components/Icon";
 import { useStore } from "@/components/StoreProvider";
-import { Badge, BadgeDana, PageHead, Paginasi, Saring, SearchBox, Status, TONE_BELANJA, useHalaman } from "@/components/ui";
+import { Badge, BadgeDana, PageHead, Paginasi, Saring, SearchBox, Status, TONE_BELANJA, useNomorHalaman } from "@/components/ui";
 import { JENIS_AKTIVITAS, MODUL_AKTIVITAS, labelModul } from "@/lib/data";
 import { NAMA_POSISI, namaTahap } from "@/lib/pengadaan";
-import { hariIni, inisial, jam, rupiah, selisihHari, tanggal, tanggalJam, tanggalPanjang } from "@/lib/format";
-import type { Aktivitas as TAktivitas, JenisAktivitas, ModulAktivitas } from "@/lib/types";
+import { desimal, hariIni, inisial, jam, rupiah, selisihHari, tanggal, tanggalJam, tanggalPanjang } from "@/lib/format";
+import type { Aktivitas as TAktivitas, HalamanAktivitas, JenisAktivitas, ModulAktivitas, RingkasanAktivitas, SaringAktivitas } from "@/lib/types";
 
 type FilterJenis = "Semua" | JenisAktivitas;
 type FilterModul = "Semua" | ModulAktivitas;
@@ -21,10 +22,20 @@ type FilterPeriode = "Semua" | "hari" | "7hari" | "bulan";
 
 /** jumlah kolom tabel aktivitas (untuk baris tanggal & baris rincian) */
 const KOLOM = 7;
+/** baris per permintaan saat ekspor (batas RPC cari_aktivitas) */
+const BARIS_EKSPOR = 1000;
+/** jeda mengetik sebelum database mencari */
+const JEDA_CARI = 350;
+/** tanggal ISO n hari sebelumnya */
+const mundur = (iso: string, n: number) => {
+  const [y, m, d] = iso.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d - n)).toISOString().slice(0, 10);
+};
+const tglDari = (a: TAktivitas) => a.waktu.slice(0, 10);
 const infoJenis = (j: JenisAktivitas) => JENIS_AKTIVITAS.find((x) => x.value === j)!;
 
 export default function Aktivitas() {
-  const { aktivitas, kegiatan, rekap, paket, pengguna, infoPengguna, boleh, jejakDokumen } = useStore();
+  const { versiAktivitas, cariAktivitas, ringkasanAktivitas, pantauAktivitas, kegiatan, rekap, paket, pengguna, infoPengguna, boleh, jejakDokumen } = useStore();
   // Tanpa izin "aktivitas.semua" (mis. Operator Pengadaan), database hanya mengirim aktivitas sendiri + aktivitas dokumen belanja
   const lihatSemua = boleh("aktivitas.semua");
   // "Hari ini" baru dihitung di browser agar tidak berbeda dengan hasil render server
@@ -37,8 +48,14 @@ export default function Aktivitas() {
   const [periode, setPeriode] = useState<FilterPeriode>("Semua");
   const [cari, setCari] = useState("");
   const [lacak, setLacak] = useState<string | null>(null);
-  /** riwayat lengkap dokumen yang dilacak, langsung dari database (tidak terbatas 1.000 aktivitas terbaru) */
-  const [jejak, setJejak] = useState<TAktivitas[] | null>(null);
+  /** riwayat lengkap dokumen yang dilacak, urut dari awal */
+  const [jejak, setJejak] = useState<{ id: string; isi: TAktivitas[] } | null>(null);
+  /** halaman yang tampil; tetap tampil (redup) selama halaman berikutnya dimuat */
+  const [data, setData] = useState<HalamanAktivitas | null>(null);
+  const [ringkasan, setRingkasan] = useState<RingkasanAktivitas | null>(null);
+  const [memuat, setMemuat] = useState(true);
+  const [gagal, setGagal] = useState(false);
+  const [mengekspor, setMengekspor] = useState(false);
   /** baris yang rinciannya dibuka; semuaRinci = buka semua */
   const [terbuka, setTerbuka] = useState<Set<string>>(new Set());
   const [semuaRinci, setSemuaRinci] = useState(false);
@@ -50,16 +67,34 @@ export default function Aktivitas() {
       return s;
     });
 
+  // aktivitas pengguna lain hanya dipantau selama menu ini terbuka
+  useEffect(() => pantauAktivitas(), [pantauAktivitas]);
+
   useEffect(() => {
     if (!lacak) return;
     let batal = false;
-    setJejak(null);
-    jejakDokumen(lacak).then((x) => !batal && setJejak(x));
+    jejakDokumen(lacak).then((x) => !batal && setJejak({ id: lacak, isi: x.slice().reverse() }));
     return () => {
       batal = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [lacak, aktivitas.length]);
+  }, [lacak, versiAktivitas]);
+
+  useEffect(() => {
+    if (!hari) return;
+    let batal = false;
+    ringkasanAktivitas(hari).then((x) => !batal && x && setRingkasan(x));
+    return () => {
+      batal = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hari, versiAktivitas]);
+
+  const [cariTunda, setCariTunda] = useState("");
+  useEffect(() => {
+    const t = setTimeout(() => setCariTunda(cari.trim()), cari ? JEDA_CARI : 0);
+    return () => clearTimeout(t);
+  }, [cari]);
 
   const adaFilter = operator !== "Semua" || jenis !== "Semua" || modul !== "Semua" || periode !== "Semua" || cari !== "";
   const reset = () => {
@@ -72,53 +107,60 @@ export default function Aktivitas() {
 
   /** Semua pelaku yang pernah tercatat + pengguna saat ini */
   const daftarOperator = useMemo(() => {
-    const id = Array.from(new Set([...(lihatSemua ? pengguna.map((u) => u.id) : []), ...aktivitas.map((a) => a.oleh)]));
+    const id = Array.from(new Set([...(lihatSemua ? pengguna.map((u) => u.id) : []), ...(ringkasan?.pelaku ?? [])]));
     return id.map((x) => ({ value: x, label: infoPengguna(x).nama })).sort((a, b) => a.label.localeCompare(b.label));
-  }, [pengguna, aktivitas, infoPengguna, lihatSemua]);
+  }, [pengguna, ringkasan, infoPengguna, lihatSemua]);
 
-  const masukPeriode = (a: TAktivitas) => {
-    if (periode === "Semua" || !hari) return true;
-    const t = a.waktu.slice(0, 10);
-    if (periode === "hari") return t === hari;
-    if (periode === "7hari") return selisihHari(t, hari) >= 0 && selisihHari(t, hari) <= 6;
-    return t.slice(0, 7) === hari.slice(0, 7);
-  };
-
-  const teksCari = (a: TAktivitas) =>
-    [
-      a.objekId,
-      a.objekLabel,
-      a.aksi,
-      a.catatan,
-      infoPengguna(a.oleh).nama,
-      ...(a.perubahan ?? []).flatMap((p) => [p.kolom, p.dari, p.ke]),
-    ]
-      .join(" ")
-      .toLowerCase();
-
-  const hasil = useMemo(() => {
-    if (lacak) return (jejak ?? aktivitas.filter((a) => a.objekId === lacak)).slice().reverse(); // urut dari awal
-    const q = cari.trim().toLowerCase();
-    return aktivitas.filter(
-      (a) =>
-        (operator === "Semua" || a.oleh === operator) &&
-        (jenis === "Semua" || a.jenis === jenis) &&
-        (modul === "Semua" || a.modul === modul) &&
-        masukPeriode(a) &&
-        (!q || teksCari(a).includes(q)),
-    );
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [aktivitas, jejak, lacak, operator, jenis, modul, periode, cari, hari, infoPengguna]);
+  const saring = useMemo((): SaringAktivitas => {
+    const q = cariTunda.toLowerCase();
+    return {
+      ...(operator !== "Semua" && { oleh: operator }),
+      ...(jenis !== "Semua" && { jenis }),
+      ...(modul !== "Semua" && { modul }),
+      ...(hari && periode !== "Semua" && { dari: periode === "hari" ? hari : periode === "7hari" ? mundur(hari, 6) : `${hari.slice(0, 7)}-01` }),
+      ...(hari && periode === "hari" && { sampai: hari }),
+      ...(q && { cari: q, olehCari: daftarOperator.filter((o) => o.label.toLowerCase().includes(q)).map((o) => o.value) }),
+    };
+  }, [operator, jenis, modul, periode, hari, cariTunda, daftarOperator]);
+  const kunciSaring = JSON.stringify(saring);
 
   // 25 aktivitas per halaman; saringan berubah atau mulai melacak dokumen → kembali ke halaman 1
-  const hal = useHalaman(hasil, [lacak, operator, jenis, modul, periode, cari].join("|"));
-  const tampil = hal.tampil;
+  const isiJejak = lacak && jejak?.id === lacak ? jejak.isi : null;
+  const total = lacak ? (isiJejak?.length ?? 0) : (data?.total ?? 0);
+  const hal = useNomorHalaman(total, `${lacak}|${kunciSaring}`);
+
+  /** saringan & halaman yang sedang tampil: penyegaran karena ada aktivitas baru tidak meredupkan tabel */
+  const termuat = useRef("");
+  useEffect(() => {
+    if (lacak || !hari) return;
+    const kunci = `${kunciSaring}|${hal.halaman}`;
+    let batal = false;
+    setMemuat(kunci !== termuat.current);
+    cariAktivitas(saring, hal.halaman, hal.ukuran).then((x) => {
+      if (batal) return;
+      // gagal saat menyegarkan: isi yang tampil tetap benar. Gagal saat ganti saringan / halaman: isi lama tidak boleh tertinggal
+      if (x || kunci !== termuat.current) setData(x);
+      if (x) termuat.current = kunci;
+      setGagal(!x);
+      setMemuat(false);
+    });
+    return () => {
+      batal = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [kunciSaring, hal.halaman, hal.ukuran, lacak, hari, versiAktivitas]);
+
+  const tampil = useMemo(
+    () => (lacak ? (isiJejak ?? []).slice((hal.halaman - 1) * hal.ukuran, hal.halaman * hal.ukuran) : (data?.baris ?? [])),
+    [lacak, isiJejak, data, hal.halaman, hal.ukuran],
+  );
   /** jumlah aktivitas tiap tanggal dari semua halaman (satu tanggal bisa terbagi dua halaman) */
   const perTanggal = useMemo(() => {
-    const n = new Map<string, number>();
-    for (const a of hasil) n.set(a.waktu.slice(0, 10), (n.get(a.waktu.slice(0, 10)) ?? 0) + 1);
+    if (!lacak) return data?.perTanggal ?? {};
+    const n: Record<string, number> = {};
+    for (const a of isiJejak ?? []) n[tglDari(a)] = (n[tglDari(a)] ?? 0) + 1;
     return n;
-  }, [hasil]);
+  }, [lacak, isiJejak, data]);
 
   /** Kelompokkan per tanggal (urutan tetap mengikuti hasil) */
   const kelompok = useMemo(() => {
@@ -141,13 +183,6 @@ export default function Aktivitas() {
     return tanggalPanjang(t);
   };
 
-  /* ---------- Ringkasan ---------- */
-  const hariIniSaja = hari ? aktivitas.filter((a) => a.waktu.startsWith(hari)) : [];
-  const jumlahJenis = (j: JenisAktivitas) => aktivitas.filter((a) => a.jenis === j).length;
-  const tujuhHari = (j: JenisAktivitas) =>
-    hari ? aktivitas.filter((a) => a.jenis === j && selisihHari(a.waktu, hari) >= 0 && selisihHari(a.waktu, hari) <= 6).length : 0;
-  const terlama = aktivitas.length ? aktivitas[aktivitas.length - 1].waktu : "";
-
   /* ---------- Pelacakan dokumen ---------- */
   const mulaiLacak = (id: string) => {
     setLacak(id);
@@ -156,15 +191,29 @@ export default function Aktivitas() {
   const dokLacak = lacak ? kegiatan.find((k) => k.id === lacak) : undefined;
   const rekapLacak = lacak ? rekap.find((r) => r.nomor === lacak) : undefined;
   const paketLacak = lacak ? paket.find((p) => p.id === lacak) : undefined;
-  const logLacak = lacak ? hasil : [];
+  const logLacak = isiJejak ?? [];
   const dokDihapus = lacak ? !dokLacak && logLacak.some((a) => a.jenis === "Hapus") : false;
   const rekapBatal = lacak ? !rekapLacak && logLacak.some((a) => a.aksi.startsWith("membatalkan rekap")) : false;
 
   /* ---------- Ekspor CSV (untuk arsip / pemeriksaan) ---------- */
-  const ekspor = () => {
+  const ekspor = async () => {
+    let isi = logLacak;
+    if (!lacak) {
+      // semua halaman yang cocok; id menjaga catatan tidak dobel bila ada aktivitas baru di tengah pengambilan
+      const semua = new Map<string, TAktivitas>();
+      setMengekspor(true);
+      for (let h = 1; ; h++) {
+        const x = await cariAktivitas(saring, h, BARIS_EKSPOR);
+        if (!x) return setMengekspor(false);
+        for (const a of x.baris) semua.set(a.id, a);
+        if (h * BARIS_EKSPOR >= x.total) break;
+      }
+      setMengekspor(false);
+      isi = [...semua.values()];
+    }
     const sel = (v: string | undefined) => `"${(v ?? "").replace(/"/g, '""')}"`;
     const kepala = ["Waktu", "Operator", "Peran", "Modul", "Jenis", "Aktivitas", "Dokumen", "Uraian", "Perubahan", "Catatan"];
-    const baris = hasil.map((a) => {
+    const baris = isi.map((a) => {
       const u = infoPengguna(a.oleh);
       return [
         tanggalJam(a.waktu),
@@ -196,9 +245,9 @@ export default function Aktivitas() {
         title="Riwayat Aktivitas"
         subtitle="Jejak setiap tindakan operator — siapa, kapan, dokumen apa, dan apa yang diubah — agar kesalahan mudah ditelusuri."
         actions={
-          <button type="button" className="btn soft" onClick={ekspor} disabled={hasil.length === 0}>
+          <button type="button" className="btn soft" onClick={ekspor} disabled={total === 0 || mengekspor}>
             <Icon name="download" />
-            Ekspor CSV
+            {mengekspor ? "Menyiapkan…" : "Ekspor CSV"}
           </button>
         }
       />
@@ -206,23 +255,23 @@ export default function Aktivitas() {
       <div className="stats">
         <div className="stat hot">
           <div className="lbl">Aktivitas hari ini</div>
-          <div className="big num">{hari ? hariIniSaja.length : "—"}</div>
-          <div className="note">{hari ? `${new Set(hariIniSaja.map((a) => a.oleh)).size} operator aktif` : " "}</div>
+          <div className="big num">{ringkasan ? desimal(ringkasan.hariIni, 0) : "—"}</div>
+          <div className="note">{ringkasan ? `${ringkasan.pelakuHariIni} operator aktif` : " "}</div>
         </div>
         <div className="stat">
           <div className="lbl">Dokumen diubah</div>
-          <div className="big num">{jumlahJenis("Ubah")}</div>
-          <div className="note">{tujuhHari("Ubah")} dalam 7 hari terakhir</div>
+          <div className="big num">{ringkasan ? desimal(ringkasan.ubah, 0) : "—"}</div>
+          <div className="note">{ringkasan ? `${desimal(ringkasan.ubah7Hari, 0)} dalam 7 hari terakhir` : " "}</div>
         </div>
         <div className="stat">
           <div className="lbl">Dokumen dihapus</div>
-          <div className="big num">{jumlahJenis("Hapus")}</div>
+          <div className="big num">{ringkasan ? desimal(ringkasan.hapus, 0) : "—"}</div>
           <div className="note">tercatat beserta alasannya</div>
         </div>
         <div className="stat">
           <div className="lbl">Total tercatat</div>
-          <div className="big num">{aktivitas.length}</div>
-          <div className="note">{terlama ? `sejak ${tanggal(terlama.slice(0, 10))}` : "belum ada"}</div>
+          <div className="big num">{ringkasan ? desimal(ringkasan.total, 0) : "—"}</div>
+          <div className="note">{!ringkasan ? " " : ringkasan.sejak ? `sejak ${tanggal(ringkasan.sejak)}` : "belum ada"}</div>
         </div>
       </div>
 
@@ -263,9 +312,9 @@ export default function Aktivitas() {
                     <span>dibuat oleh {infoPengguna(rekapLacak.dibuatOleh).nama}</span>
                   </>
                 ) : (
-                  <Badge tone={dokDihapus || rekapBatal ? "b" : ""}>{dokDihapus ? "Sudah dihapus" : rekapBatal ? "Rekap dibatalkan" : "Tidak ditemukan"}</Badge>
+                  isiJejak && <Badge tone={dokDihapus || rekapBatal ? "b" : ""}>{dokDihapus ? "Sudah dihapus" : rekapBatal ? "Rekap dibatalkan" : "Tidak ditemukan"}</Badge>
                 )}
-                <span>{logLacak.length} aktivitas</span>
+                <span>{isiJejak ? `${isiJejak.length} aktivitas` : "Memuat riwayatnya…"}</span>
               </div>
             </div>
             <button type="button" className="btn soft sm" onClick={() => setLacak(null)}>
@@ -278,7 +327,7 @@ export default function Aktivitas() {
             <div>
               <h3>Daftar aktivitas</h3>
               <p className="sub">
-                {hasil.length} aktivitas{adaFilter ? " sesuai saringan" : ""}
+                {data ? `${desimal(total, 0)} aktivitas${adaFilter ? " sesuai saringan" : ""}` : "Memuat aktivitas…"}
                 {lihatSemua ? "" : " · aktivitas Anda & aktivitas dokumen belanja"} · klik nomor dokumen atau rekap untuk melacak perjalanannya
               </p>
             </div>
@@ -336,9 +385,11 @@ export default function Aktivitas() {
         )}
 
         {kelompok.length === 0 ? (
-          <p className="kosong-log">Tidak ada aktivitas yang cocok dengan saringan.</p>
+          <p className="kosong-log">
+            {(lacak ? !isiJejak : memuat) ? "Memuat aktivitas…" : gagal && !lacak ? "Riwayat belum bisa dimuat. Muat ulang halaman untuk mencoba lagi." : "Tidak ada aktivitas yang cocok dengan saringan."}
+          </p>
         ) : (
-          <div className="tw stack log-tw">
+          <div className={`tw stack log-tw ${memuat && !lacak ? "log-memuat" : ""}`} aria-busy={memuat && !lacak}>
             <table className="log-tabel">
               <thead>
                 <tr>
@@ -359,7 +410,7 @@ export default function Aktivitas() {
                     <tr className="log-tgl">
                       <th colSpan={KOLOM} scope="colgroup">
                         {judulTanggal(g.tgl)}
-                        <span>{perTanggal.get(g.tgl)} aktivitas</span>
+                        <span>{desimal(perTanggal[g.tgl] ?? g.isi.length, 0)} aktivitas</span>
                       </th>
                     </tr>
                     {g.isi.map((a) => (
@@ -378,7 +429,7 @@ export default function Aktivitas() {
           </div>
         )}
 
-        <Paginasi halaman={hal.halaman} jumlahHalaman={hal.jumlahHalaman} total={hasil.length} ukuran={hal.ukuran} satuan="aktivitas" onPindah={hal.pindah} />
+        <Paginasi halaman={hal.halaman} jumlahHalaman={hal.jumlahHalaman} total={total} ukuran={hal.ukuran} satuan="aktivitas" onPindah={hal.pindah} />
       </section>
     </>
   );

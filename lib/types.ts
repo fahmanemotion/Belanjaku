@@ -188,6 +188,38 @@ export interface Aktivitas {
   catatan?: string;
 }
 
+/** Saringan Riwayat Aktivitas; yang kosong berarti semua. Dikerjakan database atas semua catatan (RPC cari_aktivitas) */
+export interface SaringAktivitas {
+  oleh?: string;
+  jenis?: JenisAktivitas;
+  modul?: ModulAktivitas;
+  /** tanggal ISO, termasuk hari itu */
+  dari?: string;
+  sampai?: string;
+  cari?: string;
+  /** id pengguna yang namanya cocok dengan `cari` */
+  olehCari?: string[];
+}
+/** Satu halaman Riwayat Aktivitas, terbaru dulu */
+export interface HalamanAktivitas {
+  baris: Aktivitas[];
+  /** jumlah seluruh catatan yang cocok */
+  total: number;
+  /** tanggal yang tampil → jumlah catatannya di semua halaman */
+  perTanggal: Record<string, number>;
+}
+export interface RingkasanAktivitas {
+  total: number;
+  sejak?: string | null;
+  hariIni: number;
+  pelakuHariIni: number;
+  ubah: number;
+  ubah7Hari: number;
+  hapus: number;
+  /** id semua pengguna yang pernah tercatat */
+  pelaku: string[];
+}
+
 export type Peran =
   | "Administrator"
   /** mengisi target penarikan dana (Hal. III DIPA) & mengunggah FA Detail SAKTI */
