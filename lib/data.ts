@@ -194,7 +194,6 @@ export const PERAN: Peran[] = [
   "Bendahara Pengeluaran Pembantu",
   "Perencanaan",
   "Operator Pengadaan",
-  "Validator Dokumen",
   "Operator Pencairan",
   "Operator Pengesahan",
   "Operator Pajak",
@@ -247,7 +246,7 @@ export function menungguDi(k: DataPosisi): "Belanja" | "Validasi" | "Pajak" | "P
 }
 /** Sudah dicairkan: punya rekap pencairan, atau belanja RM yang pajaknya sudah divalidasi (dicairkan otomatis) */
 export const sudahDicairkan = (k: DataPosisi) => ["Pengesahan", "Selesai"].includes(menungguDi(k));
-/** Keterangan selama menunggu Validator Dokumen */
+/** Keterangan selama menunggu validasi dokumen */
 export const sebutSetor = (k: Pick<Kegiatan, "setor">) => (k.setor ? "dokumen asli sudah disetor" : "dokumen asli belum disetor");
 /** Paket yang selesai divalidasi PPK & Pejabat Pengadaan masuk ke sini */
 export const TUJUAN_VALIDASI = "menu Validasi";

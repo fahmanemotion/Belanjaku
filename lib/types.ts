@@ -9,7 +9,7 @@ export type StatusBelanja = "Diperbaiki" | "Menunggu dokumen" | "Menunggu pajak"
 
 /**
  * Tahap yang dibuka satu per satu dari belakang bila ada perubahan; "Belanja" = sudah sampai awal, tinggal diperbaiki.
- * "Validasi" = validasi PPK & Pejabat Pengadaan atas paketnya; "Validasi Dokumen" = dokumen aslinya dicocokkan Validator Dokumen.
+ * "Validasi" = validasi PPK & Pejabat Pengadaan atas paketnya; "Validasi Dokumen" = dokumen aslinya dicocokkan Operator Pengesahan atau bendahara.
  */
 export type TahapAlur = "Pengesahan" | "Pencairan" | "Pajak" | "Validasi Dokumen" | "Validasi" | "Belanja";
 
@@ -59,7 +59,7 @@ export interface Kegiatan {
   /** tanggal dokumen (YYYY-MM-DD) */
   tanggal: string;
   status: StatusBelanja;
-  /** terisi setelah dokumen aslinya disetor ke keuangan (dicatat Validator Dokumen) */
+  /** terisi setelah dokumen aslinya disetor ke keuangan (dicatat pemeriksanya di menu Validasi) */
   setor?: { tanggal: string; penyetor?: string; oleh: string; pada: string };
   /** terisi setelah dokumen aslinya dinyatakan sesuai; sejak itu isinya terkunci */
   dokumen?: { oleh: string; pada: string };
@@ -194,9 +194,8 @@ export type Peran =
   | "Perencanaan"
   | "Operator Pengadaan"
   | "Operator Pencairan"
+  /** mencocokkan dokumen asli dengan data di aplikasi sebelum pajaknya dihitung (menu Validasi), dan mengesahkan */
   | "Operator Pengesahan"
-  /** mencocokkan dokumen asli dengan data di aplikasi sebelum pajaknya dihitung (menu Validasi) */
-  | "Validator Dokumen"
   /** menghitung & memvalidasi pajak kegiatan sebelum dicairkan (menu Pajak) */
   | "Operator Pajak"
   /** mencairkan & mengesahkan; Operator Pencairan / Pengesahan membantu tugasnya */

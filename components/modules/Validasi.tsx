@@ -2,11 +2,11 @@
 
 /**
  * Modul Validasi — antara Belanja dan Pajak, dua tabel per sumber dana (RM | BLU), semua jenis dokumen termasuk Perjadin.
- *  - Daftar Dokumen: kegiatan yang dokumen aslinya belum divalidasi. Validator Dokumen menekan Periksa (satu kegiatan) atau mencentang
+ *  - Daftar Dokumen: kegiatan yang dokumen aslinya belum divalidasi. Pemeriksa menekan Periksa (satu kegiatan) atau mencentang
  *    beberapa lalu Periksa Dokumen, dan menjawab dua hal: dokumen aslinya sudah disetor ke keuangan (boleh disimpan dulu), dan isinya
  *    sesuai dengan data di aplikasi. Setelah keduanya, kegiatannya maju ke Pajak; Perjadin langsung ke Pencairan.
  *  - Riwayat Validasi: yang sudah divalidasi beserta posisinya sekarang.
- * Yang tidak sesuai dikembalikan lewat pengajuan perubahan (components/Perubahan.tsx). Memeriksa hanya untuk izin dokumen.validasi (Validator Dokumen, kedua bendahara, Administrator); peran
+ * Yang tidak sesuai dikembalikan lewat pengajuan perubahan (components/Perubahan.tsx). Memeriksa hanya untuk izin dokumen.validasi (Operator Pengesahan, kedua bendahara, Administrator); peran
  * lain melihat. Validasi PPK & Pejabat Pengadaan atas paketnya tetap di menu Belanja (components/ValidasiPaket.tsx).
  */
 import { useMemo, useState } from "react";
@@ -218,7 +218,7 @@ function DaftarDokumen({ baris, barisLain, cocokCari }: Isi) {
         <Icon name="shield" />
         <span>
           Masuk sebagai <b>{penggunaAktif.nama}</b> ({penggunaAktif.peran}) ·{" "}
-          {bisa ? "Klik Periksa, cocokkan dengan dokumen aslinya, lalu validasi. Yang tidak sesuai dikembalikan dengan alasannya." : "Diperiksa Validator Dokumen atau bendahara. Anda dapat memantau dokumen mana yang belum disetor."}
+          {bisa ? "Klik Periksa, cocokkan dengan dokumen aslinya, lalu validasi. Yang tidak sesuai dikembalikan dengan alasannya." : "Diperiksa Operator Pengesahan atau bendahara. Anda dapat memantau dokumen mana yang belum disetor."}
         </span>
       </p>
       <DiTabelLain jumlah={adaFilter ? barisLain.filter(cocok).length : 0} dana={lain} satuan="kegiatan" onBuka={() => pilihDana(lain)} />

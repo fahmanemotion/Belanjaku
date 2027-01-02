@@ -68,7 +68,7 @@ export function TombolPerubahan({ k, teks = false }: { k: Kegiatan; /** tombol b
   );
 }
 
-export function FormAjukan({ k, tidakSesuai = false, onClose }: { k: Kegiatan; /** diajukan Validator Dokumen karena dokumen aslinya berbeda */ tidakSesuai?: boolean; onClose: () => void }) {
+export function FormAjukan({ k, tidakSesuai = false, onClose }: { k: Kegiatan; /** diajukan pemeriksa di menu Validasi karena dokumen aslinya berbeda */ tidakSesuai?: boolean; onClose: () => void }) {
   const { ajukanPerubahan, infoPengguna, toast } = useStore();
   const [alasan, setAlasan] = useState("");
   const tahap = tahapTerakhir(k);

@@ -12,7 +12,7 @@ export const PEMBUKA: Record<Exclude<TahapAlur, "Belanja">, { izin: Izin; oleh: 
   Pengesahan: { izin: "pengesahan.sahkan", oleh: "Operator Pengesahan atau bendahara" },
   Pencairan: { izin: "pencairan.rekap", oleh: "Operator Pencairan atau bendahara" },
   Pajak: { izin: "pajak.kelola", oleh: "Operator Pajak" },
-  "Validasi Dokumen": { izin: "dokumen.validasi", oleh: "Validator Dokumen atau bendahara" },
+  "Validasi Dokumen": { izin: "dokumen.validasi", oleh: "Operator Pengesahan atau bendahara" },
   Validasi: { izin: "pengadaan.validasi", oleh: "PPK atau Pejabat Pengadaan paketnya" },
 };
 /** Sebutan tahap di layar: dibedakan dari Validasi Dokumen (sama dengan app.nama_tahap) */

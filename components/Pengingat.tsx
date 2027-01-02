@@ -5,7 +5,7 @@
  * jadi hilang sendiri setelah dikerjakan:
  *   PPK & Pejabat Pengadaan : paket yang menunggu validasinya, dan (tanpa angka) paket yang sedang dikerjakan
  *   Operator Pengadaan      : paket yang dikembalikan untuk diperbaiki, dan baris Belanja yang menunggu HPS
- *   Validator Dokumen       : kegiatan yang dokumen aslinya belum divalidasi
+ *   Operator Pengesahan     : kegiatan yang dokumen aslinya belum divalidasi
  *   Operator Pajak          : kegiatan yang menunggu validasi pajak
  *   Perencanaan             : kegiatan yang MAK-nya belum ada di FA Detail atau pagunya kurang (Outstanding Revisi MAK)
  *   Semua petugas           : pengajuan perubahan yang tahapnya menjadi tugasnya, atau yang harus diperbaikinya
@@ -85,7 +85,7 @@ export function susunPengingat(paket: Paket[], u: Pick<Pengguna, "id" | "peran">
 /** Kegiatan yang menunggu validasi dokumen atau pajak, dan pengajuan perubahan yang menunggu pengguna ini */
 export function pengingatKegiatan(kegiatan: Kegiatan[], u: Pick<Pengguna, "id" | "peran">, bisaBuka: (k: Kegiatan) => boolean): ButirPengingat[] {
   const pajak = u.peran === "Operator Pajak" || u.peran === "Administrator";
-  const dokumen = u.peran === "Validator Dokumen" || u.peran === "Administrator";
+  const dokumen = u.peran === "Operator Pengesahan" || u.peran === "Administrator";
   return kelompokkan(
     kegiatan.flatMap((k): Omit<ButirPengingat, "kunci" | "jumlah">[] => {
       const dasar = { apa: "kegiatan", dana: k.dana as Dana, tahun: tahunTanggal(k.tanggal) };

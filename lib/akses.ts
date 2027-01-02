@@ -18,15 +18,16 @@
  *                         tahap berikutnya dikerjakan menurut izin pengadaan.ppk / pengadaan.pp / pengadaan.validasi
  *   Validasi            : setelah tahap akhir, Pejabat Pengadaan dan PPK paket itu mencentang & memvalidasi (atau mengembalikan dengan
  *                         catatan); setelah keduanya, kegiatannya masuk menu Validasi (→ Menunggu dokumen)
- *   Validator Dokumen   : mencocokkan dokumen asli setiap kegiatan (sudah disetor ke keuangan & isinya sesuai) sebelum pajaknya dihitung
- *                         (→ Menunggu pajak) — boleh banyak akun. Administrator & kedua bendahara juga bisa; peran lain hanya melihat
+ *   Validasi dokumen    : Operator Pengesahan (peran Validator Dokumen digabung ke sini sejak v152) mencocokkan dokumen asli setiap kegiatan
+ *                         (sudah disetor ke keuangan & isinya sesuai) sebelum pajaknya dihitung (→ Menunggu pajak).
+ *                         Kedua bendahara & Administrator juga bisa; peran lain hanya melihat
  *   Bendahara Pengeluaran & Bendahara Pengeluaran Pembantu : mencairkan dan mengesahkan                — boleh banyak akun
  *   Operator Pencairan  : (membantu bendahara) mencentang belanja di Daftar Pencairan → Cairkan    (→ Dicairkan)       — satu akun aktif
  *                         Bendahara & Operator Pencairan tidak dibatasi sumber dana.
  *                         Ketiganya juga mencatat honorarium, gaji, remunerasi, perjadin & invoice (listrik, air, internet) di menu Belanja
  *                         (tanpa pengadaan) dan mengelola daftar Pegawai & Narasumber di Referensi. Di menu Belanja ketiganya langsung melihat
  *                         tabel itu, tanpa tab Pengadaan
- *   Operator Pengesahan : (membantu bendahara) mencentang belanja yang sudah dicairkan → Sahkan    (→ Disahkan)        — satu akun aktif
+ *   Operator Pengesahan : memvalidasi dokumen asli di menu Validasi, dan (membantu bendahara) mencentang belanja yang sudah dicairkan → Sahkan    (→ Disahkan)        — satu akun aktif
  *   Operator Pajak      : menghitung & memvalidasi pajak semua kegiatan yang dokumennya sudah divalidasi (tanpa Perjadin) sebelum dicairkan (→ Belum dicairkan)
  *                         — boleh banyak akun. Administrator & kedua bendahara juga bisa; peran lain hanya melihat
  *   Perubahan           : kegiatan yang sudah maju hanya mundur lewat pengajuan perubahan, satu tahap demi satu tahap (lib/perubahan.ts)
@@ -117,11 +118,6 @@ export const AKSES: Record<Peran, AturanPeran> = {
     izin: ["belanja.buat", "belanja.lihatSemua", "pengadaan.ppk", "pengadaan.pp"],
     tugas: "Kerjakan semua dokumen Kwitansi & Kontrak, RM maupun BLU, untuk divalidasi PPK & Pejabat Pengadaan",
   },
-  "Validator Dokumen": {
-    modul: ["dashboard", "pengadaan", "kontrak", "belanja", "validasi", "aktivitas", "pencairan", "pengesahan", "pajak", "referensi"],
-    izin: ["belanja.lihatSemua", "dokumen.validasi", "aktivitas.semua"],
-    tugas: "Cocokkan dokumen asli yang disetor ke keuangan dengan data di aplikasi sebelum pajaknya dihitung",
-  },
   "Operator Pencairan": {
     modul: ["dashboard", "pengadaan", "kontrak", "belanja", "validasi", "aktivitas", "pencairan", "pengesahan", "pajak", "referensi"],
     izin: ["belanja.langsung", "belanja.lihatSemua", "pencairan.rekap", "aktivitas.semua", "referensi.penerima"],
@@ -129,8 +125,8 @@ export const AKSES: Record<Peran, AturanPeran> = {
   },
   "Operator Pengesahan": {
     modul: ["dashboard", "pengadaan", "kontrak", "belanja", "validasi", "aktivitas", "pencairan", "pengesahan", "pajak", "referensi"],
-    izin: ["belanja.lihatSemua", "pengesahan.sahkan", "aktivitas.semua"],
-    tugas: "Centang belanja yang sudah dicairkan lalu sahkan",
+    izin: ["belanja.lihatSemua", "dokumen.validasi", "pengesahan.sahkan", "aktivitas.semua"],
+    tugas: "Cocokkan dokumen asli dengan data di aplikasi sebelum pajaknya dihitung; centang belanja yang sudah dicairkan lalu sahkan",
   },
   "Operator Pajak": {
     modul: ["dashboard", "pengadaan", "kontrak", "belanja", "validasi", "aktivitas", "pencairan", "pengesahan", "pajak", "referensi"],
