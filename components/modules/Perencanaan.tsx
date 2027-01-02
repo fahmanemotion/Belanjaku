@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * PERENCANAAN — Rencana Penarikan Dana (Halaman III DIPA) & Kertas Kerja POK (FA Detail SAKTI)
+ * PERENCANAAN — Rencana Penarikan Dana (Halaman III DIPA) & POK Detail (FA Detail SAKTI)
  * - Dua tabel di atas bergantian lewat tombolnya (v137): Rencana Penarikan Dana, dan Outstanding Revisi MAK = kegiatan yang MAK-nya
  *   belum ada di FA Detail atau pagunya kurang (components/OutstandingRevisiMak.tsx).
  * - Target per jenis belanja per bulan: diisi Perencanaan / Administrator (izin target.kelola),
@@ -247,7 +247,7 @@ export default function Perencanaan() {
     <>
       <PageHead
         title="Perencanaan"
-        subtitle="Rencana penarikan dana per jenis belanja per bulan (Halaman III DIPA) dan Kertas Kerja POK dari FA Detail SAKTI. Target dipakai grafik Target vs Realisasi di Dashboard."
+        subtitle="Rencana penarikan dana per jenis belanja per bulan (Halaman III DIPA) dan POK Detail dari FA Detail SAKTI. Target dipakai grafik Target vs Realisasi di Dashboard."
       />
 
       <div className="tab-tampilan" role="group" aria-label="Tabel perencanaan">
@@ -449,10 +449,10 @@ export default function Perencanaan() {
 
       {/* hanya di tabel Rencana Penarikan Dana (v138); disembunyikan, bukan dilepas, supaya isian blokir yang sedang diketik tidak hilang */}
       <div hidden={tabel !== "rpd"}>
-      <section className="panel" aria-label="Kertas Kerja POK">
+      <section className="panel" aria-label="POK Detail">
         <div className="ph">
           <div>
-            <h3>Kertas Kerja POK · FA Detail SAKTI</h3>
+            <h3>POK Detail · FA Detail SAKTI</h3>
             <p className="sub">
               {dataPok
                 ? `TA ${tahun} · periode ${dataPok.sumber.periode || "-"}${dataPok.sumber.diunggah ? ` · diunggah ${tanggalJam(dataPok.sumber.diunggah)}` : ""}`
@@ -501,7 +501,7 @@ export default function Perencanaan() {
           </div>
         )}
         <p className="note" style={{ marginTop: 12 }}>
-          Rincian per MAK ada di <Link href="/dashboard">Dashboard → Kertas Kerja POK</Link>.
+          Rincian per MAK ada di <Link href="/dashboard">Dashboard → POK Detail</Link>.
           {!bisaUnggah && " Upload dilakukan Perencanaan atau Administrator."}
         </p>
       </section>

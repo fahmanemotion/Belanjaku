@@ -332,7 +332,7 @@ interface StoreValue {
     baris: Record<string, string>[],
   ) => Promise<{ ditambah: number; dilewati: string[]; gagal: { baris: number | null; pesan: string }[] } | null>;
 
-  /* Kertas Kerja POK (FA Detail SAKTI) */
+  /* POK Detail (FA Detail SAKTI) */
   /** FA Detail aktif dengan blokir manual sudah diterapkan (Lock Pagu detail diganti blokir manual) */
   dataPok: DataPok | null;
   /** FA Detail aktif apa adanya (Lock Pagu SAKTI, tanpa blokir manual) */
@@ -1404,7 +1404,7 @@ export default function StoreProvider({ children }: { children: ReactNode }) {
     return true;
   };
 
-  /* ---------- Kertas Kerja POK ---------- */
+  /* ---------- POK Detail ---------- */
   // Blokir manual menggantikan Lock Pagu detailnya → pagu/blokir/sisa di seluruh aplikasi memakai blokir efektif
   const dataPok = useMemo(() => (dataPokFa ? terapkanBlokir(dataPokFa, blokir) : null), [dataPokFa, blokir]);
   const daftarMak = useMemo(() => (dataPok ? susunDaftarMak(dataPok) : []), [dataPok]);

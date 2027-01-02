@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * Kertas Kerja POK (FA Detail) menurut tahun anggaran.
+ * POK Detail (FA Detail) menurut tahun anggaran.
  *  - usePokTahun  : FA Detail satu tahun tertentu (Dashboard, Perencanaan, Blokir Anggaran)
  *  - useMakTahun  : daftar MAK untuk dokumen menurut tahun tanggalnya — sama dengan aturan database
  *                   (app.sisa_mak): FA Detail tahun dokumen; bila belum diunggah, FA Detail tahun terbaru

@@ -1,7 +1,7 @@
 /**
  * Konstanta aplikasi + DATA CONTOH untuk panel Dashboard yang belum punya sumber data asli
  * (grafik Target vs Realisasi, target per jenis belanja, kartu BLU & RM).
- * Data transaksi (pengajuan, pencairan, pengesahan, pengguna, referensi, aktivitas, Kertas Kerja POK)
+ * Data transaksi (pengajuan, pencairan, pengesahan, pengguna, referensi, aktivitas, POK Detail)
  * sudah diambil dari database Supabase — lihat components/StoreProvider.tsx dan lib/db.ts.
  */
 import type { JenisAktivitas, JenisDokumen, JenisPencairan, Kegiatan, ModulAktivitas, Peran, Rekap, StatusBelanja } from "./types";

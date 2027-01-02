@@ -133,7 +133,7 @@ export interface AnggaranMak {
   tahun?: number;
   /** false: FA Detail tahun dokumen belum diunggah */
   faAda?: boolean;
-  /** MAK ada di FA Detail (Kertas Kerja POK) tahun dokumen */
+  /** MAK ada di FA Detail (POK Detail) tahun dokumen */
   ada: boolean;
   /** pagu − lock − realisasi pada FA Detail aktif (kosong bila MAK tidak ada) */
   sisaFa?: number;
@@ -476,7 +476,7 @@ export interface TargetPenarikan {
   nilai: number;
 }
 
-/** Blokir anggaran manual satu detail (item) Kertas Kerja POK — diisi di menu Perencanaan */
+/** Blokir anggaran manual satu detail (item) POK Detail — diisi di menu Perencanaan */
 export interface BlokirManual {
   tahun: number;
   kodeMak: string;

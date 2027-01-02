@@ -1,7 +1,7 @@
 /**
  * BLOKIR ANGGARAN MANUAL (menu Perencanaan)
  * -----------------------------------------
- * Blokir diisi per detail (item) Kertas Kerja POK: KRO → RO → Komponen → Sub Komponen → Akun → Detail.
+ * Blokir diisi per detail (item) POK Detail: KRO → RO → Komponen → Sub Komponen → Akun → Detail.
  * Disimpan per tahun anggaran × kode MAK × nomor item (tabel blokir_manual), jadi tetap berlaku setelah FA Detail diunggah ulang.
  * Blokir manual MENGGANTIKAN Lock Pagu FA Detail SAKTI untuk detail itu; detail lain tetap memakai Lock Pagu.
  * Rumus yang sama dipakai server (app.lock_efektif) untuk sisa anggaran saat pengesahan & validasi dokumen belanja.

@@ -488,7 +488,7 @@ function HapusReferensi({ jenis, kode, label, onClose }: { jenis: Jenis; kode: s
   return (
     <Modal
       title={`Hapus ${judul}`}
-      description={`"${label}" akan dihapus permanen dari Referensi dan tercatat di Riwayat Aktivitas. Data yang sudah dipakai dokumen belanja, paket pengadaan, atau Kertas Kerja POK tidak bisa dihapus agar riwayat tetap utuh.`}
+      description={`"${label}" akan dihapus permanen dari Referensi dan tercatat di Riwayat Aktivitas. Data yang sudah dipakai dokumen belanja, paket pengadaan, atau POK Detail tidak bisa dihapus agar riwayat tetap utuh.`}
       submitLabel="Hapus"
       onSubmit={hapus}
       onClose={onClose}

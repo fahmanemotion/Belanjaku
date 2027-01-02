@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * Upload FA Detail (SAKTI) untuk memperbarui Kertas Kerja POK.
+ * Upload FA Detail (SAKTI) untuk memperbarui POK Detail.
  * Berkas dibaca di browser (lib/faDetail.ts), ringkasan & hasil validasinya ditampilkan dulu,
  * baru diterapkan setelah pengguna menekan "Terapkan data".
  */
@@ -59,7 +59,7 @@ export default function UnggahFaDetail({ onClose, onTersimpan }: { onClose: () =
     // data disimpan ke database; file asli diarsipkan di Supabase Storage
     if (await terapkanPok(hasil.data, berkas ?? undefined)) {
       const r = hasil.ringkasan;
-      toast(`Kertas Kerja POK diperbarui · ${desimal(r.jumlahMak, 0)} MAK${r.jumlahItem ? ` · ${desimal(r.jumlahItem, 0)} item` : ""}`);
+      toast(`POK Detail diperbarui · ${desimal(r.jumlahMak, 0)} MAK${r.jumlahItem ? ` · ${desimal(r.jumlahItem, 0)} item` : ""}`);
       const tahun = bacaPeriode(r.periode)?.tahun;
       if (tahun) onTersimpan?.(tahun);
       onClose();
@@ -71,7 +71,7 @@ export default function UnggahFaDetail({ onClose, onTersimpan }: { onClose: () =
   return (
     <Modal
       title="Upload FA Detail"
-      description="Berkas Excel (.xlsx) dari SAKTI: Laporan FA Detail 16 Segmen basis SP2D (judulnya LAPORAN REALISASI SP2D), per Program sampai Akun atau Item. Basis akrual ditolak. Kertas Kerja POK untuk semua pengguna diganti dengan isi berkas ini. Boleh diunggah setiap hari: unggahan sebelumnya di bulan yang sama ditimpa."
+      description="Berkas Excel (.xlsx) dari SAKTI: Laporan FA Detail 16 Segmen basis SP2D (judulnya LAPORAN REALISASI SP2D), per Program sampai Akun atau Item. Basis akrual ditolak. POK Detail untuk semua pengguna diganti dengan isi berkas ini. Boleh diunggah setiap hari: unggahan sebelumnya di bulan yang sama ditimpa."
       submitLabel="Terapkan data"
       onSubmit={terapkan}
       onClose={onClose}

@@ -50,7 +50,7 @@ export interface InfoMak {
   sisa: number;
 }
 
-/** Satu baris tabel Kertas Kerja POK: item (bila ada) atau MAK (bila laporan tanpa item) */
+/** Satu baris tabel POK Detail: item (bila ada) atau MAK (bila laporan tanpa item) */
 export interface BarisPok {
   id: string;
   /** uraian item; bila tanpa item: uraian sub komponen */
@@ -59,6 +59,23 @@ export interface BarisPok {
   konteks: string;
   noItem?: string;
   mak: InfoMak;
+  pagu: number;
+  lock: number;
+  realisasi: number;
+  sisa: number;
+}
+
+/** Satu baris tabel POK per KRO: satu kode (1975.DAB.002) per sumber dana, karena satu kode bisa memakai RM dan BLU sekaligus */
+export interface BarisKro {
+  id: string;
+  /** kode MAK sampai tiga ruas: Kegiatan.KRO.RO */
+  kode: string;
+  /** uraian kode itu */
+  uraian: string;
+  /** keterangan kecil di bawahnya: nama KRO induknya (DAB) */
+  induk: string;
+  kegiatan: string;
+  dana: "RM" | "BLU";
   pagu: number;
   lock: number;
   realisasi: number;
@@ -125,4 +142,21 @@ export function susunBarisPok(d: DataPok, daftar: InfoMak[]): BarisPok[] {
     }
   }
   return hasil;
+}
+
+/** Baris POK Detail dijumlahkan per kode tiga ruas & sumber dana, dengan urutan FA Detail (RM sebelum BLU) */
+export function susunBarisKro(baris: BarisPok[]): BarisKro[] {
+  const peta = new Map<string, { RM?: BarisKro; BLU?: BarisKro }>();
+  for (const b of baris) {
+    const { kegiatan, kro, ro, dana } = b.mak;
+    const kode = [kegiatan.kode, kro.kode, ro.kode].join(".");
+    const isi = peta.get(kode) ?? {};
+    const x = (isi[dana] ??= { id: `${kode}|${dana}`, kode, uraian: ro.uraian, induk: kro.uraian, kegiatan: kegiatan.uraian, dana, pagu: 0, lock: 0, realisasi: 0, sisa: 0 });
+    x.pagu += b.pagu;
+    x.lock += b.lock;
+    x.realisasi += b.realisasi;
+    x.sisa += b.sisa;
+    peta.set(kode, isi);
+  }
+  return [...peta.values()].flatMap((p) => [p.RM, p.BLU].filter((x) => x !== undefined));
 }

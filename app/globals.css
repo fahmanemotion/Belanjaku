@@ -1189,7 +1189,7 @@ button.doc-chip:hover { background: color-mix(in srgb, var(--accent) 10%, var(--
   .login-form { padding: 22px 18px; }
 }
 
-/* ---------- Dashboard: judul tabel berupa dropdown (Kegiatan Belanja ⇄ Kertas Kerja POK) ---------- */
+/* ---------- Dashboard: judul tabel berupa dropdown (Kegiatan Belanja ⇄ POK Detail) ---------- */
 .judul-tabel { display: flex; }
 .judul-pilih.sel-combo { --isi: 2px 34px 2px 0; --huruf: inherit; }
 .judul-pilih.sel-combo::before { letter-spacing: inherit; }
@@ -1200,7 +1200,7 @@ button.doc-chip:hover { background: color-mix(in srgb, var(--accent) 10%, var(--
 .judul-pilih .combo-list { font-family: var(--f-sans); letter-spacing: normal; font-weight: 500; }
 .judul-pilih .combo-input input:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 
-/* ---------- Tabel Kertas Kerja POK (FA Detail SAKTI) ---------- */
+/* ---------- Tabel POK Detail & POK per KRO (FA Detail SAKTI) ---------- */
 .info-pok { display: flex; align-items: flex-start; gap: 8px; margin: -6px 0 12px; font-size: 12.5px; line-height: 1.45; color: var(--muted); }
 .info-pok svg { width: 15px; height: 15px; flex: none; margin-top: 2px; color: var(--accent); }
 .info-pok b { color: var(--ink); font-weight: 600; }
@@ -1220,6 +1220,10 @@ button.doc-chip:hover { background: color-mix(in srgb, var(--accent) 10%, var(--
 .tabel-pok td.r small { display: block; font-size: 11px; font-weight: 500; color: var(--muted); }
 .tabel-pok td.minus b { color: var(--bad); }
 .tabel-pok td.nol b { font-weight: 600; color: var(--muted); }
+/* per KRO: tanpa kolom akun, kodenya pendek */
+.tabel-kro { min-width: 860px; }
+.tabel-kro td.main { max-width: 460px; }
+.tabel-kro td.kode-mak { font-size: 13px; }
 /* PC & tablet: kode MAK satu baris (Chrome tetap memotong di <wbr> walau nowrap) */
 @media (min-width: 768px) {
   .tabel-pok td.kode-mak wbr { display: none; }
@@ -1289,7 +1293,7 @@ button.doc-chip:hover { background: color-mix(in srgb, var(--accent) 10%, var(--
   .tabel-pok td.akun-pok { order: 3; grid-column: 1 / -1; }
   .tabel-pok td[data-label="Pagu"] { order: 4; }
   .tabel-pok td[data-label="Realisasi"] { order: 5; }
-  .tw.stack .tabel-pok td.r { white-space: normal; }
+  .tw.stack .tabel-pok td.r { white-space: normal; padding-left: 0; padding-right: 0; }
   .tw.stack .tabel-pok td.sisa-pok { order: 6; grid-column: 1 / -1; padding-top: 10px; border-top: 1px dashed var(--line); }
   .tabel-pok .akun-ur { display: inline; max-width: none; white-space: normal; }
   .tabel-pok .akun-ur::before { content: " · "; }

@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * Menu Perencanaan, tabel kedua (v137): kegiatan yang MAK-nya belum ada di Kertas Kerja POK / FA Detail, atau yang pagunya kurang (v141),
+ * Menu Perencanaan, tabel kedua (v137): kegiatan yang MAK-nya belum ada di POK Detail / FA Detail, atau yang pagunya kurang (v141),
  * sebagai catatan bahan revisi. Satu baris satu kegiatan (susunannya di lib/revisiMak.ts); hilang sendiri setelah FA Detail terbaru memuat
  * MAK itu dan pagunya cukup.
  */

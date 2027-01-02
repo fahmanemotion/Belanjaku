@@ -5,7 +5,7 @@
  * Pilih KRO → RO → Komponen → Sub Komponen → Akun → Detail (tingkat yang pilihannya hanya satu terpilih otomatis; bila sumber
  * dana dipilih, semua tingkat hanya menampilkan yang punya akun dana itu),
  * lalu isi nilai blokir dan keterangannya. Blokir manual menggantikan Lock Pagu FA Detail untuk detail itu,
- * sehingga sisa anggaran (Dashboard, Kertas Kerja POK, pengesahan) ikut berkurang. Diisi Perencanaan / Administrator.
+ * sehingga sisa anggaran (Dashboard, POK Detail, pengesahan) ikut berkurang. Diisi Perencanaan / Administrator.
  */
 import { useMemo, useRef, useState } from "react";
 import Combobox, { type OpsiCombo } from "@/components/Combobox";

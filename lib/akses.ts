@@ -67,7 +67,7 @@ export type Izin =
   | "pengguna.kelola"
   /** melihat seluruh riwayat aktivitas (tanpa izin ini: aktivitas sendiri & aktivitas dokumen belanja) */
   | "aktivitas.semua"
-  /** mengunggah FA Detail SAKTI untuk memperbarui Kertas Kerja POK (Perencanaan & Administrator) */
+  /** mengunggah FA Detail SAKTI untuk memperbarui POK Detail (Perencanaan & Administrator) */
   | "pok.unggah"
   /** mengisi target penarikan dana per jenis belanja per bulan (Halaman III DIPA) */
   | "target.kelola"

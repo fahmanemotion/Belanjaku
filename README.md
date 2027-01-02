@@ -7,7 +7,7 @@ Aplikasi pengelolaan belanja Politeknik Ilmu Pelayaran Makassar (Satker 287494).
 - **Hosting:** Vercel (region fungsi `sin1` Singapura, dekat dengan database di `ap-southeast-1`).
 
 > Semua data tersimpan di database: paket pengadaan (Nota Dinas s.d. BAST), dokumen belanja, rekap pencairan & pengesahan, pengguna, referensi,
-> riwayat aktivitas, Kertas Kerja POK, kartu **Pagu Belanja** (dari FA Detail yang diunggah), dan kartu **BLU & RM**
+> riwayat aktivitas, POK Detail, kartu **Pagu Belanja** (dari FA Detail yang diunggah), dan kartu **BLU & RM**
 > (dari rekap pencairan & pengesahan). Yang **masih data contoh** dan diberi label *Data contoh*: grafik
 > Target vs Realisasi dan panel Target per Jenis Belanja (lihat `lib/data.ts`).
 
@@ -440,7 +440,7 @@ buat sebagai SPK; SPK dengan total HPS di atas **Rp500 juta (BLU)** atau **Rp200
   - Sisa pagu dihitung sama dengan Pengesahan: pagu − blokir − realisasi − yang sudah disahkan tetapi belum termasuk realisasi FA Detail itu.
   - Tiap tahun dibandingkan dengan FA Detail tahun itu sendiri. Sejak v145 kegiatan tahun lain tidak diberitahukan di atas tabel, dan lonceng hanya
     memuat tahun yang dipilih (v146); daftar tahun lain dibuka lewat pilihan tahun (`lib/revisiMak.ts`, `components/useRevisiMak.ts`, `components/OutstandingRevisiMak.tsx`).
-  - Panel Kertas Kerja POK dan Blokir Anggaran hanya tampil di tabel Rencana Penarikan Dana (sejak v138).
+  - Panel POK Detail dan Blokir Anggaran hanya tampil di tabel Rencana Penarikan Dana (sejak v138).
 - Pengesahan tetap memeriksa pagunya: sejak v139 kegiatan yang sisa anggaran MAK-nya kurang sudah bertanda *Pagu kurang Rp…* di Daftar
   Pengesahan sebelum dicentang (bagi yang berhak mengesahkan).
 - Pilihan MAK dari FA Detail dipersempit menurut jenis dokumennya (`akunJenis` di `lib/data.ts`, sejak v124): **Honorarium & Honor Narsum** BLU 525111, RM 522151
@@ -697,7 +697,7 @@ Font (Bricolage Grotesque, Onest, JetBrains Mono) dimuat dari Google Fonts; tanp
 |---------------|-----|
 | `/kontrak`    | Alur Kontrak (SPK) 7 tahap: tombol **RM \| BLU**, kartu tahap & tabel kontrak, rincian per tahap, form tiap tahap, cetak 27 dokumen (Nota Dinas HPS s.d. Kwitansi & BA Pembayaran) |
 | `/pengadaan`  | Alur dokumen Kwitansi: tombol **RM \| BLU**, kartu 4 tahap & tabel paket per sumber dana (filter tahap, *Perlu tindakan saya*), rincian paket per tahap, form tiap tahap, cetak 10 dokumen sesuai format Excel |
-| `/dashboard`  | Pagu & jenis belanja dari FA Detail (filter **Gabung / RM / BLU**), kartu BLU & RM, grafik Target vs Realisasi, target per jenis belanja, tabel **Kegiatan Belanja / Kegiatan Unit / Kertas Kerja POK** (pilih lewat judul tabel) |
+| `/dashboard`  | Pagu & jenis belanja dari FA Detail (filter **Gabung / RM / BLU**), kartu BLU & RM, grafik Target vs Realisasi, target per jenis belanja, tabel **Kegiatan Belanja / Kegiatan Unit / POK Detail / POK per KRO** (pilih lewat judul tabel) |
 | `/belanja`    | **Baris isian** satu kegiatan (Kwitansi / SPK) + Upload HPS → semua tahap terbit sekaligus; daftar **Menunggu HPS**; tabel Kwitansi & SPK (tombol **RM \| BLU**) dengan bilah tahap, tombol tahap berikutnya, rincian & cetak, filter posisi, jenis dokumen & tugas saya |
 | `/aktivitas`  | Riwayat aktivitas (jejak audit): siapa, kapan, dokumen apa, apa yang berubah; lacak paket (PKT-…), dokumen (BLJ-…), atau rekap (CAIR-… / SAH-…); ekspor CSV |
 | `/pencairan`  | Tombol **RM \| BLU**; **Daftar** berceklist per sumber dana → **Cairkan** (satu rekap untuk dana tabel itu); **Riwayat Pencairan** berupa tabel rekapan per dana → *Lihat daftar* kegiatan yang sudah dicairkan (status pengesahan, batal rekap) |
@@ -714,13 +714,17 @@ Di Dashboard, klik judul tabel **Kegiatan Belanja** lalu pilih **Kegiatan Unit**
 dan Penyedia diganti satu kolom **Unit Kerja**, dengan filter unit kerja. Honor Narsum & Invoice tidak dicatat per unit kerja: unitnya tampil "–" dan
 bisa disaring lewat pilihan **Tanpa unit kerja**, sehingga jumlah kedua tabel selalu sama.
 
-### Kertas Kerja POK & upload FA Detail
+### POK Detail & upload FA Detail
 
-Di Dashboard, klik judul tabel **Kegiatan Belanja** lalu pilih **Kertas Kerja POK**.
+Di Dashboard, klik judul tabel **Kegiatan Belanja** lalu pilih **POK Detail** (dulu bernama Kertas Kerja POK) atau **POK per KRO**.
+
+**POK per KRO** (v153, `susunBarisKro` di `lib/mak.ts`): baris POK Detail dijumlahkan per kode tiga ruas (mis. `1975.DAB.002`) dengan kolom
+Uraian KRO, Kode MAK, Sumber Dana, Pagu, Realisasi, dan Sisa Anggaran. Kode yang memakai RM dan BLU tampil dua baris, satu per sumber dana.
+Saringannya sama dengan POK Detail dan totalnya selalu sama; pencariannya menurut uraian atau kode. Uraiannya diambil dari nama kode itu, nama KRO induknya di bawahnya.
 
 **Tahun anggaran** (di sebelah pilihan bulan; pilihan yang sama dengan menu lain): TA tahun lalu · TA berjalan (bawaan) · TA tahun depan,
 ditambah tahun lain yang punya data. Di Dashboard berlaku untuk kartu Pagu Belanja & jenis belanja, kartu BLU/RM, grafik Target vs Realisasi (bulanan), Target per Jenis Belanja, tabel Kegiatan
-Belanja (menurut tanggal dokumen), dan Kertas Kerja POK. Pagu diambil dari FA Detail aktif tahun itu (`pok_aktif(p_tahun)`); bila FA Detail
+Belanja (menurut tanggal dokumen), dan POK Detail. Pagu diambil dari FA Detail aktif tahun itu (`pok_aktif(p_tahun)`); bila FA Detail
 tahun itu belum diunggah, kartu menampilkan "FA Detail TA … belum diunggah". Pilihan tahun selain tahun berjalan disorot oranye.
 
 - **Kolom:** Uraian Kegiatan (uraian item + sub komponen), Kode MAK, Akun, Sumber Dana, Pagu, Realisasi (+ % serapan), Sisa Anggaran.
@@ -756,7 +760,7 @@ tahun itu belum diunggah, kartu menampilkan "FA Detail TA … belum diunggah". P
   (≤ pagu detail) dan keterangan. Disimpan per tahun × kode MAK × nomor item (tabel `blokir_manual`, RPC `simpan_blokir_manual` /
   `hapus_blokir_manual`, tercatat di Riwayat Aktivitas) sehingga tetap berlaku setelah FA Detail diunggah ulang. Blokir manual
   **menggantikan** Lock Pagu SAKTI untuk detail itu; sisa anggaran = pagu − blokir efektif − realisasi dipakai di Dashboard,
-  Kertas Kerja POK, dan pemeriksaan pengesahan/dokumen belanja (`app.lock_efektif`, `app.sisa_mak`, `app.anggaran_pengesahan`).
+  POK Detail, dan pemeriksaan pengesahan/dokumen belanja (`app.lock_efektif`, `app.sisa_mak`, `app.anggaran_pengesahan`).
   Blokir untuk detail yang tidak ada lagi di FA Detail aktif ditandai "tidak berlaku".
 - **Pengesahan — sisa anggaran per MAK**: di form Sahkan → *Intip rincian*, kegiatan yang MAK-nya tidak cukup ditandai merah
   (sisa · diusulkan · kurang). MAK yang keliru diperbaiki lewat **pengajuan perubahan** (*Ganti MAK* langsung di Pengesahan dihapus sejak v122).
@@ -784,7 +788,7 @@ kode satker 287494). Setelah **Terapkan data**:
 
 - file asli disimpan di Storage `fa-detail`, isinya disimpan di tabel `pok_*`, dan menjadi **POK aktif** untuk tahunnya
   (unggahan lama tetap tersimpan sebagai riwayat);
-- kartu **Pagu Belanja**, tabel Kertas Kerja POK, daftar MAK di form catat belanja, dan sisa anggaran saat pengesahan langsung
+- kartu **Pagu Belanja**, tabel POK Detail, daftar MAK di form catat belanja, dan sisa anggaran saat pengesahan langsung
   memakai data baru untuk semua pengguna; unggahan tercatat di riwayat aktivitas.
 
 ### Cara angka di kartu dihitung
@@ -809,7 +813,7 @@ kode satker 287494). Setelah **Terapkan data**:
 | `rekap_pencairan`, `rekap_pengesahan` | Rekap berceklist: tanggal, sumber dana, jenis pembayaran (pencairan), No. referensi, jumlah & total |
 | view `v_pengajuan` | Dokumen belanja + status (*Belum dicairkan / Dicairkan / Disahkan*) yang dihitung dari rekapnya (posisi lengkap termasuk *Menunggu pajak* dihitung aplikasi, `lib/data.ts`), validasi pajak, pengajuan perubahan + nomor paket asal (`paket_id`) |
 | `aktivitas` | Riwayat aktivitas (hanya bertambah) |
-| `pok_unggahan`, `pok_uraian`, `pok_mak`, `pok_item` | Kertas Kerja POK dari FA Detail |
+| `pok_unggahan`, `pok_uraian`, `pok_mak`, `pok_item` | POK Detail dari FA Detail |
 | Skema `app` | Fungsi bantu & penghitung nomor dokumen (tidak terbuka lewat API) |
 
 Fungsi RPC yang dipanggil aplikasi: `simpan_nota_dinas`, `simpan_pesanan`, `simpan_pembelian`, `simpan_kwitansi`,
@@ -863,7 +867,7 @@ belanjaku-pip/
 │   ├── sandi.ts            # aturan kata sandi, pembuat kata sandi sementara, tanda wajib ganti
 │   ├── db.ts               # pemuat data & pemetaan baris database → tipe aplikasi
 │   ├── akses.ts            # HAK AKSES per peran (modul & izin)
-│   ├── mak.ts              # tipe & penyusun data MAK / Kertas Kerja POK
+│   ├── mak.ts              # tipe & penyusun data MAK / POK Detail
 │   ├── faDetail.ts         # pembaca file FA Detail (.xlsx) SAKTI di browser + validasi
 │   ├── unduhRekap.ts       # saringan & susunan rekap Excel Belanja, Pencairan, Pengesahan
 │   ├── pengadaan.ts        # tahap, jumlah & PPN, terbilang, tanggal dalam huruf, pola nomor dokumen pengadaan
@@ -874,7 +878,7 @@ belanjaku-pip/
 │   └── format.ts           # format rupiah & tanggal Indonesia
 ├── supabase/
 │   ├── migrations/         # skema database (tabel, RLS, RPC, storage, realtime)
-│   ├── seed/               # data awal referensi & Kertas Kerja POK
+│   ├── seed/               # data awal referensi & POK Detail
 │   └── rollback/           # penghapus skema (uji coba)
 ├── .env.example            # contoh variabel lingkungan
 └── vercel.json             # region fungsi Vercel (sin1)

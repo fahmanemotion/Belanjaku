@@ -43,7 +43,7 @@ import { ringkasanDana } from "@/lib/ringkasan";
 import type { JenisDokumen } from "@/lib/types";
 import { KepalaKegiatan, SelKegiatan, kolomKegiatan } from "@/components/KolomKegiatan";
 import { desimal, hariIni, rupiah, rupiahSingkat, tanggalJam, tanggalPanjang } from "@/lib/format";
-import type { BarisPok, DataPok, InfoMak } from "@/lib/mak";
+import { susunBarisKro, type BarisKro, type BarisPok, type DataPok, type InfoMak } from "@/lib/mak";
 import { NAMA_POSISI } from "@/lib/pengadaan";
 
 const LABEL_FILTER: Record<FilterDana, string> = { Gabung: "RM + BLU", RM: "Rupiah Murni", BLU: "PNBP BLU" };
@@ -60,7 +60,7 @@ function sapaan(jam: number) {
 }
 
 /** Pagu & realisasi per jenis belanja untuk filter terpilih */
-/** Pagu, lock, realisasi, dan sisa per jenis belanja dari Kertas Kerja POK (FA Detail SAKTI) */
+/** Pagu, lock, realisasi, dan sisa per jenis belanja dari POK Detail (FA Detail SAKTI) */
 function hitungJenis(daftar: InfoMak[], filter: FilterDana) {
   const sumber = danaDari(filter);
   return JENIS_BELANJA.map((j) => {
@@ -118,7 +118,7 @@ function Tile({
 }
 
 /**
- * Kartu belanja per sumber dana: pagu dari Kertas Kerja POK (FA Detail); total belanja, pencairan, dan pengesahan dari menu
+ * Kartu belanja per sumber dana: pagu dari POK Detail (FA Detail); total belanja, pencairan, dan pengesahan dari menu
  * Belanja, Pencairan, dan Pengesahan (lib/ringkasan.ts), sehingga angkanya sama dengan yang tampil di menu itu.
  */
 function KartuDana({ dana, tahun, daftarMak }: { dana: Dana; tahun: number; daftarMak: InfoMak[] }) {
@@ -628,7 +628,7 @@ function TabelKegiatan({ judul, tahun, perUnit = false }: { judul: ReactNode; ta
 }
 
 /* =========================================================
-   Tabel Kertas Kerja POK (dari FA Detail SAKTI)
+   Tabel POK Detail & POK per KRO (dari FA Detail SAKTI)
    ========================================================= */
 /** Kode MAK yang hanya terpotong di titik pemisah bila kolom sempit (HP) */
 function KodeMak({ kode }: { kode: string }) {
@@ -654,6 +654,51 @@ const persenSerapan = (realisasi: number, pagu: number) =>
 /** jumlah baris dengan pemisah ribuan: 1.159 */
 const jml = (n: number) => desimal(n, 0);
 
+function SelDanaPok({ dana, ket }: { dana: Dana; ket: string }) {
+  return (
+    <td className="dana-pok" data-label="Sumber Dana" title={ket}>
+      <BadgeDana dana={dana} />
+    </td>
+  );
+}
+
+/** Pagu, Realisasi (+ % serapan), Sisa Anggaran (+ blokir): sama di kedua tabel POK */
+function SelAngkaPok({ b }: { b: Pick<BarisPok, "pagu" | "lock" | "realisasi" | "sisa"> }) {
+  return (
+    <>
+      <td className="r num" data-label="Pagu">
+        {rupiah(b.pagu)}
+      </td>
+      <td className="r num" data-label="Realisasi">
+        {rupiah(b.realisasi)}
+        <small className="pct">{persenSerapan(b.realisasi, b.pagu)}</small>
+      </td>
+      <td className={`r num sisa-pok ${b.sisa < 0 ? "minus" : b.sisa === 0 ? "nol" : ""}`} data-label="Sisa Anggaran">
+        <b>{rupiah(b.sisa)}</b>
+        {b.lock > 0 && <small>blokir {rupiah(b.lock)}</small>}
+      </td>
+    </>
+  );
+}
+
+function BarisTabelKro({ b }: { b: BarisKro }) {
+  return (
+    <tr>
+      <td className="main">
+        <div className="pok-uraian">
+          <b>{b.uraian}</b>
+          <small>{b.induk}</small>
+        </div>
+      </td>
+      <td className="mono kode-mak" data-label="Kode MAK" title={b.kegiatan}>
+        <KodeMak kode={b.kode} />
+      </td>
+      <SelDanaPok dana={b.dana} ket={b.dana === "BLU" ? "BLU — akun 525xxx & 537xxx di kode ini" : "RM — akun selain 525xxx & 537xxx di kode ini"} />
+      <SelAngkaPok b={b} />
+    </tr>
+  );
+}
+
 function BarisTabelPok({ b }: { b: BarisPok }) {
   const m = b.mak;
   return (
@@ -673,29 +718,13 @@ function BarisTabelPok({ b }: { b: BarisPok }) {
           <span className="note akun-ur">{m.akunUraian}</span>
         </div>
       </td>
-      <td
-        className="dana-pok"
-        data-label="Sumber Dana"
-        title={m.dana === "BLU" ? `BLU — akun ${m.akun.slice(0, 3)}xxx adalah belanja BLU` : `RM — akun ${m.akun} bukan 525xxx/537xxx`}
-      >
-        <BadgeDana dana={m.dana} />
-      </td>
-      <td className="r num" data-label="Pagu">
-        {rupiah(b.pagu)}
-      </td>
-      <td className="r num" data-label="Realisasi">
-        {rupiah(b.realisasi)}
-        <small className="pct">{persenSerapan(b.realisasi, b.pagu)}</small>
-      </td>
-      <td className={`r num sisa-pok ${b.sisa < 0 ? "minus" : b.sisa === 0 ? "nol" : ""}`} data-label="Sisa Anggaran">
-        <b>{rupiah(b.sisa)}</b>
-        {b.lock > 0 && <small>blokir {rupiah(b.lock)}</small>}
-      </td>
+      <SelDanaPok dana={m.dana} ket={m.dana === "BLU" ? `BLU — akun ${m.akun.slice(0, 3)}xxx adalah belanja BLU` : `RM — akun ${m.akun} bukan 525xxx/537xxx`} />
+      <SelAngkaPok b={b} />
     </tr>
   );
 }
 
-function TabelPok({ judul, tahun, pok }: { judul: ReactNode; tahun: number; pok: PokTahun }) {
+function TabelPok({ judul, tahun, pok, perKro }: { judul: ReactNode; tahun: number; pok: PokTahun; perKro: boolean }) {
   const { boleh } = useStore();
   if (pok.memuat)
     return (
@@ -709,7 +738,7 @@ function TabelPok({ judul, tahun, pok }: { judul: ReactNode; tahun: number; pok:
       </section>
     );
   if (!pok.dataPok) return <PokKosong judul={judul} tahun={tahun} bisaUnggah={boleh("pok.unggah")} />;
-  return <TabelPokIsi judul={judul} barisPok={pok.barisPok} dataPok={pok.dataPok} bisaUnggah={boleh("pok.unggah")} />;
+  return <TabelPokIsi judul={judul} barisPok={pok.barisPok} dataPok={pok.dataPok} bisaUnggah={boleh("pok.unggah")} perKro={perKro} />;
 }
 
 /** FA Detail tahun anggaran terpilih belum diunggah */
@@ -726,7 +755,7 @@ function PokKosong({ judul, tahun, bisaUnggah }: { judul: ReactNode; tahun: numb
       </div>
       <div className="pok-kosong">
         <Icon name="file" />
-        <b>Kertas Kerja POK TA {tahun} belum tersedia</b>
+        <b>POK TA {tahun} belum tersedia</b>
         <p>Unggah Laporan FA Detail 16 Segmen dari SAKTI (.xlsx) untuk mengisi tabel ini, kartu Pagu Belanja, dan daftar MAK di form catat belanja.</p>
         {bisaUnggah ? (
           <button type="button" className="btn dark sm" onClick={() => setUnggah(true)}>
@@ -742,7 +771,8 @@ function PokKosong({ judul, tahun, bisaUnggah }: { judul: ReactNode; tahun: numb
   );
 }
 
-function TabelPokIsi({ judul, barisPok, dataPok, bisaUnggah }: { judul: ReactNode; barisPok: BarisPok[]; dataPok: DataPok; bisaUnggah: boolean }) {
+/** perKro: baris yang sama dijumlahkan per kode tiga ruas (1975.DAB.002) & sumber dana; saringannya sama, pencariannya per kode */
+function TabelPokIsi({ judul, barisPok, dataPok, bisaUnggah, perKro }: { judul: ReactNode; barisPok: BarisPok[]; dataPok: DataPok; bisaUnggah: boolean; perKro: boolean }) {
   const { pilihTahun } = useStore();
   const [sumber, setSumber] = useState<FilterSumber>("Semua");
   const [jenisBel, setJenisBel] = useState<FilterJenisBelanja>("Semua");
@@ -763,25 +793,33 @@ function TabelPokIsi({ judul, barisPok, dataPok, bisaUnggah }: { judul: ReactNod
       ),
     [barisPok],
   );
-  const baris = useMemo(() => {
+  const { rinci, kro } = useMemo(() => {
     const kata = cari.toLowerCase().split(/\s+/).filter(Boolean);
-    return barisPok.filter(
+    const rinci = barisPok.filter(
       (b, i) =>
         (sumber === "Semua" || b.mak.dana === sumber) &&
         (jenisBel === "Semua" || jenisBelanjaDariAkun(b.mak.akun) === jenisBel) &&
-        kata.every((k) => indeks[i].includes(k)),
+        // per KRO: dicari setelah dijumlahkan, supaya angkanya tetap angka utuh kode itu
+        (perKro || kata.every((k) => indeks[i].includes(k))),
     );
-  }, [barisPok, indeks, sumber, jenisBel, cari]);
+    if (!perKro) return { rinci, kro: [] };
+    return { rinci, kro: susunBarisKro(rinci).filter((b) => kata.every((k) => [b.uraian, b.induk, b.kegiatan, b.kode].join(" ").toLowerCase().includes(k))) };
+  }, [barisPok, indeks, sumber, jenisBel, cari, perKro]);
+  const baris: (BarisPok | BarisKro)[] = perKro ? kro : rinci;
   const total = useMemo(
     () =>
-      baris.reduce(
+      (perKro ? kro : rinci).reduce(
         (a, b) => ({ pagu: a.pagu + b.pagu, lock: a.lock + b.lock, realisasi: a.realisasi + b.realisasi, sisa: a.sisa + b.sisa }),
         { pagu: 0, lock: 0, realisasi: 0, sisa: 0 },
       ),
-    [baris],
+    [perKro, kro, rinci],
   );
-  const jumlahMak = useMemo(() => new Set(baris.map((b) => b.mak.kode)).size, [baris]);
   const adaItem = barisPok.some((b) => b.noItem);
+  const ringkas = useMemo(() => {
+    if (perKro) return `${jml(new Set(kro.map((b) => b.kode)).size)} KRO`;
+    const mak = `${jml(new Set(rinci.map((b) => b.mak.kode)).size)} MAK`;
+    return adaItem ? `${jml(rinci.length)} item · ${mak}` : mak;
+  }, [perKro, kro, rinci, adaItem]);
   // 25 baris per halaman; setiap filter berubah kembali ke halaman 1
   const hal = useHalaman(baris);
   const saring =
@@ -804,7 +842,7 @@ function TabelPokIsi({ judul, barisPok, dataPok, bisaUnggah }: { judul: ReactNod
         <div>
           {judul}
           <p className="sub">
-            {adaItem ? `${jml(baris.length)} item · ${jml(jumlahMak)} MAK` : `${jml(jumlahMak)} MAK`}
+            {ringkas}
             {src.periode && ` · ${src.periode}`}
             {sumber !== "Semua" && ` · ${sumber}`}
             {jenisBel !== "Semua" && ` · ${NAMA_JENIS_BELANJA[jenisBel]}`}
@@ -833,7 +871,7 @@ function TabelPokIsi({ judul, barisPok, dataPok, bisaUnggah }: { judul: ReactNod
               Upload FA Detail
             </button>
           )}
-          <SearchBox id="pok-cari" value={cari} onChange={saring(setCari)} placeholder="Cari uraian, MAK, atau akun" />
+          <SearchBox id="pok-cari" value={cari} onChange={saring(setCari)} placeholder={perKro ? "Cari uraian atau kode" : "Cari uraian, MAK, atau akun"} />
           {adaFilter && (
             <button type="button" className="btn soft sm" onClick={reset}>
               <Icon name="close" />
@@ -877,12 +915,12 @@ function TabelPokIsi({ judul, barisPok, dataPok, bisaUnggah }: { judul: ReactNod
       </div>
 
       <div className="tw stack">
-        <table className="tabel-pok">
+        <table className={`tabel-pok ${perKro ? "tabel-kro" : ""}`}>
           <thead>
             <tr>
-              <th>Uraian Kegiatan</th>
+              <th>{perKro ? "Uraian KRO" : "Uraian Kegiatan"}</th>
               <th>Kode MAK</th>
-              <th>Akun</th>
+              {!perKro && <th>Akun</th>}
               <th>Sumber Dana</th>
               <th className="r">Pagu</th>
               <th className="r">Realisasi</th>
@@ -891,16 +929,16 @@ function TabelPokIsi({ judul, barisPok, dataPok, bisaUnggah }: { judul: ReactNod
           </thead>
           <tbody>
             {hal.tampil.length === 0 ? (
-              <EmptyRow cols={7}>Tidak ada baris Kertas Kerja POK yang cocok.</EmptyRow>
+              <EmptyRow cols={perKro ? 6 : 7}>Tidak ada baris POK yang cocok.</EmptyRow>
             ) : (
-              hal.tampil.map((b) => <BarisTabelPok key={b.id} b={b} />)
+              hal.tampil.map((b) => ("mak" in b ? <BarisTabelPok key={b.id} b={b} /> : <BarisTabelKro key={b.id} b={b} />))
             )}
           </tbody>
           {baris.length > 0 && (
             <tfoot>
               <tr>
-                <td colSpan={4}>
-                  Total {adaItem ? `${jml(baris.length)} item · ${jml(jumlahMak)} MAK` : `${jml(jumlahMak)} MAK`}
+                <td colSpan={perKro ? 3 : 4}>
+                  Total {ringkas}
                   {hal.jumlahHalaman > 1 && <span className="note"> (semua halaman)</span>}
                 </td>
                 <td className="r num">{rupiah(total.pagu)}</td>
@@ -917,7 +955,7 @@ function TabelPokIsi({ judul, barisPok, dataPok, bisaUnggah }: { judul: ReactNod
         jumlahHalaman={hal.jumlahHalaman}
         total={baris.length}
         ukuran={hal.ukuran}
-        satuan={adaItem ? "item" : "MAK"}
+        satuan={perKro ? "baris" : adaItem ? "item" : "MAK"}
         onPindah={hal.pindah}
       />
 
@@ -927,9 +965,9 @@ function TabelPokIsi({ judul, barisPok, dataPok, bisaUnggah }: { judul: ReactNod
 }
 
 /* =========================================================
-   Panel tabel dashboard: judulnya dropdown Kegiatan Belanja ⇄ Kegiatan Unit ⇄ Kertas Kerja POK
+   Panel tabel dashboard: judulnya dropdown Kegiatan Belanja ⇄ Kegiatan Unit ⇄ POK Detail ⇄ POK per KRO
    ========================================================= */
-type JenisTabel = "kegiatan" | "unit" | "pok";
+type JenisTabel = "kegiatan" | "unit" | "pok" | "kro";
 const KUNCI_TABEL = "belanjaku-tabel-dashboard";
 
 function PanelTabel({ tahun, pok }: { tahun: number; pok: PokTahun }) {
@@ -937,7 +975,7 @@ function PanelTabel({ tahun, pok }: { tahun: number; pok: PokTahun }) {
   const [tabel, setTabel] = useState<JenisTabel>(() => {
     try {
       const v = sessionStorage.getItem(KUNCI_TABEL);
-      return v === "pok" || v === "unit" ? v : "kegiatan";
+      return v === "pok" || v === "kro" || v === "unit" ? v : "kegiatan";
     } catch {
       return "kegiatan";
     }
@@ -961,13 +999,18 @@ function PanelTabel({ tahun, pok }: { tahun: number; pok: PokTahun }) {
         opsi={[
           { value: "kegiatan", label: "Kegiatan Belanja" },
           { value: "unit", label: "Kegiatan Unit" },
-          { value: "pok", label: "Kertas Kerja POK" },
+          { value: "pok", label: "POK Detail" },
+          { value: "kro", label: "POK per KRO" },
         ]}
       />
     </h3>
   );
   // key: filter kembali ke awal saat pindah tabel, supaya filter unit tidak ikut terbawa tanpa terlihat
-  return tabel === "pok" ? <TabelPok judul={judul} tahun={tahun} pok={pok} /> : <TabelKegiatan key={tabel} judul={judul} tahun={tahun} perUnit={tabel === "unit"} />;
+  return tabel === "pok" || tabel === "kro" ? (
+    <TabelPok key={tabel} judul={judul} tahun={tahun} pok={pok} perKro={tabel === "kro"} />
+  ) : (
+    <TabelKegiatan key={tabel} judul={judul} tahun={tahun} perUnit={tabel === "unit"} />
+  );
 }
 
 /* =========================================================
@@ -1051,7 +1094,7 @@ export default function Dashboard() {
 
   useEffect(() => setSalam(sapaan(new Date().getHours())), []);
 
-  // Kartu Pagu Belanja mengikuti FA Detail SAKTI yang terakhir diunggah (Kertas Kerja POK)
+  // Kartu Pagu Belanja mengikuti FA Detail SAKTI yang terakhir diunggah (POK Detail)
   const jenis = useMemo(() => hitungJenis(daftarMak, filter), [daftarMak, filter]);
   const pagu = jumlah(jenis.map((j) => j.pagu));
   const realisasi = jumlah(jenis.map((j) => j.realisasi));
@@ -1094,7 +1137,7 @@ export default function Dashboard() {
               ? `memuat FA Detail TA ${tahun}…`
               : dataPok
                 ? `TA ${tahun} · terealisasi s.d. ${periodeFa || "periode FA Detail"} · FA Detail SAKTI`
-                : `FA Detail TA ${tahun} belum diunggah${boleh("pok.unggah") ? " — unggah lewat tabel Kertas Kerja POK" : ""}`}
+                : `FA Detail TA ${tahun} belum diunggah${boleh("pok.unggah") ? " — unggah lewat tabel POK Detail" : ""}`}
           </span>
           {faUsang && (
             <span className="note fa-usang" role="status">
@@ -1169,7 +1212,7 @@ export default function Dashboard() {
           </div>
         </section>
 
-        {/* ---------- Tabel Kegiatan Belanja / Kertas Kerja POK ---------- */}
+        {/* ---------- Tabel Kegiatan Belanja / Kegiatan Unit / POK Detail / POK per KRO ---------- */}
         <PanelTabel tahun={tahun} pok={pok} />
       </div>
     </>
