@@ -905,7 +905,7 @@ function TabelPokIsi({ judul, barisPok, dataPok, bisaUnggah, perKro }: { judul: 
         </div>
         <div title={KET_BLOKIR}>
           <span>Blokir</span>
-          <b className="num">{rupiah(total.lock)}</b>
+          <b className="num bad">{rupiah(total.lock)}</b>
           <small>{total.lock > 0 ? `${persenSerapan(total.lock, total.pagu)} dari pagu` : "tanpa blokir"}</small>
         </div>
         <div>
@@ -1178,7 +1178,7 @@ export default function Dashboard() {
                     </div>
                     <dl>
                       <div><dt>Pagu</dt><dd>{rupiah(j.pagu)}</dd></div>
-                      <div title={KET_BLOKIR}><dt>Blokir</dt><dd>{rupiah(j.lock)}</dd></div>
+                      <div title={KET_BLOKIR}><dt>Blokir</dt><dd className="blokir">{rupiah(j.lock)}</dd></div>
                       <div><dt>Realisasi</dt><dd>{rupiah(j.realisasi)}</dd></div>
                       <div title="Pagu − blokir − realisasi (sama dengan SISA ANGGARAN SAKTI)"><dt>Sisa</dt><dd className="sisa">{rupiah(j.sisa)}</dd></div>
                     </dl>

@@ -483,7 +483,7 @@ export default function Perencanaan() {
             </div>
             <div>
               <span>Blokir</span>
-              <b className="num">{rupiahSingkat(fa.blokir)}</b>
+              <b className="num bad">{rupiahSingkat(fa.blokir)}</b>
               <small>
                 {blokirManual ? `${blokirManual} detail diblokir manual` : fa.blokir ? "kolom Lock Pagu SAKTI" : "tanpa blokir"}
               </small>

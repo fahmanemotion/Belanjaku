@@ -236,6 +236,7 @@ main { min-width: 0; }
 .jenis dt { font-size: 11.5px; color: var(--muted); }
 .jenis dd { margin: 0; font-size: clamp(11.5px, 0.86vw, 13.5px); font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .jenis dd.sisa { color: var(--good); }
+.jenis dd.blokir { color: var(--bad); }
 
 /* Kartu sumber dana (BLU / RM) */
 .dcard { background: var(--panel); border-radius: var(--r); padding: 12px; box-shadow: var(--shadow); display: flex; flex-direction: column; gap: 12px; min-width: 0; }
